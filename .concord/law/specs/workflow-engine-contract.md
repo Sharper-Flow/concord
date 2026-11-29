@@ -643,7 +643,8 @@ transitions the item to `completed` with that evidence; the instance records
 An item at intake whose recorded
 outcome is `already_handled` may also complete through the ordinary lifecycle
 transition. `decline` and `split_or_merge` are recorded only; the owner then
-cancels the item with a reason. For
+cancels the item with a reason. The work pin serves this cancellation as a
+lifecycle intent requiring `target` and `reason` and carrying no `action_id`. For
 `proceed`, the type is picked (`change`, `fix`, `research` or `removal`)
 and its required steps, including **Clarify** before the type's planning step,
 are copied from the template contract into the item's plan

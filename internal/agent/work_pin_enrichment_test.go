@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -15,6 +16,72 @@ import (
 	"github.com/sharper-flow/concord/internal/agentcontract"
 	"github.com/sharper-flow/concord/internal/store"
 )
+
+func TestPinLifecycleIntentProjection(t *testing.T) {
+	pin := store.WorkPin{NextValidIntents: []store.WorkPinIntent{{
+		Tool: "concord_work_transition", Operation: "lifecycle", ReasonCode: "intake_cancellation",
+		RequiredFields: []string{"target", "reason"}, ExpectedVersion: 7,
+	}}}
+	raw, err := json.Marshal(mutationResultIntents(nextIntentsFromPin(pin)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var intents []map[string]any
+	if err := json.Unmarshal(raw, &intents); err != nil {
+		t.Fatal(err)
+	}
+	if len(intents) != 1 || intents[0]["reason_code"] != "intake_cancellation" || intents[0]["operation"] != "lifecycle" {
+		t.Fatalf("projected intents: %s", raw)
+	}
+	if _, ok := intents[0]["action_id"]; ok {
+		t.Fatalf("lifecycle intent has action_id: %s", raw)
+	}
+	for _, outcome := range []string{"decline", "split_or_merge"} {
+		t.Run(outcome, func(t *testing.T) {
+			s, _, _, _ := captureTaskFixture(t)
+			service, _, grant := newAuthorizedService(t, s, "progress-client", "progress-human", []agentcontract.Capability{"work_define", "work_transition", "product_read"}, []string{"product-1"}, []string{"project-1"}, store.ProjectResolution{ProjectID: "project-1"})
+			scope, _, err := s.ScopeVersion(t.Context(), "project-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			captured := dispatchCapture(t, s, service, grant, scope, "progress-capture", `{"title":"Intake","kind":"task","project_ids":["project-1"],"human_key":"ZZ-7101","remote_issue_uuid":"uuid-progress","url":"https://example.com/issue/ZZ-7101","idempotency_key":"progress-capture"}`)
+			if captured.Outcome != agentcontract.OutcomeOK {
+				t.Fatalf("capture: %+v", captured.Error)
+			}
+			id := (*captured.ChangedRefs)[0].ID
+			env := mutationEnvelope(grant, scope)
+			env.RequestID = "progress-intake"
+			input := fmt.Sprintf(`{"work_id":%q,"expected_version":3,"action_id":"record_intake","idempotency_key":"progress-intake","fields":{"outcome":%q}}`, id, outcome)
+			result, err := Dispatch(t.Context(), s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: json.RawMessage(input)}, env)
+			if err != nil || result.Outcome != agentcontract.OutcomeOK {
+				t.Fatalf("intake: %+v err=%v", result.Error, err)
+			}
+			var body struct {
+				Intents []map[string]any `json:"next_valid_intents"`
+			}
+			if err := json.Unmarshal(result.Result, &body); err != nil || len(body.Intents) != 1 {
+				t.Fatalf("intake result=%s err=%v", result.Result, err)
+			}
+			intent := body.Intents[0]
+			if intent["operation"] != "lifecycle" || intent["reason_code"] != "intake_cancellation" {
+				t.Fatalf("intake intent=%v", intent)
+			}
+			if _, ok := intent["action_id"]; ok {
+				t.Fatalf("lifecycle action_id: %v", intent)
+			}
+			cancel := fmt.Sprintf(`{"work_id":%q,"expected_version":%d,"target":"cancelled","reason":"intake decision","idempotency_key":"progress-cancel"}`, id, int64(intent["expected_version"].(float64)))
+			env.RequestID = "progress-cancel"
+			result, err = Dispatch(t.Context(), s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "lifecycle", Input: json.RawMessage(cancel)}, env)
+			if err != nil || result.Outcome != agentcontract.OutcomeOK {
+				t.Fatalf("cancel: %+v err=%v", result.Error, err)
+			}
+			terminal, err := store.ReadWorkPin(t.Context(), s, id)
+			if err != nil || terminal.Lifecycle != "cancelled" {
+				t.Fatalf("terminal pin=%+v err=%v", terminal, err)
+			}
+		})
+	}
+}
 
 // CD-0113 D2: a mutation result's pin is the post-state of its own
 // transaction, so it cannot disagree with the committed changed ref. The

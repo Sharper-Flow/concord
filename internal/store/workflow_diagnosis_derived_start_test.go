@@ -17,6 +17,40 @@ func diagnosisS1Actor(workID, name string) WorkflowActor {
 	return WorkflowActor{PrincipalRef: "principal/operator", ClientRef: "client/concord-1", AgentRef: "agent/" + name, SessionRef: "session/" + workID + "-" + name, ActorClass: ActorAgent}
 }
 
+// TestDiagnosisFoldBoundsPresentNote proves the fold bounds a present note and
+// still folds a diagnosis event recorded before the note field existed.
+func TestDiagnosisFoldBoundsPresentNote(t *testing.T) {
+	const work = "diagnosis-note-bound"
+	f := seedWorkflowReturnRouteFixture(t, work, WorkflowStepPlanFix, "diagnose")
+	actor, err := WorkflowActorRef(f.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		note  string
+		admit bool
+	}{
+		{"too short", "x", false},
+		{"too long", strings.Repeat("x", 4097), false},
+		{"absent", "", true},
+	} {
+		version := readWorkVersion(t, f.store, work)
+		values := map[string]any{"reproduction": "Repro", "root_cause": "Cause"}
+		if tc.note != "" {
+			values["note"] = tc.note
+		}
+		event := workflowTypedEvent("diagnosis-note-"+tc.name, WorkflowDiagnosisRecorded, work, actor, time.Date(2026, 9, 13, 0, 0, 0, 0, time.UTC), version, values)
+		err := applyWorkflowTestOperation(t.Context(), f.store, Operation{Events: []Event{event}, ExpectedVersions: map[SubjectRef]int64{VersionRef(SubjectWorkItem, work): version}})
+		if tc.admit && err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if !tc.admit && !hasFailureKind(err, KindInvalidPayload) {
+			t.Fatalf("%s: expected invalid payload, got %v", tc.name, err)
+		}
+	}
+}
+
 func TestDiagnosisUpgradeLeavesLegacyExitWithoutDocument(t *testing.T) {
 	useStampedBuild(t)
 	db := openMigratedTo(t, filepath.Join(t.TempDir(), "upgrade.db"), 201)

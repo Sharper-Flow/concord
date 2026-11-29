@@ -85,6 +85,41 @@ func TestWorkflowRecordedOpenStepClosesOnCorrection(t *testing.T) {
 	}
 }
 
+func TestWorkflowRecordOffFrontierAppendsNoAttempt(t *testing.T) {
+	const work = "recorded-off-frontier"
+	f := seedWorkflowReturnRouteFixture(t, work, WorkflowStepPlanFix, "clarify")
+	err := f.store.Transact(t.Context(), func(tx *Transaction) error {
+		scope := newWriteScope(tx.tx)
+		if err := scope.enter(t.Context()); err != nil {
+			return err
+		}
+		if _, err := tx.tx.ExecContext(t.Context(), `INSERT INTO workflow_clarify_records(work_id,work_version,payload) VALUES(?,1,?)`, work, `{"resolved_questions":[],"note":"old"}`); err != nil {
+			return err
+		}
+		return scope.close(t.Context())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runVerdictActionAs(t, f.store, work, "insert_step", json.RawMessage(`{"id":"extra","after":["diagnose"],"before":["clarify"],"reason":"more evidence"}`), 0, f.owner); err != nil {
+		t.Fatalf("insert step: %v", err)
+	}
+	if err := runWorkflowActionWithIdentity(t, f.store, work, "record_clarify", json.RawMessage(`{"resolved_questions":[],"note":"Clarification corrected."}`), f.owner, "off-frontier"); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := readWorkflowPlanTx(t.Context(), f.store.db, work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step, ok := stepByID(plan.Steps, "clarify")
+	if !ok || len(step.Attempts) != 0 {
+		t.Fatalf("off-frontier record appended an attempt: %+v", step.Attempts)
+	}
+	if got := currentStep(t, f.store, work); got != "extra" {
+		t.Fatalf("frontier = %q, want extra", got)
+	}
+}
+
 func TestWorkflowDocumentsInvalidOrUnreadableRefuses(t *testing.T) {
 	for _, variant := range []string{"not an object", "invalid UTF-8", "unreadable"} {
 		t.Run(variant, func(t *testing.T) {

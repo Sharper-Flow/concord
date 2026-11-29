@@ -34,7 +34,6 @@ func TestWorkflowTypeSwitchFrontierTypedActions(t *testing.T) {
 				fields map[string]any
 			}{
 				{"record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No questions remain."}},
-				{"complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."}},
 				{"pick_type", map[string]any{"type": "removal", "reason": "The work is a removal."}},
 			} {
 				if err := act(step.id, step.fields); err != nil {

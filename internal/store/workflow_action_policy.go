@@ -270,6 +270,7 @@ var builtinActionPolicies = map[string]builtinActionPolicy{
 	"record_diagnosis": actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventTyped,
 		WorkflowPayloadField{Name: "reproduction", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 		WorkflowPayloadField{Name: "root_cause", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
+		WorkflowPayloadField{Name: "note", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 	),
 	"frame_research":      actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
 	"record_finding":      actionPolicy(ActionCrossAuthority, ActionAdvance, ActionEventGeneric),

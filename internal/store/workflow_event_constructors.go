@@ -113,6 +113,7 @@ func workflowRecordDiagnosisEvents(request WorkflowActionExecutionRequest, actor
 	values := map[string]any{
 		"reproduction": workflowFieldStringDefault(fields, "reproduction", ""),
 		"root_cause":   workflowFieldStringDefault(fields, "root_cause", ""),
+		"note":         workflowFieldStringDefault(fields, "note", ""),
 	}
 	return []Event{workflowTypedEvent(eventID, WorkflowDiagnosisRecorded, request.WorkID, actor, request.Now, expected, values)}, nil
 }

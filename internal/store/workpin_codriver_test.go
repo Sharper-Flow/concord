@@ -47,10 +47,6 @@ func TestReadWorkPinReportsEveryCoordinatorSessionDrivingTheItem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	version, err = applyTestAction(t, s, workID, version, "complete_step", "codriver-complete-clarify", map[string]any{"step_id": "clarify", "note": "Clarification complete."}, first)
-	if err != nil {
-		t.Fatal(err)
-	}
 	plan := testWorkflowPlanFields()
 	version, err = applyTestAction(t, s, workID, version, "record_plan", "codriver-first-plan", plan, first)
 	if err != nil {

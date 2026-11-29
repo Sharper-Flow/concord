@@ -142,8 +142,8 @@ func TestWorkflowPlanActionDispatch(t *testing.T) {
 	if len(frontier) == 0 || frontier[0].ID == step {
 		t.Fatalf("frontier after completion: %+v", frontier)
 	}
-	if completed, _ := stepByID(plan.Steps, step); len(completed.Attempts) != 1 || completed.Attempts[0].CompletionSeq <= 0 {
-		t.Fatalf("completed attempt lacks its completion sequence: %+v", completed)
+	if completed, _ := stepByID(plan.Steps, step); len(completed.Attempts) != 2 || completed.Attempts[0].Note != "No operator questions remain." || completed.Attempts[1].Note != "completed step" || completed.Attempts[0].CompletionSeq <= 0 || completed.Attempts[1].CompletionSeq <= 0 {
+		t.Fatalf("auto-close and repeated attempts: %+v", completed)
 	}
 	var beforePlan string
 	if err := s.db.QueryRowContext(ctx, `SELECT step_plan FROM workflow_instances WHERE work_id='work-plan-dispatch'`).Scan(&beforePlan); err != nil {

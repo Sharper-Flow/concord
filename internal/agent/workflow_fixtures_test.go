@@ -235,7 +235,6 @@ func advanceCapturedWorkToContract(t *testing.T, s *store.Store, service *Servic
 	dispatch("record_intake", map[string]any{"outcome": "proceed"}, "intake")
 	dispatch("pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}, "type")
 	dispatch("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}, "clarify")
-	dispatch("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."}, "complete-clarify")
 	return dispatch("record_plan", agentPlanFields(), "plan")
 }
 

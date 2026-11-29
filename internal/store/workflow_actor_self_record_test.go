@@ -51,7 +51,7 @@ func TestFirstWorkflowActionRecordsTheActingActor(t *testing.T) {
 	}{
 		{step: "intake", actionID: "record_intake", payload: map[string]any{"outcome": "proceed"}},
 		{step: "plan", planType: WorkflowStepPlanChange, actionID: "record_plan", payload: testWorkflowPlanFields()},
-		{step: "diagnose", planType: WorkflowStepPlanFix, actionID: "record_diagnosis", payload: map[string]any{"reproduction": "The bounded reproduction steps.", "root_cause": "The bounded root cause."}},
+		{step: "diagnose", planType: WorkflowStepPlanFix, actionID: "record_diagnosis", payload: map[string]any{"reproduction": "The bounded reproduction steps.", "root_cause": "The bounded root cause.", "note": "Diagnosis complete."}},
 	} {
 		t.Run(testCase.actionID, func(t *testing.T) {
 			ctx := context.Background()
@@ -105,8 +105,12 @@ func TestFirstWorkflowActionRecordsTheActingActor(t *testing.T) {
 			if got := readWorkVersion(t, s, workID); got <= version {
 				t.Fatalf("action did not advance work version: got %d, before %d", got, version)
 			}
-			if testCase.planType != "" && workflowPlanFixtureFrontier(t, s, workID) != testCase.step {
-				t.Fatal("typed action changed the plan frontier")
+			expectedStep := testCase.step
+			if testCase.actionID == "record_diagnosis" {
+				expectedStep = "clarify"
+			}
+			if testCase.planType != "" && workflowPlanFixtureFrontier(t, s, workID) != expectedStep {
+				t.Fatalf("unexpected plan frontier, want %s", expectedStep)
 			}
 		})
 	}

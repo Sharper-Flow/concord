@@ -9,7 +9,7 @@ func TestWorkflowDocumentsReadAdmittedReplacements(t *testing.T) {
 	for _, tc := range []struct {
 		name, step, action, first, second string
 	}{
-		{"diagnosis", "diagnose", "record_diagnosis", `{"reproduction":"first reproduction","root_cause":"first cause"}`, `{"reproduction":"second reproduction","root_cause":"second cause"}`},
+		{"diagnosis", "diagnose", "record_diagnosis", `{"reproduction":"first reproduction","root_cause":"first cause","note":"First diagnosis."}`, `{"reproduction":"second reproduction","root_cause":"second cause","note":"Second diagnosis."}`},
 		{"clarify", "clarify", "record_clarify", `{"resolved_questions":[],"note":"first note"}`, `{"resolved_questions":[],"note":"second note"}`},
 		{"plan", "plan", "record_plan", testWorkflowPlanDocument, `{"outcomes":[{"id":"outcome:two","statement":"second outcome","done_condition":"works","evidence":"test","depends_on":[]}],"approach":"bounded change","decisions":[],"touches":[{"path":"file:one","role":"change"}],"merge_split":"one item","risks":"bounded risk","reason":"new evidence"}`},
 	} {
@@ -31,6 +31,55 @@ func TestWorkflowDocumentsReadAdmittedReplacements(t *testing.T) {
 				if record.Document != payload {
 					t.Fatalf("document %q want %q", record.Document, payload)
 				}
+				if tc.name != "plan" {
+					plan, err := readWorkflowPlanTx(t.Context(), f.store.db, work)
+					if err != nil {
+						t.Fatal(err)
+					}
+					step, ok := stepByID(plan.Steps, tc.step)
+					if !ok || len(step.Attempts) != 1 {
+						t.Fatalf("step attempts after write %d: %+v", i, step.Attempts)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestWorkflowRecordedOpenStepClosesOnCorrection(t *testing.T) {
+	for _, tc := range []struct {
+		step, action, table, first, second string
+	}{
+		{"diagnose", "record_diagnosis", "workflow_diagnosis_records", `{"reproduction":"old","root_cause":"old"}`, `{"reproduction":"new","root_cause":"new","note":"Diagnosis corrected."}`},
+		{"clarify", "record_clarify", "workflow_clarify_records", `{"resolved_questions":[],"note":"old"}`, `{"resolved_questions":[],"note":"Clarification corrected."}`},
+	} {
+		t.Run(tc.step, func(t *testing.T) {
+			work := "recorded-open-" + tc.step
+			f := seedWorkflowReturnRouteFixture(t, work, WorkflowStepPlanFix, tc.step)
+			err := f.store.Transact(t.Context(), func(tx *Transaction) error {
+				scope := newWriteScope(tx.tx)
+				if err := scope.enter(t.Context()); err != nil {
+					return err
+				}
+				_, err := tx.tx.ExecContext(t.Context(), `INSERT INTO `+tc.table+`(work_id,work_version,payload) VALUES(?,1,?)`, work, tc.first)
+				if err != nil {
+					return err
+				}
+				return scope.close(t.Context())
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := runWorkflowActionWithIdentity(t, f.store, work, tc.action, json.RawMessage(tc.second), f.owner, "correction"); err != nil {
+				t.Fatal(err)
+			}
+			plan, err := readWorkflowPlanTx(t.Context(), f.store.db, work)
+			if err != nil {
+				t.Fatal(err)
+			}
+			step, ok := stepByID(plan.Steps, tc.step)
+			if !ok || len(step.Attempts) != 1 {
+				t.Fatalf("attempts after correction: %+v", step.Attempts)
 			}
 		})
 	}

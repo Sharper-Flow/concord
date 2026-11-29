@@ -181,6 +181,7 @@ test("published string bounds admit and refuse with the core in both directions 
     fields: {
       reproduction: value,
       root_cause: "é",
+      note: "Recorded.",
     },
   })
   const diagnosisCall = (value: string) => ({ operation: "workflow_action", input: diagnosisInput(value) })

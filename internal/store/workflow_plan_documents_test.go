@@ -63,9 +63,6 @@ func TestWorkflowPlanDocumentsMigrationFlow(t *testing.T) {
 			if err := apply("record_clarify", `{"resolved_questions":[],"note":"No operator questions remain."}`); err != nil {
 				t.Fatal(err)
 			}
-			if err := apply("complete_step", `{"step_id":"clarify","note":"Clarification complete."}`); err != nil {
-				t.Fatal(err)
-			}
 			var before string
 			if err := s.db.QueryRowContext(ctx, `SELECT step_plan FROM workflow_instances WHERE work_id='work-document'`).Scan(&before); err != nil {
 				t.Fatal(err)

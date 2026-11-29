@@ -170,6 +170,22 @@ func assemblePlanWorkflowActionEventsTx(ctx context.Context, tx *sql.Tx, request
 		values["delivery_state"] = workflowFieldStringDefault(fields, "delivery_state", "")
 	}
 	events = append(events, workflowTypedEvent(request.OperationID+":completed", WorkflowActionCompleted, request.WorkID, actor, request.Now, version+int64(len(events)), values))
+	recordStep := ""
+	switch request.ActionID {
+	case "record_clarify":
+		recordStep = "clarify"
+	case "record_diagnosis":
+		recordStep = "diagnose"
+	}
+	if plan != nil && recordStep != "" {
+		for _, step := range WorkflowStepPlanFrontier(*plan) {
+			if step.ID == recordStep && !step.Reviewed && len(step.Attempts) == 0 {
+				attempt := map[string]any{"step_id": recordStep, "note": workflowFieldStringDefault(fields, "note", ""), "actor": actor}
+				events = append(events, workflowTypedEvent(request.OperationID+":step-completed", WorkflowStepCompleted, request.WorkID, actor, request.Now, version+int64(len(events)), attempt))
+				break
+			}
+		}
+	}
 	return events, nil
 }
 

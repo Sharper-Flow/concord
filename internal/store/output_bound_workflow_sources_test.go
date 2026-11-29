@@ -627,8 +627,9 @@ func workflowLawContextDomainsItemsBound() outputBoundSource {
 	})
 }
 
-// A pin starts empty and adds each catalog action at most once, or serves one
-// lifecycle intent directly. Direct agent lists are bounded by their literals.
+// A pin starts empty and adds each catalog action at most once; the one direct
+// lifecycle intent counts on top, whatever the control flow between them.
+// Direct agent lists are bounded by their literals.
 func workPinIntentItemsBound() outputBoundSource {
 	return workflowDerived(func(rt *ledgerRuntime, _ *boundCensus) (evaluatedBound, error) {
 		catalog := builtinWorkflowActionCatalog()
@@ -686,7 +687,7 @@ func workPinIntentItemsBound() outputBoundSource {
 		if err != nil {
 			return evaluatedBound{}, err
 		}
-		largest, direct := max(int64(len(catalog)), 1), 0
+		largest, direct := int64(len(catalog)+singles), 0
 		var refusal error
 		ast.Inspect(goS.file, func(n ast.Node) bool {
 			assign, ok := n.(*ast.AssignStmt)

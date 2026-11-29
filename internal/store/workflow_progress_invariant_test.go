@@ -92,15 +92,16 @@ func TestAlreadyHandledProgressWalk(t *testing.T) {
 
 func TestWorkflowProgressWalk(t *testing.T) {
 	for _, tc := range []struct {
-		name, typ             string
-		switchType, twoSlices bool
+		name, typ                         string
+		switchType, switchOpen, twoSlices bool
 	}{
-		{"change", "change", false, false},
-		{"fix", "fix", false, false},
-		{"research", "research", false, false},
-		{"removal", "removal", false, false},
-		{"type-switch", "change", true, false},
-		{"two-slices", "fix", false, true},
+		{"change", "change", false, false, false},
+		{"fix", "fix", false, false, false},
+		{"research", "research", false, false, false},
+		{"removal", "removal", false, false, false},
+		{"type-switch", "change", true, false, false},
+		{"type-switch-open-plan", "change", false, true, false},
+		{"two-slices", "fix", false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			typ := tc.typ
@@ -133,6 +134,21 @@ func TestWorkflowProgressWalk(t *testing.T) {
 			}
 			act("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No questions remain."})
 			act("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
+			if tc.switchOpen {
+				act("pick_type", map[string]any{"type": "removal", "reason": "The work is a removal."})
+				plan, err := readWorkflowPlanTx(t.Context(), s.db, id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if entry, ok := stepByID(plan.Steps, "clarify"); !ok || len(entry.Attempts) == 0 {
+					t.Fatalf("switch lost completed clarify: %+v", plan)
+				}
+				if _, ok := stepByID(plan.Steps, "plan"); !ok {
+					t.Fatalf("switch dropped the open plan step: %+v", plan)
+				}
+				act("complete_step", map[string]any{"step_id": "plan", "note": "Retained step complete."})
+				typ = "removal"
+			}
 			var step string
 			switch typ {
 			case "change", "fix":
@@ -173,6 +189,7 @@ func TestWorkflowProgressWalk(t *testing.T) {
 				act("start_execution", map[string]any{})
 				act("record_review", map[string]any{"step_id": "implement", "note": "Implementation reviewed.", "reviewer": "concord-review", "result": "pass", "commit": "commit:fixture", "link": "https://example.com/review"})
 				if tc.twoSlices {
+					act("start_execution", map[string]any{})
 					act("record_review", map[string]any{"step_id": "implement", "note": "Second slice reviewed.", "reviewer": "concord-review", "result": "pass", "commit": "commit:fixture", "link": "https://example.com/review"})
 				}
 				step = "review"

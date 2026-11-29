@@ -734,6 +734,38 @@ class Ts2BudgetTests(unittest.TestCase):
                          "manifest tool list disagrees with the TS2 budget")
 
 
+class ClarifyInstructionContractTests(unittest.TestCase):
+    # Textual guard: missing guidance can silently corrupt a Clarify record.
+    # No structural instruction contract expresses this today. Equivalent
+    # rewording can fail; structural instruction contracts retire this guard.
+    # Review and a fresh-reader probe, not this guard, prove the meaning.
+    def test_every_clarify_routes_to_the_method(self):
+        for path, clause in (
+            ("skills/concord-work-shaping/SKILL.md", "On entering every Clarify, load `concord-grill-me`, even when no questions are needed."),
+            (".concord/roles/concord.md", "For every Clarify, load `concord-grill-me`, even when no questions are needed."),
+        ):
+            with self.subTest(path=path):
+                self.assertIn(clause, " ".join((ROOT / path).read_text().split()))
+
+    def test_method_orders_purpose_decisions_and_record(self):
+        text = " ".join((ROOT / "skills/concord-grill-me/SKILL.md").read_text().split())
+        landmarks = (
+            "A clear bounded change gets a short pass, not an interview.",
+            "Establish the evidence-backed problem, who is affected, the desired observable change and checkable end state, and exclusions.",
+            "Map only unresolved material decisions and their dependencies.",
+            "Investigate facts from available evidence first.",
+            "Decide agent-owned choices",
+            "follow `asking.md` and `records.md`",
+            "Recompute the dependency map",
+            "stop when settled, without blanket confirmation.",
+            "record the purpose and resolutions in the existing `record_clarify` before proceeding to the plan.",
+        )
+        position = 0
+        for landmark in landmarks:
+            with self.subTest(landmark=landmark):
+                position = text.index(landmark, position) + len(landmark)
+
+
 class WriteSetCoordinationContractTests(unittest.TestCase):
     def test_shared_instructions_distinguish_allocation_from_outcome_authority(self):
         text = " ".join((ROOT / ".concord/instructions/asking.md").read_text().split())

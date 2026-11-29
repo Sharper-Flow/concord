@@ -49,8 +49,8 @@ managed item held when its supported execution or handoff is unavailable.
 
 ## Clarify
 
-For unresolved material decisions and their dependencies, load
-`concord-grill-me`.
+On entering every Clarify, load `concord-grill-me`, even when no questions are
+needed.
 
 After the type pick, new plans require Clarify before the planning step for every
 type; Fix diagnoses first. Older plans without Clarify do not gain it on a type

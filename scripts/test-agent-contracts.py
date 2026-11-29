@@ -792,6 +792,17 @@ class WriteSetCoordinationContractTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(clause, " ".join((ROOT / path).read_text().split()))
 
+    def test_rte_sizes_write_set_by_outcome(self):
+        text = " ".join((ROOT / ".concord/roles/rte.md").read_text().split())
+        for clause in (
+            "Size the write set by the outcome: include the module it changes and adjacent tests, helpers, and types a competent implementer can foresee at that base.",
+            "Exclude a file another active stream changes; a shared directory alone is no overlap.",
+            "If the outcome needs that file, sequence the outcome after that stream instead of launching it.",
+            "A file limit the operator stated stays binding; the RTE cannot lift it.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, text)
+
 
 class RTEWaitContractTests(unittest.TestCase):
     def test_waits_require_evidence_or_same_pass_unblocking_action(self):

@@ -263,8 +263,13 @@ read-only helpers separately, not as implementation throughput. Owners decide ho
 to split their own items and coordinate their helpers without RTE permission.
 
 Before launching a writing stream, choose its base and confirm there that its
-outcome is still undelivered. Establish a write set independent of other active
-streams, including no shared helper, schema, migration, or generator change.
+outcome is still undelivered. Size the write set by the outcome: include the
+module it changes and adjacent tests, helpers, and types a competent implementer
+can foresee at that base. Exclude a file another active stream changes; a shared
+directory alone is no overlap. If the outcome needs that file, sequence the
+outcome after that stream instead of launching it. A file limit the operator
+stated stays binding; the RTE cannot lift it. Establish a write set independent
+of other active streams, including no shared helper, schema, migration, or generator change.
 Confirm stable consumed interfaces, a runnable check, and the owner's recorded
 release of the write set. For a defect, require reproduction at that base. If
 any of these conditions or that capacity is missing, sequence the work instead

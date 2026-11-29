@@ -52,14 +52,16 @@ func readTestWorkflowFacts(ctx context.Context, s *Store, workID string) (testWo
 		return out, err
 	}
 	out.State = resume.State
-	if len(resume.NextSteps) > 0 {
-		out.CurrentStep = resume.NextSteps[0]
-	} else if len(resume.OpeningSteps) > 0 {
-		out.CurrentStep = resume.OpeningSteps[0]
-	}
 	out.Plan, err = readWorkflowPlanTx(ctx, tx, workID)
 	if err != nil {
 		return out, err
+	}
+	if out.Plan != nil && len(resume.NextSteps) > 0 {
+		if step, ok := workflowPlanCurrentStep(*out.Plan); ok {
+			out.CurrentStep = step.ID
+		}
+	} else if len(resume.OpeningSteps) > 0 {
+		out.CurrentStep = resume.OpeningSteps[0]
 	}
 	version, err := activeWorkflowContractVersion(ctx, tx, workID, "workflow_read")
 	if err == sql.ErrNoRows {

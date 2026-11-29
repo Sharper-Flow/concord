@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -23,10 +23,26 @@ func workflowPlanFixtureFrontier(t testing.TB, s *Store, workID string) string {
 		t.Fatalf("read plan: plan=%v err=%v", plan, err)
 	}
 	frontier := WorkflowStepPlanFrontier(*plan)
-	if len(frontier) != 1 {
-		t.Fatalf("expected one plan frontier: %v", frontier)
+	if len(frontier) != 1 && (len(frontier) != 2 || frontier[0].ID != "implement" || frontier[1].ID != "review") {
+		t.Fatalf("expected one frontier step or [implement review]: %v", frontier)
 	}
-	return frontier[0].ID
+	step, _ := workflowPlanCurrentStep(*plan)
+	return step.ID
+}
+
+func assertWorkflowPlanFixtureFrontier(t testing.TB, s *Store, workID string, want []string) {
+	t.Helper()
+	plan, err := readWorkflowPlanTx(context.Background(), s.db, workID)
+	if err != nil || plan == nil {
+		t.Fatalf("read plan: plan=%v err=%v", plan, err)
+	}
+	var ids []string
+	for _, step := range WorkflowStepPlanFrontier(*plan) {
+		ids = append(ids, step.ID)
+	}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("frontier = %v, want %v", ids, want)
+	}
 }
 
 // seedWorkflowPlanFrontier builds a consistent synthetic prefix, without
@@ -83,8 +99,16 @@ func seedWorkflowPlanFrontier(t testing.TB, s *Store, workID string, planType Wo
 		t.Fatalf("read synthetic frontier: %v", err)
 	}
 	frontier := WorkflowStepPlanFrontier(*current)
-	if len(frontier) != 1 || frontier[0].ID != target {
-		t.Fatal(fmt.Errorf("synthetic frontier %v does not contain only %s", frontier, target))
+	ids := make([]string, 0, len(frontier))
+	for _, step := range frontier {
+		ids = append(ids, step.ID)
+	}
+	want := []string{target}
+	if target == "review" && stepIDExists(current.Steps, "implement") {
+		want = []string{"implement", "review"}
+	}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("synthetic frontier %v, want %v", ids, want)
 	}
 	if err := scope.close(ctx); err != nil {
 		t.Fatal(err)
@@ -123,8 +147,8 @@ func insertWorkflowPlanFixtureStep(t testing.TB, s *Store, workID string, step W
 	}
 }
 
-// moveWorkflowPlanFixtureFrontier completes synthetic prerequisites on a
-// linear current frontier. It never supplies the separate Review receipts.
+// moveWorkflowPlanFixtureFrontier completes unattempted frontier prerequisites
+// until the target is first unattempted. It supplies no separate Review receipts.
 func moveWorkflowPlanFixtureFrontier(t testing.TB, s *Store, workID, target string) {
 	t.Helper()
 	ctx := context.Background()
@@ -146,10 +170,10 @@ func moveWorkflowPlanFixtureFrontier(t testing.TB, s *Store, workID, target stri
 			t.Fatalf("plan type %s has no step %q", plan.Type, target)
 		}
 		frontier := WorkflowStepPlanFrontier(*plan)
-		if len(frontier) != 1 {
-			t.Fatalf("expected one open frontier toward %q, got %v", target, frontier)
+		step, found := workflowPlanCurrentStep(*plan)
+		if !found || len(step.Attempts) != 0 {
+			t.Fatalf("expected an unattempted frontier toward %q, got %v", target, frontier)
 		}
-		step := frontier[0]
 		if step.ID == target {
 			break
 		}
@@ -195,11 +219,10 @@ func completeWorkflowPlanFixture(t testing.TB, s *Store, workID string) {
 		if err != nil || plan == nil {
 			t.Fatalf("read plan for completion: plan=%v err=%v", plan, err)
 		}
-		frontier := WorkflowStepPlanFrontier(*plan)
-		if len(frontier) == 0 {
+		step, found := workflowPlanCurrentStep(*plan)
+		if !found {
 			break
 		}
-		step := frontier[0]
 		attempt := WorkflowPlanAttempt{Note: "synthetic completed prerequisite", CompletedAt: "2026-09-12T00:00:00Z"}
 		if step.Reviewed {
 			attempt.Reviewer, attempt.Result = "concord-review", "pass"

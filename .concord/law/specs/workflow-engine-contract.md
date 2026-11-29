@@ -671,6 +671,10 @@ marked reviewed passes the same way wherever it sits. The step's
 completion record keeps the reviewer, result, commit and link. A final clean
 review needs no fixes before completion. Each step names its method skill and
 the resume read shows it; no check verifies that a skill was loaded.
+On the implement step, a review recorded with `record_review` is a slice review
+and leaves the step open on the frontier with its declared actions; the final
+review step is ready once implement has an attempt. The step closes when the
+final review step records its first attempt.
 
 **Contract steps.** The step that declares `approve_contract` passes only
 through the approval it hosts: while the item holds no active workflow

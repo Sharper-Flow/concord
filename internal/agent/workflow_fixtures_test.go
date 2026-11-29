@@ -359,6 +359,12 @@ func seedAgentPlanFrontier(t testing.TB, s *store.Store, workID string, planType
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	if target == "review" {
+		pin, err := store.ReadWorkPin(context.Background(), s, workID)
+		if err != nil || pin.Step != "review" {
+			t.Fatalf("review fixture pin step = %q, want review: %v", pin.Step, err)
+		}
+	}
 }
 
 func agentPlanFixtureJSON(t testing.TB, planType store.WorkflowStepPlanType, target string) string {
@@ -384,7 +390,11 @@ func agentPlanFixtureJSON(t testing.TB, planType store.WorkflowStepPlanType, tar
 		t.Fatalf("workflow type %s has no step %q", planType, target)
 	}
 	frontier := store.WorkflowStepPlanFrontier(plan)
-	if len(frontier) != 1 || frontier[0].ID != target {
+	valid := len(frontier) == 1 && frontier[0].ID == target
+	if target == "review" {
+		valid = len(frontier) == 2 && frontier[0].ID == "implement" && frontier[1].ID == "review"
+	}
+	if !valid {
 		t.Fatalf("unexpected plan frontier: %+v", frontier)
 	}
 	raw, err := json.Marshal(plan)

@@ -460,14 +460,14 @@ func currentStep(t *testing.T, s *Store, workID string) string {
 	if plan == nil {
 		return "intake"
 	}
-	frontier := WorkflowStepPlanFrontier(*plan)
-	if len(frontier) == 0 {
+	step, ok := workflowPlanCurrentStep(*plan)
+	if !ok {
 		if WorkflowStepPlanComplete(*plan) && len(plan.Steps) > 0 {
 			return plan.Steps[len(plan.Steps)-1].ID
 		}
 		return ""
 	}
-	return frontier[0].ID
+	return step.ID
 }
 
 func instanceState(t *testing.T, s *Store, workID string) string {

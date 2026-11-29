@@ -11,6 +11,7 @@ func TestWorkPinRemainsReadableWithoutAuthorizingAmbiguousContracts(t *testing.T
 	ctx := context.Background()
 	route := seedWorkflowReturnRouteFixture(t, "ambiguous-pin", WorkflowStepPlanChange, "review")
 	f := acceptanceRecoveryFixture{store: route.store, workID: "ambiguous-pin", owner: route.owner, operator: route.operator}
+	assertWorkflowPlanFixtureFrontier(t, f.store, f.workID, []string{"implement", "review"})
 	contract := pContractSuccessor(t, f.store, f.workID)
 	before, err := ReadWorkPin(ctx, f.store, f.workID)
 	if err != nil {

@@ -3,6 +3,7 @@
 import json
 import os
 import base64
+import importlib.util
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,6 +13,10 @@ import time
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+spec = importlib.util.spec_from_file_location("permission_cases", Path(__file__).with_name("permission-cases.py"))
+permission_cases = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(permission_cases)
 
 
 def load_messages(url, token, session):
@@ -142,6 +147,7 @@ class Model(BaseHTTPRequestHandler):
     scenario = "envelope"
     standalone_started = threading.Event()
     standalone_continue = threading.Event()
+    permission_issued = set()
 
     def log_message(self, format, *args):
         pass
@@ -154,14 +160,22 @@ class Model(BaseHTTPRequestHandler):
         text = "\n".join(str(message.get("content", "")) for message in messages)
         later_location = any(message.get("role") == "user" and "QUALIFICATION_LATER_LOCATION" in str(message.get("content", ""))
                              for message in messages) and not called
+        case = next((item for item in permission_cases.CASES
+                     if "QUALIFICATION_CASE_" + item["name"] in text), None) if self.scenario == "permissions" else None
         self.requests.append({"path": self.path, "stream": request.get("stream"), "tools": names,
-                              "later_location": later_location})
+                              "later_location": later_location, "permission_case": case["name"] if case else None})
         if standalone_tool_turn(text, names, called) and not self.standalone_started.is_set():
             self.standalone_started.set()
             if not self.standalone_continue.wait(90):
                 raise TimeoutError("standalone release switch was not released")
         role = "explore" if "QUALIFICATION_EXPLORE" in text else "implement" if "QUALIFICATION_IMPLEMENT" in text else "primary"
-        if self.scenario == "background" and "subagent" in names and not called and '<background-result kind="subagent"' not in text and role != "explore":
+        if case and "shell" in names and not called and case["name"] not in self.permission_issued:
+            self.permission_issued.add(case["name"])
+            delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_permission",
+                     "type": "function", "function": {"name": "shell", "arguments": json.dumps(
+                         {"command": case.get("command", "touch qualification-" + case["name"])})}}]}
+            finish = "tool_calls"
+        elif self.scenario == "background" and "subagent" in names and not called and '<background-result kind="subagent"' not in text and role != "explore":
             target = "concord-explore" if role == "implement" else "concord-implement"
             prompt = "QUALIFICATION_EXPLORE" if role == "implement" else "QUALIFICATION_IMPLEMENT"
             delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_" + role,
@@ -190,6 +204,83 @@ class Model(BaseHTTPRequestHandler):
         for chunk in chunks:
             self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode())
         self.wfile.write(b"data: [DONE]\n\n")
+
+
+def permission_agents(directory):
+    for case in permission_cases.CASES:
+        if "rules" not in case:
+            continue
+        rules = [{"action": "shell", "resource": resource, "effect": effect}
+                 for resource, effect in case["rules"]]
+        frontmatter = "\n".join("  - " + json.dumps(rule) for rule in rules)
+        (directory / ("qualification-" + case["name"] + ".md")).write_text(
+            "---\ndescription: Synthetic permission qualification\nmode: primary\npermissions:\n"
+            + frontmatter + "\n---\nQualification agent.\n")
+
+
+def qualify_permissions(url, token):
+    def api(path, payload=None):
+        data = None if payload is None else json.dumps(payload).encode()
+        request = urllib.request.Request(url + path, data, {
+            "Authorization": "Basic " + token, "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            body = response.read()
+            return json.loads(body) if body else None
+
+    results = {}
+    Model.permission_issued.clear()
+    for case in permission_cases.CASES:
+        name = case["name"]
+        marker = Path("/tmp/work/qualification-" + name)
+        marker.unlink(missing_ok=True)
+        command = case.get("command", "touch qualification-" + name)
+        created = api("/api/session", {"agent": case.get("agent", "qualification-" + name)})["data"]
+        session = created["id"]
+        prefix = "/api/session/" + session
+        api(prefix + "/prompt", {"text": "QUALIFICATION_CASE_" + name})
+        requests = []
+        rejected = False
+        tools = []
+        agents = []
+        offered = []
+        idle = False
+        terminal_ask = False
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            pending = api(prefix + "/permission")["data"]
+            for request in pending:
+                if not any(seen["id"] == request["id"] for seen in requests):
+                    requests.append(request)
+                    if (case["effect"] == "ask" and len(requests) == 1
+                            and request.get("sessionID") == session and request.get("action") == "shell"
+                            and request.get("resources") == [command]
+                            and request.get("source", {}).get("type") == "tool"
+                            and request.get("source", {}).get("id") == "call_permission"):
+                        api(prefix + "/permission/" + request["id"] + "/reply", {"decision": "reject"})
+                        rejected = True
+            messages = load_messages(url, token, session)
+            tools = [part for _, kind, data in messages if kind == "assistant"
+                     for part in data.get("content", []) if part.get("type") == "tool"]
+            agents = [created.get("agent")] + [data.get("agent") for _, kind, data in messages if kind == "assistant"]
+            offered = [request["tools"] for request in Model.requests if request.get("permission_case") == name]
+            idle = any(kind == "idle" for _, kind, _ in messages)
+            terminal_ask = (case["effect"] == "ask" and not pending
+                            and permission_cases.evaluate(case, session, requests, tools, marker.exists(),
+                                                          rejected, offered, agents, idle))
+            if idle or terminal_ask:
+                break
+            time.sleep(0.05)
+        if terminal_ask and not idle:
+            api(prefix + "/interrupt", {})
+        pending = api(prefix + "/permission")["data"]
+        passed = (not pending and (idle or terminal_ask)
+                  and permission_cases.evaluate(case, session, requests, tools, marker.exists(),
+                                                rejected, offered, agents, idle))
+        results[name] = {"status": "pass" if passed else "fail", "idle": idle,
+                         "session": session, "agents": agents, "offered": offered, "requests": requests,
+                         "rejected": rejected, "marker": marker.exists(), "tools": tools}
+    return {"status": "pass" if all(value["status"] == "pass" for value in results.values()) else "fail",
+            "cases": results}
 
 
 def main(scenario):
@@ -237,6 +328,8 @@ def main(scenario):
     config = home / ".config/opencode"
     config.mkdir(parents=True, exist_ok=True)
     shutil.copytree("/tmp/repo/.opencode/agents", config / "agents", dirs_exist_ok=True)
+    if scenario == "permissions":
+        permission_agents(config / "agents")
     server = ThreadingHTTPServer((".".join(("127", "0", "0", "1")), 0), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     (config / "opencode.json").write_text(json.dumps({
@@ -255,7 +348,7 @@ def main(scenario):
     daemon = None
     standalone = None
     try:
-        if Model.scenario in ("background", "directory", "abort", "release-switch", "release-switch-legacy"):
+        if Model.scenario in ("permissions", "background", "directory", "abort", "release-switch", "release-switch-legacy"):
             env["OPENCODE_PASSWORD"] = "qualification-only"
             cwd = Path("/tmp/work")
             if Model.scenario in ("directory", "release-switch", "release-switch-legacy"):
@@ -270,6 +363,12 @@ def main(scenario):
                                       stderr=subprocess.PIPE, text=True)
             ready = json.loads(daemon.stdout.readline())
             target = ["--server", ready["url"]]
+            if Model.scenario == "permissions":
+                subprocess.run(["git", "init", "-q", "/tmp/work"], check=True, env=env, capture_output=True, timeout=10)
+                token = base64.b64encode(b"opencode:qualification-only").decode()
+                proof = qualify_permissions(ready["url"], token)
+                print(json.dumps({"permissions_effective": proof}))
+                return proof["status"] == "pass"
             if Model.scenario in ("release-switch", "release-switch-legacy"):
                 first = subprocess.run(["/tmp/oc/node_modules/.bin/opencode", "run", *target, "--format", "json", "qualification"],
                                        cwd="/tmp/work", env=env, capture_output=True, text=True, timeout=90)

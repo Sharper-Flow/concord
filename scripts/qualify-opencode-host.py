@@ -267,7 +267,9 @@ def main():
                 shutil.copytree(ROOT / ".opencode/agents", agent_dir)
             if "permissions" in selected:
                 errors = compare_agents(declarations(agent_dir), json.loads(registry_probe(project, cli)))
-                report["obligations"]["permissions"] = {"status": "fail" if errors else "pass", "errors": errors}
+                report["obligations"]["permissions"] = {
+                    "status": "fail", "registry": {"status": "fail" if errors else "pass", "errors": errors},
+                    "effective": {"status": "not_run"}}
             if "session_prepare" in selected:
                 captures = temp / "registries"
                 captures.mkdir()
@@ -275,7 +277,8 @@ def main():
             inner_scenarios = [("tool_result_envelope", "envelope"), ("background_subagent", "background"),
                                ("session_directory", "directory"), ("abort_oversize", "abort"),
                                ("abort_oversize", "oversize"), ("release_switch",
-                                release_switch_scenario(args.release_switch_registration))]
+                                release_switch_scenario(args.release_switch_registration)),
+                               ("permissions", "permissions")]
             inner_scenarios = [(name, scenario) for name, scenario in inner_scenarios if name in selected]
             if inner_scenarios:
                 subprocess.run(["go", "build", "-o", str(project / "concord"), "./cmd/concord"],
@@ -291,6 +294,11 @@ def main():
                     for name, _ in inner_scenarios:
                         if name in values:
                             report["obligations"][name] = values[name]
+                    if "permissions_effective" in values:
+                        result = report["obligations"]["permissions"]
+                        result["effective"] = values["permissions_effective"]
+                        if result["registry"]["status"] == result["effective"]["status"] == "pass":
+                            result["status"] = "pass"
                 if "abort_oversize" in selected:
                     abort = inner_results.get("abort", {"status": "not_run"})
                     oversize = inner_results.get("oversize", {"status": "not_run"})
@@ -302,6 +310,8 @@ def main():
                     for name, _ in inner_scenarios:
                         if report["obligations"][name]["status"] == "not_run":
                             report["obligations"][name] = {"status": "fail", "stderr": stage.stderr}
+                    if "permissions" in selected and report["obligations"]["permissions"]["effective"]["status"] == "not_run":
+                        report["obligations"]["permissions"]["effective"] = {"status": "fail", "stderr": stage.stderr}
     except EnvironmentRefusal as exc:
         report["environment_refusal"] = str(exc)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:

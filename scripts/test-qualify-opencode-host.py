@@ -42,6 +42,76 @@ class QualificationTests(unittest.TestCase):
     def test_permissions_missing(self):
         self.assertTrue(qualify.compare_agents(self.expected, self.registry([self.first])))
 
+    def test_effective_permission_evidence(self):
+        for case in inner.permission_cases.CASES:
+            with self.subTest(case=case["name"]):
+                command = case.get("command", "touch qualification-" + case["name"])
+                effect = case["effect"]
+                agent = case.get("agent", "qualification-" + case["name"])
+                state = {"status": "completed" if effect == "allow" else "error",
+                         "input": {"command": command},
+                         "metadata": {"exit": 0},
+                         "error": ({"type": "aborted", "message": "The user declined this tool call"}
+                                   if effect == "ask" else
+                                   {"type": "permission.rejected", "message": "Permission denied: shell"}),
+                         "content": [{"type": "text", "text": case.get("output", "(no output)")}],
+                         }
+                tools = [] if effect == "removed" else [{"id": "call_permission", "name": "shell", "state": state}]
+                requests = ([{"id": "per_one", "sessionID": "ses_one", "action": "shell",
+                              "resources": [command], "source": {"type": "tool", "id": "call_permission"}}]
+                            if effect == "ask" else [])
+                marker = effect == "allow" and "output" not in case
+                rejected = effect == "ask"
+                offered = [["read"]] if effect == "removed" else [["shell", "read"]]
+                agents = [agent, agent]
+                evaluate = inner.permission_cases.evaluate
+                def proof(**changes):
+                    values = dict(session="ses_one", requests=requests, tools=tools, marker=marker,
+                                  rejected=rejected, offered=offered, agents=agents, idle=effect != "ask")
+                    return evaluate(case, **(values | changes))
+                self.assertTrue(proof())
+                self.assertTrue(proof(offered=[[], *offered]))
+                self.assertFalse(proof(marker=not marker))
+                self.assertFalse(proof(agents=[agent, "wrong-agent"]))
+                self.assertFalse(proof(agents=[agent]))
+                self.assertFalse(proof(offered=[]))
+                if effect == "removed":
+                    self.assertFalse(proof(offered=[[], []]))
+                    self.assertFalse(proof(offered=[["shell"]]))
+                    self.assertFalse(proof(idle=False))
+                    self.assertFalse(proof(tools=[{"name": "shell"}]))
+                    continue
+                self.assertFalse(proof(tools=[]))
+                self.assertFalse(proof(tools=tools + tools))
+                self.assertFalse(proof(offered=[["read"]]))
+                self.assertFalse(proof(offered=[[], ["read"], ["shell"]]))
+                if effect == "ask":
+                    self.assertFalse(proof(requests=[]))
+                    self.assertFalse(proof(rejected=False))
+                    self.assertFalse(proof(session="ses_other"))
+                    self.assertFalse(proof(requests=[{**requests[0], "source": {"type": "tool", "id": "other"}}]))
+                    state["error"] = {"type": "error", "message": "different error"}
+                    self.assertFalse(proof())
+                else:
+                    self.assertFalse(proof(requests=[{"id": "per_unexpected"}]))
+                if effect == "deny":
+                    state["error"] = {"message": "unrelated tool error"}
+                    self.assertFalse(proof())
+                if effect == "allow":
+                    state["content"][0]["text"] += "unexpected"
+                    self.assertFalse(proof())
+
+    def test_synthetic_agents_preserve_override_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inner.permission_agents(root)
+            agents = qualify.declarations(root)
+            for case in inner.permission_cases.CASES:
+                if "rules" not in case:
+                    continue
+                rules = agents["qualification-" + case["name"]]["permissions"]
+                self.assertEqual(case["rules"], [(rule["resource"], rule["effect"]) for rule in rules])
+
     def test_agent_mode_mismatch(self):
         registry = self.registry([self.first, self.second])
         registry[0]["mode"] = "subagent"

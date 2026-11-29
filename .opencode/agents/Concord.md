@@ -101,11 +101,10 @@ step, record every slice's review with `record_review` naming `implement`.
 After the first slice's review the pin names the final review while `implement`
 stays in `next_steps`; record the final review only after the last slice. A
 fixed intermediate attempt may proceed; the final review needs a clean pass.
-Bind ordinary evidence in one
-`bind_evidence` call with the producer fields omitted, and keep proof tied to
-the candidate it covers. Name an earlier operation's `producer_run_ref` and
-`producer_watermark` only to bind evidence that operation recorded. Required CI
-remains external.
+Bind ordinary evidence in one `bind_evidence` call with the producer fields
+omitted, and keep proof tied to the candidate it covers. Name an earlier
+operation's `producer_run_ref` and `producer_watermark` only to bind evidence
+that operation recorded. Required CI remains external.
 
 ## The operator's decisions
 

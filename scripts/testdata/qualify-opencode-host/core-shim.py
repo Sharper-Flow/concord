@@ -14,7 +14,8 @@ def main():
     data = sys.stdin.buffer.read()
     argv = sys.argv[1:]
     with (directory / "calls.jsonl").open("a") as log:
-        log.write(json.dumps({"cwd": os.getcwd(), "argv": argv, "pid": os.getpid(),
+        log.write(json.dumps({"cwd": os.getcwd(), "argv": argv, "pid": os.getpid(), "ppid": os.getppid(),
+                              "release": str(Path(sys.argv[0]).resolve().parents[1]),
                               "stdin": data.decode("utf-8")}) + "\n")
     real = str(Path(sys.argv[0]).with_name("concord"))
     if argv == ["host-lease"]:

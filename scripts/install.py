@@ -3938,7 +3938,11 @@ def install(args: argparse.Namespace) -> int:
     link_worktrees_root(paths)
     print(f"Installed Concord {version} under {version_root}.")
     print(f"Concord agent definitions installed under {paths.agents_dir}.")
-    print("Restart OpenCode before using the newly registered stable skills path.")
+    if manifest is None:
+        print("Start a fresh OpenCode host process to load Concord; a new pane may reuse an existing host process.")
+    else:
+        print("After a compatible upgrade, running OpenCode host processes can continue with their pinned adapter and core.")
+        print("A fresh OpenCode host process loads the active adapter and core and registered skills path; a new pane may reuse an existing host process.")
     return 0
 
 

@@ -658,6 +658,22 @@ esac''',
         self.assertIn("concord/current/skills", config)
         self.assertNotIn("v1.0.0/skills", config)
 
+    def test_first_install_and_compatible_upgrade_report_host_guidance(self) -> None:
+        self.make_release("v1.0.0", "old")
+        self.make_release("v1.1.0", "new")
+        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("Start a fresh OpenCode host process to load Concord", first.stdout)
+        self.assertNotIn("After a compatible upgrade", first.stdout)
+
+        upgraded = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
+
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        self.assertIn("After a compatible upgrade, running OpenCode host processes can continue with their pinned adapter and core.", upgraded.stdout)
+        self.assertIn("A fresh OpenCode host process loads the active adapter and core", upgraded.stdout)
+        self.assertIn("a new pane may reuse an existing host process", upgraded.stdout)
+        self.assertNotIn("Restart OpenCode before using", upgraded.stdout)
+
     def test_upgrade_keeps_stable_skills_registration_unchanged(self) -> None:
         self.make_release("v1.0.0", "old")
         self.make_release("v1.1.0", "new")

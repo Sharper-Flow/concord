@@ -506,15 +506,18 @@ func stepByID(steps []WorkflowPlanStep, id string) (WorkflowPlanStep, bool) {
 	return WorkflowPlanStep{}, false
 }
 
-// workflowPlanStepOpen reports whether a step still needs an attempt. The
-// picked type's final template step is the final clean review: it stays open
-// until its latest attempt needs no fixes, so the review repeats instead of
-// letting a fixed result close the plan.
+// workflowPlanStepOpen reports whether a step remains open. The required
+// reviewed implement step stays open until the final review has an attempt.
+// The final clean review stays open until its latest attempt needs no fixes.
 func workflowPlanStepOpen(plan WorkflowStepPlan, step WorkflowPlanStep) bool {
 	if len(step.Attempts) == 0 {
 		return true
 	}
 	template := workflowStepTemplates[plan.Type]
+	if len(template) > 0 && step.Required && step.Reviewed && step.ID == "implement" {
+		final, found := stepByID(plan.Steps, template[len(template)-1].ID)
+		return !found || len(final.Attempts) == 0
+	}
 	if len(template) == 0 || !step.Reviewed || step.ID != template[len(template)-1].ID {
 		return false
 	}

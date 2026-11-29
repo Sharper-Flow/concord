@@ -34,6 +34,68 @@ func TestWorkflowReviewAttemptTuple(t *testing.T) {
 	}
 }
 
+func TestWorkflowImplementSliceReviewsKeepFrontierOpen(t *testing.T) {
+	const workID = "implement-slice-reviews"
+	f := seedWorkflowReturnRouteFixtureWithPlan(t, workID, WorkflowStepPlanFix, "implement", []string{})
+	defer f.store.Close()
+	review := map[string]any{"step_id": "implement", "note": "slice reviewed", "reviewer": "concord-review", "result": "pass", "commit": "commit:fixture", "link": "https://example.com/review"}
+	for i := 0; i < 2; i++ {
+		if err := runVerdictActionAs(t, f.store, workID, "record_review", mustJSONValue(review), 0, f.owner); err != nil {
+			t.Fatalf("slice review %d: %v", i+1, err)
+		}
+		plan, err := readWorkflowPlanTx(t.Context(), f.store.db, workID)
+		if err != nil || plan == nil {
+			t.Fatalf("read plan: %v", err)
+		}
+		step, found := stepByID(plan.Steps, "implement")
+		frontier := WorkflowStepPlanFrontier(*plan)
+		if !found || !workflowPlanStepOpen(*plan, step) || !slices.ContainsFunc(frontier, func(s WorkflowPlanStep) bool { return s.ID == "implement" }) {
+			t.Fatalf("implement closed after slice review %d: %+v", i+1, frontier)
+		}
+		if !slices.ContainsFunc(frontier, func(s WorkflowPlanStep) bool { return s.ID == "review" }) || WorkflowStepPlanComplete(*plan) {
+			t.Fatalf("after slice review %d frontier=%+v complete=%t", i+1, frontier, WorkflowStepPlanComplete(*plan))
+		}
+	}
+	review["step_id"] = "review"
+	if err := runVerdictActionAs(t, f.store, workID, "record_review", mustJSONValue(review), 0, f.owner); err != nil {
+		t.Fatalf("final review: %v", err)
+	}
+	checkComplete := func() {
+		t.Helper()
+		plan, err := readWorkflowPlanTx(t.Context(), f.store.db, workID)
+		if err != nil || plan == nil {
+			t.Fatalf("read plan: %v", err)
+		}
+		step, _ := stepByID(plan.Steps, "implement")
+		if workflowPlanStepOpen(*plan, step) || !WorkflowStepPlanComplete(*plan) || len(WorkflowStepPlanFrontier(*plan)) != 0 {
+			t.Fatalf("final review did not close plan: %+v", plan)
+		}
+	}
+	checkComplete()
+	review["step_id"] = "implement"
+	if err := runVerdictActionAs(t, f.store, workID, "record_review", mustJSONValue(review), 0, f.owner); err != nil {
+		t.Fatalf("later implement review: %v", err)
+	}
+	checkComplete()
+}
+
+func TestWorkPinAfterImplementSliceReview(t *testing.T) {
+	const workID = "implement-slice-pin"
+	f := seedWorkflowReturnRouteFixtureWithPlan(t, workID, WorkflowStepPlanFix, "implement", []string{})
+	defer f.store.Close()
+	review := mustJSONValue(map[string]any{"step_id": "implement", "note": "slice reviewed", "reviewer": "concord-review", "result": "pass", "commit": "commit:fixture", "link": "https://example.com/review"})
+	if err := runVerdictActionAs(t, f.store, workID, "record_review", review, 0, f.owner); err != nil {
+		t.Fatal(err)
+	}
+	pin, err := ReadWorkPin(t.Context(), f.store, workID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pin.Step != "review" || !workPinContainsAction(pin.NextValidIntents, "start_execution") {
+		t.Fatalf("pin step=%q; start_execution present=%t, want review with implement intent", pin.Step, workPinContainsAction(pin.NextValidIntents, "start_execution"))
+	}
+}
+
 // CD-0222 D6: an executing peer that modifies the same Domain does not block
 // the reviewed-step record.
 func TestReviewedStepRecordsBesideASharedDomainWriter(t *testing.T) {

@@ -75,12 +75,14 @@ The design helper serves planning wireframes and mocks. You keep the plan,
 the commits and the workflow records.
 
 Record the reviewed step through `record_review`, linking the actual Task
-result and its child session ID. The tuple does not run
-Review. A fixed intermediate attempt may proceed; the final review needs a clean
-pass. Bind ordinary evidence in one `bind_evidence` call with the producer
-fields omitted, and keep proof tied to the candidate it covers. Name an earlier
-operation's `producer_run_ref` and `producer_watermark` only to bind evidence
-that operation recorded. Required CI remains external.
+result and its child session ID. The tuple does not run Review. On the
+implement step, each slice's review is a `record_review`; the step stays open
+until the final review is recorded. A fixed intermediate attempt may proceed;
+the final review needs a clean pass. Bind ordinary evidence in one
+`bind_evidence` call with the producer fields omitted, and keep proof tied to
+the candidate it covers. Name an earlier operation's `producer_run_ref` and
+`producer_watermark` only to bind evidence that operation recorded. Required CI
+remains external.
 
 ## The operator's decisions
 

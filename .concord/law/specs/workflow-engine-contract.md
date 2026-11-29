@@ -214,7 +214,7 @@ during planning.
 | `running`, `blocked` | `running` | action start or checkpoint, or recoverable reserved `workflow.action_failed` | one expected-version-checked transaction |
 | `running` | `blocked` | nonrecoverable reserved `workflow.action_failed` | one expected-version-checked transaction |
 | `running`, `blocked` | `completed` | ordered completion gate succeeds | one internal transaction |
-| `intake`, `running`, `blocked` | `cancelled` | explicit authorized cancellation | one expected-version-checked transaction |
+| `intake`, `running`, `blocked` | `cancelled` | explicit authorized cancellation, or a terminal work-item transition under [§5.2](#52-current-row-effects) | one expected-version-checked transaction |
 | `completed`, `cancelled` | `running`, or `intake` when no plan exists | explicit work reopen | the reopen's expected-version-checked transaction |
 
 The reserved `workflow.action_failed` record writes `running` for a recoverable
@@ -639,7 +639,8 @@ Every workflow starts with **intake**: the driving session records one of
 four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). Recording
 `already_handled` requires verification evidence and, in the same operation,
 transitions the item to `completed` with that evidence; the instance records
-`cancelled` under the terminal-lifecycle rule. An item at intake whose recorded
+`cancelled` under the work-item-terminal row of [§5.2](#52-current-row-effects).
+An item at intake whose recorded
 outcome is `already_handled` may also complete through the ordinary lifecycle
 transition. `decline` and `split_or_merge` are recorded only; the owner then
 cancels the item with a reason. For

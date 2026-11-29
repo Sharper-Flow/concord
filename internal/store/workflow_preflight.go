@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -630,20 +629,16 @@ func validateWorkflowPayloadStructure(actionID string, definitionFields []Workfl
 	// per-field message. A payload missing N fields therefore costs one
 	// retry, not N, and the sorted undeclared walk reports the same fields
 	// in the same order on every run.
-	missing := make([]string, 0)
+	required := make([]string, 0)
 	for _, field := range definitionFields {
 		if field.Required {
-			if _, ok := fields[field.Name]; !ok {
-				missing = append(missing, field.Name)
-			}
+			required = append(required, field.Name)
 		}
 	}
-	undeclared := make([]string, 0)
-	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		if _, ok := allowed[name]; !ok {
-			undeclared = append(undeclared, name)
-		}
-	}
+	missing, undeclared := payloadschema.ObjectFieldNames(fields, required, func(name string) bool {
+		_, ok := allowed[name]
+		return ok
+	})
 	if len(missing) > 0 || len(undeclared) > 0 {
 		segments := make([]string, 0)
 		for _, name := range missing {

@@ -456,8 +456,8 @@ Workflow state is current rows written by each mutation in one transaction, and 
 | Record | Current-row effect |
 |---|---|
 | intake recorded | insert the intake record row (its outcome) |
-| clarify recorded | insert or replace the `workflow_clarify_records` row with the step document, work version, time, actor and event reference |
-| diagnosis recorded | insert or replace the `workflow_diagnosis_records` row with reproduction and root cause, work version, time, actor and event reference; existing diagnosis exits are not backfilled |
+| clarify recorded | insert or replace the `workflow_clarify_records` row with the step document, work version, time, actor and event reference; on an unattempted, unreviewed frontier clarify step, append its attempt with the record's note in the same transaction |
+| diagnosis recorded | insert or replace the `workflow_diagnosis_records` row with reproduction and root cause, work version, time, actor and event reference; on an unattempted, unreviewed frontier diagnose step, append its attempt with the required note in the same transaction; existing diagnosis exits are not backfilled |
 | type picked | write the item's step plan in one row update through the plan-write check (§2.3); the initial pick copies the type's template; a later pick adds the new type's missing required steps only |
 | step inserted | add the inserted step and append its id as the last prerequisite of each step it names under [section 12](#12-workflow-types-prelude-and-step-admission) in one plan write; change nothing else about existing steps |
 | step completed | append the step's attempt through the plan-write check; the frontier derives from completions, and no step pointer is stored |
@@ -695,13 +695,15 @@ without a plan.
 The current action catalog and plan admission govern availability. Except for
 plan writes, starts and execution checkpoints, semantic events are
 followed by `workflow.action_completed`; this records the action, not completion
-of a plan step. `record_review` and `complete_step` use the same step-attempt writer.
+of a plan step. `record_review`, `complete_step`, and the closing record actions
+use the same step-attempt writer. `complete_step` remains declared on clarify
+and diagnose and appends a repeated attempt when called again.
 
 | Action IDs | Semantic event mapping |
 |---|---|
 | `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively; `already_handled` also appends `work.transitioned` to `completed` carrying the operation's evidence |
-| `record_clarify`, `record_plan`, `record_removal_scope` | `workflow.clarify_recorded`, `workflow.plan_recorded`, `workflow.removal_scope_recorded`, respectively, plus `workflow.action_completed` |
-| `approve_contract`, `record_diagnosis` | `workflow.contract_approved`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed` |
+| `record_clarify`, `record_diagnosis` | `workflow.clarify_recorded`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed`; also `workflow.step_completed` when the record closes its unattempted, unreviewed frontier step |
+| `record_plan`, `record_removal_scope`, `approve_contract` | `workflow.plan_recorded`, `workflow.removal_scope_recorded`, `workflow.contract_approved`, respectively, plus `workflow.action_completed`; `record_plan` does not close the plan step |
 | `record_review` | `workflow.step_completed` with the reviewed attempt |
 | `bind_evidence`, `record_report` | `workflow.evidence_bound` plus `workflow.action_completed` |
 | `confirm_premise`, `link_successor` | `workflow.premise_confirmed`, `workflow.successor_linked`, respectively, plus `workflow.action_completed` |

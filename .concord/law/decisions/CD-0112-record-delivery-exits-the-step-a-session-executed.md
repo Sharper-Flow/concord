@@ -28,8 +28,10 @@ finished. Delivery needs its own explicit result.
 A plan step that declares `record_delivery` carries it with an internal
 SQLite consequence and no independent approval. Applicable approvals remain
 required. Native
-Task execution neither supplies delivery nor prevents this route. Steps
-complete only through `complete_step`; delivery requires no step start.
+Task execution neither supplies delivery nor prevents this route. Delivery does
+not move the step and requires no step start. Step attempts are written through
+`complete_step`, `record_review`, and the closing record actions under
+[workflow-engine contract §12](../specs/workflow-engine-contract.md#12-workflow-types-prelude-and-step-admission).
 
 Replacing an existing delivery record follows
 [workflow-engine contract §4.2](../specs/workflow-engine-contract.md#42-ordinary-retry-and-record-correction).
@@ -40,8 +42,9 @@ it reruns no completion and asserts no new execution.
 
 `workflow_decision_records` rows written before the step-plan cutover remain
 readable as recorded decisions. No current action writes new rows: in-flight
-decisions travel in the six-part plan record, and steps complete only
-through `complete_step`.
+decisions travel in the six-part plan record. Step attempts are written through
+`complete_step`, `record_review`, and the closing record actions under
+[workflow-engine contract §12](../specs/workflow-engine-contract.md#12-workflow-types-prelude-and-step-admission).
 
 ## Alternatives considered
 

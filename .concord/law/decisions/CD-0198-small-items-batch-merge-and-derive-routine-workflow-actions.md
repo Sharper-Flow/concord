@@ -35,9 +35,10 @@ authenticated coordinator identity. Concord attests no subagent identity.
 
 ### D2. The fix type records one typed diagnosis
 
-`record_diagnosis` records the reproduction and root-cause sections atomically,
-each with its fields and guards. The record holds the diagnose step; the step
-completes only through `complete_step` with the typed diagnosis recorded.
+`record_diagnosis` records the reproduction, root cause and required completion
+note atomically, each with its fields and guards. On an unattempted, unreviewed
+frontier diagnose step, it closes the step in the same transaction using the
+note for the attempt. Later records correct the document without a new attempt.
 
 ### D3. The fenced implement start derives the step-start fact
 

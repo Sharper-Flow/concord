@@ -17,7 +17,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OBLIGATIONS = ("permissions", "session_prepare", "tool_result_envelope",
-               "session_directory", "abort_oversize", "background_subagent")
+               "session_directory", "abort_oversize", "background_subagent", "release_switch")
 
 
 class EnvironmentRefusal(Exception):
@@ -88,6 +88,10 @@ def exit_code(report, selected):
     if report.get("environment_refusal"):
         return 2
     return 0 if all(report["obligations"][name]["status"] == "pass" for name in selected) else 1
+
+
+def release_switch_scenario(registration):
+    return "release-switch-legacy" if registration == "legacy" else "release-switch"
 
 
 def sandbox_base(project, cli):
@@ -228,6 +232,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--opencode-dir", type=Path)
     parser.add_argument("--only", help="comma-separated obligation names")
+    parser.add_argument("--release-switch-registration", choices=("stable", "legacy"), default="stable",
+                        help="select the release-switch registration; legacy reproduces the old host defect")
     args = parser.parse_args()
     selected = args.only.split(",") if args.only is not None else list(OBLIGATIONS)
     report = {"obligations": {name: {"status": "not_run"} for name in OBLIGATIONS}}
@@ -268,7 +274,8 @@ def main():
                 report["obligations"]["session_prepare"] = qualify_session_prepare(project, cli, captures)
             inner_scenarios = [("tool_result_envelope", "envelope"), ("background_subagent", "background"),
                                ("session_directory", "directory"), ("abort_oversize", "abort"),
-                               ("abort_oversize", "oversize")]
+                               ("abort_oversize", "oversize"), ("release_switch",
+                                release_switch_scenario(args.release_switch_registration))]
             inner_scenarios = [(name, scenario) for name, scenario in inner_scenarios if name in selected]
             if inner_scenarios:
                 subprocess.run(["go", "build", "-o", str(project / "concord"), "./cmd/concord"],

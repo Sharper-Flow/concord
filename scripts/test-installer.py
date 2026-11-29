@@ -39,6 +39,15 @@ import install as installer
 
 
 class NativeTaskInstallerTests(unittest.TestCase):
+    def test_plugin_registration_uses_real_stable_entry_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = installer.paths_for(Path(directory))
+            with mock.patch.object(installer, "command_status", return_value="/synthetic/tool"), \
+                    mock.patch.object(installer.platform, "system", return_value="Linux"), \
+                    mock.patch.object(installer.platform, "machine", return_value="x86_64"):
+                config = installer.jsonc_data(installer.preflight(paths, "v1.0.0", None).text)
+            self.assertEqual(config["plugins"], [str(paths.data_root / "adapter-entry")])
+
     def test_v2_invalid_skills_diagnostics_name_array(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "opencode.json"
@@ -301,6 +310,7 @@ class InstallerTests(unittest.TestCase):
         agent_contents: dict[str, str] | None = None,
         release_content: bool = False,
         skill_contents: dict[str, bytes] | None = None,
+        include_entry: bool = True,
     ) -> None:
         prefix = f"concord-{version}"
         source = self.root / f"source-{version}"
@@ -400,6 +410,8 @@ else:
         )
         binary.chmod(0o755)
         for name in installer.ADAPTER_FILES:
+            if name == "release-entry.ts" and not include_entry:
+                continue
             (source / "adapter" / "opencode" / name).write_text(f"{name}:{marker or version}\n", encoding="utf-8")
         # The staged adapter's contracts file carries the pinned-pair digest
         # the truthful core descriptor reports: written after the
@@ -2552,7 +2564,143 @@ esac''',
         self.assertEqual(adapter.read_text(encoding="utf-8"), "operator-authored\n")
 
     def plugin_entry_path(self) -> str:
-        return str(self.root / "data" / "concord" / "current" / "adapter" / "opencode")
+        return str(self.root / "data" / "concord" / "adapter-entry")
+
+    def assert_damaged_entry_refuses_without_changes(self, operation: str, damage: str) -> None:
+        self.make_release("v1.0.0")
+        installed = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        entry_dir = Path(self.plugin_entry_path())
+        target = entry_dir if damage == "symlink" else entry_dir / "index.ts"
+        if damage == "symlink":
+            shutil.rmtree(entry_dir)
+            outside = self.root / "outside"
+            outside.mkdir()
+            entry_dir.symlink_to(outside, target_is_directory=True)
+        else:
+            target.unlink()
+            target.mkdir()
+        if operation == "install":
+            self.make_release("v1.1.0")
+        manifest = self.data_root / installer.MANIFEST_NAME
+        before = (manifest.read_bytes(), self.config.read_bytes(), os.readlink(self.root / "bin/concord"),
+                  os.readlink(self.data_root / "current"),
+                  (self.data_root / "v1.0.0/bin/concord").read_bytes(),
+                  (self.root / "config/opencode/agents/Concord.md").read_bytes())
+        args = ("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts)) if operation == "install" else ("uninstall",)
+        result = self.run_installer(*args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(target), result.stderr)
+        if operation == "install":
+            self.assertIn("Preflight refused installation", result.stderr)
+        self.assertEqual(before, (manifest.read_bytes(), self.config.read_bytes(), os.readlink(self.root / "bin/concord"),
+                                  os.readlink(self.data_root / "current"),
+                                  (self.data_root / "v1.0.0/bin/concord").read_bytes(),
+                                  (self.root / "config/opencode/agents/Concord.md").read_bytes()))
+        transactions = self.data_root / installer.TRANSACTION_PARENT
+        self.assertFalse(transactions.exists() and any(transactions.iterdir()))
+        self.assertFalse((self.data_root / "v1.1.0").exists())
+
+    def test_install_refuses_symlinked_entry_before_changes(self) -> None:
+        self.assert_damaged_entry_refuses_without_changes("install", "symlink")
+
+    def test_install_refuses_entry_directory_before_changes(self) -> None:
+        self.assert_damaged_entry_refuses_without_changes("install", "directory")
+
+    def test_uninstall_refuses_symlinked_entry_before_changes(self) -> None:
+        self.assert_damaged_entry_refuses_without_changes("uninstall", "symlink")
+
+    def test_uninstall_refuses_entry_directory_before_changes(self) -> None:
+        self.assert_damaged_entry_refuses_without_changes("uninstall", "directory")
+
+    def test_install_refuses_duplicate_legacy_registrations_without_changes(self) -> None:
+        tools = str(self.root / "config/opencode/tools/concord-plugin.ts")
+        current = str(self.data_root / "current/adapter/opencode")
+        original = json.dumps({"plugin": [tools], "plugins": [current]})
+        self.config.write_text(original)
+        self.make_release("v1.0.0")
+        result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot safely merge managed plugin entries", result.stderr)
+        self.assertEqual(self.config.read_text(), original)
+        self.assertFalse((self.data_root / "v1.0.0").exists())
+        transactions = self.data_root / installer.TRANSACTION_PARENT
+        self.assertFalse(transactions.exists() and any(transactions.iterdir()))
+
+    def test_entry_migrates_legacy_registration_with_options(self) -> None:
+        self.make_release("v1.0.0", include_entry=False)
+        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        legacy = str(self.data_root / "current/adapter/opencode")
+        self.assertIn(legacy, installer.jsonc_data(self.config.read_text())["plugins"])
+        self.make_release("v1.1.0")
+        for options in (None, {"session_opener": "keep", "host_command": "keep"}):
+            with self.subTest(options=options):
+                value = legacy if options is None else {"package": legacy, "options": options}
+                self.config.write_text(json.dumps({"skills": [str(self.data_root / "current/skills")],
+                                                   "plugins": [value]}))
+                upgraded = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
+                self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+                expected = self.plugin_entry_path() if options is None else {"package": self.plugin_entry_path(), "options": options}
+                self.assertEqual(installer.jsonc_data(self.config.read_text())["plugins"], [expected])
+                # Reinstall the legacy release before checking the other form.
+                reverted = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+                self.assertEqual(reverted.returncode, 0, reverted.stderr)
+                self.assertEqual(installer.jsonc_data(self.config.read_text())["plugins"], [value])
+                self.assertTrue((Path(self.plugin_entry_path()) / "index.ts").is_file())
+                status = self.run_installer("status")
+                self.assertEqual(status.returncode, 0, status.stderr)
+
+    def test_entry_repair_status_idempotence_and_uninstall(self) -> None:
+        self.make_release("v1.0.0")
+        installed = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        entry = Path(self.plugin_entry_path()) / "index.ts"
+        source = self.data_root / "v1.0.0/adapter/opencode/release-entry.ts"
+        self.assertEqual(entry.read_bytes(), source.read_bytes())
+        original_inode = entry.stat().st_ino
+        repair = self.run_installer("repair", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(repair.returncode, 0, repair.stderr)
+        self.assertEqual(entry.stat().st_ino, original_inode)
+        for damage in ("missing", "modified"):
+            if damage == "missing":
+                entry.unlink()
+            else:
+                entry.write_text("damaged")
+            status = self.run_installer("status")
+            self.assertNotEqual(status.returncode, 0)
+            repair = self.run_installer("repair", "--artifact-dir", str(self.artifacts))
+            self.assertEqual(repair.returncode, 0, repair.stderr)
+            self.assertEqual(entry.read_bytes(), source.read_bytes())
+        entry.unlink()
+        reinstalled = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(reinstalled.returncode, 0, reinstalled.stderr)
+        self.assertEqual(entry.read_bytes(), source.read_bytes())
+        removed = self.run_installer("uninstall")
+        self.assertEqual(removed.returncode, 0, removed.stderr)
+        self.assertFalse(entry.parent.exists())
+        installed = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        stray = entry.parent / ".index.ts.interrupted"
+        stray.write_text("left by an interrupted write")
+        removed = self.run_installer("uninstall")
+        self.assertEqual(removed.returncode, 0, removed.stderr)
+        self.assertFalse(entry.exists())
+        self.assertTrue(stray.exists())
+
+    def test_pre_entry_releases_recover_to_the_legacy_registration(self) -> None:
+        self.make_release("v1.0.0", include_entry=False)
+        self.make_release("v1.1.0", include_entry=False)
+        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        stopped = self.run_after_phase("manifest_committed", "install", "--version", "v1.1.0",
+                                       "--artifact-dir", str(self.artifacts))
+        self.assertEqual(stopped.returncode, 97, stopped.stderr)
+        recovered = self.run_installer("status")
+        self.assertEqual(recovered.returncode, 0, recovered.stderr)
+        self.assertIn(str(self.data_root / "current/adapter/opencode"),
+                      installer.jsonc_data(self.config.read_text())["plugins"])
+        self.assertIn('"version": "v1.1.0"', recovered.stdout)
 
     def test_install_registers_plugin_entry(self) -> None:
         self.make_release("v1.0.0")
@@ -2806,6 +2954,9 @@ esac''',
                 self.assertEqual(recovered.returncode, 0, recovered.stderr)
                 expected = new_version if phase in {"manifest_committed", "cleanup"} else old_version
                 self.assertIn(f'"version": "{expected}"', recovered.stdout)
+                entry = self.data_root / "adapter-entry" / "index.ts"
+                source = self.data_root / expected / "adapter/opencode/release-entry.ts"
+                self.assertEqual(entry.read_bytes(), source.read_bytes())
                 upgraded = self.run_installer("install", "--version", new_version, "--artifact-dir", str(self.artifacts))
                 self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
                 removed = self.run_installer("uninstall")

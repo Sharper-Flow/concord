@@ -80,6 +80,12 @@ class QualificationTests(unittest.TestCase):
         report["environment_refusal"] = "bwrap unavailable"
         self.assertEqual(2, qualify.exit_code(report, ["permissions"]))
 
+    def test_release_switch_default_and_legacy_selection(self):
+        self.assertIn("release_switch", qualify.OBLIGATIONS)
+        self.assertNotIn("release_switch_legacy", qualify.OBLIGATIONS)
+        self.assertEqual("release-switch", qualify.release_switch_scenario("stable"))
+        self.assertEqual("release-switch-legacy", qualify.release_switch_scenario("legacy"))
+
     def test_sandbox_environment_is_isolated(self):
         poisoned = {"OPENCODE_CONFIG": "/outside/config", "ANTHROPIC_API_KEY": "poisoned-key",
                     "XDG_CONFIG_HOME": "/outside/xdg", "PATH": "/outside/bin"}

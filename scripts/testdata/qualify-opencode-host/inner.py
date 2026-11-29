@@ -124,7 +124,7 @@ class Model(BaseHTTPRequestHandler):
                      "type": "function", "function": {"name": "subagent", "arguments": json.dumps(
                          {"agent": target, "description": "Qualification child", "prompt": prompt})}}]}
             finish = "tool_calls"
-        elif self.scenario in ("envelope", "directory", "abort", "oversize") and "concord_product_view" in names and not called:
+        elif self.scenario in ("envelope", "directory", "abort", "oversize", "release-switch", "release-switch-legacy") and "concord_product_view" in names and not called:
             delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_qualification",
                      "type": "function", "function": {"name": "concord_product_view",
                      "arguments": json.dumps({"request": {"operation": "resolve", "input": {"product_id": "qualification"}}})}}]}
@@ -174,6 +174,10 @@ def main(scenario):
         f"export const coreBinary: string = {json.dumps(str(core))}\n")
     (release.parent / "current").unlink(missing_ok=True)
     (release.parent / "current").symlink_to(release)
+    entry = release.parent / "adapter-entry"
+    entry.mkdir(exist_ok=True)
+    shutil.copy2(adapter / "release-entry.ts", entry / "index.ts")
+    registration = release.parent / "current/adapter/opencode" if scenario == "release-switch-legacy" else entry
     config = home / ".config/opencode"
     config.mkdir(parents=True, exist_ok=True)
     shutil.copytree("/tmp/repo/.opencode/agents", config / "agents", dirs_exist_ok=True)
@@ -183,7 +187,7 @@ def main(scenario):
         "autoupdate": False,
         "model": "qualification/model",
         "experimental": {"subagent_depth": 2},
-        "plugins": [str(release.parent / "current/adapter/opencode")],
+        "plugins": [str(registration)],
         "providers": {"qualification": {"name": "Qualification", "package": "@opencode/ai/providers/openai-compatible",
                       "settings": {"baseURL": f"http://{server.server_address[0]}:{server.server_port}/v1"},
                       "models": {"model": {"name": "Qualification"}}}},
@@ -191,25 +195,38 @@ def main(scenario):
     env = {"HOME": str(home), "PATH": "/tmp/oc/node_modules/.bin:/usr/bin:/bin", "LANG": "C.UTF-8",
            "OPENCODE_DISABLE_MODELS_FETCH": "true", "OPENCODE_DB": "/tmp/work/qualification.db", "XDG_CONFIG_HOME": str(home / ".config"),
            "XDG_DATA_HOME": str(home / ".local/share"), "XDG_STATE_HOME": str(home / ".local/state"),
-           "XDG_CACHE_HOME": str(home / ".cache"), "QUALIFICATION_SHIM_DIR": str(shim_dir)}
+           "XDG_CACHE_HOME": str(home / ".cache"), "CONCORD_DB_PATH": str(home / ".local/share/concord/qualification.db"), "QUALIFICATION_SHIM_DIR": str(shim_dir)}
     daemon = None
     try:
-        if Model.scenario in ("background", "directory", "abort"):
+        if Model.scenario in ("background", "directory", "abort", "release-switch", "release-switch-legacy"):
             env["OPENCODE_PASSWORD"] = "qualification-only"
             cwd = Path("/tmp/work")
-            if Model.scenario == "directory":
+            if Model.scenario in ("directory", "release-switch", "release-switch-legacy"):
                 for name in ("repo-a", "repo-b"):
                     repo = cwd / name
                     repo.mkdir(exist_ok=True)
                     subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env, capture_output=True, timeout=10)
+            if Model.scenario == "directory":
                 cwd = cwd / "repo-a"
             daemon = subprocess.Popen(["/tmp/oc/node_modules/.bin/opencode", "serve", "--stdio", "--port", "0"],
                                       cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE, text=True)
             ready = json.loads(daemon.stdout.readline())
             target = ["--server", ready["url"]]
-            if Model.scenario in ("directory", "abort"):
-                body = json.dumps({"location": {"directory": "/tmp/work/repo-b"}} if Model.scenario == "directory" else {}).encode()
+            if Model.scenario in ("release-switch", "release-switch-legacy"):
+                first = subprocess.run(["/tmp/oc/node_modules/.bin/opencode", "run", *target, "--format", "json", "qualification"],
+                                       cwd="/tmp/work", env=env, capture_output=True, text=True, timeout=90)
+                if first.returncode:
+                    raise ValueError(f"first location failed: {first.stderr} {first.stdout}")
+                copy = release.parent / "v0.0.1"
+                if copy.exists():
+                    shutil.rmtree(copy)
+                shutil.copytree(release, copy)
+                (release.parent / "current").unlink()
+                (release.parent / "current").symlink_to(copy)
+                second_request_start = len(Model.requests)
+            if Model.scenario in ("directory", "abort", "release-switch", "release-switch-legacy"):
+                body = json.dumps({"location": {"directory": "/tmp/work/repo-b"}} if Model.scenario != "abort" else {}).encode()
                 token = base64.b64encode(b"opencode:qualification-only").decode()
                 request = urllib.request.Request(ready["url"] + "/api/session", body,
                     {"Authorization": "Basic " + token, "Content-Type": "application/json"})
@@ -252,10 +269,22 @@ def main(scenario):
             return passed
         result = subprocess.run(command, cwd="/tmp/work", env=env, capture_output=True, text=True, timeout=90)
         if result.returncode:
+            if Model.scenario in ("release-switch", "release-switch-legacy"):
+                offered = any("concord_product_view" in request["tools"] for request in Model.requests[second_request_start:])
+                print(json.dumps({"release_switch": {"status": "fail", "tool_offered": offered,
+                      "registration": "legacy" if Model.scenario.endswith("legacy") else "stable",
+                      "reason": f"opencode run exited {result.returncode}: {result.stderr}"}}))
+                return False
             raise ValueError(f"opencode run exited {result.returncode}: {result.stderr} {result.stdout}")
         events = [json.loads(line) for line in result.stdout.splitlines() if line]
         sessions = {event["sessionID"] for event in events if event.get("sessionID")}
         if len(sessions) != 1:
+            if Model.scenario in ("release-switch", "release-switch-legacy"):
+                offered = any("concord_product_view" in request["tools"] for request in Model.requests[second_request_start:])
+                print(json.dumps({"release_switch": {"status": "fail", "tool_offered": offered,
+                      "registration": "legacy" if Model.scenario.endswith("legacy") else "stable",
+                      "reason": f"expected one session, found {len(sessions)}"}}))
+                return False
             raise ValueError(f"expected one session, found {len(sessions)}")
         session = sessions.pop()
         if Model.scenario == "background":
@@ -273,6 +302,16 @@ def main(scenario):
         else:
             with sqlite3.connect("/tmp/work/qualification.db") as database:
                 messages = [data for _, _, data in load_messages(database, session, "assistant")]
+            if Model.scenario in ("release-switch", "release-switch-legacy"):
+                offered = any("concord_product_view" in request["tools"] for request in Model.requests[second_request_start:])
+                try:
+                    proof = inspect_envelope(messages)
+                except (ValueError, KeyError) as exc:
+                    proof = {"status": "fail", "reason": str(exc)}
+                passed = offered and proof["status"] == "pass"
+                print(json.dumps({"release_switch": {"status": "pass" if passed else "fail", "tool_offered": offered, "stored_envelope": proof,
+                      "registration": "legacy" if Model.scenario.endswith("legacy") else "stable"}}))
+                return passed
             proof = inspect_envelope(messages)
             if Model.scenario == "directory":
                 calls = [json.loads(line) for line in (shim_dir / "calls.jsonl").read_text().splitlines()]

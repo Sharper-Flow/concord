@@ -82,6 +82,8 @@ def derive_adapter_files(adapter_dir: Path) -> tuple[str, ...]:
     """
     shipped: set[str] = set()
     pending = [PLUGIN_ENTRY_FILE]
+    if (adapter_dir / "release-entry.ts").is_file():
+        pending.append("release-entry.ts")
     while pending:
         name = pending.pop()
         if name in shipped:
@@ -130,6 +132,7 @@ ADAPTER_FILES = (
     "manifest-pin.ts",
     "mutation-result.ts",
     "primary-role.ts",
+    "release-entry.ts",
 )
 # Adapter files an earlier release shipped and this installer no longer does.
 # A manifest an older installer wrote may still record them. A transaction
@@ -204,6 +207,7 @@ class Paths:
     agents_dir: Path
     launcher: Path
     stable_root: Path
+    adapter_entry: Path
 
 
 @dataclass(frozen=True)
@@ -251,6 +255,7 @@ def paths_for(root: Path | None) -> Paths:
         agents_dir=config_home / "opencode" / "agents",
         launcher=bin_dir / "concord",
         stable_root=data_home / "concord" / STABLE_ROOT_NAME,
+        adapter_entry=data_home / "concord" / "adapter-entry",
     )
 
 
@@ -1417,7 +1422,11 @@ def remove_path_from_config(path: Path, skill_path: str) -> str:
 
 
 def plugin_entry_path(paths: Paths) -> str:
-    """Version-stable directory of the installed plugin."""
+    """Real directory of the installed plugin entry."""
+    return str(paths.adapter_entry)
+
+
+def legacy_plugin_entry_path(paths: Paths) -> str:
     return str(paths.stable_root / "adapter" / "opencode")
 
 
@@ -1491,7 +1500,7 @@ def plan_plugin_entry(text: str, entry_path: str, old_entry_path: str | None = N
     if "plugins" in parsed and not isinstance(native, list):
         raise InstallerError("OpenCode config plugins value is not an array; edit it manually")
     native = native or []
-    legacy = [item for item in (plugin or []) if old_entry_path and is_plugin_entry(item, old_entry_path)]
+    legacy = [item for item in (plugin or []) + native if old_entry_path and is_plugin_entry(item, old_entry_path)]
     if len(legacy) > 1:
         raise InstallerError("cannot safely migrate duplicate managed plugin entries")
     existing = [item for item in native if is_plugin_entry(item, entry_path)]
@@ -1507,7 +1516,13 @@ def plan_plugin_entry(text: str, entry_path: str, old_entry_path: str | None = N
             if len(item) != 2 or not isinstance(item[1], dict):
                 raise InstallerError("cannot safely migrate managed plugin options")
             options = item[1]
+        elif isinstance(item, dict):
+            options = item.get("options")
+            if options is not None and not isinstance(options, dict):
+                raise InstallerError("cannot safely migrate managed plugin options")
         text = remove_plugin_entry(text, old_entry_path)
+        parsed = jsonc_data(text)
+        native = parsed.get("plugins") or []
     if existing:
         return text
     token = json.dumps({"package": entry_path, "options": options} if options is not None else entry_path)
@@ -1900,7 +1915,16 @@ def runtime_preflight(paths: Paths) -> None:
         raise InstallerError("Preflight refused installation:\n- " + "\n- ".join(failures))
 
 
-def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None) -> ConfigPlan:
+def validate_adapter_entry_path(paths: Paths) -> None:
+    directory = paths.adapter_entry
+    if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+        raise InstallerError(f"refusing non-directory or symlinked adapter entry path {directory}")
+    entry = directory / "index.ts"
+    if entry.is_symlink() or (entry.exists() and not entry.is_file()):
+        raise InstallerError(f"refusing non-regular adapter entry path {entry}")
+
+
+def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None, *, entry_available: bool = True) -> ConfigPlan:
     failures: list[str] = []
     failures.extend(
         f"refusing symlinked managed path {managed_parent}"
@@ -1913,6 +1937,10 @@ def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None
         )
         if managed_parent.is_symlink()
     )
+    try:
+        validate_adapter_entry_path(paths)
+    except InstallerError as error:
+        failures.append(str(error))
     if paths.stable_root.exists() and not paths.stable_root.is_symlink():
         failures.append(f"refusing {paths.stable_root}: not a symlink")
     system = platform.system()
@@ -1951,8 +1979,17 @@ def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None
         failures.append("existing installer manifest has no valid skills path")
     try:
         config_plan = plan_config(paths.config_file, stable_skill_path(paths), old_skill)
+        entry = plugin_entry_path(paths) if entry_available else legacy_plugin_entry_path(paths)
+        previous = legacy_plugin_entry_path(paths) if entry_available else plugin_entry_path(paths)
         old_entry = str((paths.tools_dir / "concord-plugin.ts").resolve())
-        plugin_text = plan_plugin_entry(config_plan.text, plugin_entry_path(paths), old_entry)
+        parsed = jsonc_data(config_plan.text)
+        entries = [item for key in ("plugin", "plugins") for item in
+                   (parsed.get(key) if isinstance(parsed.get(key), list) else [])]
+        if any(is_plugin_entry(item, old_entry) for item in entries):
+            if any(is_plugin_entry(item, previous) for item in entries):
+                raise InstallerError("cannot safely merge managed plugin entries; edit them manually")
+            previous = old_entry
+        plugin_text = plan_plugin_entry(config_plan.text, entry, previous)
         if plugin_text != config_plan.text:
             config_plan = ConfigPlan(config_plan.path, plugin_text, True, config_plan.managed_fragment)
     except InstallerError as error:
@@ -2031,7 +2068,7 @@ def extract_verified_artifact(version: str, artifact_dir: Path | None, base_url:
     if sha256(binary) != expected_binary:
         raise InstallerError("archive binary does not match the published checksum; nothing was installed")
     adapter_dir = extracted / "adapter" / "opencode"
-    if any(not (adapter_dir / name).is_file() for name in ADAPTER_FILES):
+    if any(not (adapter_dir / name).is_file() for name in ADAPTER_FILES if name != "release-entry.ts"):
         raise InstallerError("release archive is missing the OpenCode adapter files")
     return extracted, checksums
 
@@ -2795,10 +2832,56 @@ def apply_launcher(transaction_root: Path, journal: dict[str, object], paths: Pa
         fsync_directory(paths.bin_dir)
 
 
+def config_registers_entry(text: str, paths: Paths) -> bool:
+    parsed = jsonc_data(text)
+    return isinstance(parsed, dict) and any(
+        is_plugin_entry(item, plugin_entry_path(paths))
+        for key in ("plugin", "plugins")
+        for item in (parsed.get(key) if isinstance(parsed.get(key), list) else [])
+    )
+
+
+def converge_adapter_entry(paths: Paths, release: Path) -> None:
+    source = release / "adapter/opencode/release-entry.ts"
+    if not source.is_file() or source.is_symlink():
+        raise InstallerError(f"config registers {paths.adapter_entry}, but active release has no entry file {source}")
+    if paths.adapter_entry.is_symlink():
+        raise InstallerError(f"refusing symlinked adapter entry directory {paths.adapter_entry}")
+    target = paths.adapter_entry / "index.ts"
+    if target.is_symlink() or (target.exists() and not target.is_file()):
+        raise InstallerError(f"refusing non-regular adapter entry {target}")
+    content = source.read_bytes()
+    if not target.is_file() or target.read_bytes() != content:
+        write_atomic(target, content)
+
+
+def verify_adapter_entry(paths: Paths, release: Path, text: str) -> None:
+    if not config_registers_entry(text, paths):
+        return
+    source = release / "adapter/opencode/release-entry.ts"
+    target = paths.adapter_entry / "index.ts"
+    if not source.is_file() or source.is_symlink():
+        raise InstallerError(f"config registers {paths.adapter_entry}, but active release has no entry file {source}")
+    if paths.adapter_entry.is_symlink() or target.is_symlink() or not target.is_file() or target.read_bytes() != source.read_bytes():
+        raise InstallerError(f"registered adapter entry {target} is missing or differs from active release {source}")
+
+
+def adapter_entry_intact(paths: Paths, release: Path) -> bool:
+    if not paths.config_file.is_file():
+        return True
+    try:
+        verify_adapter_entry(paths, release, paths.config_file.read_text(encoding="utf-8"))
+    except InstallerError:
+        return False
+    return True
+
+
 def apply_config(transaction_root: Path, journal: dict[str, object], paths: Paths) -> None:
     target = paths.config_file
     if journal["new_config"]["exists"]:
         content = (transaction_root / "stage" / "config").read_bytes()
+        if config_registers_entry(content.decode("utf-8"), paths):
+            converge_adapter_entry(paths, paths.data_root / str(journal["activation_version"]))
         if target.is_file() and not target.is_symlink() and target.read_bytes() == content:
             return
         write_atomic(target, content)
@@ -2951,6 +3034,8 @@ def verify_states(journal: dict[str, object], paths: Paths, committed: bool) -> 
         raise InstallerError("transaction conflict at OpenCode config")
     if not state_matches(paths.data_root / MANIFEST_NAME, manifest_expected):
             raise InstallerError("transaction conflict at installer manifest")
+    if committed and paths.config_file.is_file() and activating(str(operation)):
+        verify_adapter_entry(paths, paths.data_root / str(journal["activation_version"]), paths.config_file.read_text(encoding="utf-8"))
 
 
 def ensure_rollback_safe(journal: dict[str, object], paths: Paths) -> None:
@@ -3008,6 +3093,18 @@ def cleanup_transaction(transaction_root: Path, journal: dict[str, object], path
         remove_unheld_releases(journal, paths)
         if journal.get("operation") == "uninstall":
             unlink_worktrees_root(paths)
+            if journal.get("phase") in {"manifest_committed", "cleanup"}:
+                entry = paths.adapter_entry / "index.ts"
+                if paths.adapter_entry.is_symlink() or entry.is_symlink():
+                    raise InstallerError(f"refusing symlinked adapter entry {entry}")
+                if entry.exists():
+                    entry.unlink()
+                    fsync_directory(paths.adapter_entry)
+                try:
+                    paths.adapter_entry.rmdir()
+                    fsync_directory(paths.data_root)
+                except OSError:
+                    pass
     live = transaction_root / "backup" / "live-version"
     if live.exists() or live.is_symlink():
         live.unlink() if live.is_symlink() else shutil.rmtree(live)
@@ -3441,6 +3538,8 @@ def recover_transaction(transaction_root: Path, paths: Paths, *, prepared_cutove
         phase = "manifest_committed"
     if phase in {"manifest_committed", "cleanup"}:
         retire_legacy_adapters(journal, paths)
+        if activating(str(journal["operation"])) and paths.config_file.is_file() and config_registers_entry(paths.config_file.read_text(encoding="utf-8"), paths):
+            converge_adapter_entry(paths, paths.data_root / str(journal["activation_version"]))
         verify_states(journal, paths, committed=True)
         if phase != "cleanup":
             advance_phase(transaction_root, journal, "cleanup")
@@ -3506,6 +3605,8 @@ def recover_transaction(transaction_root: Path, paths: Paths, *, prepared_cutove
     restore_launcher(paths, journal["old_launcher"])
     restore_stable_root(paths, journal["old_stable_root"])
     restore_file(paths.config_file, journal["old_config"], transaction_root, "config")
+    if paths.stable_root.is_symlink() and (paths.stable_root / "adapter/opencode/release-entry.ts").is_file():
+        converge_adapter_entry(paths, paths.stable_root)
     restore_file(paths.data_root / MANIFEST_NAME, journal["old_manifest"], transaction_root, "manifest")
     verify_states(journal, paths, committed=False)
     journal["phase"] = "rollback"
@@ -3548,8 +3649,9 @@ def install(args: argparse.Namespace) -> int:
     manifest = load_manifest(paths)
     prepared = load_prepared_release(paths)
     runtime_preflight(paths)
-    config_plan = preflight(paths, version, manifest)
-    if manifest and manifest.get("version") == version and managed_adapter_records(manifest):
+    config_plan = preflight(paths, version, manifest, entry_available=(paths.data_root / version / "adapter/opencode/release-entry.ts").is_file() if manifest and manifest.get("version") == version else True)
+    if manifest and manifest.get("version") == version and (
+            managed_adapter_records(manifest) or not adapter_entry_intact(paths, paths.data_root / version)):
         return repair(args)
     if manifest and manifest.get("version") == version:
         records = manifest.get("version_files")
@@ -3636,7 +3738,10 @@ def install(args: argparse.Namespace) -> int:
         shutil.copy2(extracted / "bin" / "concord", source_stage / "bin" / "concord")
         os.chmod(source_stage / "bin" / "concord", 0o755)
         for name in ADAPTER_FILES:
-            shutil.copy2(extracted / "adapter" / "opencode" / name, source_stage / "adapter" / "opencode" / name)
+            source = extracted / "adapter" / "opencode" / name
+            if source.is_file():
+                shutil.copy2(source, source_stage / "adapter" / "opencode" / name)
+        config_plan = preflight(paths, version, manifest, entry_available=(source_stage / "adapter/opencode/release-entry.ts").is_file())
         version_root = paths.data_root / version
         stamp_release_constants(source_stage / "adapter" / "opencode", version_root.resolve())
         # The staged tree declares the fence protocol its core speaks, so
@@ -4006,7 +4111,7 @@ def activate(args: argparse.Namespace, *, require_quiet: bool = False) -> int:
     prepared = record_boundary_ownership(paths, prepared, str(fence["fence_id"]), version)
     # Runtime usability cannot veto completing a committed migration.
     # Managed-path and configuration safety still apply.
-    config_plan = preflight(paths, version, manifest)
+    config_plan = preflight(paths, version, manifest, entry_available=(version_root / "adapter/opencode/release-entry.ts").is_file())
     with tempfile.TemporaryDirectory(prefix="concord-activator-") as temporary:
         source_stage = Path(temporary) / "version"
         shutil.copytree(version_root, source_stage, symlinks=False)
@@ -4150,6 +4255,13 @@ def plan_repair(
         repairs.add("restored the stable root")
     if config_plan.changed:
         repairs.add("restored the OpenCode registration")
+    if config_registers_entry(config_plan.text, paths):
+        expected = version_records.get("adapter/opencode/release-entry.ts")
+        if expected is None:
+            raise InstallerError(f"config registers {paths.adapter_entry}, but active release has no entry file")
+        target = paths.adapter_entry / "index.ts"
+        if paths.adapter_entry.is_symlink() or target.is_symlink() or not target.is_file() or sha256(target) != expected:
+            repairs.add("restored the adapter entry")
     worktree_links = plan_worktree_links(paths)
     _, _, legacy_changed = plan_worktrees_root_unlink(paths)
     if any(changed for _, _, changed in worktree_links) or legacy_changed:
@@ -4213,7 +4325,9 @@ def repair(args: argparse.Namespace) -> int:
         shutil.copy2(extracted / "bin" / "concord", source_stage / "bin" / "concord")
         os.chmod(source_stage / "bin" / "concord", 0o755)
         for name in ADAPTER_FILES:
-            shutil.copy2(extracted / "adapter" / "opencode" / name, source_stage / "adapter" / "opencode" / name)
+            source = extracted / "adapter" / "opencode" / name
+            if source.is_file():
+                shutil.copy2(source, source_stage / "adapter" / "opencode" / name)
         stamp_release_constants(source_stage / "adapter" / "opencode", version_root.resolve())
         # Repair restages the tree exactly as install staged it, fence
         # protocol marker included.
@@ -4230,7 +4344,7 @@ def repair(args: argparse.Namespace) -> int:
             for path in sorted((source_stage / "agents").glob(AGENT_GLOB))
         }
         runtime_preflight(paths)
-        config_plan = preflight(paths, installed, manifest)
+        config_plan = preflight(paths, installed, manifest, entry_available=(source_stage / "adapter/opencode/release-entry.ts").is_file())
         repairs = plan_repair(paths, manifest, config_plan, version_records, agent_stage_records)
         new_manifest = {
             "managed_by": "concord-installer-v1",
@@ -4310,6 +4424,7 @@ def uninstall(args: argparse.Namespace) -> int:
         raise InstallerError(
             "a maintenance boundary is open; complete the prepared activation before uninstalling"
         )
+    validate_adapter_entry_path(paths)
     version = manifest["version"]
     records = manifest["version_files"]
     assert isinstance(version, str) and isinstance(records, dict)
@@ -4340,7 +4455,7 @@ def uninstall(args: argparse.Namespace) -> int:
     config_path = safe_relative_target(paths.config_file.parent, paths.config_file.name, "OpenCode config")
     current_config = config_path.read_text(encoding="utf-8") if config_path.exists() else None
     if current_config is not None:
-        new_config = remove_plugin_entry(remove_path_from_config(config_path, skill_path), plugin_entry_path(paths))
+        new_config = remove_plugin_entry(remove_plugin_entry(remove_path_from_config(config_path, skill_path), plugin_entry_path(paths)), legacy_plugin_entry_path(paths))
     else:
         new_config = None
     # Validate every project-scoped target before opening the uninstall
@@ -4412,6 +4527,8 @@ def status(args: argparse.Namespace) -> int:
         prepared = None
     report: dict[str, object] = {"installed": manifest is not None}
     if manifest is not None:
+        if paths.config_file.is_file():
+            verify_adapter_entry(paths, paths.data_root / str(manifest["version"]), paths.config_file.read_text(encoding="utf-8"))
         report["version"] = manifest["version"]
     if prepared is not None:
         report["prepared_release"] = {

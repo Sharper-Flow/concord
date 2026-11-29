@@ -212,14 +212,32 @@ class ProfileTests(unittest.TestCase):
                                "do not use the CLI, a direct store connection, a wrapper, or a connected service to bypass your boundaries",
                                "Start with the first necessary assigned action or required setup; omit incidental preflight",
                                "Read files with `read`, `glob`, `grep`; Git reads: one plain command per call.",
-                               "When a command is refused, including a host permission denial or an admission failure, stop the whole task",
+                               "When a command is refused, including a host permission denial or an admission failure",
+                               "never retry, rewrite, repackage, or split the refused command",
+                               "If the command only read or searched repository files, continue with only `read`, `glob`, `grep`",
+                               "Otherwise stop the whole task",
                                "return the exact command and refusal to the caller",
                                "An admitted command that fails normally is not a refusal",
-                               "Never retry, rewrite, repackage, or split the refused command, or switch tools to pursue the refused purpose",
+                               "do not switch tools to pursue the refused purpose",
+                               "A refusal a utility reports is its finding",
+                               "continue your remaining work, never run its refused command yourself, and report the gap",
                                "A Task result is not a workflow transition or an evidence binding",
                                "the caller owns workflow state, evidence binding and delivery"):
                     with self.subTest(clause=clause):
                         self.assertIn(clause, normalized)
+
+    def test_step_helper_read_refusal_route_is_allowed(self):
+        for helper_id in generator.STEP_HELPER_IDS:
+            with self.subTest(profile=helper_id):
+                profile = next(p for p in self.profiles["profiles"] if p["id"] == helper_id)
+                source = (ROOT / profile["role_source"]).read_text()
+                text = generator.primary_projection(profile, source)
+                self.assertIn("Otherwise stop the whole task", " ".join(text.split()))
+                rules = checks.v2_rules(checks.split_frontmatter(text))
+                flat = [(rule["action"], rule["effect"]) for rule in rules if rule["resource"] == "*"]
+                for tool in generator.STEP_HELPER_READ_ROUTE:
+                    with self.subTest(tool=tool):
+                        self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow")
 
     def test_authored_primary_uses_native_task_and_retains_outcome_authority(self):
         profile = next(profile for profile in self.profiles["profiles"] if profile["id"] == "Concord")

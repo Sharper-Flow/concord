@@ -214,7 +214,7 @@ during planning.
 | `running`, `blocked` | `running` | action start or checkpoint, or recoverable reserved `workflow.action_failed` | one expected-version-checked transaction |
 | `running` | `blocked` | nonrecoverable reserved `workflow.action_failed` | one expected-version-checked transaction |
 | `running`, `blocked` | `completed` | ordered completion gate succeeds | one internal transaction |
-| `intake`, `running`, `blocked` | `cancelled` | explicit authorized cancellation | one expected-version-checked transaction |
+| `intake`, `running`, `blocked` | `cancelled` | explicit authorized cancellation, or a terminal work-item transition under [§5.2](#52-current-row-effects) | one expected-version-checked transaction |
 | `completed`, `cancelled` | `running`, or `intake` when no plan exists | explicit work reopen | the reopen's expected-version-checked transaction |
 
 The reserved `workflow.action_failed` record writes `running` for a recoverable
@@ -636,9 +636,15 @@ validation rather than being downgraded to prose or generic success.
 ## 12. Workflow types, prelude, and step admission
 
 Every workflow starts with **intake**: the driving session records one of
-four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). The outcomes
-`already_handled`, `decline` and `split_or_merge` end or replace the item without
-picking a type. Then the type is picked (`change`, `fix`, `research` or `removal`)
+four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). Recording
+`already_handled` requires verification evidence and, in the same operation,
+transitions the item to `completed` with that evidence; the instance records
+`cancelled` under the work-item-terminal row of [§5.2](#52-current-row-effects).
+An item at intake whose recorded
+outcome is `already_handled` may also complete through the ordinary lifecycle
+transition. `decline` and `split_or_merge` are recorded only; the owner then
+cancels the item with a reason. For
+`proceed`, the type is picked (`change`, `fix`, `research` or `removal`)
 and its required steps, including **Clarify** before the type's planning step,
 are copied from the template contract into the item's plan
 ([section 2](#2-workflow-type-templates-and-step-plans)).
@@ -673,8 +679,9 @@ approval ([CD-0203 D1](../decisions/CD-0203-the-admission-model-folds-every-cond
 Contractless completions already recorded stay valid; their items keep the §4.2
 completed-plan approval recovery.
 
-**Completion follows the plan.** An item completes only when every required
-step in its plan is completed.
+**Completion follows the plan.** An item with a plan completes only when every
+required step in its plan is completed; an `already_handled` intake completes
+without a plan.
 
 ### 12.1 Action-to-event mapping
 
@@ -685,7 +692,7 @@ of a plan step. `record_review` and `complete_step` use the same step-attempt wr
 
 | Action IDs | Semantic event mapping |
 |---|---|
-| `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively |
+| `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively; `already_handled` also appends `work.transitioned` to `completed` carrying the operation's evidence |
 | `record_clarify`, `record_plan`, `record_removal_scope` | `workflow.clarify_recorded`, `workflow.plan_recorded`, `workflow.removal_scope_recorded`, respectively, plus `workflow.action_completed` |
 | `approve_contract`, `record_diagnosis` | `workflow.contract_approved`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed` |
 | `record_review` | `workflow.step_completed` with the reviewed attempt |

@@ -200,6 +200,9 @@ func applyWorkflowPlanActionTx(ctx context.Context, tx *sql.Tx, scope *writeScop
 	if err := normalizeWorkflowActionRequest(&request); err != nil {
 		return result, err
 	}
+	if err := requireAlreadyHandledVerification(request); err != nil {
+		return result, err
+	}
 	actor, err := WorkflowActorRef(request.Actor)
 	if err != nil {
 		return result, err
@@ -254,6 +257,25 @@ func applyWorkflowPlanActionTx(ctx context.Context, tx *sql.Tx, scope *writeScop
 	return finishWorkflowActionTx(ctx, tx, request, operationResult)
 }
 
+func requireAlreadyHandledVerification(request WorkflowActionExecutionRequest) error {
+	if request.ActionID != "record_intake" {
+		return nil
+	}
+	fields, err := workflowActionObject(request.Payload)
+	if err != nil {
+		return err
+	}
+	if workflowFieldStringDefault(fields, "outcome", "") != string(WorkflowIntakeAlreadyHandled) {
+		return nil
+	}
+	for i, kind := range request.EvidenceKinds {
+		if kind == "verification" && i < len(request.EvidenceRefs) && strings.TrimSpace(request.EvidenceRefs[i]) != "" {
+			return nil
+		}
+	}
+	return newFailure(KindMissingEvidence, "workflow_action", "already_handled requires verification evidence", false, "provide_evidence")
+}
+
 func workflowPlanActionEventsTx(ctx context.Context, tx *sql.Tx, request WorkflowActionExecutionRequest, action WorkflowActionDefinition, plan *WorkflowStepPlan, currentStep, actor string, evidenceRefs []string, version int64) ([]Event, error) {
 	planKinds := map[string]string{"record_intake": WorkflowIntakeRecorded, "pick_type": WorkflowTypePicked, "insert_step": WorkflowStepInserted, "complete_step": WorkflowStepCompleted, "record_review": WorkflowStepCompleted}
 	if kind, ok := planKinds[request.ActionID]; ok {
@@ -268,7 +290,16 @@ func workflowPlanActionEventsTx(ctx context.Context, tx *sql.Tx, request Workflo
 		if request.ActionID == "complete_step" || request.ActionID == "record_review" {
 			values["actor"] = actor
 		}
-		return []Event{workflowTypedEvent(request.OperationID+":semantic", kind, request.WorkID, actor, request.Now, version, values)}, nil
+		events := []Event{workflowTypedEvent(request.OperationID+":semantic", kind, request.WorkID, actor, request.Now, version, values)}
+		if request.ActionID == "record_intake" && workflowFieldStringDefault(fields, "outcome", "") == string(WorkflowIntakeAlreadyHandled) {
+			// The intake event starts the lifecycle before this transition folds.
+			payload, err := json.Marshal(map[string]any{"from": "in_progress", "to": "completed", "reason": "already handled at intake", "evidence_refs": request.EvidenceRefs, "expected_version": version + 1, "resulting_version": version + 2})
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, Event{EventID: request.OperationID + ":transition", Kind: "work.transitioned", SubjectType: SubjectWorkItem, SubjectID: request.WorkID, Actor: actor, OccurredAt: request.Now.UTC(), PayloadVersion: 1, Payload: payload})
+		}
+		return events, nil
 	}
 	return assemblePlanWorkflowActionEventsTx(ctx, tx, request, action, plan, currentStep, actor, evidenceRefs, version)
 }

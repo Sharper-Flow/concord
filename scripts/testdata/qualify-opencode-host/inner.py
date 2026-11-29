@@ -5,38 +5,53 @@ import os
 import base64
 from pathlib import Path
 import shutil
-import sqlite3
 import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-def load_messages(database, session=None, kind=None):
-    query = "select id, session_id, type, data from session_message"
-    filters = []
-    params = []
-    if session is not None:
-        filters.append("session_id = ?")
-        params.append(session)
-    if kind is not None:
-        filters.append("type = ?")
-        params.append(kind)
-    if filters:
-        query += " where " + " and ".join(filters)
-    messages = []
-    for message_id, session_id, message_type, raw in database.execute(query, params):
-        data = json.loads(raw)
-        if message_type == "assistant":
-            parts = [json.loads(row[0]) for row in database.execute(
-                "select data from session_part where message_id = ? order by ordinal", (message_id,))]
-            if parts:
-                inline = data.get("content")
-                data["content"] = parts + (inline if isinstance(inline, list) else [])
-        messages.append((session_id, message_type, data))
-    return messages
+def load_messages(url, token, session):
+    messages, cursor, seen = [], None, set()
+    while True:
+        query = urllib.parse.urlencode({"cursor": cursor}) if cursor else ""
+        endpoint = url + "/api/session/" + urllib.parse.quote(session, safe="") + "/message"
+        request = urllib.request.Request(endpoint + ("?" + query if query else ""),
+                                         headers={"Authorization": "Basic " + token})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            page = json.load(response)
+        messages.extend((session, message["type"], message) for message in page["data"])
+        cursor = page["cursor"].get("next")
+        if cursor is None:
+            return messages
+        if not isinstance(cursor, str) or not cursor or cursor in seen:
+            raise ValueError("invalid or repeated message cursor")
+        seen.add(cursor)
+
+
+def start_reader(env):
+    database = env.get("OPENCODE_DB", "")
+    if not Path(database).is_absolute():
+        raise ValueError("standalone reader requires an absolute OPENCODE_DB")
+    reader_env = dict(env, OPENCODE_PASSWORD="qualification-only")
+    daemon = subprocess.Popen(["/tmp/oc/node_modules/.bin/opencode", "serve", "--stdio", "--port", "0"],
+                              cwd="/tmp/work", env=reader_env, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        line = daemon.stdout.readline()
+        ready = json.loads(line)
+        url = ready["url"]
+        if not isinstance(url, str) or not url:
+            raise ValueError("missing server URL")
+    except (ValueError, KeyError, TypeError) as exc:
+        daemon.terminate()
+        _, stderr = daemon.communicate(timeout=5)
+        raise ValueError(f"standalone reader server failed to start: {exc}; stderr: {stderr}") from exc
+    token = base64.b64encode(b"opencode:qualification-only").decode()
+    return daemon, url, token
 
 
 def inspect_envelope(messages):
@@ -256,8 +271,8 @@ def main(scenario):
             while Path(f"/proc/{pid}").exists() and time.monotonic() < deadline:
                 time.sleep(0.05)
             alive = Path(f"/proc/{pid}").exists()
-            with sqlite3.connect("/tmp/work/qualification.db") as database:
-                messages = [data for _, _, data in load_messages(database, created["id"], "assistant")]
+            messages = [data for _, kind, data in load_messages(ready["url"], token, created["id"])
+                        if kind == "assistant"]
             try:
                 proof = inspect_envelope(messages)
             except (ValueError, KeyError) as exc:
@@ -289,9 +304,17 @@ def main(scenario):
         session = sessions.pop()
         if Model.scenario == "background":
             deadline = time.monotonic() + 35
+            token = base64.b64encode(b"opencode:qualification-only").decode()
+            proof = None
             while time.monotonic() < deadline:
-                with sqlite3.connect("/tmp/work/qualification.db") as database:
-                    messages = load_messages(database)
+                messages = load_messages(ready["url"], token, session)
+                children = [part.get("state", {}).get("metadata", {}).get("sessionID")
+                            for _, _, data in messages for part in data.get("content", [])
+                            if part.get("name") == "subagent"
+                            and part.get("state", {}).get("input", {}).get("agent") == "concord-implement"]
+                for child in children:
+                    if isinstance(child, str) and child.startswith("ses_"):
+                        messages.extend(load_messages(ready["url"], token, child))
                 proof = inspect_background(messages, session)
                 if proof:
                     break
@@ -300,8 +323,13 @@ def main(scenario):
             print(json.dumps({"background_subagent": proof}))
             return proof["status"] == "pass"
         else:
-            with sqlite3.connect("/tmp/work/qualification.db") as database:
-                messages = [data for _, _, data in load_messages(database, session, "assistant")]
+            if daemon:
+                token = base64.b64encode(b"opencode:qualification-only").decode()
+                url = ready["url"]
+            else:
+                daemon, url, token = start_reader(env)
+            all_messages = load_messages(url, token, session)
+            messages = [data for _, kind, data in all_messages if kind == "assistant"]
             if Model.scenario in ("release-switch", "release-switch-legacy"):
                 offered = any("concord_product_view" in request["tools"] for request in Model.requests[second_request_start:])
                 try:

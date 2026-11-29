@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Pure checks for the OpenCode host qualification report."""
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -138,25 +138,64 @@ class QualificationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inner.inspect_envelope(messages)
 
-    def test_session_parts_fold_before_inline_content(self):
-        with sqlite3.connect(":memory:") as db:
-            db.execute("create table session_message (id text, session_id text, type text, data text)")
-            db.execute("create table session_part (message_id text, ordinal integer, data text)")
-            db.executemany("insert into session_message values (?, ?, ?, ?)", [
-                ("a", "ses_one", "assistant", json.dumps({"content": [{"text": "inline"}]})),
-                ("b", "ses_one", "user", json.dumps({"text": "unchanged"})),
-                ("c", "ses_one", "assistant", json.dumps({"content": [{"text": "only inline"}]})),
-            ])
-            db.executemany("insert into session_part values (?, ?, ?)", [
-                ("a", 2, json.dumps({"text": "second"})),
-                ("a", 1, json.dumps({"text": "first"})),
-            ])
-            messages = inner.load_messages(db)
-            self.assertEqual([
-                ("ses_one", "assistant", {"content": [{"text": "first"}, {"text": "second"}, {"text": "inline"}]}),
-                ("ses_one", "user", {"text": "unchanged"}),
-                ("ses_one", "assistant", {"content": [{"text": "only inline"}]}),
-            ], messages)
+    def test_public_message_pages_include_all_types(self):
+        pages = [
+            {"data": [{"type": "assistant", "content": [{"type": "text", "text": "first"}]}],
+             "cursor": {"next": "next+/=", "previous": None}},
+            {"data": [{"type": "idle", "outcome": "succeeded"}],
+             "cursor": {"next": None, "previous": "back"}},
+        ]
+        urls = []
+
+        def open_page(request, timeout):
+            urls.append(request.full_url)
+            self.assertEqual("Basic token", request.get_header("Authorization"))
+            return io.BytesIO(json.dumps(pages[len(urls) - 1]).encode())
+
+        with patch.object(inner.urllib.request, "urlopen", side_effect=open_page):
+            messages = inner.load_messages("http://host", "token", "ses_one")
+        self.assertEqual(["assistant", "idle"], [kind for _, kind, _ in messages])
+        self.assertEqual("first", messages[0][2]["content"][0]["text"])
+        self.assertIn("cursor=next%2B%2F%3D", urls[1])
+
+    def test_standalone_reader_starts_isolated_authenticated_server(self):
+        from unittest.mock import Mock
+        process = Mock()
+        process.stdout = io.StringIO('{"url":"http://reader"}\n')
+        env = {"HOME": "/isolated", "OPENCODE_DB": "/isolated/session.db"}
+        with patch.object(inner.subprocess, "Popen", return_value=process) as start:
+            daemon, url, token = inner.start_reader(env)
+        self.assertIs(process, daemon)
+        self.assertEqual("http://reader", url)
+        self.assertEqual("b3BlbmNvZGU6cXVhbGlmaWNhdGlvbi1vbmx5", token)
+        self.assertEqual("/isolated/session.db", start.call_args.kwargs["env"]["OPENCODE_DB"])
+        self.assertEqual("qualification-only", start.call_args.kwargs["env"]["OPENCODE_PASSWORD"])
+        self.assertNotIn("OPENCODE_PASSWORD", env)
+        self.assertEqual(["/tmp/oc/node_modules/.bin/opencode", "serve", "--stdio", "--port", "0"],
+                         start.call_args.args[0])
+
+    def test_empty_terminal_page_returns_no_messages(self):
+        page = {"data": [], "cursor": {"next": None, "previous": None}}
+        with patch.object(inner.urllib.request, "urlopen",
+                          return_value=io.BytesIO(json.dumps(page).encode())):
+            self.assertEqual([], inner.load_messages("http://host", "token", "ses_one"))
+
+    def test_standalone_reader_reports_startup_error(self):
+        from unittest.mock import Mock
+        process = Mock()
+        process.stdout = io.StringIO("")
+        process.communicate.return_value = ("", "reader could not start")
+        with patch.object(inner.subprocess, "Popen", return_value=process):
+            with self.assertRaisesRegex(ValueError, "standalone reader server failed to start:.*reader could not start"):
+                inner.start_reader({"OPENCODE_DB": "/isolated/session.db"})
+        process.terminate.assert_called_once()
+
+    def test_public_message_pages_reject_repeated_cursor(self):
+        page = {"data": [], "cursor": {"next": "repeat", "previous": None}}
+        with patch.object(inner.urllib.request, "urlopen",
+                          side_effect=lambda *args, **kwargs: io.BytesIO(json.dumps(page).encode())):
+            with self.assertRaisesRegex(ValueError, "repeated message cursor"):
+                inner.load_messages("http://host", "token", "ses_one")
 
     def test_session_prepare_rejects_skipped_go_test(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -185,7 +224,7 @@ class QualificationTests(unittest.TestCase):
         messages = [("ses_parent", "assistant", {"content": [task("concord-implement", "ses_child")]}),
                     ("ses_child", "assistant", {"content": [task("concord-explore", "ses_nested")]}),
                     ("ses_child", "idle", {}),
-                    ("ses_parent", "user", {"text": '<background-result kind="subagent" sessionID="ses_child" state="completed">done</background-result>'})]
+                    ("ses_parent", "synthetic", {"text": '<background-result kind="subagent" sessionID="ses_child" state="completed">done</background-result>'})]
         self.assertEqual("pass", inner.inspect_background(messages, "ses_parent")["status"])
         self.assertIsNone(inner.inspect_background(messages[:-1], "ses_parent"))
         messages[-1] = ("ses_parent", "user", {"text": '<background-result kind="subagent" sessionID="ses_child" state="running">Background work still running:</background-result>'})

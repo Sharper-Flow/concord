@@ -70,8 +70,9 @@ safe workflow recording or execution of your own managed item.
   find and rank shallow modules and structural friction across a codebase.
 - [Work shaping](concord-work-shaping/SKILL.md): triage a request and decompose
   it into independently verifiable outcomes.
-- [Clarify decisions](concord-grill-me/SKILL.md): stress-test an idea, plan, or
-  design by resolving material decisions in dependency order.
+- [Clarify purpose and decisions](concord-grill-me/SKILL.md): establish the
+  purpose of work, then resolve material decisions in dependency order; also
+  grill an idea, plan, or design on request.
 - [Retrospective](concord-retrospective/SKILL.md): move a recurring correction
   to the instruction, check, or document that can hold it; publish a Product lesson.
 - [Review](concord-review/SKILL.md): review a step or change against repository

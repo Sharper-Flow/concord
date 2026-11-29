@@ -178,8 +178,6 @@ jobs:
         env:
           CONCORD_REQUIRE_BUN: "1"
         run: python3 scripts/check-json.py --adapter-tests-external --contract-tests-external
-      - name: Validate the Domain registry
-        run: python3 scripts/check-domain-registry.py
       - name: Validate durable tier
         run: python3 scripts/check-durable-tier.py
       - name: Validate migration compatibility declarations

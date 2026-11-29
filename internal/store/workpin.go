@@ -191,18 +191,12 @@ func workPinReadPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *Work
 }
 
 // workPinReadExistingPlanTx selects the first unattempted frontier step, or
-// the last frontier step when each has an attempt, and advertises all actions.
+// the last frontier step when each has an attempt, and advertises every
+// frontier step's declared actions.
 func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string, plan *WorkflowStepPlan) (string, error) {
 	pin.WorkflowType = string(plan.Type)
 	frontier := WorkflowStepPlanFrontier(*plan)
-	if len(frontier) > 0 {
-		selected := frontier[len(frontier)-1]
-		for _, step := range frontier {
-			if len(step.Attempts) == 0 {
-				selected = step
-				break
-			}
-		}
+	if selected, ok := workflowPlanCurrentStep(*plan); ok {
 		pin.Step = selected.ID
 		pin.StepSkill = selected.Skill
 		pin.StepHelper = selected.Helper

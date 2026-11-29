@@ -94,6 +94,42 @@ func TestWorkPinAfterImplementSliceReview(t *testing.T) {
 	if pin.Step != "review" || !workPinContainsAction(pin.NextValidIntents, "start_execution") {
 		t.Fatalf("pin step=%q; start_execution present=%t, want review with implement intent", pin.Step, workPinContainsAction(pin.NextValidIntents, "start_execution"))
 	}
+	tx, err := f.store.db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	step, _, err := readWorkflowActionStateTx(t.Context(), tx, workID, pin.Version)
+	if err != nil || step != pin.Step {
+		t.Fatalf("action current step = %q, pin step = %q: %v", step, pin.Step, err)
+	}
+}
+
+func TestWorkPinNamesSendbackAfterFixedReview(t *testing.T) {
+	const workID = "fixed-review-sendback"
+	f := seedWorkflowReturnRouteFixtureWithPlan(t, workID, WorkflowStepPlanFix, "review", []string{})
+	defer f.store.Close()
+	review := mustJSONValue(map[string]any{"step_id": "review", "note": "fixes required", "reviewer": "concord-review", "result": "fixed", "commit": "commit:fixture", "link": "https://example.com/review"})
+	if err := runVerdictActionAs(t, f.store, workID, "record_review", review, 0, f.owner); err != nil {
+		t.Fatalf("fixed final review: %v", err)
+	}
+	insert := mustJSONValue(map[string]any{"id": "sendback", "after": []string{"review"}, "reviewed": false, "reason": "address review"})
+	if err := runVerdictActionAs(t, f.store, workID, "insert_step", insert, 0, f.owner); err != nil {
+		t.Fatalf("insert sendback: %v", err)
+	}
+	plan, err := readWorkflowPlanTx(t.Context(), f.store.db, workID)
+	if err != nil || plan == nil {
+		t.Fatalf("read plan: %v", err)
+	}
+	implement, _ := stepByID(plan.Steps, "implement")
+	frontier := WorkflowStepPlanFrontier(*plan)
+	if workflowPlanStepOpen(*plan, implement) || len(frontier) != 2 || frontier[0].ID != "review" || frontier[1].ID != "sendback" {
+		t.Fatalf("implement or frontier incorrect: %+v", frontier)
+	}
+	pin, err := ReadWorkPin(t.Context(), f.store, workID)
+	if err != nil || pin.Step != "sendback" {
+		t.Fatalf("pin step = %q, want sendback: %v", pin.Step, err)
+	}
 }
 
 // CD-0222 D6: an executing peer that modifies the same Domain does not block

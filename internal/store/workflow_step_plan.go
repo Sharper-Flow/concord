@@ -548,6 +548,21 @@ func WorkflowStepPlanFrontier(plan WorkflowStepPlan) []WorkflowPlanStep {
 	return frontier
 }
 
+// workflowPlanCurrentStep names the next unrecorded frontier step for the pin.
+// If all frontier steps have attempts, the last is a repeating final review or send-back.
+func workflowPlanCurrentStep(plan WorkflowStepPlan) (WorkflowPlanStep, bool) {
+	frontier := WorkflowStepPlanFrontier(plan)
+	if len(frontier) == 0 {
+		return WorkflowPlanStep{}, false
+	}
+	for _, step := range frontier {
+		if len(step.Attempts) == 0 {
+			return step, true
+		}
+	}
+	return frontier[len(frontier)-1], true
+}
+
 // WorkflowStepPlanComplete reports whether every step in the plan is
 // completed and the final clean review needed no fixes. Completion of the
 // work item requires this.

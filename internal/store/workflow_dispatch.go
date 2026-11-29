@@ -295,9 +295,8 @@ func readWorkflowActionStateTx(ctx context.Context, tx *sql.Tx, workID string, e
 	currentStep = "intake"
 	if plan != nil {
 		currentStep = ""
-		frontier := WorkflowStepPlanFrontier(*plan)
-		if len(frontier) > 0 {
-			currentStep = frontier[0].ID
+		if step, ok := workflowPlanCurrentStep(*plan); ok {
+			currentStep = step.ID
 		}
 	}
 	return currentStep, state, nil

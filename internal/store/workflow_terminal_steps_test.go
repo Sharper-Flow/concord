@@ -66,11 +66,10 @@ func completeReviewedPlanForTerminalTest(t *testing.T, s *Store, workID string, 
 		if err != nil || plan == nil {
 			t.Fatalf("read plan: %v", err)
 		}
-		frontier := WorkflowStepPlanFrontier(*plan)
-		if len(frontier) == 0 {
+		step, ok := workflowPlanCurrentStep(*plan)
+		if !ok {
 			break
 		}
-		step := frontier[0]
 		payload := map[string]any{"step_id": step.ID, "note": "completed for delivery"}
 		action := "complete_step"
 		if step.Reviewed {

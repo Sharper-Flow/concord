@@ -356,6 +356,7 @@ func TestRevisedContractLivenessThroughProducerWork(t *testing.T) {
 		}
 	}
 	completeReviewedStep("implement")
+	assertWorkflowPlanFixtureFrontier(t, s, workID, []string{"implement", "review"})
 	if step := currentStep(t, s, workID); step != "review" {
 		t.Fatalf("frontier after implement = %q, want review", step)
 	}
@@ -365,6 +366,7 @@ func TestRevisedContractLivenessThroughProducerWork(t *testing.T) {
 	if err := pConfirmReceiptPremise(t, current); err != nil {
 		t.Fatalf("confirm the corrected premise: %v", err)
 	}
+	assertWorkflowPlanFixtureFrontier(t, s, workID, []string{"implement", "review"})
 	if step := currentStep(t, s, workID); step != "review" {
 		t.Fatalf("frontier after the corrected premise = %q, want review", step)
 	}

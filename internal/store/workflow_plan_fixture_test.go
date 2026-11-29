@@ -26,12 +26,8 @@ func workflowPlanFixtureFrontier(t testing.TB, s *Store, workID string) string {
 	if len(frontier) != 1 && (len(frontier) != 2 || frontier[0].ID != "implement" || frontier[1].ID != "review") {
 		t.Fatalf("expected one frontier step or [implement review]: %v", frontier)
 	}
-	for _, step := range frontier {
-		if len(step.Attempts) == 0 {
-			return step.ID
-		}
-	}
-	return frontier[len(frontier)-1].ID
+	step, _ := workflowPlanCurrentStep(*plan)
+	return step.ID
 }
 
 func assertWorkflowPlanFixtureFrontier(t testing.TB, s *Store, workID string, want []string) {
@@ -174,15 +170,8 @@ func moveWorkflowPlanFixtureFrontier(t testing.TB, s *Store, workID, target stri
 			t.Fatalf("plan type %s has no step %q", plan.Type, target)
 		}
 		frontier := WorkflowStepPlanFrontier(*plan)
-		var step WorkflowPlanStep
-		found := false
-		for _, candidate := range frontier {
-			if len(candidate.Attempts) == 0 {
-				step, found = candidate, true
-				break
-			}
-		}
-		if !found {
+		step, found := workflowPlanCurrentStep(*plan)
+		if !found || len(step.Attempts) != 0 {
 			t.Fatalf("expected an unattempted frontier toward %q, got %v", target, frontier)
 		}
 		if step.ID == target {
@@ -230,16 +219,9 @@ func completeWorkflowPlanFixture(t testing.TB, s *Store, workID string) {
 		if err != nil || plan == nil {
 			t.Fatalf("read plan for completion: plan=%v err=%v", plan, err)
 		}
-		frontier := WorkflowStepPlanFrontier(*plan)
-		if len(frontier) == 0 {
+		step, found := workflowPlanCurrentStep(*plan)
+		if !found {
 			break
-		}
-		step := frontier[len(frontier)-1]
-		for _, candidate := range frontier {
-			if len(candidate.Attempts) == 0 {
-				step = candidate
-				break
-			}
 		}
 		attempt := WorkflowPlanAttempt{Note: "synthetic completed prerequisite", CompletedAt: "2026-09-12T00:00:00Z"}
 		if step.Reviewed {

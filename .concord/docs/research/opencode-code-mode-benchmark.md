@@ -20,8 +20,10 @@ the tool calls and answer; it was not a live model making independent choices.
 The MCP fixture exposed four exact read input schemas produced by
 [`registeredInputSchema`](../../../adapter/opencode/concord.ts#L307-L343):
 `concord_product_view`, `concord_work_browse`, `concord_work_trace`, and
-`concord_domain`. Their names and descriptions come from the
-[adapter exports](../../../adapter/opencode/concord.ts#L808-L812).
+`concord_domain`. These are schema source names from the
+[adapter exports](../../../adapter/opencode/concord.ts#L808-L812), not
+provider-wire names. The fixture stripped `concord_` from each name;
+OpenCode exposed the direct tools with the `qualification_` prefix.
 The fixture served synthetic results, not a Concord store. MCP defines
 [`tools/list` and `tools/call`](https://modelcontextprotocol.io/docs/concepts/tools)
 for discovery and invocation.
@@ -29,7 +31,8 @@ for discovery and invocation.
 For direct exposure, the fixture server used `mcp.servers.<id>.codemode: false`
 and the scripted response called the product lookup immediately. For Code
 Mode, `codemode: true` exposed discovery through execution: the script called
-`search('product_view')` and then invoked the returned path. OpenCode's
+`search('product_view')` and, after discovery confirmed the expected fixed
+path, invoked that path. OpenCode's
 [MCP configuration documentation](https://opencode.ai/docs/mcp-servers/)
 describes the server setting. Each path made a valid lookup and delivered the
 synthetic result in 3 of 3 runs.

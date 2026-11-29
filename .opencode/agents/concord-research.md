@@ -97,7 +97,10 @@ poll or sleep; you may end your turn, and the host wakes you with the next repor
 Start with the first necessary assigned action or required setup; omit incidental
 preflight. Read files with `read`, `glob`, `grep`; Git reads: one plain command per call.
 When a command is refused, including a host permission denial or an
-admission failure, stop the whole task and return the exact command and refusal
-to the caller. Never retry, rewrite, repackage, or split the refused command, or
-switch tools to pursue the refused purpose. An admitted command that fails
-normally is not a refusal.
+admission failure, never retry, rewrite, repackage, or split the refused command.
+If the command only read or searched repository files, continue with
+`read`, `glob`, `grep`: that is the admitted route for that purpose. Otherwise stop the whole task
+and return the exact command and refusal to the caller; do not switch tools to
+pursue the refused purpose. A refusal a utility reports is its finding: continue
+your remaining work, never run its refused command yourself, and report the gap.
+An admitted command that fails normally is not a refusal.

@@ -183,8 +183,11 @@ delegate all further implementation changes to the current step's helper
 through Task. The exception covers doing the work, never its review: a reviewed
 step still needs the independent review of
 [section 6](#6-independent-review). The step's completion note says which case
-applied: the helper that did the work, or the bounded inline-edit exception. No
-field, action or check beyond that note records or verifies the case.
+applied: the helper that did the work, or the bounded inline-edit exception.
+When `record_clarify` or `record_diagnosis` closes its step
+([section 12.1](#121-action-to-event-mapping)), the record's required note is
+that completion note. No field, action or check beyond that note records or
+verifies the case.
 
 Implementation runs as a loop of slices. Each slice is delegated to the
 `implement` step's helper — `concord-design` when the slice is visual work —
@@ -250,7 +253,7 @@ the rows below do not repeat this pair.
 | `workflow.action_started` | `work_id`, `step_id`, `action_id`, `attempt_epoch`, `accepted_inputs_digest`, `idempotency_identity` (2–128), `actor_ref` |
 | `workflow.action_checkpointed` | `work_id`, `step_id`, `step_kind` (`internal_sqlite`, `cross_authority`, or `external_effect`), `attempt_epoch`, `checkpoint_payload` (typed action checkpoint, max 16 KiB), `resume_cursor` (0–2048), `actor_ref`, `request_id` |
 | `workflow.action_completed` | `work_id`, optional `action_id`, `step_id`, `attempt_epoch`, `result_evidence_refs` (0–32), `changed_refs` (0–32), `actor_ref`. It rejects undeclared current-step actions. |
-| `workflow.diagnosis_recorded` | `work_id`, `reproduction` (2–4096), `root_cause` (2–4096) |
+| `workflow.diagnosis_recorded` | `work_id`, `reproduction` (2–4096), `root_cause` (2–4096), `note` (2–4096; events recorded before the field existed omit it) |
 | `workflow.action_failed` | `work_id`, `step_id`, `attempt_epoch`, `failure_kind` (closed agent-result-envelope error kind), `recoverable` (boolean), `actor_ref` |
 | `workflow.evidence_bound` | `work_id`, `evidence_kind`, `immutable_subject_ref`, and required `producer_watermark`; the authenticated binding supplies attribution. For `evidence_kind=native_run` the `immutable_subject_ref` is the record's `xobs:` observation and the attributed record must be verified (CD-0040 D9), so the binding fails closed until a verification record answers the observation. |
 | `workflow.native_run_recorded` | `work_id`, `run_id` (1–128), `native_subject_ref` (1–2048 opaque non-secret), `subject_digest` (core-derived), `phase` (`start`/`health`/`rollback`/`cleanup`, fixed by the action ID), `status` (closed per-phase vocabulary), `evidence_ref`, `evidence_digest`, `asserted_at` (RFC3339, within the two-minute report skew bound), `reporting_authority_ref` (the authenticated actor's client, never caller input), `actor_ref`, and the embedded CD-0040 capture component: `capture_method`, the closed `observed_universe` structure (one item, exactly scoped, complete by closed-structure digest — validated by the shared D4 rules when recorded and read), the derived content-hashed `freshness_policy_ref`/`divergence_policy_ref` from the reviewed per-kind register, and the `observation_id` the run's phases share. The mutation registers that observation in `external_observations` as its shared provenance home, so one verification record answers every phase row and the attributed read (`NativeRunReport`) carries the derived verification state. |
@@ -456,8 +459,8 @@ Workflow state is current rows written by each mutation in one transaction, and 
 | Record | Current-row effect |
 |---|---|
 | intake recorded | insert the intake record row (its outcome) |
-| clarify recorded | insert or replace the `workflow_clarify_records` row with the step document, work version, time, actor and event reference |
-| diagnosis recorded | insert or replace the `workflow_diagnosis_records` row with reproduction and root cause, work version, time, actor and event reference; existing diagnosis exits are not backfilled |
+| clarify recorded | insert or replace the `workflow_clarify_records` row with the step document, work version, time, actor and event reference; on an unattempted, unreviewed frontier clarify step, append its attempt with the record's note in the same transaction |
+| diagnosis recorded | insert or replace the `workflow_diagnosis_records` row with reproduction, root cause, note, work version, time, actor and event reference; on an unattempted, unreviewed frontier diagnose step, append its attempt with the record's note in the same transaction; existing diagnosis exits are not backfilled |
 | type picked | write the item's step plan in one row update through the plan-write check (§2.3); the initial pick copies the type's template; a later pick adds the new type's missing required steps only |
 | step inserted | add the inserted step and append its id as the last prerequisite of each step it names under [section 12](#12-workflow-types-prelude-and-step-admission) in one plan write; change nothing else about existing steps |
 | step completed | append the step's attempt through the plan-write check; the frontier derives from completions, and no step pointer is stored |
@@ -695,13 +698,18 @@ without a plan.
 The current action catalog and plan admission govern availability. Except for
 plan writes, starts and execution checkpoints, semantic events are
 followed by `workflow.action_completed`; this records the action, not completion
-of a plan step. `record_review` and `complete_step` use the same step-attempt writer.
+of a plan step. `record_review`, `complete_step`, and a `record_clarify` or
+`record_diagnosis` that closes its step use the same step-attempt writer. That
+record closes its step only while the step is on the plan frontier, unreviewed
+and unattempted; any other such record is a §4.2 correction and appends no
+attempt. `complete_step` remains declared on clarify and diagnose; on a
+completed step it appends a repeated attempt.
 
 | Action IDs | Semantic event mapping |
 |---|---|
 | `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively; `already_handled` also appends `work.transitioned` to `completed` carrying the operation's evidence |
-| `record_clarify`, `record_plan`, `record_removal_scope` | `workflow.clarify_recorded`, `workflow.plan_recorded`, `workflow.removal_scope_recorded`, respectively, plus `workflow.action_completed` |
-| `approve_contract`, `record_diagnosis` | `workflow.contract_approved`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed` |
+| `record_clarify`, `record_diagnosis` | `workflow.clarify_recorded`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed`; also `workflow.step_completed` when the record closes its unattempted, unreviewed frontier step |
+| `record_plan`, `record_removal_scope`, `approve_contract` | `workflow.plan_recorded`, `workflow.removal_scope_recorded`, `workflow.contract_approved`, respectively, plus `workflow.action_completed`; `record_plan` does not close the plan step |
 | `record_review` | `workflow.step_completed` with the reviewed attempt |
 | `bind_evidence`, `record_report` | `workflow.evidence_bound` plus `workflow.action_completed` |
 | `confirm_premise`, `link_successor` | `workflow.premise_confirmed`, `workflow.successor_linked`, respectively, plus `workflow.action_completed` |

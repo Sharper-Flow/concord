@@ -16,9 +16,10 @@ func TestRecordDiagnosisCoreAndPublishedAdmission(t *testing.T) {
 		fields json.RawMessage
 		admit  bool
 	}{
-		{"current", json.RawMessage(`{"reproduction":"reproduces","root_cause":"cause"}`), true},
-		{"retired search", json.RawMessage(`{"reproduction":"reproduces","root_cause":"cause","searched":"search","outcome":"none_found"}`), false},
-		{"missing root cause", json.RawMessage(`{"reproduction":"reproduces"}`), false},
+		{"current", json.RawMessage(`{"reproduction":"reproduces","root_cause":"cause","note":"Recorded."}`), true},
+		{"missing note", json.RawMessage(`{"reproduction":"reproduces","root_cause":"cause"}`), false},
+		{"retired search", json.RawMessage(`{"reproduction":"reproduces","root_cause":"cause","searched":"search","outcome":"none_found","note":"Recorded."}`), false},
+		{"missing root cause", json.RawMessage(`{"reproduction":"reproduces","note":"Recorded."}`), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, coreErr := validateWorkflowPlanActionPayload("record_diagnosis", tc.fields)

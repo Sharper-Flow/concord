@@ -242,10 +242,8 @@ async function bootHandoffFixture(root: string, restartWitness = false): Promise
   })
   await walk("pick_type", { type: "fix", reason: "The fixture reproduces a defect." })
   // CD-0198 D2: the typed diagnosis carries reproduction and root cause.
-  await walk("record_diagnosis", { reproduction: "The defect reproduces from a clean store.", root_cause: "The defect is the fold's own pool." })
-  await walk("complete_step", { step_id: "diagnose", note: "Diagnosis recorded." }, "complete-diagnosis")
+  await walk("record_diagnosis", { reproduction: "The defect reproduces from a clean store.", root_cause: "The defect is the fold's own pool.", note: "Diagnosis recorded." })
   await walk("record_clarify", { resolved_questions: [], note: "No operator questions remain." })
-  await walk("complete_step", { step_id: "clarify", note: "Clarification complete." }, "complete-clarify")
   await walk("record_plan", {
     outcomes: [{ id: "outcome:handoff", statement: "The bounded handoff crosses Projects.", done_condition: "The handoff completes.", evidence: "Handoff tests.", depends_on: [] }], approach: "Exercise the real handoff route.",
     decisions: [],

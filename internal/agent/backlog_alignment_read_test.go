@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -10,6 +11,86 @@ import (
 	"github.com/sharper-flow/concord/internal/agentcontract"
 	"github.com/sharper-flow/concord/internal/store"
 )
+
+func TestRecordDocumentReplayReturnsAdvancedPin(t *testing.T) {
+	for _, tc := range []struct {
+		action, step, next, nextAction string
+		fields                         map[string]any
+	}{
+		{"record_diagnosis", "diagnose", "clarify", "record_clarify", map[string]any{"reproduction": "Reproduction.", "root_cause": "Cause.", "note": "Diagnosis recorded."}},
+		{"record_clarify", "clarify", "plan", "record_plan", map[string]any{"resolved_questions": []string{}, "note": "Clarification recorded."}},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_transition", "product_read"})
+			version := seedAgentWorkflowAt(t, s, grant, store.WorkflowStepPlanFix, tc.step)
+			scope, _, err := s.ScopeVersion(t.Context(), "project-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": tc.action, "fields": tc.fields, "idempotency_key": "record-replay"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: raw}
+			env := mutationEnvelope(grant, scope)
+			first := dispatchMutation(t, s, service, req, env)
+			if first.Outcome != agentcontract.OutcomeOK {
+				t.Fatalf("record: %+v", first.Error)
+			}
+			retry := dispatchMutation(t, s, service, req, env)
+			if retry.Outcome != agentcontract.OutcomeOK || !bytes.Equal(first.Result, retry.Result) {
+				t.Fatalf("retry: first=%s retry=%s error=%+v", first.Result, retry.Result, retry.Error)
+			}
+			var result struct {
+				WorkPins []store.WorkPin `json:"work_pins"`
+				Intents  []struct {
+					ActionID string `json:"action_id"`
+				} `json:"next_valid_intents"`
+			}
+			if err := json.Unmarshal(first.Result, &result); err != nil {
+				t.Fatal(err)
+			}
+			if len(result.WorkPins) != 1 || result.WorkPins[0].Step != tc.next || len(result.Intents) == 0 {
+				t.Fatalf("advanced mutation result: %s", first.Result)
+			}
+			found := false
+			for _, intent := range result.Intents {
+				found = found || intent.ActionID == tc.nextAction
+			}
+			if !found {
+				t.Fatalf("advanced intent %s missing: %s", tc.nextAction, first.Result)
+			}
+			pin, err := store.ReadWorkPin(t.Context(), s, "work-1")
+			if err != nil || pin.Step != tc.next {
+				t.Fatalf("advanced work pin: %+v err=%v", pin, err)
+			}
+			found = false
+			for _, intent := range pin.NextValidIntents {
+				found = found || intent.ActionID == tc.nextAction
+			}
+			if !found {
+				t.Fatalf("work pin lacks advanced intent %s: %+v", tc.nextAction, pin.NextValidIntents)
+			}
+			var rawPlan string
+			if err := s.DatabaseForTesting().QueryRow(`SELECT step_plan FROM workflow_instances WHERE work_id='work-1'`).Scan(&rawPlan); err != nil {
+				t.Fatal(err)
+			}
+			var plan store.WorkflowStepPlan
+			if err := json.Unmarshal([]byte(rawPlan), &plan); err != nil {
+				t.Fatal(err)
+			}
+			for _, step := range plan.Steps {
+				if step.ID == tc.step {
+					if len(step.Attempts) != 1 {
+						t.Fatalf("attempts after replay: %+v", step.Attempts)
+					}
+					return
+				}
+			}
+			t.Fatalf("step %s missing", tc.step)
+		})
+	}
+}
 
 func TestDiagnosisEvidenceSurvivesUnrelatedWorkRemoval(t *testing.T) {
 	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_transition", "product_read"})
@@ -27,7 +108,7 @@ func TestDiagnosisEvidenceSurvivesUnrelatedWorkRemoval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_diagnosis", "fields": map[string]any{"reproduction": "The defect reproduces.", "root_cause": "The cause is identified."}, "idempotency_key": "diagnosis-record"})
+	raw, err := json.Marshal(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_diagnosis", "fields": map[string]any{"reproduction": "The defect reproduces.", "root_cause": "The cause is identified.", "note": "Diagnosis recorded."}, "idempotency_key": "diagnosis-record"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +163,7 @@ func TestDiagnosisRefusesRetiredSearchInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_diagnosis", "fields": map[string]any{"reproduction": "The defect reproduces.", "searched": "The backlog", "outcome": "none_found", "root_cause": "The cause."}, "idempotency_key": "old-diagnosis"})
+	raw, err := json.Marshal(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_diagnosis", "fields": map[string]any{"reproduction": "The defect reproduces.", "searched": "The backlog", "outcome": "none_found", "root_cause": "The cause.", "note": "Diagnosis recorded."}, "idempotency_key": "old-diagnosis"})
 	if err != nil {
 		t.Fatal(err)
 	}

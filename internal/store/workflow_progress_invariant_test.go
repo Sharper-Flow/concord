@@ -129,11 +129,9 @@ func TestWorkflowProgressWalk(t *testing.T) {
 			act("record_intake", map[string]any{"outcome": "proceed"})
 			act("pick_type", map[string]any{"type": typ, "reason": "initial choice"})
 			if typ == "fix" {
-				act("record_diagnosis", map[string]any{"reproduction": "The defect reproduces.", "root_cause": "The cause is confirmed."})
-				act("complete_step", map[string]any{"step_id": "diagnose", "note": "Diagnosis complete."})
+				act("record_diagnosis", map[string]any{"reproduction": "The defect reproduces.", "root_cause": "The cause is confirmed.", "note": "Diagnosis complete."})
 			}
 			act("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No questions remain."})
-			act("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
 			if tc.switchOpen {
 				act("pick_type", map[string]any{"type": "removal", "reason": "The work is a removal."})
 				plan, err := readWorkflowPlanTx(t.Context(), s.db, id)

@@ -35,6 +35,8 @@ A clear bounded change gets a short pass, not an interview.
 
 In managed Clarify, record the purpose and resolutions in the existing
 `record_clarify` before proceeding to the plan. Planning builds on that result.
+That record closes Clarify, so record it only after the last material decision
+is settled; a later `record_clarify` corrects the record without reopening Clarify.
 A question or answer does not itself grant implementation authority. If evidence
 or an admitted decision route is missing, report the gap rather than invent an
 answer.

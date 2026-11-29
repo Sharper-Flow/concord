@@ -256,7 +256,6 @@ func drivePlanDocumentForTest(t *testing.T, s *Store, workID, typ, action, docum
 	apply("record_intake", `{"outcome":"proceed"}`)
 	apply("pick_type", fmt.Sprintf(`{"type":%q,"reason":"initial choice"}`, typ))
 	apply("record_clarify", `{"resolved_questions":[],"note":"No operator questions remain."}`)
-	apply("complete_step", `{"step_id":"clarify","note":"Clarification complete."}`)
 	apply(action, document)
 }
 

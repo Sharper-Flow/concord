@@ -30,18 +30,17 @@ func TestSmallFixPreparationDepthNeedsNoArchitectureDocument(t *testing.T) {
 				}
 			}
 			if investigate {
-				act("record_diagnosis", map[string]any{"reproduction": "Initial reproduction.", "root_cause": "Initial hypothesis."})
+				act("record_diagnosis", map[string]any{"reproduction": "Initial reproduction.", "root_cause": "Initial hypothesis.", "note": "Initial diagnosis."})
 			}
 			act("record_diagnosis", map[string]any{
 				"reproduction": "The comment says eight; the function and check return seven.",
 				"root_cause":   "The factual comment is incorrect; the existing architecture and behavior need no change.",
+				"note":         "Diagnosis completed.",
 			})
-			if workflowPlanFixtureFrontier(t, s, workID) != "diagnose" {
-				t.Fatal("recording diagnosis advanced the frontier")
+			if workflowPlanFixtureFrontier(t, s, workID) != "clarify" {
+				t.Fatal("recording diagnosis did not advance the frontier")
 			}
-			act("complete_step", map[string]any{"step_id": "diagnose", "note": "diagnosis completed"})
 			act("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."})
-			act("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
 			act("approve_contract", map[string]any{
 				"legislative_subjects": []string{},
 				"architecture_binding": WorkflowArchitectureBinding{HomeDomainID: "root", AffectedDomainIDs: []string{"root"}, DomainAdditions: []string{}, DomainModifies: []string{}, DomainRelationModifies: []WorkflowDomainRelationModification{}, LawAdditions: []WorkflowLawAddition{}, VerificationObligations: []WorkflowVerificationObligation{}},

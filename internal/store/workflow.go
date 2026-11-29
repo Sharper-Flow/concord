@@ -90,6 +90,7 @@ type workflowDiagnosisRecordedPayload struct {
 	WorkflowVersionFields
 	Reproduction string `json:"reproduction"`
 	RootCause    string `json:"root_cause"`
+	Note         string `json:"note,omitempty"`
 }
 
 type workflowActorRecordedPayload struct {
@@ -569,13 +570,18 @@ func foldWorkflowDiagnosisRecorded(ctx context.Context, tx *sql.Tx, event Event)
 	if !workflowString(p.Reproduction, 4096) || !workflowString(p.RootCause, 4096) {
 		return newFailure(KindInvalidPayload, "fold_event", "diagnosis_recorded has invalid reproduction or root-cause sections", false, "record every required diagnosis section")
 	}
+	// Events recorded before the note field existed carry no note.
+	if p.Note != "" && !workflowString(p.Note, 4096) {
+		return newFailure(KindInvalidPayload, "fold_event", "diagnosis_recorded has an invalid note", false, "record a note of 2 to 4096 bytes")
+	}
 	if err := advanceWorkflowVersion(ctx, tx, event, p.WorkflowVersionFields); err != nil {
 		return err
 	}
 	document, err := json.Marshal(struct {
 		Reproduction string `json:"reproduction"`
 		RootCause    string `json:"root_cause"`
-	}{p.Reproduction, p.RootCause})
+		Note         string `json:"note,omitempty"`
+	}{p.Reproduction, p.RootCause, p.Note})
 	if err != nil {
 		return err
 	}

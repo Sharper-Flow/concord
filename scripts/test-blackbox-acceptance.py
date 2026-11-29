@@ -539,7 +539,6 @@ def step_f_workflow_evidence(binary: Path, env: dict, repo: Path, context: dict,
         ('record_intake', {'outcome': 'proceed'}),
         ('pick_type', {'type': 'change', 'reason': 'Packaged acceptance journey'}),
         ('record_clarify', {'resolved_questions': [], 'note': 'No operator questions remain.'}),
-        ('complete_step', {'step_id': 'clarify', 'note': 'Clarification complete.'}),
         ('record_plan', {
             'outcomes': [{'id': 'outcome:one', 'statement': 'Prove the packaged workflow evidence path.', 'done_condition': 'Workflow completes.', 'evidence': 'Acceptance test.', 'depends_on': []}],
             'approach': 'Execute the current workflow actions.',

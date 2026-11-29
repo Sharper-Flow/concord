@@ -100,8 +100,7 @@ func TestWorkflowClarifyRequiredBeforePlanning(t *testing.T) {
 					must("record_intake", `{"outcome":"proceed"}`)
 					must("pick_type", fmt.Sprintf(`{"type":%q,"reason":"initial choice"}`, tc.typ))
 					if tc.typ == "fix" {
-						must("record_diagnosis", `{"reproduction":"The defect reproduces.","root_cause":"The cause is confirmed."}`)
-						must("complete_step", `{"step_id":"diagnose","note":"Diagnosis complete."}`)
+						must("record_diagnosis", `{"reproduction":"The defect reproduces.","root_cause":"The cause is confirmed.","note":"Diagnosis complete."}`)
 					}
 					if err := apply(tc.planning, tc.document); err == nil {
 						t.Fatal("planning admitted before clarification")
@@ -110,10 +109,6 @@ func TestWorkflowClarifyRequiredBeforePlanning(t *testing.T) {
 						t.Fatal("clarify completed without a record")
 					}
 					must("record_clarify", fmt.Sprintf(`{"resolved_questions":%s,"note":"No operator questions remain."}`, answers))
-					if err := apply(tc.planning, tc.document); err == nil {
-						t.Fatal("planning admitted before clarify completion")
-					}
-					must("complete_step", `{"step_id":"clarify","note":"Clarification complete."}`)
 					must(tc.planning, tc.document)
 				})
 			}
@@ -326,7 +321,6 @@ func TestRemovalClarifyThenApproveContract(t *testing.T) {
 		}
 	}
 	act("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."})
-	act("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
 	act("record_removal_scope", map[string]any{"removed": []string{"file:one"}, "retiring_clauses": []string{}, "note": "Retire this."})
 	act("approve_contract", map[string]any{
 		"legislative_subjects": []string{}, "spec_mandate": []string{}, "law_modifies": []string{},

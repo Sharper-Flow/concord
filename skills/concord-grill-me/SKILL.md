@@ -1,6 +1,6 @@
 ---
 name: concord-grill-me
-description: Use on every Clarify, even when no questions are needed; when asked to grill an idea, plan, or design; or when clarifying or testing one with unresolved material decisions.
+description: Establish a change's purpose, then stress-test and settle its material decisions in dependency order. Use on every Clarify, even when no questions are needed; when asked to grill an idea, plan, or design; or when clarifying or testing one with unresolved material decisions.
 ---
 
 # Clarify purpose and decisions
@@ -34,7 +34,7 @@ A clear bounded change gets a short pass, not an interview.
    decision remains unresolved; stop when settled, without blanket confirmation.
 
 In managed Clarify, record the purpose and resolutions in the existing
-`record_clarify` before proceeding to the plan. The plan consumes that result
-and adds no record or authority of its own. A question or answer does not itself
-grant implementation authority. If evidence or an admitted decision route is
-missing, report the gap rather than invent an answer.
+`record_clarify` before proceeding to the plan. Planning builds on that result.
+A question or answer does not itself grant implementation authority. If evidence
+or an admitted decision route is missing, report the gap rather than invent an
+answer.

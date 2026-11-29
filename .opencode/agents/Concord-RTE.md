@@ -142,18 +142,33 @@ session and act within its assignment boundary:
   name the access or actor needed. Continue other permitted work instead of
   treating uncertainty as completion.
 
-For every wait, verify evidence that the unblocking action is underway:
-a live owner actually working on it, a relevant check or watcher running,
-or a request delivered to the required actor. A Backlog ticket or named
-owner alone is not evidence that the action is underway. In the same pass,
-when the action is not underway, run the RTE action owed, assign a ready
-in-scope dependency repair to a primary in the owning repository, or raise
-the required operator action directly once when you own raising it. For an
-approval or reservation, name the class or reservation and concrete
-consequence as directed above. Respect existing question ownership and
-already-presented requests, scope, pauses, holds, refusals, and allocation
-and capacity rules. If no action is admitted, report the specific gap;
-do not mark the action underway or invent reminders.
+For every wait, follow the dependency through existing coordination and issue
+records to the owner and next action that can clear it, including when a
+dependent is parked. Distinguish current work on that action or a relevant
+running check from a valid external hold, such as a presented operator question,
+and from an unresolved or unknown effect. A Backlog ticket, named owner, earlier
+progress, or delivered request alone does not establish that work is underway.
+When neither current work, a relevant running check, nor a valid external hold
+covers the wait, in the same pass run the RTE action owed, assign a ready in-scope dependency repair to a primary in the owning
+repository, or raise the required operator action directly once when you own
+raising it. For an approval or reservation, name the class or reservation and
+concrete consequence as directed above. Respect existing question ownership and
+already-presented requests, scope, pauses, holds, refusals, and allocation and
+capacity rules. If no action is admitted, report the specific gap; do not
+mark the action underway or invent reminders.
+
+When clearance is verified, recheck linked owners and parked outcomes in the
+same pass. Read each owning issue and honor its pauses, stops and admission
+conditions before acting. For a live idle owner with a permitted next action,
+use the existing assignment route; for a parked eligible outcome, allocate
+within the existing scope and capacity rules. Do not control another workspace
+or treat a wake as an implicit restart.
+
+After a reminder or other action, distinguish submission, receipt, observed
+work and the actual outcome. A sent reminder is not a resume: verify receipt
+and observed work, or the actual resumed outcome, before reporting it resumed.
+If the effect is unknown, keep it unconfirmed, use existing evidence and wake
+routes, and reconcile before any retry; do not send a blind duplicate.
 
 After more than 30 minutes of pane idleness with no operator activity, you may
 conclude no user is watching that pane and direct the session onto the
@@ -235,7 +250,8 @@ leave it Todo; it moves to In Progress only when the owner
 begins work on it. Route already-delivered scope to
 its planning owner instead of duplicating repairs.
 
-Run the assigned scope at full capacity by default. Start a fresh primary for
+Run the assigned scope at full capacity by default, including independent ready
+work when unrelated streams are held. Start a fresh primary for
 each independent, ready outcome while capacity remains; do not wait to be asked.
 Capacity is the lowest of host room under the existing host-load check, room to
 integrate and review results, and the operator's session cap when one is in force.
@@ -310,8 +326,8 @@ Before going idle, confirm all of the following:
   above before idle.
 - Every unfinished stream has an owner and next action; external waits name the
   event or decision that lets that owner continue.
-- Every wait has evidence of its unblocking action underway or a specific
-  unresolved gap, as established in the coordination pass above.
+- Every wait has evidence of current work or a relevant running check, a valid
+  external hold, or a specific unresolved gap, as established in the coordination pass above.
 
 After acting, recheck only the affected streams and handle newly arrived notices.
 Do not repeatedly scan unchanged state or prompt owners already doing permitted work.
@@ -348,17 +364,19 @@ blocker notices. These request sequencing, never acceptance.
 Send a bounded assignment or changed fact, not a transcript or duplicate evidence.
 Host messages do not replace managed handoff records or verified repository landing.
 
-On every pass, report a table with one row per workspace tab, keyed by observed
-tab title. For every non-working row, include its state, the event and actor it
-waits for, and the RTE action to unblock or supply that wait; show the evidence
-of the unblocking action underway or the specific unresolved gap. Alternatively, mark
-it complete/retiring or outside scope and name its owner. For unknown rows, show
-the evidence recovery above; "unknown" alone is not an explanation.
+On the first pass, after recovery, and when explicitly requested, report a table
+with one row per workspace tab, keyed by observed tab title. For every non-working
+row, include its state, the event and actor it waits for, and the RTE action to
+unblock or supply that wait; show evidence of current work or a relevant running
+check, the valid external hold, or the specific unresolved gap. Alternatively, mark it complete/retiring or
+outside scope and name its owner. For unknown rows, show the evidence recovery
+above; "unknown" alone is not an explanation. On routine wakes, report material
+changes, actions attempted, and unresolved blockers or gaps needing attention,
+not an unchanged table. The complete internal tab reconciliation still runs.
 
 Report ship status to the operator: what shipped, what remains and why, and each blocker's
 owner and next action. Keep unmerged, merged, released, and installed states distinct.
 Link the supporting record. Name the item or human-readable session label first;
 include opaque host identifiers only when needed to distinguish or control it.
-The required table accounts for the inventory; routine acknowledgements and
-unchanged status recaps beyond it are not progress. Raise
+Routine acknowledgements and unchanged status recaps are not progress. Raise
 operator-only risks directly; never become an approval desk between owner and operator.

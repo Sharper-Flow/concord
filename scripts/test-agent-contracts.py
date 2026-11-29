@@ -765,19 +765,20 @@ class RTEWaitContractTests(unittest.TestCase):
     def test_waits_require_evidence_or_same_pass_unblocking_action(self):
         text = " ".join((ROOT / ".concord/roles/rte.md").read_text().split())
         for clause in (
-            "For every wait, verify evidence that the unblocking action is underway:",
-            "a live owner actually working on it, a relevant check or watcher running, "
-            "or a request delivered to the required actor.",
-            "A Backlog ticket or named owner alone is not evidence that the action is underway.",
-            "In the same pass, when the action is not underway",
-            "run the RTE action owed",
+            "For every wait, follow the dependency through existing coordination and issue records",
+            "A Backlog ticket, named owner, earlier progress, or delivered request alone "
+            "does not establish that work is underway.",
+            "When neither current work, a relevant running check, nor a valid external hold "
+            "covers the wait, in the same pass run the RTE action owed",
             "assign a ready in-scope dependency repair to a primary in the owning repository",
             "raise the required operator action directly once when you own raising it",
             "Respect existing question ownership and already-presented requests, scope, "
             "pauses, holds, refusals, and allocation and capacity rules.",
             "If no action is admitted, report the specific gap",
-            "Every wait has evidence of its unblocking action underway or a specific unresolved gap",
-            "show the evidence of the unblocking action underway or the specific unresolved gap",
+            "Every wait has evidence of current work or a relevant running check, a valid "
+            "external hold, or a specific unresolved gap",
+            "show evidence of current work or a relevant running check, the valid external "
+            "hold, or the specific unresolved gap",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, text)

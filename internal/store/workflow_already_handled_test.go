@@ -152,7 +152,7 @@ func TestAlreadyHandledCompleteNamesLifecycle(t *testing.T) {
 		return err
 	})
 	var failure *Failure
-	if !errors.As(err, &failure) || !strings.Contains(failure.RecoveryAction, "lifecycle") {
+	if !errors.As(err, &failure) || failure.Kind != KindIllegalLifecycleTransition || !strings.Contains(failure.RecoveryAction, "lifecycle") {
 		t.Fatalf("refusal=%+v err=%v; want lifecycle recovery", failure, err)
 	}
 }

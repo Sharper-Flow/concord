@@ -38,6 +38,7 @@ context. Cite findings and where you looked. Check in order:
 Record which checks found something and recommend **proceed**, **already handled**,
 **decline**, or **split or merge**, with evidence. The owner
 decides within its authority.
+Recording `already_handled` requires verification evidence and completes the item.
 
 Before capturing a production configuration-only operation, establish an
 admitted execution and acceptance route for its actual target. If no route

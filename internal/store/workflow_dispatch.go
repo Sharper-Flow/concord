@@ -288,7 +288,11 @@ func workflowPlanActionEventsTx(ctx context.Context, tx *sql.Tx, request Workflo
 		}
 		events := []Event{workflowTypedEvent(request.OperationID+":semantic", kind, request.WorkID, actor, request.Now, version, values)}
 		if request.ActionID == "record_intake" && workflowFieldStringDefault(fields, "outcome", "") == string(WorkflowIntakeAlreadyHandled) {
-			payload, _ := json.Marshal(map[string]any{"from": "in_progress", "to": "completed", "reason": "already handled at intake", "evidence_refs": request.EvidenceRefs, "expected_version": version + 1, "resulting_version": version + 2})
+			// The intake event starts the lifecycle before this transition folds.
+			payload, err := json.Marshal(map[string]any{"from": "in_progress", "to": "completed", "reason": "already handled at intake", "evidence_refs": request.EvidenceRefs, "expected_version": version + 1, "resulting_version": version + 2})
+			if err != nil {
+				return nil, err
+			}
 			events = append(events, Event{EventID: request.OperationID + ":transition", Kind: "work.transitioned", SubjectType: SubjectWorkItem, SubjectID: request.WorkID, Actor: actor, OccurredAt: request.Now.UTC(), PayloadVersion: 1, Payload: payload})
 		}
 		return events, nil

@@ -637,8 +637,12 @@ validation rather than being downgraded to prose or generic success.
 
 Every workflow starts with **intake**: the driving session records one of
 four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). Recording
-`already_handled` with verification evidence completes the item without a type or
-plan; `decline` and `split_or_merge` end the item through cancellation. For
+`already_handled` requires verification evidence and, in the same operation,
+transitions the item to `completed` with that evidence; the instance records
+`cancelled` under the terminal-lifecycle rule. An item at intake whose recorded
+outcome is `already_handled` may also complete through the ordinary lifecycle
+transition. `decline` and `split_or_merge` are recorded only; the owner then
+cancels the item with a reason. For
 `proceed`, the type is picked (`change`, `fix`, `research` or `removal`)
 and its required steps, including **Clarify** before the type's planning step,
 are copied from the template contract into the item's plan
@@ -674,8 +678,9 @@ approval ([CD-0203 D1](../decisions/CD-0203-the-admission-model-folds-every-cond
 Contractless completions already recorded stay valid; their items keep the §4.2
 completed-plan approval recovery.
 
-**Completion follows the plan.** An item completes only when every required
-step in its plan is completed.
+**Completion follows the plan.** An item with a plan completes only when every
+required step in its plan is completed; an `already_handled` intake completes
+without a plan.
 
 ### 12.1 Action-to-event mapping
 
@@ -686,7 +691,7 @@ of a plan step. `record_review` and `complete_step` use the same step-attempt wr
 
 | Action IDs | Semantic event mapping |
 |---|---|
-| `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively |
+| `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively; `already_handled` also appends `work.transitioned` to `completed` carrying the operation's evidence |
 | `record_clarify`, `record_plan`, `record_removal_scope` | `workflow.clarify_recorded`, `workflow.plan_recorded`, `workflow.removal_scope_recorded`, respectively, plus `workflow.action_completed` |
 | `approve_contract`, `record_diagnosis` | `workflow.contract_approved`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed` |
 | `record_review` | `workflow.step_completed` with the reviewed attempt |

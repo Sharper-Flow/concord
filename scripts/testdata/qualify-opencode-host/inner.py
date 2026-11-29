@@ -117,9 +117,31 @@ def abort_passed(proof, alive):
             and recovery.get("kind") == "retry_same_request")
 
 
+def release_pair_passed(adapters, pre_calls, post_calls, release):
+    for adapter in adapters:
+        if adapter["release"] != release:
+            continue
+        pid = adapter["pid"]
+        before = [call for call in pre_calls if call["ppid"] == pid and call["argv"] == ["project-resolve"]]
+        after = [call for call in post_calls if call["ppid"] == pid and call["argv"] == ["project-resolve"]]
+        if not before and after and all(call["release"] == release for call in after):
+            return True
+    return False
+
+
+def standalone_tool_turn(text, names, called):
+    return "QUALIFICATION_STANDALONE" in text and "concord_product_view" in names and not called
+
+
+def later_location_turns(requests):
+    return [request for request in requests if request["later_location"] and request["tools"]]
+
+
 class Model(BaseHTTPRequestHandler):
     requests = []
     scenario = "envelope"
+    standalone_started = threading.Event()
+    standalone_continue = threading.Event()
 
     def log_message(self, format, *args):
         pass
@@ -127,10 +149,17 @@ class Model(BaseHTTPRequestHandler):
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         names = [tool.get("function", {}).get("name") for tool in request.get("tools", [])]
-        self.requests.append({"path": self.path, "stream": request.get("stream"), "tools": names})
         messages = request.get("messages", [])
         called = any(message.get("role") == "tool" for message in messages)
         text = "\n".join(str(message.get("content", "")) for message in messages)
+        later_location = any(message.get("role") == "user" and "QUALIFICATION_LATER_LOCATION" in str(message.get("content", ""))
+                             for message in messages) and not called
+        self.requests.append({"path": self.path, "stream": request.get("stream"), "tools": names,
+                              "later_location": later_location})
+        if standalone_tool_turn(text, names, called) and not self.standalone_started.is_set():
+            self.standalone_started.set()
+            if not self.standalone_continue.wait(90):
+                raise TimeoutError("standalone release switch was not released")
         role = "explore" if "QUALIFICATION_EXPLORE" in text else "implement" if "QUALIFICATION_IMPLEMENT" in text else "primary"
         if self.scenario == "background" and "subagent" in names and not called and '<background-result kind="subagent"' not in text and role != "explore":
             target = "concord-explore" if role == "implement" else "concord-implement"
@@ -170,7 +199,8 @@ def main(scenario):
     adapter = release / "adapter/opencode"
     shutil.copytree("/tmp/repo/adapter/opencode", adapter, dirs_exist_ok=True)
     (release / "bin").mkdir(parents=True, exist_ok=True)
-    shimmed = scenario in ("directory", "abort", "oversize")
+    switching = scenario in ("release-switch", "release-switch-legacy")
+    shimmed = scenario in ("directory", "abort", "oversize") or switching
     core = release / ("bin/concord-shim" if shimmed else "bin/concord")
     core.unlink(missing_ok=True)
     if shimmed:
@@ -182,11 +212,22 @@ def main(scenario):
     shim_dir = home / ".cache/qualification-shim"
     shim_dir.mkdir(parents=True, exist_ok=True)
     (shim_dir / "calls.jsonl").write_text("")
+    (shim_dir / "adapters.jsonl").write_text("")
     (shim_dir / "mode").write_text("sleep" if scenario == "abort" else "oversize" if scenario == "oversize" else "record")
     (shim_dir / "sleeping").unlink(missing_ok=True)
     (adapter / "generated-release.ts").write_text(
         f"export const releaseRoot: string = {json.dumps(str(release))}\n"
         f"export const coreBinary: string = {json.dumps(str(core))}\n")
+    if switching:
+        (adapter / "index.ts").write_text(
+            'import { appendFileSync } from "node:fs"\n'
+            'import plugin from "./concord-plugin"\n'
+            f'const marker = {json.dumps(str(release))}\n'
+            f'const log = {json.dumps(str(shim_dir / "adapters.jsonl"))}\n'
+            'export default { ...plugin, async setup(ctx) {\n'
+            '  appendFileSync(log, JSON.stringify({ release: marker, pid: process.pid, directory: ctx.location.directory }) + "\\n")\n'
+            '  return plugin.setup(ctx)\n'
+            '} }\n')
     (release.parent / "current").unlink(missing_ok=True)
     (release.parent / "current").symlink_to(release)
     entry = release.parent / "adapter-entry"
@@ -212,6 +253,7 @@ def main(scenario):
            "XDG_DATA_HOME": str(home / ".local/share"), "XDG_STATE_HOME": str(home / ".local/state"),
            "XDG_CACHE_HOME": str(home / ".cache"), "CONCORD_DB_PATH": str(home / ".local/share/concord/qualification.db"), "QUALIFICATION_SHIM_DIR": str(shim_dir)}
     daemon = None
+    standalone = None
     try:
         if Model.scenario in ("background", "directory", "abort", "release-switch", "release-switch-legacy"):
             env["OPENCODE_PASSWORD"] = "qualification-only"
@@ -233,13 +275,35 @@ def main(scenario):
                                        cwd="/tmp/work", env=env, capture_output=True, text=True, timeout=90)
                 if first.returncode:
                     raise ValueError(f"first location failed: {first.stderr} {first.stdout}")
+                first_calls_end = len((shim_dir / "calls.jsonl").read_text().splitlines())
+                first_adapters_end = len((shim_dir / "adapters.jsonl").read_text().splitlines())
+                Model.standalone_started.clear()
+                Model.standalone_continue.clear()
+                standalone = subprocess.Popen(
+                    ["/tmp/oc/node_modules/.bin/opencode", "run", "--standalone", "--format", "json", "QUALIFICATION_STANDALONE"],
+                    cwd="/tmp/work", env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                if not Model.standalone_started.wait(90):
+                    raise ValueError("standalone did not reach its model request before the release switch")
                 copy = release.parent / "v0.0.1"
                 if copy.exists():
                     shutil.rmtree(copy)
                 shutil.copytree(release, copy)
+                (copy / "adapter/opencode/generated-release.ts").write_text(
+                    f"export const releaseRoot: string = {json.dumps(str(copy))}\n"
+                    f"export const coreBinary: string = {json.dumps(str(copy / 'bin/concord-shim'))}\n")
+                copied_index = copy / "adapter/opencode/index.ts"
+                copied_index.write_text(copied_index.read_text().replace(json.dumps(str(release)), json.dumps(str(copy))))
+                switch_calls_boundary = len((shim_dir / "calls.jsonl").read_text().splitlines())
                 (release.parent / "current").unlink()
                 (release.parent / "current").symlink_to(copy)
+                Model.standalone_continue.set()
+                standalone_stdout, standalone_stderr = standalone.communicate(timeout=90)
+                if standalone.returncode:
+                    raise ValueError(f"in-flight standalone failed: {standalone_stderr} {standalone_stdout}")
+                standalone = None
                 second_request_start = len(Model.requests)
+                shared_calls_start = len((shim_dir / "calls.jsonl").read_text().splitlines())
+                shared_adapters_start = len((shim_dir / "adapters.jsonl").read_text().splitlines())
             if Model.scenario in ("directory", "abort", "release-switch", "release-switch-legacy"):
                 body = json.dumps({"location": {"directory": "/tmp/work/repo-b"}} if Model.scenario != "abort" else {}).encode()
                 token = base64.b64encode(b"opencode:qualification-only").decode()
@@ -251,7 +315,8 @@ def main(scenario):
         else:
             daemon = None
             target = ["--standalone"]
-        command = ["/tmp/oc/node_modules/.bin/opencode", "run", *target, "--format", "json", "qualification"]
+        prompt = "QUALIFICATION_LATER_LOCATION" if switching else "qualification"
+        command = ["/tmp/oc/node_modules/.bin/opencode", "run", *target, "--format", "json", prompt]
         if Model.scenario == "abort":
             process = subprocess.Popen(command, cwd="/tmp/work", env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             deadline = time.monotonic() + 45
@@ -285,9 +350,10 @@ def main(scenario):
         result = subprocess.run(command, cwd="/tmp/work", env=env, capture_output=True, text=True, timeout=90)
         if result.returncode:
             if Model.scenario in ("release-switch", "release-switch-legacy"):
-                offered = any("concord_product_view" in request["tools"] for request in Model.requests[second_request_start:])
+                offered = any("concord_product_view" in request["tools"] for request in later_location_turns(Model.requests[second_request_start:]))
                 print(json.dumps({"release_switch": {"status": "fail", "tool_offered": offered,
                       "registration": "legacy" if Model.scenario.endswith("legacy") else "stable",
+                      "diagnosis": "later_location_run_failed",
                       "reason": f"opencode run exited {result.returncode}: {result.stderr}"}}))
                 return False
             raise ValueError(f"opencode run exited {result.returncode}: {result.stderr} {result.stdout}")
@@ -295,9 +361,10 @@ def main(scenario):
         sessions = {event["sessionID"] for event in events if event.get("sessionID")}
         if len(sessions) != 1:
             if Model.scenario in ("release-switch", "release-switch-legacy"):
-                offered = any("concord_product_view" in request["tools"] for request in Model.requests[second_request_start:])
+                offered = any("concord_product_view" in request["tools"] for request in later_location_turns(Model.requests[second_request_start:]))
                 print(json.dumps({"release_switch": {"status": "fail", "tool_offered": offered,
                       "registration": "legacy" if Model.scenario.endswith("legacy") else "stable",
+                      "diagnosis": "later_location_session_missing",
                       "reason": f"expected one session, found {len(sessions)}"}}))
                 return False
             raise ValueError(f"expected one session, found {len(sessions)}")
@@ -331,13 +398,48 @@ def main(scenario):
             all_messages = load_messages(url, token, session)
             messages = [data for _, kind, data in all_messages if kind == "assistant"]
             if Model.scenario in ("release-switch", "release-switch-legacy"):
-                offered = any("concord_product_view" in request["tools"] for request in Model.requests[second_request_start:])
+                later_turns = later_location_turns(Model.requests[second_request_start:])
+                offered = any("concord_product_view" in request["tools"] for request in later_turns)
                 try:
                     proof = inspect_envelope(messages)
                 except (ValueError, KeyError) as exc:
                     proof = {"status": "fail", "reason": str(exc)}
-                passed = offered and proof["status"] == "pass"
+                calls = [json.loads(line) for line in (shim_dir / "calls.jsonl").read_text().splitlines()]
+                adapters = [json.loads(line) for line in (shim_dir / "adapters.jsonl").read_text().splitlines()]
+                shared_calls = calls[shared_calls_start:]
+                shared_adapters = adapters[shared_adapters_start:]
+                fresh = subprocess.run(
+                    ["/tmp/oc/node_modules/.bin/opencode", "run", "--standalone", "--format", "json", "QUALIFICATION_FRESH"],
+                    cwd="/tmp/work", env=env, capture_output=True, text=True, timeout=90)
+                fresh_calls = [json.loads(line) for line in (shim_dir / "calls.jsonl").read_text().splitlines()][len(calls):]
+                fresh_adapters = [json.loads(line) for line in (shim_dir / "adapters.jsonl").read_text().splitlines()][len(adapters):]
+                old = str(release)
+                new = str(copy)
+                first_calls = calls[:first_calls_end]
+                first_adapters = adapters[:first_adapters_end]
+                standalone_pre_calls = calls[first_calls_end:switch_calls_boundary]
+                standalone_post_calls = calls[switch_calls_boundary:shared_calls_start]
+                standalone_adapters = adapters[first_adapters_end:shared_adapters_start]
+                old_pids = {item["pid"] for item in first_adapters if item["release"] == old}
+                standalone_adapters = [item for item in standalone_adapters if item["pid"] not in old_pids]
+                standalone_old = release_pair_passed(standalone_adapters, standalone_pre_calls, standalone_post_calls, old)
+                shared_at_new_location = [item for item in shared_adapters if item["pid"] in old_pids
+                                          and item["directory"] == "/tmp/work/repo-b"]
+                shared_old = (release_pair_passed(first_adapters, [], first_calls, old)
+                              and release_pair_passed(shared_at_new_location, [], shared_calls, old))
+                fresh_new = fresh.returncode == 0 and release_pair_passed(fresh_adapters, [], fresh_calls, new)
+                passed = offered and proof["status"] == "pass" and standalone_old and shared_old and fresh_new
+                diagnosis = ("later_location_missing_tool" if scenario.endswith("legacy") and later_turns and not offered
+                             and release_pair_passed(first_adapters, [], first_calls, old) and standalone_old
+                             else "qualified" if passed else "qualification_failed")
                 print(json.dumps({"release_switch": {"status": "pass" if passed else "fail", "tool_offered": offered, "stored_envelope": proof,
+                      "later_location_requests": len(later_turns), "diagnosis": diagnosis,
+                      "standalone_old": standalone_old, "shared_new_location_old": shared_old, "fresh_new": fresh_new,
+                      "first_adapters": first_adapters, "first_calls": first_calls,
+                      "standalone_adapters": standalone_adapters, "standalone_pre_calls": standalone_pre_calls,
+                      "standalone_post_calls": standalone_post_calls,
+                      "shared_adapters": shared_adapters, "shared_calls": shared_calls,
+                      "fresh_adapters": fresh_adapters, "fresh_calls": fresh_calls,
                       "registration": "legacy" if Model.scenario.endswith("legacy") else "stable"}}))
                 return passed
             proof = inspect_envelope(messages)
@@ -366,6 +468,10 @@ def main(scenario):
                 print(json.dumps({"tool_result_envelope": proof}))
                 return proof["status"] == "pass"
     finally:
+        Model.standalone_continue.set()
+        if standalone and standalone.poll() is None:
+            standalone.kill()
+            standalone.communicate(timeout=5)
         if daemon:
             daemon.terminate()
             daemon.wait(timeout=5)

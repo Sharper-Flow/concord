@@ -102,8 +102,12 @@ installing or uninstalling, run:
 python3 concord-installer.py status
 ```
 
-Restart OpenCode after installation or upgrade. OpenCode reads the registered
-stable `skills` array entry and the plugin directory at startup. The
+After a first install, start a fresh OpenCode host process to load Concord.
+After a compatible upgrade, running OpenCode host processes can continue with
+their pinned adapter and core. A fresh host process loads the active adapter and
+core and reads the registered stable `skills` array entry and plugin directory
+at startup. A new pane may reuse an existing host process and is not
+necessarily a fresh host. The
 installer also registers project-scoped conduct when linking a project; it does
 not modify unrelated configuration keys.
 

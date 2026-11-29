@@ -86,6 +86,29 @@ class QualificationTests(unittest.TestCase):
         self.assertEqual("release-switch", qualify.release_switch_scenario("stable"))
         self.assertEqual("release-switch-legacy", qualify.release_switch_scenario("legacy"))
 
+    def test_release_pair_requires_post_switch_call_from_marked_adapter(self):
+        adapter = [{"release": "old", "pid": 101}]
+        call = {"release": "old", "ppid": 101, "argv": ["project-resolve"]}
+        self.assertTrue(inner.release_pair_passed(adapter, [], [call], "old"))
+        self.assertFalse(inner.release_pair_passed(adapter, [call], [], "old"))
+        self.assertFalse(inner.release_pair_passed(adapter, [call], [call], "old"))
+        self.assertFalse(inner.release_pair_passed(adapter, [], [{**call, "ppid": 102}], "old"))
+        self.assertFalse(inner.release_pair_passed(adapter, [], [{**call, "release": "new"}], "old"))
+        self.assertFalse(inner.release_pair_passed(adapter, [], [{**call, "argv": ["invoke"]}], "old"))
+
+    def test_standalone_barrier_requires_tool_turn(self):
+        marker = "QUALIFICATION_STANDALONE"
+        self.assertTrue(inner.standalone_tool_turn(marker, ["concord_product_view"], False))
+        self.assertFalse(inner.standalone_tool_turn(marker, [], False))
+        self.assertFalse(inner.standalone_tool_turn(marker, ["concord_product_view"], True))
+        self.assertFalse(inner.standalone_tool_turn("other", ["concord_product_view"], False))
+
+    def test_later_location_requires_a_request_with_tools(self):
+        requests = [{"later_location": False, "tools": ["concord_product_view"]},
+                    {"later_location": True, "tools": []},
+                    {"later_location": True, "tools": ["other"]}]
+        self.assertEqual([requests[2]], inner.later_location_turns(requests))
+
     def test_sandbox_environment_is_isolated(self):
         poisoned = {"OPENCODE_CONFIG": "/outside/config", "ANTHROPIC_API_KEY": "poisoned-key",
                     "XDG_CONFIG_HOME": "/outside/xdg", "PATH": "/outside/bin"}

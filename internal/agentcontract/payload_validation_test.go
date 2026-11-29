@@ -129,6 +129,9 @@ func TestValidateOperationPayloadEnforcesDetailedSchema(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ payload, want string }{
 		{`[]`, "payload is not an object"},
+		{`null`, "missing payload field title; missing payload field kind"},
+		{`5`, "payload is not an object"},
+		{`"text"`, "payload is not an object"},
 		{`{"title":"T","kind":"bogus","project_ids":["project-1"],"idempotency_key":"probe","human_key":"ZZ-1","remote_issue_uuid":"fixture-1","url":"https://linear.app/example/issue/ZZ-1"}`, "enum mismatch at $.kind"},
 	} {
 		err := agentcontract.ValidateOperationPayload("concord_work_define", "capture", []byte(test.payload), false)

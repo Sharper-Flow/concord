@@ -655,29 +655,28 @@ func validateObjectKeywords(object map[string]any, schema map[string]any, root m
 
 func validateObjectFieldset(object, schema, properties, patterns map[string]any, path string) error {
 	segments := make([]error, 0)
+	var requiredNames []string
 	if required, ok := schema["required"].([]any); ok {
 		for _, raw := range required {
 			name, _ := raw.(string)
-			if _, exists := object[name]; !exists {
-				segments = append(segments, withGuidance(fmt.Errorf("missing required %s.%s", path, name), schemaPropertyName(schema, name)))
-			}
+			requiredNames = append(requiredNames, name)
 		}
 	}
+	var declared func(string) bool
 	if additionalPropertiesFalse, ok := schema["additionalProperties"].(bool); ok && !additionalPropertiesFalse {
-		unknown := make([]string, 0)
-		for key := range object {
+		declared = func(key string) bool {
 			if _, exists := properties[key]; exists {
-				continue
+				return true
 			}
-			if matchesPattern(patterns, key) {
-				continue
-			}
-			unknown = append(unknown, key)
+			return matchesPattern(patterns, key)
 		}
-		sort.Strings(unknown)
-		for i, key := range unknown {
-			segments = append(segments, unknownPropertyError(path, key, schema, i == 0))
-		}
+	}
+	missing, unknown := ObjectFieldNames(object, requiredNames, declared)
+	for _, name := range missing {
+		segments = append(segments, withGuidance(fmt.Errorf("missing required %s.%s", path, name), schemaPropertyName(schema, name)))
+	}
+	for i, key := range unknown {
+		segments = append(segments, unknownPropertyError(path, key, schema, i == 0))
 	}
 	if len(segments) > 0 {
 		return joinSchemaFailures("", segments)

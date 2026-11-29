@@ -4,8 +4,9 @@ The release installer owns adapter placement and version registration. Follow
 the [installation guide](../../.concord/docs/installation.md) for release artifacts,
 prerequisites, upgrade, and uninstall behavior.
 
-The release installer registers the stable `current/adapter/opencode` directory
-in the host `plugins` array. Its `index.ts` exports the plugin, which registers
+The release installer registers the real `adapter-entry` directory under the
+Concord data root in the host `plugins` array. Its `index.ts` pins and exports
+the release plugin, which registers
 the typed tools directly with `codemode: false`. Each result carries one JSON
 envelope string in `content`.
 

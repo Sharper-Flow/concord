@@ -42,7 +42,7 @@ Versioned assets live under:
 
 ```text
 ${XDG_DATA_HOME:-$HOME/.local/share}/concord/v0.1.0/
-├── adapter/opencode/
+├── adapter/opencode/  (including release-entry.ts)
 ├── agents/
 ├── bin/concord
 ├── instructions/
@@ -57,8 +57,15 @@ Existing managed files are not overwritten when their contents have changed.
 Installing a newer version replaces the prior Concord-managed version after
 the new artifact is verified. It does not remove user-authored files.
 
-The installer registers the stable `current/adapter/opencode` directory in the
-host `plugins` array. Its `index.ts` exports the plugin entry. When the
+The installer copies the release entry to the real directory
+`${XDG_DATA_HOME:-$HOME/.local/share}/concord/adapter-entry/index.ts` and
+registers `adapter-entry` in the host `plugins` array. The entry pins the
+active release for the host process. The entry is a derived copy, so the
+installer replaces it when it differs and removes it on uninstall, even if
+its contents were edited. Registering `current/adapter/opencode`
+directly is unsafe: OpenCode resolves a plugin path once per server process, so
+a project that opens after an upgrade re-points `current` gets no Concord tools
+until OpenCode restarts. When the
 installer cannot safely edit the `plugins` array, it refuses and names the
 configuration that needs manual correction.
 

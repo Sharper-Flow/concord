@@ -30,7 +30,7 @@ Start with the first necessary assigned action or required setup; omit incidenta
 preflight. Read files with `read`, `glob`, `grep`; Git reads: one plain command per call.
 When a command is refused, including a host permission denial or an
 admission failure, never retry, rewrite, repackage, or split the refused command.
-If the command only read or searched repository files, continue with
+If the command only read or searched repository files, continue with only
 {", ".join(f"`{tool}`" for tool in STEP_HELPER_READ_ROUTE)}: that is the admitted route for that purpose. Otherwise stop the whole task
 and return the exact command and refusal to the caller; do not switch tools to
 pursue the refused purpose. A refusal a utility reports is its finding: continue

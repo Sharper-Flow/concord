@@ -40,7 +40,7 @@ type WorkPinIntent struct {
 	Tool            string   `json:"tool"`
 	Operation       string   `json:"operation"`
 	ReasonCode      string   `json:"reason_code"`
-	ActionID        string   `json:"action_id"`
+	ActionID        string   `json:"action_id,omitempty"`
 	RequiredFields  []string `json:"required_fields"`
 	ExpectedVersion int64    `json:"expected_version"`
 }
@@ -265,6 +265,12 @@ func workPinReadPreludeTx(ctx context.Context, tx *sql.Tx, workID string, pin *W
 		ids = []string{"record_intake"}
 	case workflowPreludeAdmitsTypePick(prelude):
 		ids = []string{"pick_type"}
+	case prelude.Intake.Outcome == WorkflowIntakeDecline || prelude.Intake.Outcome == WorkflowIntakeSplitOrMerge:
+		pin.NextValidIntents = []WorkPinIntent{{
+			Tool: "concord_work_transition", Operation: "lifecycle", ReasonCode: "intake_cancellation",
+			RequiredFields: []string{"target", "reason"}, ExpectedVersion: pin.Version,
+		}}
+		return state, nil
 	}
 	return state, workPinAddCatalogIntents(pin, ids)
 }

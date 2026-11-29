@@ -1294,7 +1294,7 @@ func mutationPayload(changed []agentcontract.ChangedRef, intents []agentcontract
 func nextIntentsFromPin(pin store.WorkPin) []agentcontract.NextIntent {
 	intents := make([]agentcontract.NextIntent, 0, len(pin.NextValidIntents))
 	for _, intent := range pin.NextValidIntents {
-		intents = append(intents, agentcontract.NextIntent{Tool: intent.Tool, Operation: intent.Operation, ActionID: intent.ActionID, ReasonCode: "declared_step_action", RequiredFields: append([]string(nil), intent.RequiredFields...), ExpectedVersion: intent.ExpectedVersion})
+		intents = append(intents, agentcontract.NextIntent{Tool: intent.Tool, Operation: intent.Operation, ActionID: intent.ActionID, ReasonCode: intent.ReasonCode, RequiredFields: append([]string(nil), intent.RequiredFields...), ExpectedVersion: intent.ExpectedVersion})
 	}
 	return intents
 }

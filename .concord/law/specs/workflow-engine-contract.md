@@ -643,7 +643,10 @@ transitions the item to `completed` with that evidence; the instance records
 An item at intake whose recorded
 outcome is `already_handled` may also complete through the ordinary lifecycle
 transition. `decline` and `split_or_merge` are recorded only; the owner then
-cancels the item with a reason. For
+cancels the item with a reason. The work pin serves this cancellation as a
+lifecycle intent requiring `target` and `reason`; it names no workflow action,
+so it carries no `action_id`, unlike the workflow-action intents of
+[CD-0113 D3](../decisions/CD-0113-mutation-results-carry-a-workpin.md#d3-intents-are-derived-not-authored). For
 `proceed`, the type is picked (`change`, `fix`, `research` or `removal`)
 and its required steps, including **Clarify** before the type's planning step,
 are copied from the template contract into the item's plan

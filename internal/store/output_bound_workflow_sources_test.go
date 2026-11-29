@@ -627,8 +627,9 @@ func workflowLawContextDomainsItemsBound() outputBoundSource {
 	})
 }
 
-// A pin starts empty and adds each catalog action at most once. Direct agent
-// intent lists are bounded by their literal constructions.
+// A pin starts empty and adds each catalog action at most once; the one direct
+// lifecycle intent counts on top, whatever the control flow between them.
+// Direct agent lists are bounded by their literals.
 func workPinIntentItemsBound() outputBoundSource {
 	return workflowDerived(func(rt *ledgerRuntime, _ *boundCensus) (evaluatedBound, error) {
 		catalog := builtinWorkflowActionCatalog()
@@ -650,7 +651,7 @@ func workPinIntentItemsBound() outputBoundSource {
 		if err != nil {
 			return evaluatedBound{}, err
 		}
-		assignments, empty, appends := 0, 0, 0
+		assignments, empty, appends, singles := 0, 0, 0, 0
 		ast.Inspect(goS.file, func(n ast.Node) bool {
 			assign, ok := n.(*ast.AssignStmt)
 			if !ok {
@@ -666,6 +667,9 @@ func workPinIntentItemsBound() outputBoundSource {
 					if len(rhs.Elts) == 0 {
 						empty++
 					}
+					if ledgerExprText(rhs.Type) == "[]WorkPinIntent" && len(rhs.Elts) == 1 {
+						singles++
+					}
 				case *ast.CallExpr:
 					if ledgerCalledName(rhs.Fun) == "append" && len(rhs.Args) == 2 && ledgerExprText(rhs.Args[0]) == "pin.NextValidIntents" {
 						if call, ok := rhs.Args[1].(*ast.CallExpr); ok && ledgerCalledName(call.Fun) == "workPinIntentForAction" {
@@ -676,14 +680,14 @@ func workPinIntentItemsBound() outputBoundSource {
 			}
 			return true
 		})
-		if assignments != 2 || empty != 1 || appends != 1 {
-			return evaluatedBound{}, fmt.Errorf("work pin intent constructions changed: %d assignments, %d empty, %d appends", assignments, empty, appends)
+		if assignments != 3 || empty != 1 || appends != 1 || singles != 1 {
+			return evaluatedBound{}, fmt.Errorf("work pin intent constructions changed: %d assignments, %d empty, %d appends, %d singles", assignments, empty, appends, singles)
 		}
 		goS, err = rt.loadGo("internal/agent/mutations.go")
 		if err != nil {
 			return evaluatedBound{}, err
 		}
-		largest, direct := int64(len(catalog)), 0
+		largest, direct := int64(len(catalog)+singles), 0
 		var refusal error
 		ast.Inspect(goS.file, func(n ast.Node) bool {
 			assign, ok := n.(*ast.AssignStmt)

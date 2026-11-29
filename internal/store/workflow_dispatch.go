@@ -200,6 +200,24 @@ func applyWorkflowPlanActionTx(ctx context.Context, tx *sql.Tx, scope *writeScop
 	if err := normalizeWorkflowActionRequest(&request); err != nil {
 		return result, err
 	}
+	if request.ActionID == "record_intake" {
+		fields, err := workflowActionObject(request.Payload)
+		if err != nil {
+			return result, err
+		}
+		if workflowFieldStringDefault(fields, "outcome", "") == string(WorkflowIntakeAlreadyHandled) {
+			verified := false
+			for i, kind := range request.EvidenceKinds {
+				if kind == "verification" && i < len(request.EvidenceRefs) && strings.TrimSpace(request.EvidenceRefs[i]) != "" {
+					verified = true
+					break
+				}
+			}
+			if !verified {
+				return result, newFailure(KindMissingEvidence, "workflow_action", "already_handled requires verification evidence", false, "provide_evidence")
+			}
+		}
+	}
 	actor, err := WorkflowActorRef(request.Actor)
 	if err != nil {
 		return result, err
@@ -268,7 +286,12 @@ func workflowPlanActionEventsTx(ctx context.Context, tx *sql.Tx, request Workflo
 		if request.ActionID == "complete_step" || request.ActionID == "record_review" {
 			values["actor"] = actor
 		}
-		return []Event{workflowTypedEvent(request.OperationID+":semantic", kind, request.WorkID, actor, request.Now, version, values)}, nil
+		events := []Event{workflowTypedEvent(request.OperationID+":semantic", kind, request.WorkID, actor, request.Now, version, values)}
+		if request.ActionID == "record_intake" && workflowFieldStringDefault(fields, "outcome", "") == string(WorkflowIntakeAlreadyHandled) {
+			payload, _ := json.Marshal(map[string]any{"from": "in_progress", "to": "completed", "reason": "already handled at intake", "evidence_refs": request.EvidenceRefs, "expected_version": version + 1, "resulting_version": version + 2})
+			events = append(events, Event{EventID: request.OperationID + ":transition", Kind: "work.transitioned", SubjectType: SubjectWorkItem, SubjectID: request.WorkID, Actor: actor, OccurredAt: request.Now.UTC(), PayloadVersion: 1, Payload: payload})
+		}
+		return events, nil
 	}
 	return assemblePlanWorkflowActionEventsTx(ctx, tx, request, action, plan, currentStep, actor, evidenceRefs, version)
 }

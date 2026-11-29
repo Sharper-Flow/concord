@@ -616,6 +616,15 @@ func refuseLiveWorkflowLifecycleCompletionTx(ctx context.Context, tx *sql.Tx, wo
 	if state == "completed" || state == "cancelled" {
 		return nil
 	}
+	if state == "intake" {
+		prelude, err := readWorkflowPreludeTx(ctx, tx, workID)
+		if err != nil {
+			return err
+		}
+		if prelude != nil && prelude.Intake.Outcome == WorkflowIntakeAlreadyHandled {
+			return nil
+		}
+	}
 	return newFailure(KindNotTerminal, "fold_event",
 		"the work item's workflow instance is "+state+", not terminal", false,
 		"complete the workflow with the workflow_action complete action before completing the work item")

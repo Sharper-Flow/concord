@@ -438,6 +438,15 @@ func workflowPlanFrontierAdmissionTx(ctx context.Context, tx *sql.Tx, workID, ac
 		return step, workflowPlanStepAttemptAdmissionTx(ctx, tx, workID, plan, step, actionID)
 	case "complete":
 		if plan == nil || !WorkflowStepPlanComplete(*plan) {
+			if plan == nil {
+				prelude, err := readWorkflowPreludeTx(ctx, tx, workID)
+				if err != nil {
+					return step, err
+				}
+				if prelude != nil && prelude.Intake.Outcome == WorkflowIntakeAlreadyHandled {
+					return step, newFailure(KindIllegalLifecycleTransition, "workflow_action", "already handled intake has no workflow plan", false, "complete the work item through lifecycle with verification evidence")
+				}
+			}
 			return step, newFailure(KindIllegalLifecycleTransition, "workflow_action", "workflow plan is not complete", false, "complete every plan step")
 		}
 		contractVersion, contractErr := completionActiveContractVersion(ctx, tx, workID)

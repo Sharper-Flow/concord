@@ -636,9 +636,10 @@ validation rather than being downgraded to prose or generic success.
 ## 12. Workflow types, prelude, and step admission
 
 Every workflow starts with **intake**: the driving session records one of
-four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). The outcomes
-`already_handled`, `decline` and `split_or_merge` end or replace the item without
-picking a type. Then the type is picked (`change`, `fix`, `research` or `removal`)
+four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). Recording
+`already_handled` with verification evidence completes the item without a type or
+plan; `decline` and `split_or_merge` end the item through cancellation. For
+`proceed`, the type is picked (`change`, `fix`, `research` or `removal`)
 and its required steps, including **Clarify** before the type's planning step,
 are copied from the template contract into the item's plan
 ([section 2](#2-workflow-type-templates-and-step-plans)).

@@ -121,14 +121,8 @@ func retentionExclusions(dataRoot, backups string) (string, map[string]bool, err
 	if err != nil || reason != "" {
 		return reason, nil, err
 	}
-	held, holdReason, err := compactHolds(backups)
-	if err != nil {
-		return "", nil, err
-	}
-	if reason == "" {
-		reason = holdReason
-	}
-	return reason, held, nil
+	held, reason, err := compactHolds(backups)
+	return reason, held, err
 }
 
 func removeManagedSnapshot(root *os.Root, snapshot managedSnapshot) error {

@@ -117,31 +117,95 @@ func TestManagedSnapshotRetentionNewestExemptFromAge(t *testing.T) {
 	requireSnapshot(t, older, false)
 }
 
-func TestManagedSnapshotRetentionDefersForCompactHold(t *testing.T) {
+func TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot(t *testing.T) {
 	f := newRetentionFixture(t)
 	newest := f.snapshot(t, 0, 0)
 	older := f.snapshot(t, 1, 40*24*time.Hour)
 	ordinary := f.snapshot(t, 2, 41*24*time.Hour)
-	// A malformed hold must fail closed just as a valid hold does.
-	hold := older + ".compact-hold.json"
-	if err := os.WriteFile(hold, []byte("invalid"), 0o600); err != nil {
+	hold := older + compactHoldSuffix
+	raw, err := json.Marshal(compactHold{Snapshot: filepath.Base(older), SnapshotID: "snapshot-1", Checksum: "checksum"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hold, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	report, err := pruneManagedSnapshots(f.root, newest, f.now)
-	if err != nil || report.DeferredReason == "" || len(report.Deleted) != 0 {
+	if err != nil || report.DeferredReason != "" || len(report.Deleted) != 1 || report.ProtectedExcess != 1 {
 		t.Fatalf("held retention = %+v, %v", report, err)
 	}
 	requireSnapshot(t, older, true)
-	requireSnapshot(t, ordinary, true)
+	requireSnapshot(t, ordinary, false)
 	if err := os.Remove(hold); err != nil {
 		t.Fatal(err)
 	}
 	report, err = pruneManagedSnapshots(f.root, newest, f.now)
-	if err != nil || len(report.Deleted) != 2 {
+	if err != nil || len(report.Deleted) != 1 {
 		t.Fatalf("released retention = %+v, %v", report, err)
 	}
 	requireSnapshot(t, older, false)
 	requireSnapshot(t, ordinary, false)
+}
+
+func TestManagedSnapshotRetentionDefersForInvalidCompactHold(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		data func(string) string
+	}{
+		{"malformed", func(string) string { return "invalid" }},
+		{"mismatched", func(string) string { return `{"snapshot":"another","snapshot_id":"id","checksum":"sum"}` }},
+		{"unknown field", func(name string) string {
+			return fmt.Sprintf(`{"snapshot":%q,"snapshot_id":"id","checksum":"sum","extra":true}`, name)
+		}},
+		{"trailing data", func(name string) string {
+			return fmt.Sprintf(`{"snapshot":%q,"snapshot_id":"id","checksum":"sum"} {}`, name)
+		}},
+		{"empty id", func(name string) string {
+			return fmt.Sprintf(`{"snapshot":%q,"snapshot_id":"","checksum":"sum"}`, name)
+		}},
+		{"empty checksum", func(name string) string {
+			return fmt.Sprintf(`{"snapshot":%q,"snapshot_id":"id","checksum":""}`, name)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRetentionFixture(t)
+			newest := f.snapshot(t, 0, 0)
+			old := f.snapshot(t, 1, 40*24*time.Hour)
+			ordinary := f.snapshot(t, 2, 41*24*time.Hour)
+			hold := old + compactHoldSuffix
+			if err := os.WriteFile(hold, []byte(tc.data(filepath.Base(old))), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			report, err := pruneManagedSnapshots(f.root, newest, f.now)
+			if err != nil || !strings.Contains(report.DeferredReason, hold) || len(report.Deleted) != 0 {
+				t.Fatalf("invalid hold = %+v, %v", report, err)
+			}
+			requireSnapshot(t, old, true)
+			requireSnapshot(t, ordinary, true)
+		})
+	}
+}
+
+func TestManagedSnapshotRetentionHeldSnapshotCountsTowardLimit(t *testing.T) {
+	f := newRetentionFixture(t)
+	var paths []string
+	for i := 0; i < 10; i++ {
+		paths = append(paths, f.snapshot(t, i, time.Duration(i)*time.Hour))
+	}
+	raw, err := json.Marshal(compactHold{Snapshot: filepath.Base(paths[8]), SnapshotID: "id", Checksum: "sum"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths[8]+compactHoldSuffix, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	report, err := pruneManagedSnapshots(f.root, paths[0], f.now)
+	if err != nil || report.DeferredReason != "" || report.ProtectedExcess != 1 || len(report.Deleted) != 1 {
+		t.Fatalf("held retention = %+v, %v", report, err)
+	}
+	for i, path := range paths {
+		requireSnapshot(t, path, i < 9)
+	}
 }
 
 func TestManagedSnapshotRetentionDefersForUnreadableCompactHold(t *testing.T) {

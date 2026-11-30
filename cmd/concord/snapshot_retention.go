@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -36,7 +38,8 @@ type managedSnapshot struct {
 
 // pruneManagedSnapshots owns only the CLI's managed backup namespace, not
 // operator-selected exports. The caller holds the installer/core maintenance
-// lock. Recovery records exclude the entire set: none identifies an exact pin.
+// lock. Recovery records exclude the entire set because none identifies an
+// exact pin; a valid compact hold names exactly one snapshot.
 func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapshotRetentionReport, error) {
 	report := snapshotRetentionReport{Deleted: []string{}}
 	if newSnapshot == "" {
@@ -83,6 +86,13 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 	if err != nil {
 		return report, err
 	}
+	held, holdReason, err := compactHolds(backups)
+	if err != nil {
+		return report, err
+	}
+	if reason == "" {
+		reason = holdReason
+	}
 	report.DeferredReason = reason
 	for i, snapshot := range snapshots {
 		if i < managedSnapshotCount && !snapshot.created.Before(now.Add(-managedSnapshotAge)) {
@@ -90,7 +100,7 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 		}
 		// The snapshot this operation just made survives even when another
 		// manifest's clock-skewed creation time outranks it.
-		if i == 0 || snapshot.name == filepath.Base(newSnapshot) || reason != "" {
+		if i == 0 || snapshot.name == filepath.Base(newSnapshot) || reason != "" || held[snapshot.name] {
 			report.ProtectedExcess++
 			continue
 		}
@@ -99,6 +109,15 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 		if reason, err := snapshotRecoveryExclusion(dataRoot); err != nil || reason != "" {
 			report.DeferredReason = reason
 			return report, err
+		}
+		held, reason, err = compactHolds(backups)
+		if err != nil || reason != "" {
+			report.DeferredReason = reason
+			return report, err
+		}
+		if held[snapshot.name] {
+			report.ProtectedExcess++
+			continue
 		}
 		if err := removeManagedSnapshot(root, snapshot); err != nil {
 			return report, err
@@ -230,12 +249,52 @@ func snapshotRecoveryExclusion(dataRoot string) (string, error) {
 			if strings.HasPrefix(entry.Name(), ".concord-restore-") {
 				return "unfinished restore staging: " + filepath.Join(directory, entry.Name()), nil
 			}
-			if directory == filepath.Join(dataRoot, "backups") && strings.HasSuffix(entry.Name(), compactHoldSuffix) {
-				return "compact snapshot hold: " + filepath.Join(directory, entry.Name()), nil
-			}
 		}
 	}
 	return "", nil
+}
+
+func compactHolds(backups string) (map[string]bool, string, error) {
+	entries, err := os.ReadDir(backups)
+	if err != nil {
+		return nil, "", err
+	}
+	held := make(map[string]bool)
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), compactHoldSuffix) {
+			continue
+		}
+		path := filepath.Join(backups, entry.Name())
+		name := strings.TrimSuffix(entry.Name(), compactHoldSuffix)
+		if !validCompactHold(path, name) {
+			return nil, "invalid compact snapshot hold: " + path, nil
+		}
+		held[name] = true
+	}
+	return held, "", nil
+}
+
+func validCompactHold(path, name string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	f, err := os.Open(path) //nolint:gosec // The hold is inspected under the managed backups directory.
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	opened, err := f.Stat()
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
+		return false
+	}
+	decoder := json.NewDecoder(f)
+	decoder.DisallowUnknownFields()
+	var hold compactHold
+	if err := decoder.Decode(&hold); err != nil || hold.Snapshot != name || hold.SnapshotID == "" || hold.Checksum == "" {
+		return false
+	}
+	return decoder.Decode(&struct{}{}) == io.EOF
 }
 
 // A restore to an arbitrary destination must still exclude cleanup at its

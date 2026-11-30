@@ -34,7 +34,7 @@
     },
     {
       "criterion": 7,
-      "exemption": "TestCompactCompletesAndReleasesFence; TestCompactRefusesBusyForeignFenceAndLiveLease; TestCompactRefusesChangedImplicitRowidBeforeMutation; TestCompactRefusesStoreOpenByAnotherConnection; TestCompactRefusesWhenScratchRestoreProofFails; TestManagedSnapshotRetentionDefersForCompactHold; TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase. These operation tests prove exclusion, restore and rowid checks, retention, and interrupted write-back."
+      "exemption": "TestCompactCompletesAndReleasesFence; TestCompactRefusesBusyForeignFenceAndLiveLease; TestCompactRefusesChangedImplicitRowidBeforeMutation; TestCompactRefusesStoreOpenByAnotherConnection; TestCompactRefusesWhenScratchRestoreProofFails; TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot; TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase. These operation tests prove exclusion, restore and rowid checks, retention, and interrupted write-back."
     }
   ]
 }
@@ -266,7 +266,7 @@ typed exemption naming the backup test that proves the guarantee.
   `TestCompactRefusesChangedImplicitRowidBeforeMutation`,
   `TestCompactRefusesStoreOpenByAnotherConnection` and
   `TestCompactRefusesWhenScratchRestoreProofFails` (`internal/store/compact_test.go`),
-  `TestManagedSnapshotRetentionDefersForCompactHold`
+  `TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot`
   (`cmd/concord/snapshot_retention_test.go`),
   and `TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase`
   (`internal/store/internal/sqlitedb/compact_test.go`). Section 6 records the reopen criteria

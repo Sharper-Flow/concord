@@ -80,6 +80,12 @@ a review pass by the review step's helper. Run slices in parallel only when
 their files are disjoint. Run repository checks that share one worktree
 serially. Give the combined change one final clean review.
 
+Before naming a shell check in a helper brief, consult the selected helper's
+current profile and applicable known host rules. Screen the full command text,
+including paths, arguments, and script text, against the ordered permission
+rules. Do not name an incompatible check or a respelled, wrapped, or split
+variant of it; run the check where it is admitted, or report the gap.
+
 Each Task call returns a child session ID immediately. Act on a delegated slice
 or review only after its completed report. An idle report while the child still
 has background work is progress, not a result. Never poll or sleep; you may end

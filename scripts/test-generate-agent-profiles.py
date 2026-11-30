@@ -119,6 +119,27 @@ class ProfileTests(unittest.TestCase):
         read_text = boundary.split(preflight, 1)[1].split("When a command is refused", 1)[0]
         self.assertLessEqual(len(read_text.split()), 13)
 
+    def test_delegated_checks_are_screened_before_calling(self):
+        primary = next(p for p in self.profiles["profiles"] if p["id"] == "Concord")
+        source = (ROOT / primary["role_source"]).read_text()
+        text = " ".join(generator.primary_projection(primary, source).split())
+        for clause in ("Before naming a shell check", "selected helper's current profile",
+                       "applicable known host rules", "full command text",
+                       "paths, arguments, and script text",
+                       "Do not name an incompatible check or a respelled, wrapped, or split variant of it"):
+            self.assertIn(clause, text)
+        for profile in self.profiles["profiles"]:
+            if profile["id"] in generator.STEP_HELPER_IDS:
+                with self.subTest(profile=profile["id"]):
+                    text = " ".join(generator.primary_projection(profile, "Role\n").split())
+                    for clause in ("Before calling a required shell check", "full command text",
+                                   "paths, arguments, and script text", "ordered permission rules",
+                                   "return the incompatible check to the caller before calling",
+                                   "Do not change its spelling, wrap it, or split it",
+                                   "use admitted dedicated tools first", "discover other tools by need",
+                                   "Scratch is a write, not a read, and requires write authority"):
+                        self.assertIn(clause, text)
+
     def test_agent_inventory_refuses_unprojected_definition(self):
         with tempfile.TemporaryDirectory() as directory:
             agents = Path(directory)

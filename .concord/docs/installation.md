@@ -430,8 +430,8 @@ leases.
    only rows still exactly as the clear left them. It reports gone and changed
    rows and never reinserts a relation.
 
-Keep the treatment snapshot and its hold until undo is no longer needed. Every
-hold defers managed snapshot cleanup; release one by removing the exact hold
+Keep the treatment snapshot and its hold until undo is no longer needed. Each
+valid hold keeps its snapshot from managed cleanup; release one by removing the exact hold
 file. A refusal before treatment closes a newly opened fence and writes no row. A clear
 or undo failure that may have written reports `fence retained: true`: keep
 sessions stopped and repeat the identical request with the same release and
@@ -468,9 +468,11 @@ Any maintenance fence (`maintenance.json`), prepared activation
 (`prepared-release.json`), entry in `.concord-transactions`, or
 `.concord-restore-*` staging in the data root or its backups directory excludes
 the entire snapshot set from cleanup. Malformed records also exclude cleanup;
-their age never proves recovery finished. A compact snapshot's
-`.compact-hold.json` file also defers cleanup of the entire set until the
-operator releases that hold, including when the hold is unreadable or malformed.
+their age never proves recovery finished. A valid `.compact-hold.json` file
+keeps only the snapshot it names. That snapshot still counts toward eight and,
+when outside the ordinary limits, is reported as protected excess. An unreadable
+or malformed hold, or one naming a different snapshot, defers cleanup of the
+entire set. The operator releases a hold by removing the exact hold file.
 A breaking upgrade that retains its activation fence therefore reports deferred
 cleanup rather than pruning.
 

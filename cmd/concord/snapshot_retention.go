@@ -82,16 +82,9 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 		}
 		return snapshots[i].created.After(snapshots[j].created)
 	})
-	reason, err := snapshotRecoveryExclusion(dataRoot)
+	reason, held, err := retentionExclusions(dataRoot, backups, true)
 	if err != nil {
 		return report, err
-	}
-	held, holdReason, err := compactHolds(backups)
-	if err != nil {
-		return report, err
-	}
-	if reason == "" {
-		reason = holdReason
 	}
 	report.DeferredReason = reason
 	for i, snapshot := range snapshots {
@@ -106,11 +99,7 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 		}
 		// Recheck exclusion and pair identity immediately before each removal.
 		// An unexpected change ends the pass rather than substituting new bytes.
-		if reason, err := snapshotRecoveryExclusion(dataRoot); err != nil || reason != "" {
-			report.DeferredReason = reason
-			return report, err
-		}
-		held, reason, err = compactHolds(backups)
+		reason, held, err = retentionExclusions(dataRoot, backups, false)
 		if err != nil || reason != "" {
 			report.DeferredReason = reason
 			return report, err
@@ -125,6 +114,21 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 		report.Deleted = append(report.Deleted, filepath.Join(backups, snapshot.name))
 	}
 	return report, nil
+}
+
+func retentionExclusions(dataRoot, backups string, scanHeldWhenDeferred bool) (string, map[string]bool, error) {
+	reason, err := snapshotRecoveryExclusion(dataRoot)
+	if err != nil || (reason != "" && !scanHeldWhenDeferred) {
+		return reason, nil, err
+	}
+	held, holdReason, err := compactHolds(backups)
+	if err != nil {
+		return "", nil, err
+	}
+	if reason == "" {
+		reason = holdReason
+	}
+	return reason, held, nil
 }
 
 func removeManagedSnapshot(root *os.Root, snapshot managedSnapshot) error {

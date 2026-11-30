@@ -60,7 +60,7 @@ func TestMutationPinMissingWorkRefuses(t *testing.T) {
 	r := runtime{Store: s}
 	changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: "work-not-recorded", Version: "1"}}
 	err := s.Transact(context.Background(), func(tx *store.Transaction) error {
-		_, _, _, err := r.enrichMutationPayloadTx(context.Background(), tx, mutationPayload(changed, nil), changed)
+		_, _, _, err := r.enrichMutationPayloadTx(context.Background(), tx, mutationPayload(changed), changed)
 		return err
 	})
 	if err == nil {
@@ -151,7 +151,7 @@ func TestMutationPinOmissionKeepsOtherWorkPins(t *testing.T) {
 		var pinless []string
 		if err := s.Transact(ctx, func(tx *store.Transaction) error {
 			var err error
-			payload, _, pinless, err = (runtime{}).enrichMutationPayloadTx(ctx, tx, mutationPayload(changed, nil), changed)
+			payload, _, pinless, err = (runtime{}).enrichMutationPayloadTx(ctx, tx, mutationPayload(changed), changed)
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -177,7 +177,7 @@ func TestMutationPinOmissionDoesNotTruncateExistingNotices(t *testing.T) {
 		base.Omissions[i] = agentcontract.Notice{Kind: "existing_notice", SourceID: fmt.Sprintf("source-%d", i)}
 	}
 	base.Omissions = append(base.Omissions, mutationPinOmissions([]string{"unmanaged-work"})...)
-	response := r.mutationResult(base, mutationPayload(changed, nil), changed, nil, "unmanaged-work")
+	response := r.mutationResult(base, mutationPayload(changed), changed, nil, "unmanaged-work")
 	if response.Outcome != agentcontract.OutcomeError || response.Error == nil || !strings.Contains(response.Error.Message, "envelope") {
 		t.Fatalf("notice overflow must refuse, never trim to fit: %+v", response)
 	}
@@ -197,7 +197,7 @@ func TestMutationPinOmissionRequiresExactShape(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			base := agentcontract.NewBase(r.Tool, r.Operation)
 			base.Omissions = notices
-			response := r.mutationResult(base, mutationPayload(changed, nil), changed, nil, "unmanaged-work")
+			response := r.mutationResult(base, mutationPayload(changed), changed, nil, "unmanaged-work")
 			if response.Outcome != agentcontract.OutcomeError {
 				t.Fatalf("noncanonical pin omission accepted: %+v", response)
 			}

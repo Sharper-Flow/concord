@@ -139,7 +139,7 @@ func TestLegacyRemovalReplayKeepsPermittedPinOmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prior := store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(legacyResultPayload(t, mutationPayload(changed, nil)))}
+	prior := store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(legacyResultPayload(t, mutationPayload(changed)))}
 	replay := r.recordedMutationResult(agentcontract.NewBase(r.Tool, r.Operation), prior)
 	if replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != prior.ResultPayload || len(replay.Omissions) != 1 || replay.Omissions[0].Kind != "work_pin_unavailable" || replay.Omissions[0].Count != 1 {
 		t.Fatalf("legacy removal replay=%+v error=%+v", replay, replay.Error)
@@ -149,7 +149,7 @@ func TestLegacyRemovalReplayKeepsPermittedPinOmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	extra := r.recordedMutationResult(agentcontract.NewBase(r.Tool, r.Operation), store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(legacyResultPayload(t, mutationPayload(changed, nil)))})
+	extra := r.recordedMutationResult(agentcontract.NewBase(r.Tool, r.Operation), store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(legacyResultPayload(t, mutationPayload(changed)))})
 	if extra.Error == nil || extra.Error.Kind != "malformed_response" || extra.Error.EffectState != agentcontract.EffectPossible || !strings.Contains(extra.Error.Message, "permitted omission") {
 		t.Fatalf("removal listing another pinless item became success: %+v", extra)
 	}
@@ -314,7 +314,7 @@ func TestLegacyGenericMutationReplaysRetainedResult(t *testing.T) {
 func TestIdempotentResponseMissingFactsKeepPossibleEffects(t *testing.T) {
 	r := runtime{Tool: "concord_work_transition", Operation: "workflow_action"}
 	base := agentcontract.NewBase(r.Tool, r.Operation)
-	complete := agentcontract.NewOKMutation(base, mutationPayload(nil, nil), nil, nil)
+	complete := agentcontract.NewOKMutation(base, mutationPayload(nil), nil, nil)
 	scopeJSON, _ := json.Marshal(mutationResponseScope(nil, nil, complete, nil))
 	for _, prior := range []store.MutationIdempotencyRecord{
 		{ResultPayload: `{}`, ChangedRefs: `[]`, AuthorizedScopeSnapshot: `{}`},

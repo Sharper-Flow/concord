@@ -793,7 +793,7 @@ func (r runtime) applyCaptureTx(ctx context.Context, tx *store.Transaction, gran
 	}
 	eventIDs := result.EventIDs
 	changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: workID, Version: "3"}, {EntityKind: "linear_issue_link", ID: workID, Version: "1"}}
-	return mutationPayload(changed, nil), eventIDs, changed, nil
+	return mutationPayload(changed), eventIDs, changed, nil
 }
 
 // planReviseIntent plans concord_work_define.revise_intent.
@@ -847,7 +847,7 @@ func (r runtime) applyReviseIntentTx(ctx context.Context, tx *store.Transaction,
 	changedVersion := in.ExpectedVersion + 1
 	eventIDs := result.EventIDs
 	changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(changedVersion, 10)}}
-	return mutationPayload(changed, plan.intents), eventIDs, changed, nil
+	return mutationPayload(changed), eventIDs, changed, nil
 }
 
 // planLifecycle plans concord_work_transition.lifecycle.
@@ -888,7 +888,7 @@ func (r runtime) planLifecycle(_ context.Context, base agentcontract.Envelope, r
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(in.ExpectedVersion+1, 10)}}
-		resultPayload := mutationPayload(changed, plan.intents)
+		resultPayload := mutationPayload(changed)
 		return resultPayload, result.EventIDs, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
@@ -909,7 +909,7 @@ func (r runtime) planIssueLinkRecord(_ context.Context, base agentcontract.Envel
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "linear_issue_link", ID: link.WorkID, Version: "1"}}
-		return mutationPayload(changed, plan.intents), []string{link.WorkID}, changed, nil
+		return mutationPayload(changed), []string{link.WorkID}, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
 }
@@ -1099,7 +1099,7 @@ func (r runtime) planWorkRemoval(ctx context.Context, base agentcontract.Envelop
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(in.ExpectedVersion+1, 10)}}
-		return mutationPayload(changed, plan.intents), result.EventIDs, changed, nil
+		return mutationPayload(changed), result.EventIDs, changed, nil
 	}
 	_ = digest
 	return agentcontract.Envelope{}, nil, false
@@ -1125,7 +1125,7 @@ func (r runtime) planSetMemberships(_ context.Context, base agentcontract.Envelo
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(in.ExpectedVersion+1, 10)}}
-		return mutationPayload(changed, plan.intents), result.EventIDs, changed, nil
+		return mutationPayload(changed), result.EventIDs, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
 }
@@ -1150,7 +1150,7 @@ func (r runtime) planResolveOverlap(_ context.Context, base agentcontract.Envelo
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.FromWorkID, Version: strconv.FormatInt(in.FromExpectedVersion+1, 10)}, {EntityKind: "work_item", ID: in.ToWorkID, Version: strconv.FormatInt(in.ToExpectedVersion+1, 10)}}
-		return mutationPayload(changed, plan.intents), result.EventIDs, changed, nil
+		return mutationPayload(changed), result.EventIDs, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
 }
@@ -1278,7 +1278,7 @@ func mutationDigest(tool, operation string, env CallEnvelope, raw []byte) string
 	return store.AgentMutationDigest(tool, operation, env.SelectedProductID, env.AmbientProjectID, raw)
 }
 
-func mutationPayload(changed []agentcontract.ChangedRef, intents []agentcontract.NextIntent) json.RawMessage {
+func mutationPayload(changed []agentcontract.ChangedRef) json.RawMessage {
 	if changed == nil {
 		changed = []agentcontract.ChangedRef{}
 	}

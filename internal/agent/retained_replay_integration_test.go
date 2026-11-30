@@ -517,14 +517,14 @@ func TestRetainedReplayKeepsCommittedEmptyChangedRefs(t *testing.T) {
 func TestRetainedReplayRefusesUncapturedChangedRefs(t *testing.T) {
 	r := runtime{Tool: "concord_work_transition", Operation: "lifecycle"}
 	base := agentcontract.NewBase(r.Tool, r.Operation)
-	complete := agentcontract.NewOKMutation(base, mutationPayload(nil, nil), nil, nil)
+	complete := agentcontract.NewOKMutation(base, mutationPayload(nil), nil, nil)
 	scopeJSON, _ := json.Marshal(mutationResponseScope(nil, nil, complete, nil))
-	captured := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil, nil)), ChangedRefs: `[]`, AuthorizedScopeSnapshot: string(scopeJSON)})
+	captured := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil)), ChangedRefs: `[]`, AuthorizedScopeSnapshot: string(scopeJSON)})
 	if captured.Outcome != agentcontract.OutcomeOK || captured.ChangedRefs == nil || len(*captured.ChangedRefs) != 0 {
 		t.Fatalf("captured empty list did not replay: %+v", captured)
 	}
 	for _, changed := range []string{`null`, ``, `{}`} {
-		response := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil, nil)), ChangedRefs: changed, AuthorizedScopeSnapshot: string(scopeJSON)})
+		response := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil)), ChangedRefs: changed, AuthorizedScopeSnapshot: string(scopeJSON)})
 		if response.Outcome != agentcontract.OutcomeError || response.Error == nil || response.Error.Kind != "malformed_response" || response.Error.EffectState != agentcontract.EffectPossible || response.Error.RecoveryAction.Kind != "contact_operator" || response.Error.RetrySafe {
 			t.Fatalf("changed_refs=%q became success or a no-effect retry: %+v", changed, response)
 		}

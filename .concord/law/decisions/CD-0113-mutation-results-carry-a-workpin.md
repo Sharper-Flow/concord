@@ -77,9 +77,9 @@ required. Record-only writes hold the step and lifecycle. An action that admissi
 behind the operator's approval or the fresh review its own acceptance supplies
 counts as admitted, so the pin names that route
 ([CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d6-native-task-belongs-to-the-host)).
-A result that carries a pin takes its intents from the pin
-alone, so no hand-written intent reaches it. A result without a pin keeps the
-intents its operation writes, if any: reads that verify the write, never a work mutation.
+The pin carries these derived intents; neither the result payload nor the envelope
+repeats them. Without a pin, the envelope carries the intents its operation
+writes, if any: reads that verify the write, never a work mutation.
 
 ### D5. Structural tests
 
@@ -105,7 +105,7 @@ Scenario: a mutation returns its post-state
 Scenario: a session learns its next actions
   Given a work item at a state where the engine admits actions A1 and A2
   When a mutation returns the pin
-  Then next_valid_intents lists A1 and A2
+  Then the pin's next_valid_intents lists A1 and A2
   And each intent names its required fields and expected version
 
 Scenario: a session never reads the store around the surface

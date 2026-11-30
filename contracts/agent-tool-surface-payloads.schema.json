@@ -3239,8 +3239,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "changed_refs",
-        "next_valid_intents"
+        "changed_refs"
       ],
       "properties": {
         "changed_refs": {
@@ -4392,7 +4391,6 @@
       "additionalProperties": false,
       "required": [
         "changed_refs",
-        "next_valid_intents",
         "work_id",
         "handoff_id",
         "already_recorded"
@@ -4436,7 +4434,6 @@
       "additionalProperties": false,
       "required": [
         "changed_refs",
-        "next_valid_intents",
         "work_id",
         "handoff_id",
         "already_consumed"

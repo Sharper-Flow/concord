@@ -63,10 +63,8 @@ func TestAlreadyHandledIntakeCompletes(t *testing.T) {
 	if err != nil || len(pin.NextValidIntents) != 0 {
 		t.Fatalf("terminal pin=%+v err=%v", pin, err)
 	}
-	var response struct {
-		NextValidIntents []json.RawMessage `json:"next_valid_intents"`
-	}
-	if err := json.Unmarshal(result.Result, &response); err != nil || len(response.NextValidIntents) != 0 {
+	var response map[string]json.RawMessage
+	if err := json.Unmarshal(result.Result, &response); err != nil || response["next_valid_intents"] != nil {
 		t.Fatalf("terminal result=%s err=%v", result.Result, err)
 	}
 	if items := active(); len(items) != 0 {

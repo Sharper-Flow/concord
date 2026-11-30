@@ -86,7 +86,7 @@ func finishWorkflowActionTx(ctx context.Context, tx *sql.Tx, request WorkflowAct
 	result.OperationID = request.OperationID
 	result.ResultingVersion = request.ExpectedVersion + int64(len(operationResult.EventIDs))
 	changedRef := map[string]any{"entity_kind": "work_item", "id": request.WorkID, "version": result.ResultingVersion}
-	resultMap := map[string]any{"changed_refs": []any{changedRef}, "next_valid_intents": []any{}, "operation_id": request.OperationID}
+	resultMap := map[string]any{"changed_refs": []any{changedRef}, "operation_id": request.OperationID}
 	result.Result, _ = json.Marshal(resultMap)
 	durableChangedRef, _ := json.Marshal(changedRef)
 	if _, err := tx.ExecContext(ctx, `UPDATE durable_operations SET result_kind='completed',result_payload=?,changed_refs=?,completed_at=? WHERE op_id=? AND attempt_epoch=?`, string(result.Result), workflowJSON([]string{string(durableChangedRef)}), request.Now.UTC().Format(time.RFC3339Nano), request.OperationID, 1); err != nil {

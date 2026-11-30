@@ -197,7 +197,7 @@ func TestDispatchWorkRemovalCommitsWithRecordedLinearIssue(t *testing.T) {
 	}
 	changed := *response.ChangedRefs
 	if err := s.Transact(ctx, func(tx *store.Transaction) error {
-		_, _, _, err := (runtime{}).enrichMutationPayloadTx(ctx, tx, mutationPayload(changed, nil), changed)
+		_, _, _, err := (runtime{}).enrichMutationPayloadTx(ctx, tx, mutationPayload(changed), changed)
 		return err
 	}); err == nil {
 		t.Fatal("a later undeclared missing work item must not inherit the old removal's exception")

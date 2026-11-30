@@ -63,7 +63,8 @@ func TestLegacyLifecycleCompletionReplayKeepsEvidence(t *testing.T) {
 	if _, err := s.DatabaseForTesting().Exec(`UPDATE idempotency_records SET authorized_scope_snapshot=? WHERE idempotency_key=?`, snapshot, "legacy-completion-evidence"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DatabaseForTesting().Exec(`UPDATE idempotency_records SET authorized_scope_snapshot=json_remove(authorized_scope_snapshot,'$.mutation_response') WHERE idempotency_key=?`, "legacy-completion-evidence"); err != nil {
+	first = legacyEnvelope(t, first)
+	if _, err := s.DatabaseForTesting().Exec(`UPDATE idempotency_records SET result_payload=?, authorized_scope_snapshot=json_remove(authorized_scope_snapshot,'$.mutation_response') WHERE idempotency_key=?`, string(first.Result), "legacy-completion-evidence"); err != nil {
 		t.Fatal(err)
 	}
 	key := store.MutationIdempotencyKey{PrincipalRef: grant.PrincipalRef, Tool: request.Tool, OperationKind: request.Operation, IdempotencyKey: "legacy-completion-evidence"}
@@ -138,7 +139,7 @@ func TestLegacyRemovalReplayKeepsPermittedPinOmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prior := store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(mutationPayload(changed, nil))}
+	prior := store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(legacyResultPayload(t, mutationPayload(changed)))}
 	replay := r.recordedMutationResult(agentcontract.NewBase(r.Tool, r.Operation), prior)
 	if replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != prior.ResultPayload || len(replay.Omissions) != 1 || replay.Omissions[0].Kind != "work_pin_unavailable" || replay.Omissions[0].Count != 1 {
 		t.Fatalf("legacy removal replay=%+v error=%+v", replay, replay.Error)
@@ -148,7 +149,7 @@ func TestLegacyRemovalReplayKeepsPermittedPinOmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	extra := r.recordedMutationResult(agentcontract.NewBase(r.Tool, r.Operation), store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(mutationPayload(changed, nil))})
+	extra := r.recordedMutationResult(agentcontract.NewBase(r.Tool, r.Operation), store.MutationIdempotencyRecord{AuthorizedScopeSnapshot: `{}`, ChangedRefs: string(refs), ResultPayload: string(legacyResultPayload(t, mutationPayload(changed)))})
 	if extra.Error == nil || extra.Error.Kind != "malformed_response" || extra.Error.EffectState != agentcontract.EffectPossible || !strings.Contains(extra.Error.Message, "permitted omission") {
 		t.Fatalf("removal listing another pinless item became success: %+v", extra)
 	}
@@ -276,7 +277,8 @@ func TestLegacyGenericMutationReplaysRetainedResult(t *testing.T) {
 	}
 	_, committed := readWorkFromStore(t, s, "work-1")
 	db := s.DatabaseForTesting()
-	result, err := db.Exec(`UPDATE idempotency_records SET authorized_scope_snapshot=json_remove(authorized_scope_snapshot,'$.mutation_response') WHERE idempotency_key=?`, "legacy-generic")
+	first = legacyEnvelope(t, first)
+	result, err := db.Exec(`UPDATE idempotency_records SET result_payload=?, authorized_scope_snapshot=json_remove(authorized_scope_snapshot,'$.mutation_response') WHERE idempotency_key=?`, string(first.Result), "legacy-generic")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +314,7 @@ func TestLegacyGenericMutationReplaysRetainedResult(t *testing.T) {
 func TestIdempotentResponseMissingFactsKeepPossibleEffects(t *testing.T) {
 	r := runtime{Tool: "concord_work_transition", Operation: "workflow_action"}
 	base := agentcontract.NewBase(r.Tool, r.Operation)
-	complete := agentcontract.NewOKMutation(base, mutationPayload(nil, nil), nil, nil)
+	complete := agentcontract.NewOKMutation(base, mutationPayload(nil), nil, nil)
 	scopeJSON, _ := json.Marshal(mutationResponseScope(nil, nil, complete, nil))
 	for _, prior := range []store.MutationIdempotencyRecord{
 		{ResultPayload: `{}`, ChangedRefs: `[]`, AuthorizedScopeSnapshot: `{}`},

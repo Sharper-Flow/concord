@@ -793,7 +793,7 @@ func (r runtime) applyCaptureTx(ctx context.Context, tx *store.Transaction, gran
 	}
 	eventIDs := result.EventIDs
 	changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: workID, Version: "3"}, {EntityKind: "linear_issue_link", ID: workID, Version: "1"}}
-	return mutationPayload(changed, nil), eventIDs, changed, nil
+	return mutationPayload(changed), eventIDs, changed, nil
 }
 
 // planReviseIntent plans concord_work_define.revise_intent.
@@ -818,12 +818,12 @@ func (r runtime) planReviseIntent(ctx context.Context, base agentcontract.Envelo
 		}
 	}
 	plan.effect = func(ctx context.Context, tx *store.Transaction, grant Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
-		return r.applyReviseIntentTx(verifiedCtx, tx, grant, in, digest, plan)
+		return r.applyReviseIntentTx(verifiedCtx, tx, grant, in, digest)
 	}
 	return agentcontract.Envelope{}, nil, false
 }
 
-func (r runtime) applyReviseIntentTx(ctx context.Context, tx *store.Transaction, grant Authority, in reviseMutationInput, digest string, plan *mutationPlan) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
+func (r runtime) applyReviseIntentTx(ctx context.Context, tx *store.Transaction, grant Authority, in reviseMutationInput, digest string) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 	payloadFields := map[string]any{"title": in.Title, "kind": in.Kind, "reason": in.Reason, "evidence_refs": evidenceLocators(in.Evidence), "expected_version": in.ExpectedVersion, "resulting_version": in.ExpectedVersion + 1}
 	actor := store.WorkflowActor{PrincipalRef: grant.PrincipalRef, ClientRef: grant.ClientRef, AgentRef: grant.AgentRef, SessionRef: grant.SessionRef, ActorClass: store.ActorAgent}
 	eventActor := grant.PrincipalRef
@@ -847,7 +847,7 @@ func (r runtime) applyReviseIntentTx(ctx context.Context, tx *store.Transaction,
 	changedVersion := in.ExpectedVersion + 1
 	eventIDs := result.EventIDs
 	changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(changedVersion, 10)}}
-	return mutationPayload(changed, plan.intents), eventIDs, changed, nil
+	return mutationPayload(changed), eventIDs, changed, nil
 }
 
 // planLifecycle plans concord_work_transition.lifecycle.
@@ -888,7 +888,7 @@ func (r runtime) planLifecycle(_ context.Context, base agentcontract.Envelope, r
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(in.ExpectedVersion+1, 10)}}
-		resultPayload := mutationPayload(changed, plan.intents)
+		resultPayload := mutationPayload(changed)
 		return resultPayload, result.EventIDs, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
@@ -909,7 +909,7 @@ func (r runtime) planIssueLinkRecord(_ context.Context, base agentcontract.Envel
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "linear_issue_link", ID: link.WorkID, Version: "1"}}
-		return mutationPayload(changed, plan.intents), []string{link.WorkID}, changed, nil
+		return mutationPayload(changed), []string{link.WorkID}, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
 }
@@ -982,11 +982,10 @@ func (r runtime) planProjectHandoffRecord(ctx context.Context, base agentcontrac
 			return nil, nil, nil, err
 		}
 		payload, err := json.Marshal(map[string]any{
-			"changed_refs":       mutationResultChangedRefs([]agentcontract.ChangedRef{}),
-			"next_valid_intents": mutationResultIntents(plan.intents),
-			"work_id":            in.WorkID,
-			"handoff_id":         recorded.HandoffID,
-			"already_recorded":   recorded.AlreadyRecorded,
+			"changed_refs":     mutationResultChangedRefs([]agentcontract.ChangedRef{}),
+			"work_id":          in.WorkID,
+			"handoff_id":       recorded.HandoffID,
+			"already_recorded": recorded.AlreadyRecorded,
 		})
 		return payload, nil, []agentcontract.ChangedRef{}, err
 	}
@@ -1024,11 +1023,10 @@ func (r runtime) planProjectHandoffConsume(_ context.Context, base agentcontract
 			return nil, nil, nil, err
 		}
 		payload, err := json.Marshal(map[string]any{
-			"changed_refs":       mutationResultChangedRefs([]agentcontract.ChangedRef{}),
-			"next_valid_intents": mutationResultIntents(plan.intents),
-			"work_id":            in.WorkID,
-			"handoff_id":         consumed.HandoffID,
-			"already_consumed":   consumed.AlreadyConsumed,
+			"changed_refs":     mutationResultChangedRefs([]agentcontract.ChangedRef{}),
+			"work_id":          in.WorkID,
+			"handoff_id":       consumed.HandoffID,
+			"already_consumed": consumed.AlreadyConsumed,
 		})
 		return payload, nil, []agentcontract.ChangedRef{}, err
 	}
@@ -1101,7 +1099,7 @@ func (r runtime) planWorkRemoval(ctx context.Context, base agentcontract.Envelop
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(in.ExpectedVersion+1, 10)}}
-		return mutationPayload(changed, plan.intents), result.EventIDs, changed, nil
+		return mutationPayload(changed), result.EventIDs, changed, nil
 	}
 	_ = digest
 	return agentcontract.Envelope{}, nil, false
@@ -1127,7 +1125,7 @@ func (r runtime) planSetMemberships(_ context.Context, base agentcontract.Envelo
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(in.ExpectedVersion+1, 10)}}
-		return mutationPayload(changed, plan.intents), result.EventIDs, changed, nil
+		return mutationPayload(changed), result.EventIDs, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
 }
@@ -1152,7 +1150,7 @@ func (r runtime) planResolveOverlap(_ context.Context, base agentcontract.Envelo
 			return nil, nil, nil, err
 		}
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.FromWorkID, Version: strconv.FormatInt(in.FromExpectedVersion+1, 10)}, {EntityKind: "work_item", ID: in.ToWorkID, Version: strconv.FormatInt(in.ToExpectedVersion+1, 10)}}
-		return mutationPayload(changed, plan.intents), result.EventIDs, changed, nil
+		return mutationPayload(changed), result.EventIDs, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
 }
@@ -1280,14 +1278,11 @@ func mutationDigest(tool, operation string, env CallEnvelope, raw []byte) string
 	return store.AgentMutationDigest(tool, operation, env.SelectedProductID, env.AmbientProjectID, raw)
 }
 
-func mutationPayload(changed []agentcontract.ChangedRef, intents []agentcontract.NextIntent) json.RawMessage {
+func mutationPayload(changed []agentcontract.ChangedRef) json.RawMessage {
 	if changed == nil {
 		changed = []agentcontract.ChangedRef{}
 	}
-	if intents == nil {
-		intents = []agentcontract.NextIntent{}
-	}
-	b, _ := json.Marshal(map[string]any{"changed_refs": mutationResultChangedRefs(changed), "next_valid_intents": mutationResultIntents(intents)})
+	b, _ := json.Marshal(map[string]any{"changed_refs": mutationResultChangedRefs(changed)})
 	return b
 }
 
@@ -1320,6 +1315,7 @@ func enrichMutationPayload(payload json.RawMessage, pins []store.WorkPin) (json.
 	if err := json.Unmarshal(payload, &object); err != nil || object == nil {
 		return nil, nil, fmt.Errorf("mutation result is not an object: %w", err)
 	}
+	delete(object, "next_valid_intents")
 	if len(pins) == 0 {
 		delete(object, "work_pins")
 		enriched, err := json.Marshal(object)
@@ -1330,14 +1326,8 @@ func enrichMutationPayload(payload json.RawMessage, pins []store.WorkPin) (json.
 		return nil, nil, err
 	}
 	object["work_pins"] = encodedPins
-	intents := nextIntentsFromPin(pins[0])
-	encodedIntents, err := json.Marshal(mutationResultIntents(intents))
-	if err != nil {
-		return nil, nil, err
-	}
-	object["next_valid_intents"] = encodedIntents
 	enriched, err := json.Marshal(object)
-	return enriched, intents, err
+	return enriched, []agentcontract.NextIntent{}, err
 }
 
 func (r runtime) enrichMutationPayloadTx(ctx context.Context, tx *store.Transaction, payload json.RawMessage, changed []agentcontract.ChangedRef, ownEventIDs ...string) (json.RawMessage, []agentcontract.NextIntent, []string, error) {

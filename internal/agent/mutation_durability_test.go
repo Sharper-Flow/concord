@@ -39,7 +39,7 @@ func TestMutationDurabilityUsesDeclaredBaseline(t *testing.T) {
 		// The committed effect rides the executor's own idempotency boundary;
 		// an empty changed-ref list and a closed-schema result payload are the
 		// whole domain surface this witness needs.
-		return mutationPayload(nil, nil), nil, nil, nil
+		return mutationPayload(nil), nil, nil, nil
 	}
 	before := s.DurableCommits()
 	r := runtime{Store: s, Authority: service, Envelope: env, Tool: "concord_work_transition", Operation: "remove", Reader: grant}

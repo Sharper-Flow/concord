@@ -17,6 +17,50 @@ import (
 	"github.com/sharper-flow/concord/internal/store"
 )
 
+func TestMutationIntentsHaveSingleCarrier(t *testing.T) {
+	s, _, _, _ := captureTaskFixture(t)
+	service, _, grant := newAuthorizedService(t, s, "single-client", "single-human", []agentcontract.Capability{"work_define", "work_transition", "product_read"}, []string{"product-1"}, []string{"project-1"}, store.ProjectResolution{ProjectID: "project-1"})
+	scope, _, err := s.ScopeVersion(t.Context(), "project-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	captured := dispatchCapture(t, s, service, grant, scope, "single-capture", `{"title":"Intake","kind":"task","project_ids":["project-1"],"human_key":"ZZ-7101","remote_issue_uuid":"uuid-single","url":"https://example.com/issue/ZZ-7101","idempotency_key":"single-capture"}`)
+	check := func(name string, result agentcontract.Envelope) {
+		t.Helper()
+		if result.Outcome != agentcontract.OutcomeOK {
+			t.Errorf("%s: outcome=%s error=%+v", name, result.Outcome, result.Error)
+			return
+		}
+		var body map[string]json.RawMessage
+		if err := json.Unmarshal(result.Result, &body); err != nil {
+			t.Fatal(err)
+		}
+		var pins []store.WorkPin
+		if err := json.Unmarshal(body["work_pins"], &pins); err != nil || len(pins) != 1 || len(pins[0].NextValidIntents) == 0 {
+			t.Errorf("%s: expected one pin with intents: %s", name, result.Result)
+		}
+		if _, ok := body["next_valid_intents"]; ok {
+			t.Errorf("%s: result repeats next_valid_intents", name)
+		}
+		if result.NextValidIntents == nil || len(*result.NextValidIntents) != 0 {
+			t.Errorf("%s: envelope repeats next_valid_intents", name)
+		}
+	}
+	check("capture", captured)
+	if captured.Outcome != agentcontract.OutcomeOK {
+		return
+	}
+	id := (*captured.ChangedRefs)[0].ID
+	env := mutationEnvelope(grant, scope)
+	env.RequestID = "single-intake"
+	input := fmt.Sprintf(`{"work_id":%q,"expected_version":3,"action_id":"record_intake","idempotency_key":"single-intake","fields":{"outcome":"decline"}}`, id)
+	result, err := Dispatch(t.Context(), s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: json.RawMessage(input)}, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("workflow_action", result)
+}
+
 func TestPinLifecycleIntentProjection(t *testing.T) {
 	pin := store.WorkPin{NextValidIntents: []store.WorkPinIntent{{
 		Tool: "concord_work_transition", Operation: "lifecycle", ReasonCode: "intake_cancellation",
@@ -57,12 +101,14 @@ func TestPinLifecycleIntentProjection(t *testing.T) {
 				t.Fatalf("intake: %+v err=%v", result.Error, err)
 			}
 			var body struct {
-				Intents []map[string]any `json:"next_valid_intents"`
+				Pins []struct {
+					Intents []map[string]any `json:"next_valid_intents"`
+				} `json:"work_pins"`
 			}
-			if err := json.Unmarshal(result.Result, &body); err != nil || len(body.Intents) != 1 {
+			if err := json.Unmarshal(result.Result, &body); err != nil || len(body.Pins) != 1 || len(body.Pins[0].Intents) != 1 {
 				t.Fatalf("intake result=%s err=%v", result.Result, err)
 			}
-			intent := body.Intents[0]
+			intent := body.Pins[0].Intents[0]
 			if intent["operation"] != "lifecycle" || intent["reason_code"] != "intake_cancellation" {
 				t.Fatalf("intake intent=%v", intent)
 			}
@@ -96,7 +142,7 @@ func TestMutationEnrichmentRefusesAPinThatDisagreesWithItsChangedRef(t *testing.
 		var enriched json.RawMessage
 		err := s.Transact(ctx, func(tx *store.Transaction) error {
 			var txErr error
-			enriched, _, _, txErr = (runtime{}).enrichMutationPayloadTx(ctx, tx, mutationPayload(changed, nil), changed)
+			enriched, _, _, txErr = (runtime{}).enrichMutationPayloadTx(ctx, tx, mutationPayload(changed), changed)
 			return txErr
 		})
 		return enriched, err

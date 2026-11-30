@@ -82,7 +82,7 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 		}
 		return snapshots[i].created.After(snapshots[j].created)
 	})
-	reason, held, err := retentionExclusions(dataRoot, backups, true)
+	reason, held, err := retentionExclusions(dataRoot, backups)
 	if err != nil {
 		return report, err
 	}
@@ -99,7 +99,7 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 		}
 		// Recheck exclusion and pair identity immediately before each removal.
 		// An unexpected change ends the pass rather than substituting new bytes.
-		reason, held, err = retentionExclusions(dataRoot, backups, false)
+		reason, held, err = retentionExclusions(dataRoot, backups)
 		if err != nil || reason != "" {
 			report.DeferredReason = reason
 			return report, err
@@ -116,9 +116,9 @@ func pruneManagedSnapshots(dataRoot, newSnapshot string, now time.Time) (snapsho
 	return report, nil
 }
 
-func retentionExclusions(dataRoot, backups string, scanHeldWhenDeferred bool) (string, map[string]bool, error) {
+func retentionExclusions(dataRoot, backups string) (string, map[string]bool, error) {
 	reason, err := snapshotRecoveryExclusion(dataRoot)
-	if err != nil || (reason != "" && !scanHeldWhenDeferred) {
+	if err != nil || reason != "" {
 		return reason, nil, err
 	}
 	held, holdReason, err := compactHolds(backups)

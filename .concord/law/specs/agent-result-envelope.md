@@ -103,7 +103,7 @@ their domain fields.
 Mutation success additionally returns:
 
 - `changed_refs`: stable entity kind/ID/new version only—not a copied full state;
-- `next_valid_intents`: bounded typed tool/operation choices currently valid.
+- `next_valid_intents`: bounded typed tool/operation choices currently valid that no returned WorkPin carries. A returned WorkPin carries its work item's choices; neither the envelope nor the result repeats them.
 
 Routine success must be enough to choose the next action. An agent must not call a
 separate status/show tool merely to learn the resulting version, canonical reference,

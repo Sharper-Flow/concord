@@ -52,7 +52,7 @@ func (r runtime) validateMutationDocument(payload json.RawMessage, changed []age
 	if err := validateMutationPins(refs, document.Pins, pinless, omissions); err != nil {
 		return nil, err
 	}
-	if mutationProjectionSupported(r.Tool, r.Operation) && len(document.Pins) > 0 {
+	if mutationProjectionSupported(r.Tool, r.Operation) && len(document.Pins) > 0 && document.Intents != nil {
 		derived, _ := json.Marshal(mutationResultIntents(nextIntentsFromPin(document.Pins[0])))
 		retained, _ := json.Marshal(document.Intents)
 		if !bytes.Equal(derived, retained) {
@@ -148,7 +148,17 @@ func (r runtime) retainedMutationDocument(record store.MutationIdempotencyRecord
 		}
 	}
 	if len(pins) > 0 {
-		derived, _ := json.Marshal(nextIntentsFromPin(pins[0]))
+		var document struct {
+			Intents json.RawMessage `json:"next_valid_intents"`
+		}
+		if err := json.Unmarshal(doc, &document); err != nil {
+			return nil, err
+		}
+		expected := []agentcontract.NextIntent{}
+		if document.Intents != nil {
+			expected = nextIntentsFromPin(pins[0])
+		}
+		derived, _ := json.Marshal(expected)
 		retained, _ := json.Marshal(snapshot.NextValidIntents)
 		if !bytes.Equal(derived, retained) {
 			return nil, newRuntimeFailure("operation_conflict", "retained mutation response intents do not match the original pin", "reconcile_operation", false)

@@ -11,11 +11,47 @@ import (
 	"github.com/sharper-flow/concord/internal/store"
 )
 
+func legacyResultPayload(t *testing.T, payload json.RawMessage) json.RawMessage {
+	t.Helper()
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &obj); err != nil {
+		t.Fatal(err)
+	}
+	var pins []store.WorkPin
+	if err := json.Unmarshal(obj["work_pins"], &pins); err != nil && obj["work_pins"] != nil {
+		t.Fatal(err)
+	}
+	intents := []agentcontract.NextIntent{}
+	if len(pins) > 0 {
+		intents = nextIntentsFromPin(pins[0])
+	}
+	obj["next_valid_intents"] = retryJSON(mutationResultIntents(intents))
+	return retryJSON(obj)
+}
+
+func legacyEnvelope(t *testing.T, response agentcontract.Envelope) agentcontract.Envelope {
+	t.Helper()
+	response.Result = legacyResultPayload(t, response.Result)
+	var doc struct {
+		Pins []store.WorkPin `json:"work_pins"`
+	}
+	if err := json.Unmarshal(response.Result, &doc); err != nil || len(doc.Pins) != 1 {
+		t.Fatal("legacy fixture has no pin")
+	}
+	intents := nextIntentsFromPin(doc.Pins[0])
+	response.NextValidIntents = &intents
+	return response
+}
+
 func TestLegacyWorkflowReplayUsesRetainedIndexResult(t *testing.T) {
 	ctx := t.Context()
 	r, grant, raw, first := committedWorkflowReplay(t)
 	opID := "workflow-" + mutationDigest(r.Tool, r.Operation, r.Envelope, raw)[7:31]
 	db := r.Store.DatabaseForTesting()
+	first = legacyEnvelope(t, first)
+	if _, err := db.Exec(`UPDATE idempotency_records SET result_payload=? WHERE op_id=?`, string(first.Result), opID); err != nil {
+		t.Fatal(err)
+	}
 	owner, err := readOperationResult(ctx, r.Store, opID)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +217,7 @@ func TestLegacyWorkflowReplayOwnerValidation(t *testing.T) {
 			r, grant, raw, first := committedWorkflowReplay(t)
 			opID := "workflow-" + mutationDigest(r.Tool, r.Operation, r.Envelope, raw)[7:31]
 			db := r.Store.DatabaseForTesting()
-			payload := string(first.Result)
+			payload := string(legacyResultPayload(t, first.Result))
 			if tc.payload != "" {
 				payload = tc.payload
 			}

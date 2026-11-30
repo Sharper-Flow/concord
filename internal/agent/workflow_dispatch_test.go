@@ -296,6 +296,15 @@ func TestWorkflowReplayOwnerClassifications(t *testing.T) {
 				}
 			}
 			if vector.scope != "" {
+				if vector.name == "missing response metadata" {
+					var retained string
+					if err := s.DatabaseForTesting().QueryRow(`SELECT result_payload FROM idempotency_records WHERE op_id=?`, opID).Scan(&retained); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := s.DatabaseForTesting().Exec(`UPDATE idempotency_records SET result_payload=? WHERE op_id=?`, string(legacyResultPayload(t, json.RawMessage(retained))), opID); err != nil {
+						t.Fatal(err)
+					}
+				}
 				if _, err := s.DatabaseForTesting().Exec(`UPDATE idempotency_records SET authorized_scope_snapshot=? WHERE op_id=?`, vector.scope, opID); err != nil {
 					t.Fatal(err)
 				}
@@ -544,8 +553,9 @@ func TestWorkflowActionDispatchUsesStrictPreflightAuthApprovalAndReplayPath(t *t
 	if len(mutationPayload.WorkPins) != 1 || mutationPayload.WorkPins[0].Version != after || mutationPayload.WorkPins[0].WorkID != "work-1" {
 		t.Fatalf("mutation work pins=%+v, want post-state pin", mutationPayload.WorkPins)
 	}
-	if len(*first.NextValidIntents) == 0 || (*first.NextValidIntents)[0].ActionID == "" || (*first.NextValidIntents)[0].ExpectedVersion != after {
-		t.Fatalf("mutation intents=%+v, want derived action intents", *first.NextValidIntents)
+	intents := mutationPayload.WorkPins[0].NextValidIntents
+	if len(intents) == 0 || intents[0].ActionID == "" || intents[0].ExpectedVersion != after {
+		t.Fatalf("mutation intents=%+v, want derived action intents", intents)
 	}
 	var operations, records int
 	if err := s.DatabaseForTesting().QueryRow(`SELECT count(*) FROM durable_operations WHERE op_id LIKE 'workflow-%'`).Scan(&operations); err != nil {

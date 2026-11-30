@@ -43,18 +43,15 @@ func TestRecordDocumentReplayReturnsAdvancedPin(t *testing.T) {
 			}
 			var result struct {
 				WorkPins []store.WorkPin `json:"work_pins"`
-				Intents  []struct {
-					ActionID string `json:"action_id"`
-				} `json:"next_valid_intents"`
 			}
 			if err := json.Unmarshal(first.Result, &result); err != nil {
 				t.Fatal(err)
 			}
-			if len(result.WorkPins) != 1 || result.WorkPins[0].Step != tc.next || len(result.Intents) == 0 {
+			if len(result.WorkPins) != 1 || result.WorkPins[0].Step != tc.next || len(result.WorkPins[0].NextValidIntents) == 0 {
 				t.Fatalf("advanced mutation result: %s", first.Result)
 			}
 			found := false
-			for _, intent := range result.Intents {
+			for _, intent := range result.WorkPins[0].NextValidIntents {
 				found = found || intent.ActionID == tc.nextAction
 			}
 			if !found {

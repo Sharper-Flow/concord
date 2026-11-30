@@ -1,16 +1,137 @@
 package agent
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sharper-flow/concord/internal/agentcontract"
 	"github.com/sharper-flow/concord/internal/pm1fixture"
 	"github.com/sharper-flow/concord/internal/store"
 )
+
+func TestNewWorkflowReceiptSingleIntentCopyAndReplay(t *testing.T) {
+	source, grant, raw, first := committedWorkflowReplay(t)
+	key := store.MutationIdempotencyKey{PrincipalRef: grant.PrincipalRef, Tool: source.Tool, OperationKind: source.Operation, IdempotencyKey: "retained-replay"}
+	prior, found, err := source.Store.LookupMutationIdempotency(t.Context(), key)
+	if err != nil || !found {
+		t.Fatalf("receipt: found=%t err=%v", found, err)
+	}
+	var payload struct {
+		Intents json.RawMessage `json:"next_valid_intents"`
+		Pins    []store.WorkPin `json:"work_pins"`
+	}
+	if err := json.Unmarshal([]byte(prior.ResultPayload), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Intents != nil {
+		t.Error("stored payload repeats next_valid_intents")
+	}
+	if len(payload.Pins) != 1 || len(payload.Pins[0].NextValidIntents) == 0 {
+		t.Error("stored pin does not carry intents")
+	}
+	snapshot, err := retainedMutationResponse(prior.AuthorizedScopeSnapshot)
+	if err != nil || len(snapshot.NextValidIntents) != 0 {
+		t.Errorf("stored envelope repeats intents: %+v err=%v", snapshot.NextValidIntents, err)
+	}
+	replay, err := Dispatch(t.Context(), source.Store, source.Authority, InvokeRequest{Tool: source.Tool, Operation: source.Operation, Input: raw}, source.Envelope)
+	firstBytes, firstErr := json.Marshal(first)
+	replayBytes, replayErr := json.Marshal(replay)
+	if err != nil || firstErr != nil || replayErr != nil || !bytes.Equal(firstBytes, replayBytes) {
+		t.Errorf("replay differs: err=%v firstErr=%v replayErr=%v", err, firstErr, replayErr)
+	}
+}
+
+func TestOldWorkflowReceiptRemainsUnchanged(t *testing.T) {
+	source, grant, raw, first := committedWorkflowReplay(t)
+	key := store.MutationIdempotencyKey{PrincipalRef: grant.PrincipalRef, Tool: source.Tool, OperationKind: source.Operation, IdempotencyKey: "retained-replay"}
+	prior, found, err := source.Store.LookupMutationIdempotency(t.Context(), key)
+	if err != nil || !found {
+		t.Fatalf("receipt: found=%t err=%v", found, err)
+	}
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(prior.ResultPayload), &payload); err != nil {
+		t.Fatal(err)
+	}
+	var pins []store.WorkPin
+	if err := json.Unmarshal(payload["work_pins"], &pins); err != nil || len(pins) != 1 {
+		t.Fatalf("pins: %v", err)
+	}
+	intents := nextIntentsFromPin(pins[0])
+	payload["next_valid_intents"] = retryJSON(mutationResultIntents(intents))
+	var scope map[string]any
+	if err := json.Unmarshal([]byte(prior.AuthorizedScopeSnapshot), &scope); err != nil {
+		t.Fatal(err)
+	}
+	scope["mutation_response"].(map[string]any)["next_valid_intents"] = intents
+	oldPayload := string(retryJSON(payload))
+	oldScope := string(retryJSON(scope))
+	if _, err := source.Store.DatabaseForTesting().Exec(`UPDATE idempotency_records SET result_payload=?, authorized_scope_snapshot=? WHERE op_id=?`, oldPayload, oldScope, prior.OperationID); err != nil {
+		t.Fatal(err)
+	}
+	before, found, err := source.Store.LookupMutationIdempotency(t.Context(), key)
+	if err != nil || !found {
+		t.Fatal(err)
+	}
+	row := func() string {
+		t.Helper()
+		var value string
+		if err := source.Store.DatabaseForTesting().QueryRow(`SELECT json_array(principal_ref,tool,operation_kind,idempotency_key,canonical_digest,op_id,result_event_ids,first_observed_at,result_payload,changed_refs,authorized_scope_snapshot) FROM idempotency_records WHERE op_id=?`, prior.OperationID).Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	bookkeeping := func() (int, string) {
+		t.Helper()
+		var count int
+		var observed string
+		if err := source.Store.DatabaseForTesting().QueryRow(`SELECT replayed_count,last_observed_at FROM idempotency_records WHERE op_id=?`, prior.OperationID).Scan(&count, &observed); err != nil {
+			t.Fatal(err)
+		}
+		return count, observed
+	}
+	beforeRow := row()
+	beforeCount, _ := bookkeeping()
+	replay, err := Dispatch(t.Context(), source.Store, source.Authority, InvokeRequest{Tool: source.Tool, Operation: source.Operation, Input: raw}, source.Envelope)
+	if err != nil || replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != oldPayload || !reflect.DeepEqual(replay.ChangedRefs, first.ChangedRefs) || !reflect.DeepEqual(replay.Omissions, first.Omissions) || replay.NextValidIntents == nil || !reflect.DeepEqual(*replay.NextValidIntents, intents) {
+		t.Fatalf("old replay changed: %+v err=%v", replay.Error, err)
+	}
+	first.Result = json.RawMessage(oldPayload)
+	first.NextValidIntents = &intents
+	first.ManifestDigest = replay.ManifestDigest
+	expectedBytes, expectedErr := json.Marshal(first)
+	replayBytes, replayErr := json.Marshal(replay)
+	if expectedErr != nil || replayErr != nil || !bytes.Equal(expectedBytes, replayBytes) {
+		t.Errorf("old envelope changed beyond its manifest digest: expectedErr=%v replayErr=%v", expectedErr, replayErr)
+	}
+	replayedCount, replayedAt := bookkeeping()
+	if replayedCount != beforeCount+1 || replayedAt != source.Authority.now().UTC().Format(time.RFC3339Nano) {
+		t.Errorf("replay bookkeeping count=%d time=%s; want count=%d and acknowledgement time", replayedCount, replayedAt, beforeCount+1)
+	}
+	if row() != beforeRow {
+		t.Error("old row content changed after replay")
+	}
+	reader := runtime{Store: source.Store, Tool: "concord_work_trace", Operation: "mutation_result", Envelope: source.Envelope, Reader: grant}
+	out, err := reader.readMutationResult(t.Context(), agentcontract.NewBase(reader.Tool, reader.Operation), retryJSON(map[string]any{"source_tool": key.Tool, "source_operation": key.OperationKind, "idempotency_key": key.IdempotencyKey, "digest": mutationDocumentDigest([]byte(oldPayload))}))
+	var page mutationFragmentPage
+	if err != nil || out.Error != nil || json.Unmarshal(out.Result, &page) != nil || !page.DocumentComplete || page.Data != oldPayload {
+		t.Fatalf("old document read changed: %+v err=%v", out.Error, err)
+	}
+	after, found, err := source.Store.LookupMutationIdempotency(t.Context(), key)
+	if err != nil || !found || !reflect.DeepEqual(before, after) {
+		t.Fatalf("old row changed: found=%t err=%v", found, err)
+	}
+	if afterRow := row(); beforeRow != afterRow {
+		t.Error("old row content changed after mutation result read")
+	}
+	if count, observed := bookkeeping(); count != replayedCount || observed != replayedAt {
+		t.Error("mutation result read changed replay bookkeeping")
+	}
+}
 
 func TestMutationResultReceiptFailureRollsBackEffect(t *testing.T) {
 	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_transition"})
@@ -138,7 +259,7 @@ func TestMutationProjectionRejectsUntrustedRetainedDocuments(t *testing.T) {
 			if err := json.Unmarshal([]byte(p.AuthorizedScopeSnapshot), &obj); err != nil {
 				t.Fatal(err)
 			}
-			obj["mutation_response"].(map[string]any)["next_valid_intents"] = []any{}
+			obj["mutation_response"].(map[string]any)["next_valid_intents"] = []any{map[string]any{"tool": "concord_work_transition", "operation": "workflow_action", "reason_code": "invalid"}}
 			p.AuthorizedScopeSnapshot = string(retryJSON(obj))
 		}},
 		{"document intent authority", func(p *store.MutationIdempotencyRecord) {

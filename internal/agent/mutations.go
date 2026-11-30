@@ -982,11 +982,10 @@ func (r runtime) planProjectHandoffRecord(ctx context.Context, base agentcontrac
 			return nil, nil, nil, err
 		}
 		payload, err := json.Marshal(map[string]any{
-			"changed_refs":       mutationResultChangedRefs([]agentcontract.ChangedRef{}),
-			"next_valid_intents": mutationResultIntents(plan.intents),
-			"work_id":            in.WorkID,
-			"handoff_id":         recorded.HandoffID,
-			"already_recorded":   recorded.AlreadyRecorded,
+			"changed_refs":     mutationResultChangedRefs([]agentcontract.ChangedRef{}),
+			"work_id":          in.WorkID,
+			"handoff_id":       recorded.HandoffID,
+			"already_recorded": recorded.AlreadyRecorded,
 		})
 		return payload, nil, []agentcontract.ChangedRef{}, err
 	}
@@ -1024,11 +1023,10 @@ func (r runtime) planProjectHandoffConsume(_ context.Context, base agentcontract
 			return nil, nil, nil, err
 		}
 		payload, err := json.Marshal(map[string]any{
-			"changed_refs":       mutationResultChangedRefs([]agentcontract.ChangedRef{}),
-			"next_valid_intents": mutationResultIntents(plan.intents),
-			"work_id":            in.WorkID,
-			"handoff_id":         consumed.HandoffID,
-			"already_consumed":   consumed.AlreadyConsumed,
+			"changed_refs":     mutationResultChangedRefs([]agentcontract.ChangedRef{}),
+			"work_id":          in.WorkID,
+			"handoff_id":       consumed.HandoffID,
+			"already_consumed": consumed.AlreadyConsumed,
 		})
 		return payload, nil, []agentcontract.ChangedRef{}, err
 	}
@@ -1284,10 +1282,7 @@ func mutationPayload(changed []agentcontract.ChangedRef, intents []agentcontract
 	if changed == nil {
 		changed = []agentcontract.ChangedRef{}
 	}
-	if intents == nil {
-		intents = []agentcontract.NextIntent{}
-	}
-	b, _ := json.Marshal(map[string]any{"changed_refs": mutationResultChangedRefs(changed), "next_valid_intents": mutationResultIntents(intents)})
+	b, _ := json.Marshal(map[string]any{"changed_refs": mutationResultChangedRefs(changed)})
 	return b
 }
 
@@ -1320,6 +1315,7 @@ func enrichMutationPayload(payload json.RawMessage, pins []store.WorkPin) (json.
 	if err := json.Unmarshal(payload, &object); err != nil || object == nil {
 		return nil, nil, fmt.Errorf("mutation result is not an object: %w", err)
 	}
+	delete(object, "next_valid_intents")
 	if len(pins) == 0 {
 		delete(object, "work_pins")
 		enriched, err := json.Marshal(object)
@@ -1330,14 +1326,8 @@ func enrichMutationPayload(payload json.RawMessage, pins []store.WorkPin) (json.
 		return nil, nil, err
 	}
 	object["work_pins"] = encodedPins
-	intents := nextIntentsFromPin(pins[0])
-	encodedIntents, err := json.Marshal(mutationResultIntents(intents))
-	if err != nil {
-		return nil, nil, err
-	}
-	object["next_valid_intents"] = encodedIntents
 	enriched, err := json.Marshal(object)
-	return enriched, intents, err
+	return enriched, []agentcontract.NextIntent{}, err
 }
 
 func (r runtime) enrichMutationPayloadTx(ctx context.Context, tx *store.Transaction, payload json.RawMessage, changed []agentcontract.ChangedRef, ownEventIDs ...string) (json.RawMessage, []agentcontract.NextIntent, []string, error) {

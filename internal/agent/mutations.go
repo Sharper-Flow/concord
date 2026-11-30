@@ -818,12 +818,12 @@ func (r runtime) planReviseIntent(ctx context.Context, base agentcontract.Envelo
 		}
 	}
 	plan.effect = func(ctx context.Context, tx *store.Transaction, grant Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
-		return r.applyReviseIntentTx(verifiedCtx, tx, grant, in, digest, plan)
+		return r.applyReviseIntentTx(verifiedCtx, tx, grant, in, digest)
 	}
 	return agentcontract.Envelope{}, nil, false
 }
 
-func (r runtime) applyReviseIntentTx(ctx context.Context, tx *store.Transaction, grant Authority, in reviseMutationInput, digest string, plan *mutationPlan) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
+func (r runtime) applyReviseIntentTx(ctx context.Context, tx *store.Transaction, grant Authority, in reviseMutationInput, digest string) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 	payloadFields := map[string]any{"title": in.Title, "kind": in.Kind, "reason": in.Reason, "evidence_refs": evidenceLocators(in.Evidence), "expected_version": in.ExpectedVersion, "resulting_version": in.ExpectedVersion + 1}
 	actor := store.WorkflowActor{PrincipalRef: grant.PrincipalRef, ClientRef: grant.ClientRef, AgentRef: grant.AgentRef, SessionRef: grant.SessionRef, ActorClass: store.ActorAgent}
 	eventActor := grant.PrincipalRef

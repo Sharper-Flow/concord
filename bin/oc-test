@@ -77,6 +77,7 @@ set +o posix
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
+original_argv=("$(pwd -P)/bin/oc-test" "$@")
 
 usage() {
   cat >&2 <<'USAGE'
@@ -162,7 +163,26 @@ run_tier() {
     # A non-interactive shell starts an asynchronous command with SIGINT and
     # SIGQUIT ignored and stdin from /dev/null; restore both so the gate can
     # trap INT and the workload keeps the caller's stdin.
-    ( trap - INT QUIT; exec "${gate[@]}" "$@" ) <&0 &
+    (
+      trap - INT QUIT
+      for name in ${!OC_TEST_GATE_RERUN_ARG@}; do unset "$name"; done
+      if [[ "$tier" != preflight-gate && ${#original_argv[@]} -le 4096 ]]; then
+        valid_frame=1
+        for word in "${original_argv[@]}"; do
+          if [[ "$word" == *$'\n'* || "$word" == *$'\r'* ]]; then
+            valid_frame=0
+            break
+          fi
+        done
+        if [[ "$valid_frame" -eq 1 ]]; then
+          export OC_TEST_GATE_RERUN_ARGC="${#original_argv[@]}"
+          for ((i = 0; i < ${#original_argv[@]}; i++)); do
+            export "OC_TEST_GATE_RERUN_ARGV_$i=${original_argv[i]}"
+          done
+        fi
+      fi
+      exec "${gate[@]}" "$@"
+    ) <&0 &
     local child=$!
     # Forward cancellation to the existing host owner; it terminates its own
     # workload subtree. Do not build another descendant walker here.

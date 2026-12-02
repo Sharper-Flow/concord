@@ -805,6 +805,37 @@ class WriteSetCoordinationContractTests(unittest.TestCase):
 
 
 class RTEWaitContractTests(unittest.TestCase):
+    # Textual guard: missing instructions can silently lose work or a wake.
+    # Rewording can fail; structural instruction contracts retire this guard.
+    # Review, not these assertions, proves the instructions' meaning.
+    def test_parking_requires_verified_dependency_and_safe_exit(self):
+        text = " ".join((ROOT / ".concord/roles/rte.md").read_text().split())
+        clauses = (
+            "**Parked:** an assigned session whose remaining steps all wait on another item owner's work or decision and that holds no runnable permitted step.",
+            "Verify the dependency and absence of independent work against the owning issue and Concord records; do not park on pane idleness alone.",
+            "Have the owner save its work and record the dependency, exact clearance evidence, and resume step on its existing issue or Concord work record; read that record back before closing.",
+            "Confirm a host watcher, CI watch, or owner notice will reach you after the close when clearance happens.",
+            "If none survives, record the gap and do not close.",
+            "Do not close over an open dialog, unsaved work, or a pending result that would be lost.",
+            "A host refusal or uncertain exit leaves the session open and its slot counted; count the slot free only after verified exit.",
+            "The item is then a parked outcome with no live session; reconcile an In Progress issue with no live owner under §5, naming the resume trigger in its reason.",
+        )
+        position = text.index("**Parked:**")
+        for clause in clauses:
+            with self.subTest(clause=clause):
+                position = text.index(clause, position) + len(clause)
+
+    def test_parked_clearance_resumes_once_with_readback(self):
+        text = " ".join((ROOT / ".concord/roles/rte.md").read_text().split())
+        for clause in (
+            "Verify the clearance evidence satisfies the recorded dependency; a merge alone is insufficient when deployment or installation is required.",
+            "Then resume each cleared item exactly once",
+            "for a parked outcome, allocate a primary from its records",
+            "If capacity is full, keep the outcome parked with the clearance recorded.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, text)
+
     def test_waits_require_evidence_or_same_pass_unblocking_action(self):
         text = " ".join((ROOT / ".concord/roles/rte.md").read_text().split())
         for clause in (

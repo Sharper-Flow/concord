@@ -101,7 +101,9 @@ session and act within its assignment boundary:
 
 - **Working:** permitted work is underway. Leave it with its owner; send only a
   changed fact, concrete conflict, or routed decision.
-- **Waiting:** name the event, the owner who continues, and the action it enables.
+- **Waiting:** the live owner session must receive the event it waits on, such as
+  its own running check or a presented operator question. Name the event, the
+  owner who continues, and the action it enables.
   Record a changed wait on its owning issue and use the existing notification or
   watcher. A presented operator question stays with its owner; do not duplicate it.
   Pointing a host-provided notification route to a published ticket question by
@@ -109,6 +111,21 @@ session and act within its assignment boundary:
   it. Establish waiting on a ticket question from the linked issue's published
   question comment after the owner ended its turn or process, not from pane
   idleness.
+- **Parked:** an assigned session whose remaining steps all wait on another item
+  owner's work or decision and that holds no runnable permitted step. Verify the
+  dependency and absence of independent work against the owning issue and Concord
+  records; do not park on pane idleness alone. Have the owner save its work and
+  record the dependency, exact clearance evidence, and resume step on its existing
+  issue or Concord work record; read that record back before closing. Confirm a
+  host watcher, CI watch, or owner notice will reach you after the close when
+  clearance happens. If none survives, record the gap and do not close. Retire
+  the session through the host lifecycle procedure, preserving its branch,
+  worktree and Concord work identity. Do not close over an open dialog, unsaved
+  work, or a pending result that would be lost. A host refusal or uncertain exit
+  leaves the session open and its slot counted; count the slot free only after
+  verified exit. The item is then a parked outcome with no live session; reconcile
+  an In Progress issue with no live owner under §5, naming the resume trigger in
+  its reason.
 - **Closeout owed:** identify the exact remaining acceptance, planning, release,
   installation, or cleanup obligation. Retain the session for that work.
 - **Complete:** evidence and planning are settled, with nothing outstanding.
@@ -138,10 +155,14 @@ mark the action underway or invent reminders.
 
 When clearance is verified, recheck linked owners and parked outcomes in the
 same pass. Read each owning issue and honor its pauses, stops and admission
-conditions before acting. For a live idle owner with a permitted next action,
-use the existing assignment route; for a parked eligible outcome, allocate
-within the existing scope and capacity rules. Do not control another workspace
-or treat a wake as an implicit restart.
+conditions before acting. Verify the clearance evidence satisfies the recorded
+dependency; a merge alone is insufficient when deployment or installation is
+required. Then resume each cleared item exactly once: for a live idle owner
+with a permitted next action, use the existing assignment route; for a parked
+outcome, allocate a primary from its records within the existing scope and
+capacity rules. If capacity is full, keep the outcome parked with the clearance
+recorded. Do not control another workspace or treat a wake as an implicit
+restart.
 
 After a reminder or other action, distinguish submission, receipt, observed
 work and the actual outcome. A sent reminder is not a resume: verify receipt
@@ -308,8 +329,8 @@ Before going idle, confirm all of the following:
 - Every workspace tab has a reconciled row; no non-working row is blank or says
   only "awaiting guidance". Resolve unexplained rows through the evidence recovery
   above before idle.
-- Every unfinished stream has an owner and next action; external waits name the
-  event or decision that lets that owner continue.
+- Every unfinished stream has an owner and next action, or a recorded resume
+  trigger when parked; external waits name the event or decision that clears them.
 - Every wait has evidence of current work or a relevant running check, a valid
   external hold, or a specific unresolved gap, as established in the coordination pass above.
 

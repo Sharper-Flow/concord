@@ -355,6 +355,21 @@ class TierRoutingTest(unittest.TestCase):
         self.assertEqual(result.gate_frame, {})
         self.assertEqual(result.calls[0]["args"], args)
 
+    def test_gate_frame_respects_byte_limits_without_changing_workload(self):
+        cases = {
+            "word at limit": (["a" * 32768], True),
+            "word above limit": (["a" * 32769], False),
+            "multibyte word above limit": (["\u00e9" * 16385], False),
+            "word above kernel string limit": (["a" * 131060], False),
+            "frame above total limit": (["a" * 30000] * 5, False),
+        }
+        for label, (words, framed) in cases.items():
+            with self.subTest(label):
+                result = self.run_wrapper("broad", "--", "probe", *words)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(bool(result.gate_frame), framed)
+                self.assertEqual(result.calls[0]["args"], words)
+
     def test_preflight_gate_omits_inherited_handoff(self):
         result = self.run_wrapper("preflight-gate", "--", "probe", env_extra={
             "OC_TEST_GATE_RERUN_ARGC": "1", "OC_TEST_GATE_RERUN_ARGV_0": "stale"})

@@ -31,6 +31,7 @@ permissions:
   - {"action": "shell", "resource": "*gh *workflow run *", "effect": "deny"}
   - {"action": "shell", "resource": "*gh *api *", "effect": "deny"}
   - {"action": "shell", "resource": "*herdr*", "effect": "deny"}
+  - {"action": "shell", "resource": "hc *", "effect": "deny"}
   - {"action": "shell", "resource": "concord *", "effect": "deny"}
   - {"action": "shell", "resource": "* concord *", "effect": "deny"}
   - {"action": "shell", "resource": "*'concord *", "effect": "deny"}

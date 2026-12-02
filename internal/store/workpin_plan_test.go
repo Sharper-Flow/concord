@@ -82,6 +82,21 @@ func TestWorkPinStatus(t *testing.T) {
 			if fields["status"] != tc.want {
 				t.Errorf("status = %v, want %q", fields["status"], tc.want)
 			}
+			resume, err := readWorkflowResumeTx(t.Context(), tx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err = json.Marshal(resume)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var resumeFields map[string]any
+			if err := json.Unmarshal(data, &resumeFields); err != nil {
+				t.Fatal(err)
+			}
+			if resumeFields["status"] != tc.want || resumeFields["status"] != fields["status"] {
+				t.Errorf("resume status = %v, pin status = %v, want %q", resumeFields["status"], fields["status"], tc.want)
+			}
 		})
 	}
 }

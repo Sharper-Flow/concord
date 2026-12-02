@@ -121,7 +121,7 @@ Each workflow type's ordered required steps — with each step's status label,
 method skill, helper, reviewed flag, and admitted actions — are listed once in
 the machine-readable contract
 [`contracts/workflow-step-templates.v1.json`](../../../contracts/workflow-step-templates.v1.json).
-The work pin serves the current step's label, the intake label before type pick,
+The work pin and default resume read serve the current step's label, the intake label before type pick,
 Done or Cancelled when terminal, or an inserted step's humanized ID.
 The plan schema sits in the same contract. Code reads it. Law and docs hold no
 hand-written copy of a type's steps. The contract changes only through the law

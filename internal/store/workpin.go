@@ -192,16 +192,16 @@ func workPinReadPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *Work
 		state, err = workPinReadPreludeTx(ctx, tx, workID, pin, state)
 	}
 	if err == nil {
-		pin.Status = workPinStatus(pin, state, plan)
+		pin.Status = workPinStatus(pin.Lifecycle, state, plan, pin.Step)
 	}
 	return state, err
 }
 
-func workPinStatus(pin *WorkPin, state string, plan *WorkflowStepPlan) string {
-	if pin.Lifecycle == "completed" {
+func workPinStatus(lifecycle, state string, plan *WorkflowStepPlan, stepID string) string {
+	if lifecycle == "completed" {
 		return "Done"
 	}
-	if pin.Lifecycle == "cancelled" {
+	if lifecycle == "cancelled" {
 		return "Cancelled"
 	}
 	if state == "completed" {
@@ -214,11 +214,11 @@ func workPinStatus(pin *WorkPin, state string, plan *WorkflowStepPlan) string {
 		return workflowIntakeStatus
 	}
 	for _, step := range workflowStepTemplates[plan.Type] {
-		if step.ID == pin.Step {
+		if step.ID == stepID {
 			return step.Status
 		}
 	}
-	name := strings.NewReplacer("-", " ", "_", " ", ".", " ").Replace(pin.Step)
+	name := strings.NewReplacer("-", " ", "_", " ", ".", " ").Replace(stepID)
 	if name == "" {
 		return workflowIntakeStatus
 	}

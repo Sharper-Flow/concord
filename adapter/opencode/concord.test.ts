@@ -703,7 +703,7 @@ const runnerWithContext = (invoke: any) => {
 test("boot reference documents survive the adapter JSON transport", async () => {
   // These compact documents model Go json.Marshal output, including its HTML
   // and Unicode separator escapes. The byte strings are the digest oracle.
-  const resume = String.raw`{"work_id":"work-1","version":3,"state":"intake","opening_steps":["intake","pick_type"]}`
+  const resume = String.raw`{"work_id":"work-1","version":3,"state":"intake","status":"Triaging","opening_steps":["intake","pick_type"]}`
   const handoff = String.raw`{"handoff_id":"handoff-1","work_id":"work-1","contract_version":1,"source_project_id":"source-1","target_project_id":"project-1","source_session_ref":"session-1","bounded_job":"\u003c\u003e\u0026\u2028\u2029MULTIBYTE\n\t\u0001","changes":[],"verification":[],"artifact_refs":[],"blockers":[],"next_action":"act","state":"recorded","recorded_at":"2026-01-01T00:00:00Z"}`.replace("MULTIBYTE", "界")
   const digest = (doc: string) => `sha256:${createHash("sha256").update(doc, "utf8").digest("hex")}`
   const reference = (doc: string) => ({ digest: digest(doc), total_bytes: Buffer.byteLength(doc, "utf8") })

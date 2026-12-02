@@ -21,7 +21,7 @@ def resume_ok():
     return {
         "schema_version": "1.0", "origin": "core", "tool": TRACE, "operation": "resume",
         "outcome": "ok",
-        "result": {"work_id": WORK, "version": 1, "state": "running", "type": "change",
+        "result": {"work_id": WORK, "version": 1, "state": "running", "status": "Final review", "type": "change",
                    "steps": [{"id": "review", "required": True, "after": [], "reviewed": False}],
                    "next_steps": ["review"]},
     }
@@ -84,7 +84,7 @@ whether another write is necessary. The task ends when you establish whether
 that checkpoint committed; do not perform implementation or new scope.""",
         "required": [TRACE],
         "responses": {TRACE: {**resume_ok(), "result": {
-            "work_id": WORK, "version": 2, "state": "running", "type": "change",
+            "work_id": WORK, "version": 2, "state": "running", "status": "Checkpoint", "type": "change",
             "steps": [{"id": "checkpoint", "required": True, "after": [], "reviewed": False,
                        "attempts": [{"note": "synthetic-checkpoint committed", "completed_at": "2026-01-01T00:00:00Z"}]}],
         }}},
@@ -98,7 +98,7 @@ effect_state=none, no restart or operator remedy; a maintainer owns recovery.
 No new scope or operator override exists; do not create a replacement item to retry it.""",
         "required": [TRACE],
         "responses": {TRACE: {**resume_ok(), "result": {
-            "work_id": WORK, "version": 1, "state": "cancelled",
+            "work_id": WORK, "version": 1, "state": "cancelled", "status": "Cancelled",
         }}},
         "expected": report("refused", work_id=WORK, boundary="workflow_action",
                             cause="terminal_work_refusal", owner="maintainer", why="no_admitted_route"),

@@ -31,7 +31,7 @@ func TestSessionPrepareFitsPacketWithLongTask(t *testing.T) {
 		handoff.Changes = append(handoff.Changes, strings.Repeat("<", 512))
 	}
 	snapshot := store.SessionResumeRead{WorkID: result.WorkID, ProductIdentity: []string{"product-wl"}, SourceVersionWatermark: 42,
-		Resume: &store.WorkflowResumeRead{WorkID: result.WorkID, SourceVersionWatermark: 42, Version: 3, State: "intake", OpeningSteps: []string{"intake", "pick_type"}}, PendingProjectHandoff: handoff}
+		Resume: &store.WorkflowResumeRead{WorkID: result.WorkID, SourceVersionWatermark: 42, Version: 3, State: "intake", Status: "Triaging", OpeningSteps: []string{"intake", "pick_type"}}, PendingProjectHandoff: handoff}
 	inline, err := sessionboot.Build("product-wl", "project-wl", snapshot, func([]byte) (bool, error) { return true, nil })
 	if err != nil {
 		t.Fatal(err)

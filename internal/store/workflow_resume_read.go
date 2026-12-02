@@ -92,6 +92,7 @@ type WorkflowResumeRead struct {
 	WorkID                 string               `json:"work_id"`
 	Version                int64                `json:"version"`
 	State                  string               `json:"state"`
+	Status                 string               `json:"status"`
 	Type                   WorkflowStepPlanType `json:"type,omitempty"`
 	Steps                  []WorkflowPlanStep   `json:"steps,omitempty"`
 	NextSteps              []string             `json:"next_steps,omitempty"`
@@ -128,7 +129,8 @@ func readWorkflowResumeTx(ctx context.Context, tx *sql.Tx, workID string) (Workf
 		return out, err
 	}
 	var typ, raw sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT w.version,i.instance_state,i.workflow_type,i.step_plan FROM work_items w JOIN workflow_instances i ON i.work_id=w.id WHERE w.id=?`, workID).Scan(&out.Version, &out.State, &typ, &raw)
+	var lifecycle string
+	err = tx.QueryRowContext(ctx, `SELECT w.version,w.lifecycle,i.instance_state,i.workflow_type,i.step_plan FROM work_items w JOIN workflow_instances i ON i.work_id=w.id WHERE w.id=?`, workID).Scan(&out.Version, &lifecycle, &out.State, &typ, &raw)
 	if err == sql.ErrNoRows {
 		exists, existsErr := workExistsCore(ctx, tx, workID)
 		if existsErr != nil {
@@ -145,6 +147,7 @@ func readWorkflowResumeTx(ctx context.Context, tx *sql.Tx, workID string) (Workf
 	out.WorkID = workID
 	terminal := workflowInstanceTerminal(out.State)
 	if !typ.Valid && !raw.Valid {
+		out.Status = workPinStatus(lifecycle, out.State, nil, "intake")
 		// Intake: no type has been picked, so the plan is nil and the read
 		// answers the remaining opening steps from the recorded prelude.
 		prelude, preludeErr := readResumePreludeTx(ctx, tx, workID)
@@ -162,6 +165,8 @@ func readWorkflowResumeTx(ctx context.Context, tx *sql.Tx, workID string) (Workf
 	}
 	out.Type = plan.Type
 	out.Steps = plan.Steps
+	step, _ := workPinPlanStep(*plan)
+	out.Status = workPinStatus(lifecycle, out.State, plan, step.ID)
 	if terminal {
 		return out, nil
 	}

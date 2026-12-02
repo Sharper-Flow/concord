@@ -166,6 +166,7 @@
       "result_invalid_cases": [
         {
           "state": "intake",
+          "status": "id-1",
           "unknown": true,
           "version": 1,
           "work_id": "id-1"
@@ -174,6 +175,7 @@
       "result_schema": "resume_read_result",
       "result_valid": {
         "state": "intake",
+        "status": "id-1",
         "version": 1,
         "work_id": "id-1"
       }
@@ -989,5 +991,5 @@
       }
     }
   ],
-  "manifest_digest": "sha256:eca16888dc639aa2c7551afdbd562a73812d6400da248b829745dc2e48dcb2af"
+  "manifest_digest": "sha256:f17c773eaaefbf447aef6ab7757c4ab6188c6630f1007dd537c8a6ad8c9535a1"
 }

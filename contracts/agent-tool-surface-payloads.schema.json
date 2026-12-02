@@ -2049,6 +2049,7 @@
         "version": {},
         "documents": {},
         "state": {},
+        "status": {},
         "type": {},
         "steps": {},
         "next_steps": {},
@@ -2131,7 +2132,8 @@
       "required": [
         "work_id",
         "version",
-        "state"
+        "state",
+        "status"
       ],
       "properties": {
         "work_id": {
@@ -2150,6 +2152,10 @@
             "cancelled"
           ],
           "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
         },
         "type": {
           "enum": [

@@ -190,7 +190,10 @@ justifies a reply or a stop.
 > Since last: <what changed since your previous reply>
 > Open: <unverified checks, risks or pending decisions>
 
-Copy status, key and title from the latest work pin. Without a linked issue,
+Take status from the `status` field of the latest work pin or default resume
+read. If no `status` field is present, write the pin's `step` ID as words
+(for example, `diagnose` becomes `Diagnose`). Never use lifecycle or Linear
+issue state as status. Copy key and title from the latest work pin. Without a linked issue,
 drop the key and its separator. Name the wait in plain words, such as review,
 CI or the operator's answer, and drop the dash and wait while you work. Drop
 Since last in your first reply and Open when nothing is open. Without a work

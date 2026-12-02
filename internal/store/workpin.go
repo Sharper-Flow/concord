@@ -192,16 +192,16 @@ func workPinReadPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *Work
 		state, err = workPinReadPreludeTx(ctx, tx, workID, pin, state)
 	}
 	if err == nil {
-		pin.Status = workPinStatus(pin, state, plan)
+		pin.Status = workPinStatus(pin.Lifecycle, state, plan, pin.Step)
 	}
 	return state, err
 }
 
-func workPinStatus(pin *WorkPin, state string, plan *WorkflowStepPlan) string {
-	if pin.Lifecycle == "completed" {
+func workPinStatus(lifecycle, state string, plan *WorkflowStepPlan, stepID string) string {
+	if lifecycle == "completed" {
 		return "Done"
 	}
-	if pin.Lifecycle == "cancelled" {
+	if lifecycle == "cancelled" {
 		return "Cancelled"
 	}
 	if state == "completed" {
@@ -214,15 +214,28 @@ func workPinStatus(pin *WorkPin, state string, plan *WorkflowStepPlan) string {
 		return workflowIntakeStatus
 	}
 	for _, step := range workflowStepTemplates[plan.Type] {
-		if step.ID == pin.Step {
+		if step.ID == stepID {
 			return step.Status
 		}
 	}
-	name := strings.NewReplacer("-", " ", "_", " ", ".", " ").Replace(pin.Step)
+	name := strings.NewReplacer("-", " ", "_", " ", ".", " ").Replace(stepID)
 	if name == "" {
 		return workflowIntakeStatus
 	}
 	return strings.ToUpper(name[:1]) + name[1:]
+}
+
+// workPinPlanStep selects the plan step the pin reports: the current step,
+// or the last step once the plan is complete. current reports whether the
+// step is still open, so its method fields apply.
+func workPinPlanStep(plan WorkflowStepPlan) (step WorkflowPlanStep, current bool) {
+	if selected, ok := workflowPlanCurrentStep(plan); ok {
+		return selected, true
+	}
+	if WorkflowStepPlanComplete(plan) && len(plan.Steps) > 0 {
+		return plan.Steps[len(plan.Steps)-1], false
+	}
+	return WorkflowPlanStep{}, false
 }
 
 // workPinReadExistingPlanTx selects the first unattempted frontier step, or
@@ -231,13 +244,12 @@ func workPinStatus(pin *WorkPin, state string, plan *WorkflowStepPlan) string {
 func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string, plan *WorkflowStepPlan) (string, error) {
 	pin.WorkflowType = string(plan.Type)
 	frontier := WorkflowStepPlanFrontier(*plan)
-	if selected, ok := workflowPlanCurrentStep(*plan); ok {
-		pin.Step = selected.ID
-		pin.StepSkill = selected.Skill
-		pin.StepHelper = selected.Helper
-		pin.StepReviewed = &selected.Reviewed
-	} else if WorkflowStepPlanComplete(*plan) && len(plan.Steps) > 0 {
-		pin.Step = plan.Steps[len(plan.Steps)-1].ID
+	step, current := workPinPlanStep(*plan)
+	pin.Step = step.ID
+	if current {
+		pin.StepSkill = step.Skill
+		pin.StepHelper = step.Helper
+		pin.StepReviewed = &step.Reviewed
 	}
 	if isTerminalLifecycle(state) || isTerminalLifecycle(pin.Lifecycle) {
 		return state, nil

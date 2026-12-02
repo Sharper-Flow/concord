@@ -454,13 +454,15 @@ func TestResumeResultSchemaClosedUnion(t *testing.T) {
 		name, payload string
 		valid         bool
 	}{
-		{"inline", `{"work_id":"work-1","version":1,"state":"running"}`, true},
+		{"inline", `{"work_id":"work-1","version":1,"state":"running","status":"Planning"}`, true},
+		{"missing status", `{"work_id":"work-1","version":1,"state":"running"}`, false},
+		{"empty status", `{"work_id":"work-1","version":1,"state":"running","status":""}`, false},
 		{"documents", `{"work_id":"work-1","version":2,"documents":{"plan":{"recorded_work_version":1,"document":"{\"legacy\":true}"}}}`, true},
 		{"documents extra", `{"work_id":"work-1","version":2,"documents":{"plan":{"recorded_work_version":1,"document":"{}","unexpected":true}}}`, false},
 		{"documents object", `{"work_id":"work-1","version":2,"documents":{"plan":{"recorded_work_version":1,"document":{}}}}`, false},
 		{"fragment", `{"encoding":"json-fragment","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","total_bytes":2,"offset":0,"data":"{}","fragment_bytes":2,"document_complete":true}`, true},
-		{"mixed", `{"work_id":"work-1","version":1,"state":"running","encoding":"json-fragment"}`, false},
-		{"extra", `{"work_id":"work-1","version":1,"state":"running","unexpected":true}`, false},
+		{"mixed", `{"work_id":"work-1","version":1,"state":"running","status":"Planning","encoding":"json-fragment"}`, false},
+		{"extra", `{"work_id":"work-1","version":1,"state":"running","status":"Planning","unexpected":true}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := agentcontract.ValidateOperationPayload("concord_work_trace", "resume", []byte(tc.payload), true)

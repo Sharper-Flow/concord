@@ -165,13 +165,8 @@ func readWorkflowResumeTx(ctx context.Context, tx *sql.Tx, workID string) (Workf
 	}
 	out.Type = plan.Type
 	out.Steps = plan.Steps
-	var stepID string
-	if selected, ok := workflowPlanCurrentStep(*plan); ok {
-		stepID = selected.ID
-	} else if WorkflowStepPlanComplete(*plan) && len(plan.Steps) > 0 {
-		stepID = plan.Steps[len(plan.Steps)-1].ID
-	}
-	out.Status = workPinStatus(lifecycle, out.State, plan, stepID)
+	step, _ := workPinPlanStep(*plan)
+	out.Status = workPinStatus(lifecycle, out.State, plan, step.ID)
 	if terminal {
 		return out, nil
 	}

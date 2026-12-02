@@ -18,7 +18,7 @@ import (
 func testSnapshot() store.SessionResumeRead {
 	return store.SessionResumeRead{
 		WorkID: "work-1", ProductIdentity: []string{"product-1"}, SourceVersionWatermark: 42,
-		Resume: &store.WorkflowResumeRead{WorkID: "work-1", SourceVersionWatermark: 42, Version: 3, State: "intake", OpeningSteps: []string{"intake", "pick_type"}},
+		Resume: &store.WorkflowResumeRead{WorkID: "work-1", SourceVersionWatermark: 42, Version: 3, State: "intake", Status: "Triaging", OpeningSteps: []string{"intake", "pick_type"}},
 	}
 }
 

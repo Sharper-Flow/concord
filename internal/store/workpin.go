@@ -225,19 +225,31 @@ func workPinStatus(lifecycle, state string, plan *WorkflowStepPlan, stepID strin
 	return strings.ToUpper(name[:1]) + name[1:]
 }
 
+// workPinPlanStep selects the plan step the pin reports: the current step,
+// or the last step once the plan is complete. current reports whether the
+// step is still open, so its method fields apply.
+func workPinPlanStep(plan WorkflowStepPlan) (step WorkflowPlanStep, current bool) {
+	if selected, ok := workflowPlanCurrentStep(plan); ok {
+		return selected, true
+	}
+	if WorkflowStepPlanComplete(plan) && len(plan.Steps) > 0 {
+		return plan.Steps[len(plan.Steps)-1], false
+	}
+	return WorkflowPlanStep{}, false
+}
+
 // workPinReadExistingPlanTx selects the first unattempted frontier step, or
 // the last frontier step when each has an attempt, and advertises every
 // frontier step's declared actions.
 func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string, plan *WorkflowStepPlan) (string, error) {
 	pin.WorkflowType = string(plan.Type)
 	frontier := WorkflowStepPlanFrontier(*plan)
-	if selected, ok := workflowPlanCurrentStep(*plan); ok {
-		pin.Step = selected.ID
-		pin.StepSkill = selected.Skill
-		pin.StepHelper = selected.Helper
-		pin.StepReviewed = &selected.Reviewed
-	} else if WorkflowStepPlanComplete(*plan) && len(plan.Steps) > 0 {
-		pin.Step = plan.Steps[len(plan.Steps)-1].ID
+	step, current := workPinPlanStep(*plan)
+	pin.Step = step.ID
+	if current {
+		pin.StepSkill = step.Skill
+		pin.StepHelper = step.Helper
+		pin.StepReviewed = &step.Reviewed
 	}
 	if isTerminalLifecycle(state) || isTerminalLifecycle(pin.Lifecycle) {
 		return state, nil

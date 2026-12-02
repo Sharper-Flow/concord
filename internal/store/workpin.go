@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"strconv"
+	"strings"
 )
 
 // WorkPin is the one point-in-time projection that a caller needs to prepare
@@ -19,6 +20,7 @@ type WorkPin struct {
 	CancelledInstanceCloses int64           `json:"cancelled_instance_closes"`
 	WorkflowType            string          `json:"workflow_type"`
 	Step                    string          `json:"step"`
+	Status                  string          `json:"status"`
 	StepSkill               *string         `json:"step_skill,omitempty"`
 	StepHelper              *string         `json:"step_helper,omitempty"`
 	StepReviewed            *bool           `json:"step_reviewed,omitempty"`
@@ -185,9 +187,42 @@ func workPinReadPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *Work
 	}
 	pin.NextValidIntents = []WorkPinIntent{}
 	if plan != nil {
-		return workPinReadExistingPlanTx(ctx, tx, workID, pin, state, plan)
+		state, err = workPinReadExistingPlanTx(ctx, tx, workID, pin, state, plan)
+	} else {
+		state, err = workPinReadPreludeTx(ctx, tx, workID, pin, state)
 	}
-	return workPinReadPreludeTx(ctx, tx, workID, pin, state)
+	if err == nil {
+		pin.Status = workPinStatus(pin, state, plan)
+	}
+	return state, err
+}
+
+func workPinStatus(pin *WorkPin, state string, plan *WorkflowStepPlan) string {
+	if pin.Lifecycle == "completed" {
+		return "Done"
+	}
+	if pin.Lifecycle == "cancelled" {
+		return "Cancelled"
+	}
+	if state == "completed" {
+		return "Done"
+	}
+	if state == "cancelled" {
+		return "Cancelled"
+	}
+	if plan == nil {
+		return workflowIntakeStatus
+	}
+	for _, step := range workflowStepTemplates[plan.Type] {
+		if step.ID == pin.Step {
+			return step.Status
+		}
+	}
+	name := strings.NewReplacer("-", " ", "_", " ", ".", " ").Replace(pin.Step)
+	if name == "" {
+		return workflowIntakeStatus
+	}
+	return strings.ToUpper(name[:1]) + name[1:]
 }
 
 // workPinReadExistingPlanTx selects the first unattempted frontier step, or

@@ -819,6 +819,7 @@
         "cancelled_instance_closes",
         "workflow_type",
         "step",
+        "status",
         "driving_sessions",
         "watermark",
         "next_valid_intents"
@@ -863,6 +864,10 @@
         },
         "step": {
           "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
         },
         "step_skill": {
           "type": "string"

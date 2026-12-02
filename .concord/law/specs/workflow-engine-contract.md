@@ -117,10 +117,12 @@ payloads are typed objects, never free-form maps; unknown keys are refused
 
 ### 2.1 One template contract
 
-Each workflow type's ordered required steps — with each step's method skill,
-helper, and reviewed flag, and the actions admitted on it — are listed once in
+Each workflow type's ordered required steps — with each step's status label,
+method skill, helper, reviewed flag, and admitted actions — are listed once in
 the machine-readable contract
 [`contracts/workflow-step-templates.v1.json`](../../../contracts/workflow-step-templates.v1.json).
+The work pin serves the current step's label, the intake label before type pick,
+Done or Cancelled when terminal, or an inserted step's humanized ID.
 The plan schema sits in the same contract. Code reads it. Law and docs hold no
 hand-written copy of a type's steps. The contract changes only through the law
 route. There is no per-kind fixed step chain, no definition registry, and no

@@ -6,7 +6,7 @@ test("work pin validators enforce the intent count bound", () => {
     work_id: "work-test", title: "Work fixture", linear_issue_key: "",
     project_id: "project-test", project_display_name: "Fixture", version: 3,
     lifecycle: "in_progress", cancelled_instance_closes: 0,
-    workflow_type: "change", step: "review",
+    workflow_type: "change", step: "review", status: "Final review",
     driving_sessions: [], watermark: "seq:3", next_valid_intents: [],
   }
   expect(validateGeneratedPayload("work_pin", pin)).toBe(true)

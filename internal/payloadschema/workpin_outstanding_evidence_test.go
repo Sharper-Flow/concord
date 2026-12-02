@@ -10,7 +10,7 @@ func workPinStepFixture() map[string]any {
 		"work_id": "work-step-schema", "title": "Step fixture", "linear_issue_key": "",
 		"project_id": "project-fixture", "project_display_name": "Fixture",
 		"version": 3, "lifecycle": "in_progress", "cancelled_instance_closes": 0,
-		"workflow_type": "change", "step": "acceptance",
+		"workflow_type": "change", "step": "acceptance", "status": "Acceptance",
 		"driving_sessions": []any{},
 		"watermark":        "seq:3", "next_valid_intents": []any{},
 	}

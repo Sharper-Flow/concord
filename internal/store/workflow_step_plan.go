@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The per-item step plan. Each work item's workflow row carries one
@@ -82,6 +83,7 @@ const workflowStepPlanMaxSteps = 64
 // workflowTemplateStep is one template step as the contract declares it.
 type workflowTemplateStep struct {
 	ID       string   `json:"id"`
+	Status   string   `json:"status"`
 	Skill    *string  `json:"skill"`
 	Helper   *string  `json:"helper"`
 	Reviewed bool     `json:"reviewed"`
@@ -96,19 +98,25 @@ type workflowTemplateType struct {
 type workflowTemplatesContract struct {
 	SchemaVersion string                 `json:"schema_version"`
 	Types         []workflowTemplateType `json:"types"`
+	Intake        struct {
+		Status string `json:"status"`
+	} `json:"intake"`
 }
 
 // workflowStepTemplates holds the parsed template contract. It is immutable
 // data compiled into the binary; templates change only through the law route.
-var workflowStepTemplates = parseWorkflowStepTemplates()
+var workflowStepTemplates, workflowIntakeStatus = parseWorkflowStepTemplates()
 
-func parseWorkflowStepTemplates() map[WorkflowStepPlanType][]workflowTemplateStep {
+func parseWorkflowStepTemplates() (map[WorkflowStepPlanType][]workflowTemplateStep, string) {
 	var contract workflowTemplatesContract
 	if err := json.Unmarshal([]byte(GeneratedWorkflowStepTemplatesDocument), &contract); err != nil {
 		panic(fmt.Sprintf("workflow step templates contract is not valid JSON: %v", err))
 	}
 	if contract.SchemaVersion != workflowStepPlanSchemaVersion {
 		panic("workflow step templates contract schema_version is not " + workflowStepPlanSchemaVersion)
+	}
+	if strings.TrimSpace(contract.Intake.Status) == "" {
+		panic("workflow step templates contract intake has no status")
 	}
 	templates := make(map[WorkflowStepPlanType][]workflowTemplateStep, len(contract.Types))
 	for _, declared := range contract.Types {
@@ -123,7 +131,7 @@ func parseWorkflowStepTemplates() map[WorkflowStepPlanType][]workflowTemplateSte
 			panic("workflow step templates contract declares no steps for type " + declared.ID)
 		}
 		for _, step := range declared.Steps {
-			if !validWorkflowID(step.ID) || len(step.Actions) < 1 || len(step.Actions) > 16 {
+			if !validWorkflowID(step.ID) || strings.TrimSpace(step.Status) == "" || len(step.Actions) < 1 || len(step.Actions) > 16 {
 				panic("workflow step templates contract declares an invalid step for type " + declared.ID)
 			}
 			for _, actionID := range step.Actions {
@@ -139,7 +147,7 @@ func parseWorkflowStepTemplates() map[WorkflowStepPlanType][]workflowTemplateSte
 			panic("workflow step templates contract is missing type " + string(planType))
 		}
 	}
-	return templates
+	return templates, contract.Intake.Status
 }
 
 // WorkflowStepPlanTemplate copies a type's required steps into a fresh plan.

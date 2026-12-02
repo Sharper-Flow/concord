@@ -348,7 +348,9 @@ class TierRoutingTest(unittest.TestCase):
                 self.assertEqual(result.gate_frame, {})
                 self.assertEqual(result.calls[0]["args"], [word])
 
-    def test_gate_omits_frame_above_argument_count_limit(self):
+    def test_gate_omits_frame_when_many_words_exceed_byte_total(self):
+        # Each word adds at least 51 bytes to the frame's total, so these 4094
+        # words exceed its 131072-byte limit.
         args = ["x"] * 4094
         result = self.run_wrapper("broad", "--", "probe", *args)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -365,7 +367,8 @@ class TierRoutingTest(unittest.TestCase):
         }
         for label, (words, framed) in cases.items():
             with self.subTest(label):
-                result = self.run_wrapper("broad", "--", "probe", *words)
+                result = self.run_wrapper("broad", "--", "probe", *words,
+                                          env_extra={"LC_ALL": "C.UTF-8"})
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(bool(result.gate_frame), framed)
                 self.assertEqual(result.calls[0]["args"], words)

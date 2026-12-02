@@ -128,13 +128,15 @@ run_tier_missing=refuse
 # variable's NAME=VALUE bytes, its terminating NUL and 24 bytes, which covers
 # both the gate's accounting and the frame's pointer in the exec. Each frame
 # string therefore stays below the kernel's per-string limit, and the frame
-# adds at most 131072 bytes to the gate's exec.
+# adds at most 131072 bytes to the gate's exec. Each word adds at least 51
+# bytes to the total, so the byte total keeps the word count well below the
+# gate's 4096-word limit.
 export_rerun_frame() {
   local LC_ALL=C
   local count="${#original_argv[@]}" name word
   local -i i total
   for name in ${!OC_TEST_GATE_RERUN_ARG@}; do unset "$name"; done
-  [[ "$1" != preflight-gate && "$count" -le 4096 ]] || return 0
+  [[ "$1" != preflight-gate ]] || return 0
   name=OC_TEST_GATE_RERUN_ARGC
   total=$((${#name} + ${#count} + 26))
   for ((i = 0; i < count; i++)); do

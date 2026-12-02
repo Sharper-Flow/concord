@@ -57,10 +57,12 @@ shipped skills.
 
 - CD-0213 retains Linear MCP planning and the Linear identity on work units;
   profiles may name Linear for that purpose.
-- Host-tool permission rules remain, including the `*herdr*` and `ci_watch`
-  denials and the read-only `gh` allowances in
-  `contracts/agent-primary-profiles.v1.json`. Profiles may name a tool in such
-  a rule and where their text states that rule's boundary.
+- Host-tool permission rules in `contracts/agent-primary-profiles.v1.json`
+  remain. They include the `*herdr*` and Herdr Core `hc *` denies in every
+  step-helper profile, the `ci_watch` denials and the read-only `gh`
+  allowances.
+  Profiles may name a tool in such a rule and where their text states that
+  rule's boundary.
 - `.concord/tooling.v1.json` retains Product-declared check commands. Concord
   reads the declaration without integrating those tools; profiles may name
   Product tooling where needed to use the declaration.

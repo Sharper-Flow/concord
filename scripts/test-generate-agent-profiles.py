@@ -524,6 +524,12 @@ class ProfileTests(unittest.TestCase):
                 for command in ("bash -c 'concord invoke'", 'sh -c "cd repo && concord work-action"', "sh -c 'cd repo;concord invoke'", 'eval "concord invoke"',
                                  "bash -c 'concord invoke' /synthetic/bin/concord --help", "env herdr-notify --to peer", "bash -c 'herdr agent prompt peer hi'"):
                     self.assertEqual(checks.evaluate(bash, command), "deny", command)
+                for command in ("hc", "hc send t1 hi", "hc run t1 ls", "hc keys t1 enter", "hc attach t1"):
+                    with self.subTest(command=command):
+                        self.assertEqual(checks.evaluate(bash, command), "deny")
+                for command in ("ghc --version", "echo hc", "ls docs/hc", "cat hc.txt"):
+                    with self.subTest(command=command):
+                        self.assertNotEqual(checks.evaluate(bash, command), "deny")
                 for arguments in ("--help", "--version", "client show"):
                     self.assertEqual(checks.evaluate(bash, f"concord {arguments}"), "allow", arguments)
 

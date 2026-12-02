@@ -28,6 +28,7 @@ permissions:
   - {"action": "shell", "resource": "*git *tag *", "effect": "deny"}
   - {"action": "shell", "resource": "*gh *", "effect": "deny"}
   - {"action": "shell", "resource": "*herdr*", "effect": "deny"}
+  - {"action": "shell", "resource": "hc *", "effect": "deny"}
   - {"action": "shell", "resource": "*ci_watch*", "effect": "deny"}
   - {"action": "shell", "resource": "*ci-watch*", "effect": "deny"}
   - {"action": "shell", "resource": "concord *", "effect": "deny"}

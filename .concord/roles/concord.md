@@ -159,6 +159,23 @@ A session told to resume a Linear ticket resolves its work item through
 most one match is live — and never by matching titles. A host placement never
 substitutes for retained native verification, identity, or authority checks.
 
+## Reply status
+
+Open every reply with this blockquote. It replaces a progress recap; it never
+justifies a reply or a stop.
+
+> **Status: <status> — <wait>**
+> <key> · <title>
+> Since last: <what changed since your previous reply>
+> Open: <unverified checks, risks or pending decisions>
+
+Copy status, key and title from the latest work pin. Without a linked issue,
+drop the key and its separator. Name the wait in plain words, such as review,
+CI or the operator's answer, and drop the dash and wait while you work. Drop
+Since last in your first reply and Open when nothing is open. Without a work
+item, write `No work item · <what you are working on>` and a plain verb as the
+status.
+
 ## Optional release train coordination
 
 If the user starts an RTE session, it may assign this item, relay facts, and sequence dependent or conflicting

@@ -7,13 +7,14 @@ package store
 // this file after changing the contract.
 const GeneratedWorkflowStepTemplatesDocument = `{
   "schema_version": "1.0",
-  "contract": "Each work item carries its own step plan. When the driving agent picks the type, Concord copies that type's required steps from this contract into one JSON plan stored on the item's workflow row. Between required steps the agent may insert steps. A step passes only as recorded here: a note, plus the reviewer, result, commit and link for a reviewed step. Final review accounts for each lasting architectural plan output using concord-architecture-writing; a missing required destination or unsupported reason for no update is a finding that blocks delivery. Work without architectural outputs requires no architecture documents solely for this review. This file is the single authority for each type's ordered required steps and the stored plan's schema; code reads it, and law and docs hold no hand-written copy. Changes to this contract ride the law route.",
+  "contract": "Each work item carries its own step plan. When the driving agent picks the type, Concord copies that type's required steps from this contract into one JSON plan stored on the item's workflow row. Step and intake status labels stay here: the work pin reads them and the plan never stores them. Between required steps the agent may insert steps. A step passes only as recorded here: a note, plus the reviewer, result, commit and link for a reviewed step. Final review accounts for each lasting architectural plan output using concord-architecture-writing; a missing required destination or unsupported reason for no update is a finding that blocks delivery. Work without architectural outputs requires no architecture documents solely for this review. This file is the single authority for each type's ordered required steps and the stored plan's schema; code reads it, and law and docs hold no hand-written copy. Changes to this contract ride the law route.",
   "types": [
     {
       "id": "change",
       "steps": [
         {
           "id": "clarify",
+          "status": "Clarifying",
           "skill": "concord-work-shaping",
           "helper": null,
           "reviewed": false,
@@ -21,6 +22,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "plan",
+          "status": "Planning",
           "skill": "concord-work-shaping",
           "helper": null,
           "reviewed": false,
@@ -32,6 +34,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "implement",
+          "status": "Implementing",
           "skill": "concord-codebase-design",
           "helper": "concord-implement",
           "reviewed": true,
@@ -46,6 +49,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "review",
+          "status": "Final review",
           "skill": "concord-review",
           "helper": "concord-review",
           "reviewed": true,
@@ -65,6 +69,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
       "steps": [
         {
           "id": "diagnose",
+          "status": "Diagnosing",
           "skill": "concord-diagnosis",
           "helper": "concord-research",
           "reviewed": false,
@@ -75,6 +80,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "clarify",
+          "status": "Clarifying",
           "skill": "concord-work-shaping",
           "helper": null,
           "reviewed": false,
@@ -82,6 +88,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "plan",
+          "status": "Planning",
           "skill": "concord-work-shaping",
           "helper": null,
           "reviewed": false,
@@ -93,6 +100,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "implement",
+          "status": "Implementing",
           "skill": "concord-codebase-design",
           "helper": "concord-implement",
           "reviewed": true,
@@ -107,6 +115,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "review",
+          "status": "Final review",
           "skill": "concord-review",
           "helper": "concord-review",
           "reviewed": true,
@@ -126,6 +135,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
       "steps": [
         {
           "id": "clarify",
+          "status": "Clarifying",
           "skill": "concord-work-shaping",
           "helper": null,
           "reviewed": false,
@@ -133,6 +143,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "frame",
+          "status": "Framing the research",
           "skill": "concord-work-shaping",
           "helper": null,
           "reviewed": false,
@@ -144,6 +155,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "investigate",
+          "status": "Investigating",
           "skill": "concord-research-writing",
           "helper": "concord-research",
           "reviewed": false,
@@ -155,6 +167,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "conclude",
+          "status": "Concluding",
           "skill": "concord-research-writing",
           "helper": "concord-review",
           "reviewed": true,
@@ -177,6 +190,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
       "steps": [
         {
           "id": "clarify",
+          "status": "Clarifying",
           "skill": "concord-work-shaping",
           "helper": null,
           "reviewed": false,
@@ -184,6 +198,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "list",
+          "status": "Scoping the removal",
           "skill": "concord-law-writing",
           "helper": null,
           "reviewed": false,
@@ -195,6 +210,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "implement",
+          "status": "Removing",
           "skill": "concord-law-writing",
           "helper": "concord-implement",
           "reviewed": true,
@@ -209,6 +225,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
         },
         {
           "id": "review",
+          "status": "Final review",
           "skill": "concord-review",
           "helper": "concord-review",
           "reviewed": true,
@@ -225,6 +242,7 @@ const GeneratedWorkflowStepTemplatesDocument = `{
     }
   ],
   "intake": {
+    "status": "Triaging",
     "skill": "concord-work-shaping",
     "checks": [
       "freshness",

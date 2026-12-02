@@ -12,15 +12,15 @@ import (
 func TestWorkPinContextAvailabilityTypedEnvelope(t *testing.T) {
 	for _, present := range []bool{false, true} {
 		_ = present
-		workflowType, step := "", "intake"
+		workflowType, step, status := "", "intake", "Triaging"
 		if present {
-			workflowType, step = "change", "review"
+			workflowType, step, status = "change", "review", "Final review"
 		}
 		pin := map[string]any{
 			"work_id": "work-1", "title": "Work context", "linear_issue_key": "",
 			"project_id": "project-fixture", "project_display_name": "Fixture",
 			"version": 3, "lifecycle": "in_progress", "cancelled_instance_closes": 0,
-			"workflow_type": workflowType, "step": step,
+			"workflow_type": workflowType, "step": step, "status": status,
 			"driving_sessions": []any{},
 			"watermark":        "seq:3", "next_valid_intents": []any{},
 		}

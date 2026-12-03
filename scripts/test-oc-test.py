@@ -36,6 +36,10 @@ _read_spec.loader.exec_module(GO_READER)
 GATE_ADMISSION_CLASSES = ("targeted", "smoke", "full")
 
 FAKE_GATE = f"""#!/bin/bash
+if [[ -n "${{GATE_FRAME_RECORD:-}}" ]]; then
+  {sys.executable} -c 'import json, os; open(os.environ["GATE_FRAME_RECORD"], "w").write(json.dumps({{k: v for k, v in os.environ.items() if k.startswith("OC_TEST_GATE_RERUN_ARG")}}))'
+fi
+for name in ${{!OC_TEST_GATE_RERUN_ARG@}}; do unset "$name"; done
 case "$1" in
   {'|'.join(GATE_ADMISSION_CLASSES)})
     printf '%s' "$1" >"$GATE_CLASS_RECORD"
@@ -71,6 +75,7 @@ with open(os.environ["COMMAND_RECORD"], "a") as record:
         "selected_product": os.environ.get("CONCORD_SELECTED_PRODUCT_ID"),
         "require_bun": os.environ.get("CONCORD_REQUIRE_BUN"),
         "conformance_long": os.environ.get("CONCORD_CONFORMANCE_LONG"),
+        "rerun_frame": {{k: v for k, v in os.environ.items() if k.startswith("OC_TEST_GATE_RERUN_ARG")}},
         "fsize": resource.getrlimit(resource.RLIMIT_FSIZE),
     }}) + "\\n")
 if os.environ.get("FAIL_COMMAND") == name:
@@ -201,6 +206,7 @@ class TierRoutingTest(unittest.TestCase):
                 command.write_text(FAKE_COMMAND)
                 command.chmod(0o700)
             gate_record = root / "gate-class"
+            frame_record = root / "gate-frame"
             command_record = root / "commands.jsonl"
             if with_gate:
                 gate = root / "bin/oc-test-gate"
@@ -210,6 +216,7 @@ class TierRoutingTest(unittest.TestCase):
                        PATH=str(root / "bin") + os.pathsep + "/usr/bin:/bin",
                        FAIL_COMMAND=failure,
                        GATE_CLASS_RECORD=str(gate_record),
+                       GATE_FRAME_RECORD=str(frame_record),
                        COMMAND_RECORD=str(command_record),
                        GO_LIST_OUTPUT=GO_LIST_OUTPUT,
                        GO_TEST_LIST_OUTPUT=GO_TEST_LIST_OUTPUT,
@@ -221,6 +228,7 @@ class TierRoutingTest(unittest.TestCase):
                                     cwd=root / "bin", env=env, text=True,
                                     capture_output=True, check=False, preexec_fn=preexec_fn)
             result.gate_class = gate_record.read_text() if gate_record.exists() else ""
+            result.gate_frame = json.loads(frame_record.read_text()) if frame_record.exists() else None
             result.calls = [json.loads(line) for line in command_record.read_text().splitlines()] if command_record.exists() else []
             result.repo_root = str(root)
             runaway = root / "runaway"
@@ -316,6 +324,62 @@ class TierRoutingTest(unittest.TestCase):
         self.assertEqual(result.calls[0]["selected_product"], "poison-product")
         self.assertIn("PASS broad", result.stdout)
         self.assertIn("WAIT admission: broad (heavy admission lane)", result.stdout)
+
+    def test_gate_receives_original_broad_argv_and_clears_inherited_frame(self):
+        args = ["broad", "--", "probe", "a file.go", ""]
+        result = self.run_wrapper(*args, env_extra={
+            "OC_TEST_GATE_RERUN_ARGC": "99", "OC_TEST_GATE_RERUN_ARGV_99": "stale"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = [str(Path(result.repo_root) / "bin/oc-test"), *args]
+        self.assertEqual(result.gate_frame, {
+            "OC_TEST_GATE_RERUN_ARGC": str(len(expected)),
+            **{f"OC_TEST_GATE_RERUN_ARGV_{i}": value for i, value in enumerate(expected)},
+        })
+        self.assertEqual(result.gate_class, "full")
+        self.assertEqual(result.calls[0]["args"], ["a file.go", ""])
+        self.assertEqual(result.calls[0]["rerun_frame"], {})
+
+    def test_gate_omits_invalid_frames_without_changing_workload(self):
+        for word in ("line\nbreak", "carriage\rreturn"):
+            with self.subTest(word=word):
+                result = self.run_wrapper("broad", "--", "probe", word,
+                                          env_extra={"OC_TEST_GATE_RERUN_ARGV_99": "stale"})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.gate_frame, {})
+                self.assertEqual(result.calls[0]["args"], [word])
+
+    def test_gate_omits_frame_when_many_words_exceed_byte_total(self):
+        # Each word adds at least 51 bytes to the frame's total, so these 4094
+        # words exceed its 131072-byte limit.
+        args = ["x"] * 4094
+        result = self.run_wrapper("broad", "--", "probe", *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.gate_frame, {})
+        self.assertEqual(result.calls[0]["args"], args)
+
+    def test_gate_frame_respects_byte_limits_without_changing_workload(self):
+        cases = {
+            "word at limit": (["a" * 32768], True),
+            "word above limit": (["a" * 32769], False),
+            "multibyte word above limit": (["\u00e9" * 16385], False),
+            "word above kernel string limit": (["a" * 131060], False),
+            "frame above total limit": (["a" * 30000] * 5, False),
+        }
+        for label, (words, framed) in cases.items():
+            with self.subTest(label):
+                result = self.run_wrapper("broad", "--", "probe", *words,
+                                          env_extra={"LC_ALL": "C.UTF-8"})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(bool(result.gate_frame), framed)
+                self.assertEqual(result.calls[0]["args"], words)
+
+    def test_preflight_gate_omits_inherited_handoff(self):
+        result = self.run_wrapper("preflight-gate", "--", "probe", env_extra={
+            "OC_TEST_GATE_RERUN_ARGC": "1", "OC_TEST_GATE_RERUN_ARGV_0": "stale"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.gate_frame, {})
+        self.assertEqual(result.gate_class, "smoke")
+        self.assertEqual(result.calls[0]["command"], "probe")
 
     def test_targeted_preserves_failure(self):
         result = self.run_wrapper("targeted", "--", "python3", "scripts/test-probe.py", failure="python3")
@@ -648,6 +712,13 @@ class StoreShardTierTest(unittest.TestCase):
         result = self.run_wrapper("store-shard", "1", "7")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.gate_class, "full")
+        self.assertEqual(result.gate_frame, {
+            "OC_TEST_GATE_RERUN_ARGC": "4",
+            "OC_TEST_GATE_RERUN_ARGV_0": str(Path(result.repo_root) / "bin/oc-test"),
+            "OC_TEST_GATE_RERUN_ARGV_1": "store-shard",
+            "OC_TEST_GATE_RERUN_ARGV_2": "1",
+            "OC_TEST_GATE_RERUN_ARGV_3": "7",
+        })
         # Discovery (`go test -list`) and the run itself both happen inside
         # the single admission; exactly one shard's tests execute.
         self.assertEqual([(call["command"], call["args"]) for call in result.calls], [

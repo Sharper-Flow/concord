@@ -77,6 +77,7 @@ set +o posix
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
+original_argv=("$(pwd -P)/bin/oc-test" "$@")
 
 usage() {
   cat >&2 <<'USAGE'
@@ -118,6 +119,38 @@ limit_file_size() {
 # `run` for a pre-push gate, which must keep running on a host that has no
 # admission route to enter.
 run_tier_missing=refuse
+
+# Give the host gate the original wrapper argv, which it prints as rerun
+# guidance when it refuses admission. Clear any inherited frame. Omit the
+# frame for preflight-gate, whose recovery is the whole Git operation, and
+# whenever it would break the gate's limits: at most 4096 words, no LF or CR,
+# 32768 bytes per word, and 131072 bytes in total. The total counts each
+# variable's NAME=VALUE bytes, its terminating NUL and 24 bytes, which covers
+# both the gate's accounting and the frame's pointer in the exec. Each frame
+# string therefore stays below the kernel's per-string limit, and the frame
+# adds at most 131072 bytes to the gate's exec. Each word adds at least 51
+# bytes to the total, so the byte total keeps the word count well below the
+# gate's 4096-word limit.
+export_rerun_frame() {
+  local LC_ALL=C
+  local count="${#original_argv[@]}" name word
+  local -i i total
+  for name in ${!OC_TEST_GATE_RERUN_ARG@}; do unset "$name"; done
+  [[ "$1" != preflight-gate ]] || return 0
+  name=OC_TEST_GATE_RERUN_ARGC
+  total=$((${#name} + ${#count} + 26))
+  for ((i = 0; i < count; i++)); do
+    name="OC_TEST_GATE_RERUN_ARGV_$i"
+    word="${original_argv[i]}"
+    [[ ${#word} -le 32768 && "$word" != *$'\n'* && "$word" != *$'\r'* ]] || return 0
+    total+=$((${#name} + ${#word} + 26))
+    ((total <= 131072)) || return 0
+  done
+  export OC_TEST_GATE_RERUN_ARGC="$count"
+  for ((i = 0; i < count; i++)); do
+    export "OC_TEST_GATE_RERUN_ARGV_$i=${original_argv[i]}"
+  done
+}
 
 # Run a workload, wrapped in host admission control when it is available.
 # The first argument is the tier this wrapper reports. The second is the
@@ -162,7 +195,11 @@ run_tier() {
     # A non-interactive shell starts an asynchronous command with SIGINT and
     # SIGQUIT ignored and stdin from /dev/null; restore both so the gate can
     # trap INT and the workload keeps the caller's stdin.
-    ( trap - INT QUIT; exec "${gate[@]}" "$@" ) <&0 &
+    (
+      trap - INT QUIT
+      export_rerun_frame "$tier"
+      exec "${gate[@]}" "$@"
+    ) <&0 &
     local child=$!
     # Forward cancellation to the existing host owner; it terminates its own
     # workload subtree. Do not build another descendant walker here.

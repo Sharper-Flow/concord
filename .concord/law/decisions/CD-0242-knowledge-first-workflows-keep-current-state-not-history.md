@@ -476,6 +476,8 @@ active code progress, coordination, or fresh-session resumption is accepted.
   contract, while ambiguous contracts refuse without changing checked state.
   `internal/store.TestWorkflowEvidenceBindingRejectsCrossWorkAndProducerIdentityLaundering`
   checks rejection of another work item's producer and a mismatched identity.
+  These do not prove that Concord leaves Git, GitHub and repository tests
+  uninspected, that review judges evidence adequacy, or that required CI runs.
 - **D9:** `internal/store.TestWorkflowPlanCompletionRequiresPlanAndRecordedFacts`
   checks completion refusal for an incomplete plan and, after plan completion,
   a missing delivery record, without changing the checked state.

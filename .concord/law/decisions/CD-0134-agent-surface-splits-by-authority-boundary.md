@@ -135,8 +135,11 @@ The registry and projection migration require a separate implementation change w
 
 ## Verification
 
-- Committed law-folder snapshot validation validates the record's metadata,
-  law home, and relation shape.
+- `python3 scripts/test-check-domain-registry.py` checks Domain law ownership,
+  home and applicability resolution, relation endpoints and governing-law
+  resolution, and root and parent structure (D2, D4). It does not prove that
+  the declared relations reflect actual behavior or that migration is complete.
 - `scripts/check-json.py` runs the repository JSON and generated-contract validators.
 
-The checks validate this decision record and its current registry state. They do not claim that the split migration has happened.
+The checks validate registry references and generated contracts; they do not
+establish that the split migration has happened.

@@ -547,8 +547,12 @@ graph. Product law approval does not authorize live-state cutover.
 ## Verification
 
 - `internal/store.TestFirstCallApproveContractAdmitsAddedDomainWithLaw` proves approval of a declared Domain addition with its first law against the registry.
-- Committed law-folder snapshot validation proves record identity, folder
-  placement, and the relation graph.
+- `internal/store.TestLawGraphRelationsRejectInvalidShapes` checks rejection of
+  unknown targets and kinds, self-relations, reverse conflict duplicates and
+  non-subject endpoints, and detects a directed cycle (D3, D4).
+  `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` proves the
+  committed read refuses an unknown relation target. The read calls the same
+  validator, but the test does not prove the other failures at that boundary.
 - `python3 scripts/test-check-domain-registry.py` proves the referential checks without a participation rule.
 - `internal/store.TestReviewedStepRecordsBesideASharedDomainWriter` proves D6
   at a consequential action: an executing peer that modifies the same Domain

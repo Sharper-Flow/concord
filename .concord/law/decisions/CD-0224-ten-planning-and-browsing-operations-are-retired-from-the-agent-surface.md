@@ -160,14 +160,11 @@ are, and relation changes write current rows in one transaction.
 
 ## Verification
 
-- The implementing change binds the CD-0242 D2 anchor: the store keeps
-  current rows and finite snapshots, not an event log, and the surviving
-  relation kinds stay closed. Until that change lands,
-  the committed law-folder read is the executable anchor for
-  this record's law registration.
+- `internal/store.TestEventLogRetirementFreshStore` checks the fresh schema has
+  no `domain_events` or fold-guard objects and writes a current row. `cmd/concord.TestManagedSnapshotRetentionCountAndAge`
+  checks count and age pruning. `internal/store.TestRelationSchemaKindsMatchVocabulary`
+  checks that the relation table's closed kinds match the stored vocabulary.
 - `internal/store.TestOverlapBlocksRemovesWorkFromReady` proves a
   `resolve_overlap` `blocks` row holds the blocked item unready in the list.
 - `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` proves the
   surviving relation kinds keep their own graph rules.
-- Committed law-folder snapshot validation binds the authored metadata and
-  the amended bodies into one content digest.

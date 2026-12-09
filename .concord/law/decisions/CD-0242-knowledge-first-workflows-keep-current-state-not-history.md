@@ -410,14 +410,117 @@ active code progress, coordination, or fresh-session resumption is accepted.
 
 ## Verification
 
-- The implementing runtime change binds the executable anchors for D2 to D13,
-  except D9's preview and early visual-design approvals. Those use the agent's
-  ordinary question and existing work record, not an executable preview gate.
-  Classified contract consent does not prove approval of the shown experience.
-  Planned anchors include the stage admission refusal tests, the
-  resume-without-history and reviewer-repair-to-delivery acceptance fixtures,
-  the administrative-recovery fixture, and the cutover interruption and
-  snapshot-restore tests. Until that change lands, the committed law-folder read is the executable
-  anchor for this record's law registration.
-- Committed law-folder snapshot validation binds the authored metadata and
-  the document bytes into one content digest.
+- **D2:** `internal/store.TestEventLogRetirementFreshStore` checks that a fresh
+  migrated store lacks specified event and fold schema objects, writes a current
+  row through the guarded seam, and refuses an unguarded update.
+  `internal/store.TestMutationIdempotencyBoundaryRoundTrip` checks insertion,
+  lookup and touch of one idempotency record and rejects an oversized result.
+  `internal/store.TestWorkLifecycleRejectsStaleExpectedVersionWithoutMutation`
+  checks a stale lifecycle write leaves its lifecycle, version and receipt
+  count unchanged. `cmd/concord.TestManagedSnapshotRetentionCountAndAge` checks
+  count and age pruning in one fixture. These do not prove all mutation,
+  retention, protected snapshot, recovery, or reconciliation rules.
+- **D3:** `internal/store.TestWorkflowPlanAdmissionRefusalParity` checks matching
+  preflight and dispatch refusals for stale, malformed, and actorless evidence
+  binding, and a no-effect principal mismatch.
+  `internal/agent.TestWorkflowActionDispatchUsesStrictPreflightAuthApprovalAndReplayPath`
+  checks unknown and duplicate action inputs are refused, a plan action succeeds,
+  and its retry adds no second completion receipt.
+  `internal/store.TestWorkflowUnreviewedRecordReviewRefusalGuidesCompletion`
+  checks refusal without effects, the suggested completion, and discovery of
+  the reviewed frontier. These do not prove every stage exit or semantic judgment.
+- **D4:** `internal/store.TestWorkflowStepPlanTemplatesCopyValid` checks that
+  each type's template is a valid initial plan with required, ordered steps and
+  declared actions. `internal/store.TestRecordDiagnosisRefusalsLeaveZeroWrites`
+  checks malformed fix diagnoses leave the version, receipt count, and step
+  unchanged and that a valid diagnosis advances.
+  `internal/store.TestResearchPlanRecordsReview` checks a research review
+  attempt's reviewer, result, commit and link. These do not prove semantic
+  adequacy, all approval obligations, or regression proof.
+- **D5:** `internal/store.TestWorkflowReviewAttemptTuple` checks admission of
+  pass and fixed review tuples and refusal of the specified invalid reviewer,
+  result, empty commit, and empty link.
+  `internal/store.TestWorkPinNamesSendbackAfterFixedReview` checks the pin names
+  an inserted sendback while fixed final review remains open.
+  `internal/agent.TestSpineCurrentReviewCorrectionAdmission` checks fixed final
+  review refuses completion and a later pass records both attempts. These do not
+  prove independent review occurred, the candidate was reviewed, or Main
+  integrated the work.
+- **D6:** `adapter/opencode/session-scope.test.ts#native Task preserves arguments without reading or changing Concord participation`
+  checks plugin setup makes no participation reads and exposes no
+  `concord_worker_` tools; it does not exercise Task arguments.
+  `internal/store.TestOrdinaryExecutionStartDoesNotGrantCompletion` checks one
+  execution start does not advance the step or authorize completion.
+  `internal/store.TestCorrectionResolvesThroughOperatorStop` checks cancellation
+  after fixed review retains its receipt digest. No test proves
+  the absence of a lane registry, dispatch window, worker job, or attestation;
+  review carries that absence and the remaining host-ownership obligations.
+- **D7:** `internal/store.TestWorkflowActionsSurviveLaterLawChanges` checks
+  review preflight and recording remain admitted without a new contract after
+  a law amendment, deletion, or unrelated registry change.
+  `internal/store.TestContractRevisionInvalidatesPriorPremiseConfirmation`
+  checks a prior confirmation does not match the revised contract, while the
+  plan and frontier stay unchanged and completion succeeds in its fixture.
+  `internal/store.TestReviewPreflightAfterContractRevision` checks review
+  preflight and fixed review remain admitted after revision. These do not prove
+  subject-specific invalidation, candidate reassessment, or approval scope.
+- **D8:** `internal/store.TestEvidenceBindExternalProducerRoute` checks
+  unadmitted external producer claims are refused without possible effect and
+  the recovery names the producer fields and admitted operation.
+  `internal/store.TestOrdinaryEvidenceBindingStageAndLifecycle` checks specified
+  stage and lifecycle preflights and successful binding with zero or one active
+  contract, while ambiguous contracts refuse without changing checked state.
+  `internal/store.TestWorkflowEvidenceBindingRejectsCrossWorkAndProducerIdentityLaundering`
+  checks rejection of another work item's producer and a mismatched identity.
+  These do not prove evidence adequacy or external CI execution.
+- **D9:** `internal/store.TestWorkflowPlanCompletionRequiresPlanAndRecordedFacts`
+  checks completion refusal for an incomplete plan and, after plan completion,
+  a missing delivery record, without changing the checked state.
+  `internal/store.TestDeliveryAssertionRecorded` checks a delivery artifact and
+  receipt are recorded without advancing review.
+  `internal/store.TestCompletedResearchPlanKeepsFirstDeliveryFrontierBound`
+  checks a completed research plan can complete without delivery and refuses
+  a first delivery at that frontier.
+  `internal/store.TestCompletionDoesNotRecheckMandatedLaw` checks completion
+  succeeds in its fixture after a mandated law becomes unreadable. These do not
+  prove every completion requirement. Preview and early
+  visual-design approvals are ordinary agent questions recorded in the existing
+  work record, not an executable gate. Classified contract consent does not
+  prove approval of the shown experience.
+- **D10:** `internal/store.TestWorkflowApprovalStoresNoLawFreshnessPins` checks
+  that an approval succeeds and specified retired law revision objects and
+  registry hash column are absent.
+  `internal/store.TestCurrentLawSnapshotUsesDefaultBranchAuthority` checks the
+  fixture snapshot's commit, inventory and law digest follow origin/HEAD rather
+  than the specified checkouts.
+  `internal/store.TestFullWorkListResolvesContractLawAndDomainContext` checks
+  a bound contract's law roles, Domain context and registry locator. These do
+  not prove knowledge applicability, all current law reads, or law-change review.
+- **D11:** `internal/store.TestReadSessionResumeParity` checks session resume
+  agrees with workflow resume and its watermark for opening and planned work.
+  `internal/agent.TestSpineFreshSessionResumesCurrentState` checks selected
+  current state and resume bytes survive reopening the store with a new
+  session. These do not prove a fresh session reports checkout changes, all remaining
+  obligations, or recovery of uncommitted bytes.
+- **D12:** `internal/store.TestRefusalRemedyIsPreserved` checks one authored
+  remedy survives in the refusal details and encoded JSON. It does not prove
+  every refusal has an admitted, state-valid recovery action.
+  `internal/agent.TestEveryLiteralRefusalPairsAContractualRecovery` checks
+  literal coupled kind and recovery pairs with nonempty literal recovery in
+  agent source. `internal/store.TestResolveOverlapInvalidPayloadRecoveryHint`
+  checks the specific invalid-kind overlap refusal's recovery text. These do not
+  prove the vocabulary stays unchanged across every boundary.
+- **D13:** `cmd/concord.TestUpgradeSnapshotPrecedesBreakingMigration` checks
+  a verified pre-upgrade schema snapshot is taken after admission exclusion and
+  before the breaking migration, which then completes.
+  `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
+  checks snapshot destination and verification failures leave applied versions
+  unchanged and close the owned fence.
+  `internal/store.TestSchemaFloorUpgradeRollbackAndRecovery` checks an injected
+  migration failure rolls back specified tables and manifest, then succeeds
+  after removing the fault.
+  `cmd/concord.TestPreparedCutoverMigratesSnapshotsActivatesAndRecovers` checks
+  the fixture resumes a staged interruption, activates the release and retains
+  one verified pre-upgrade snapshot. These do not prove the complete cutover.
+  Host-owned preservation of
+  worktrees and uncommitted files is not proved by a Concord test.

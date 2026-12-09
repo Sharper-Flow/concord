@@ -47,11 +47,10 @@ store, 26 such processes ran each minute, and each held a WAL read mark for
 about two seconds. Consequential operations then committed and reported
 `durability checkpoint did not complete: busy=1`. The caller saw a failure for
 a write that had committed. A regression that holds a read mark open during an
-acknowledgement fails on the commit before pull request 1558.
+acknowledgement fails without the durable-commit repair.
 
-Pull request 1558 (commit `059de5dc`, release v11.63.20) replaced the barrier
-with a durable commit. Accepted law still names the checkpoint. This record
-makes the law state the shipped mechanism.
+Release v11.63.20 replaced the barrier with a durable commit. This record
+states the durable-commit mechanism.
 
 ## Decision
 
@@ -95,7 +94,7 @@ authority. Consequential acknowledgements retain their separate durability proof
 
 - **Keep the post-commit TRUNCATE checkpoint.** Rejected on evidence. Constant
   continuity readers made the checkpoint report busy after the commit. The
-  pinned-reader regression fails on the commit before pull request 1558.
+  pinned-reader regression fails without the durable-commit repair.
 - **Set `synchronous=FULL` for every write.** Rejected: CD-0050 D2 keeps
   ordinary writes at NORMAL and requires FULL at consequential boundaries.
 - **Per-transaction pragma flipping, as CD-0050 rejected it.** Adopted. CD-0050

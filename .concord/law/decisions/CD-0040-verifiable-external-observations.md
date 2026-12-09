@@ -37,8 +37,8 @@ evidence, and historical-pin requirements remain unchanged.
 
 Concord records facts about state it does not own: Git positions, worktrees,
 provider/native outcomes, recovery artifacts, and
-inventories. A record may be internally valid and wrong about the present. Issue
-#89 was prompted by three versions of that failure: a stale recovery artifact
+inventories. A record may be internally valid and wrong about the present. Three
+versions of that failure prompted this decision: a stale recovery artifact
 would have restored superseded services, the same artifact omitted part of its
 population from birth, and a plausible checkout had been replaced by an old
 snapshot before an audit trusted it.
@@ -207,7 +207,7 @@ commit proof and volatile provider status.
 
 At read time, age beyond the declared bound changes freshness to stale and
 requires review. Elapsed time does not prove divergence, failure, absence, or
-never-completable state. This follows #87: time changes attention posture only;
+never-completable state. Time changes attention posture only;
 authority still comes from evidence.
 
 ### D8. Expected divergence must be declared before the check
@@ -307,7 +307,7 @@ D8 keeps the default strict while allowing an earlier approved exception.
 **Verifier-selected expectation.** It lets the reporting party excuse its own
 mismatch.
 
-**Advisory-only staleness.** It recreates #89: a well-formed stale record remains
+**Advisory-only staleness.** It leaves a well-formed stale record
 actionable.
 
 **Blocking reads.** It destroys historical evidence and prevents diagnosis.

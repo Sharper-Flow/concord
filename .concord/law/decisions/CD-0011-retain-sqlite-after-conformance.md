@@ -77,15 +77,11 @@ measure host isolation. Every correctness failure fails the run independently.
 
 ## Evidence
 
-- PR #16 implements the ten-process harness, idempotency, and PM10
-  backup/restore evidence.
-- Issue #17 records contended-host and isolated-runner populations separately.
-- Required-check runs completed with all correctness invariants satisfied.
+- The ten-process conformance test checks exact effects, retries, and online
+  backup and restore; see Verification.
 
 ## Consequences
 
-- PR #16 may merge as conformance evidence.
-- Issues #3 and #17 may close.
 - Conformance evidence preserves population identity and exact-effect
   correctness without a write-latency verdict.
 - This decision does not authorize snapshots, a daemon, or distributed deployment.

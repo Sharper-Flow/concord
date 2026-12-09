@@ -140,4 +140,4 @@ Scenario: intents stay honest
 - The refusal class `core response failed the generated TS7 contract` (31
   occurrences in the same shard): the core failing its own generated schema is
   a separate defect and carries its own issue.
-- The overlap gate approval volume tracked by issue #845.
+- Overlap gate approval volume.

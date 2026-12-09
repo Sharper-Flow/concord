@@ -59,7 +59,8 @@ intentional route; no create-time narrative bypass is added.
 **D3. TS9 has one narrow exception.** For this `2.3.0 → 3.0.0` change only, the
 paired supported-model trial requirement is waived. The substitute evidence is:
 
-- the named, accepted Epic outcome and #128's unreachable-surface proof;
+- the named, accepted Epic outcome and proof that no agent operation could call
+  the store's Epic reads and writes;
 - positive and rejection-path agent-boundary tests for every operation;
 - generated manifest/schema/fixture/Go/TypeScript drift checks;
 - explicit Product-scope preflight before Epic creation; and

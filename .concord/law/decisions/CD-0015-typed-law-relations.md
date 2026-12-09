@@ -74,7 +74,6 @@ dependency, law-authoring store write, or agent tool.
 
 - [`specs-as-laws.md`](../../docs/specs-as-laws.md)
 - [`workflow-engine-contract.md`](../specs/workflow-engine-contract.md)
-- GitHub issue [#44](https://github.com/Sharper-Flow/concord/issues/44)
 
 ## Verification
 

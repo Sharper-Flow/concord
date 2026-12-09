@@ -41,7 +41,7 @@ failure classes between 2026-09-17 and 2026-09-30, all times UTC.
 Class 1 is the open path. `ensureInstallationKey` ran `INSERT OR IGNORE` on
 every store open, so an open took the write lock and failed when a foreign
 writer held the lock past the 5 s `busy_timeout`. The retained results hold
-51 such failures, 37 of them on 2026-09-27. Commit 49181de5 (PR #1462) reads
+51 such failures, 37 of them on 2026-09-27. The repair reads
 the installation key before writing and shipped in v11.45.3, tagged
 2026-09-29. Three failures after that tag carry the manifest digest of
 v11.45.2, the release before the fix, so sessions pinned to that release
@@ -57,9 +57,8 @@ git work owns the gap. These are wall-time upper bounds, not measured lock
 holds. On 2026-09-30 a concurrent session start on v11.50.0, a release that
 contains the class-1 fix, failed with
 `cannot begin transaction: database is locked (5) (SQLITE_BUSY)`. The
-source-level diagnosis and the repair are
-[Concord (CON) issue 752](https://linear.app/sharper-flow/issue/CON-752),
-work `work-bb6e60b8c80d974be982a51f`.
+repair moves subprocesses and bulk filesystem work out of write transactions,
+as D2 specifies.
 
 Cleared along the way. In `WAL` mode readers do not block writers, so the
 read-only probes run during capture are an unlikely holder, and they are not
@@ -97,7 +96,7 @@ keeps exact effects and zero escaped busy failures on the accepted population.
 
 ### D4. The reopen path stands, single-writer comparison first
 
-If an escaped `SQLITE_BUSY` occurs on the current release after the CON-752
+If an escaped `SQLITE_BUSY` occurs on the current release after the class-2
 repair lands, the storage decision reopens as CD-0011 states. The first
 bounded comparison is then the single-writer local IPC boundary, in CD-0011's
 stated order, and no engine replacement occurs without a failing comparison.

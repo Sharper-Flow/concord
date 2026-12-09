@@ -228,16 +228,13 @@ permitting it.
 
 The runner therefore requires an explicit probe sentinel. A binding must query
 durable state, prove the prohibited effect is absent, and record that finding; an
-unprobed `absent` path fails with `no probe recorded`. Issue #159 found eight
-`absent` assertions passing vacuously this way — five in the mutation scenarios then
-being bound, and three already-shipped AJ1 assertions from #156 — so the guard is
-retrospective, not merely preventive. A test asserts that the evaluator rejects an
+unprobed `absent` path fails with `no probe recorded`. A test asserts that the evaluator rejects an
 unprobed `absent` assertion, which is what keeps this property from silently
 regressing.
 
 ### Approved amendments
 
-**2026-08-16, issue #156 — `AJ1-ambient-ready-work` gains an authority assertion.**
+**2026-08-16 — `AJ1-ambient-ready-work` gains an authority assertion.**
 Building the corpus runner surfaced that this scenario asserted only `result` and
 `communication` facets. It declared the `canonical_authority` invariant and carries
 AJ1's completeness and authority requirements from section 2, but checked
@@ -253,7 +250,7 @@ which mirrors `AJ2-blocker-explanation`'s `stored_blocked_flag_used` assertion a
 satisfiable because readiness is derived at read time and never persisted as a flag.
 No job definition, instruction, invariant, or other scenario changed.
 
-**2026-08-17, issue #159 — AJ4 version integers corrected to Concord's actual
+**2026-08-17 — AJ4 version integers corrected to Concord's actual
 version accounting.**
 Binding the mutation scenarios surfaced that AJ4's hardcoded version integers assume
 project membership is free. It is not. A work item's version counts the events that
@@ -269,15 +266,13 @@ whole membership set and consumes one version however many projects it names, wh
 `work_project.added` consumes one version per record. Production
 `concord_work_define.capture` emits `work.created` plus one
 `work.memberships_replaced`, so a capture yields version 2 for any project count. The
-The Product-memory query fixture seeds membership as one `work_project.added` per project, so there the
+Product-memory query fixture seeds membership as one `work_project.added` per project, so there the
 cost is one version each.
 
 The two paths coincide for single-project work and diverge for cross-Project work,
 which is why the fixture's `work-cross` is version 4 where a production capture plus
-one transition would reach 3. That divergence is recorded as issue #169 rather than
-repaired here: moving the fixture's seeding path would shift expected versions under
-every Product-memory query scenario in two corpora, which is a deliberate fixture change and not
-a side effect of binding mutation scenarios. It does not weaken these scenarios,
+one transition would reach 3. The 2026-08-28 entry below resolves that divergence.
+It does not weaken these scenarios,
 because the fixture-independent increment assertion below is what carries the law.
 
 The accounting explains every Product-memory query work version exactly. `work-cross` is version 4
@@ -310,7 +305,7 @@ so it fails if a regression shifted every version uniformly — which a literal 
 alone would also catch, but which relative-version resolution would not. No job
 definition, instruction, or invariant changed.
 
-**2026-08-19, issue #195 — `AJ5-resolve-domain-overlap` adds the TS8 major-change scenario.**
+**2026-08-19 — `AJ5-resolve-domain-overlap` adds the TS8 major-change scenario.**
 
 CD-0222 makes unresolved concurrent Domain overlap a blocking Product-law fact.
 Before the current manifest added the overlap operation, AJ5's ordinary relation could record a graph edge but
@@ -329,7 +324,7 @@ This amendment adds one scenario, bringing the corpus to 23. It does not add a n
 job or a tenth tool. Operator approval for the current manifest change is recorded in
 [issue #195](https://github.com/Sharper-Flow/concord/issues/195#issuecomment-5346330133).
 
-**2026-08-28, issue #169 — Product-memory query seeds membership through the contract path.**
+**2026-08-28 — Product-memory query seeds membership through the contract path.**
 
 The 2026-08-17 entry left one question open: whether the complete-set-replacement
 rule governs fixture seeding, or whether per-record `work_project.added` stays

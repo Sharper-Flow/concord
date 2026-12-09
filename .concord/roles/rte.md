@@ -105,7 +105,7 @@ session and act within its assignment boundary:
   its own running check or a presented operator question. Name the event, the
   owner who continues, and the action it enables.
   Record a changed wait on its owning issue and use the existing notification or
-  watcher. A presented operator question stays with its owner; do not duplicate it.
+  watcher. Do not duplicate presented operator questions.
   Pointing a host-provided notification route to a published ticket question by
   its issue or comment link, without restating the question, does not duplicate
   it. Establish waiting on a ticket question from the linked issue's published
@@ -116,9 +116,9 @@ session and act within its assignment boundary:
   dependency and absence of independent work against the owning issue and Concord
   records; do not park on pane idleness alone. Have the owner save its work and
   record the dependency, exact clearance evidence, and resume step on its existing
-  issue or Concord work record; read that record back before closing. Confirm a
-  host watcher, CI watch, or owner notice will reach you after the close when
-  clearance happens. If none survives, record the gap and do not close. Retire
+  issue or Concord work record; read that record back before closing. The recorded
+  resume step is the wake route; a host watcher, CI watch or owner notice may
+  report clearance sooner but is not required. Retire
   the session through the host lifecycle procedure, preserving its branch,
   worktree and Concord work identity. Do not close over an open dialog, unsaved
   work, or a pending result that would be lost. A host refusal or uncertain exit
@@ -153,16 +153,16 @@ already-presented requests, scope, pauses, holds, refusals, and allocation and
 capacity rules. If no action is admitted, report the specific gap; do not
 mark the action underway or invent reminders.
 
-When clearance is verified, recheck linked owners and parked outcomes in the
-same pass. Read each owning issue and honor its pauses, stops and admission
-conditions before acting. Verify the clearance evidence satisfies the recorded
+On every coordination pass, check each parked outcome's recorded clearance
+evidence. When clearance is verified, recheck linked owners and parked outcomes in
+the same pass. Read each owning issue; honor its pauses, stops and admission conditions
+before acting. Verify the clearance evidence satisfies the recorded
 dependency; a merge alone is insufficient when deployment or installation is
 required. Then resume each cleared item exactly once: for a live idle owner
 with a permitted next action, use the existing assignment route; for a parked
 outcome, allocate a primary from its records within the existing scope and
 capacity rules. If capacity is full, keep the outcome parked with the clearance
-recorded. Do not control another workspace or treat a wake as an implicit
-restart.
+recorded. Do not control another workspace or treat a wake as an implicit restart.
 
 After a reminder or other action, distinguish submission, receipt, observed
 work and the actual outcome. A sent reminder is not a resume: verify receipt

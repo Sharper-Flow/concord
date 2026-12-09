@@ -148,7 +148,7 @@ func domainRegistryView(snapshot *lawFolderSnapshot, registry KnowledgeDomainReg
 	}
 }
 
-// domainRegistryStatus applies the projection's status default: a registry
+// domainRegistryStatus applies the registry's status default: a registry
 // entry without an authored status is current.
 func domainRegistryStatus(status string) string {
 	if status == "" {
@@ -157,7 +157,7 @@ func domainRegistryStatus(status string) string {
 	return status
 }
 
-// domainRegistryRelationState applies the projection's state default: a
+// domainRegistryRelationState applies the registry's state default: a
 // relation without an authored state is active.
 func domainRegistryRelationState(state string) string {
 	if state == "" {

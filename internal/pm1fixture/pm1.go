@@ -102,12 +102,9 @@ const (
 )
 
 // SeedCommittedProductDomain designates a real git knowledge home for a
-// Product and commits its Domain registry and fixture law without building
-// any projection. The registry then exists only as committed content, which
-// is the state a fresh operator store is in: the production path derives it
-// from the committed home, or a Product-changing approval refuses for a
-// registry nobody has read. It returns the home so a test can move its head
-// or inspect the derived hash.
+// Product and commits its Domain registry and fixture law. Production derives
+// the registry from the committed home. The returned home lets a test move its
+// head or inspect the derived hash.
 func SeedCommittedProductDomain(ctx context.Context, s *store.Store, productID, homeProjectID, dir string) (store.KnowledgeHome, error) {
 	// A registry's root Domain is named for its Product key.
 	root := "product-root:fixture-" + productID
@@ -123,8 +120,8 @@ func SeedCommittedProductDomain(ctx context.Context, s *store.Store, productID, 
 
 // SeedProductDomainRegistry is SeedCommittedProductDomain with the caller's
 // committed registry: the same designated home, the same committed fixture
-// law, and no projection rows, for fixtures that need Domains beyond the
-// single current root (deprecated or wrong-Domain refusal cases).
+// law, for fixtures that need Domains beyond the single current root
+// (deprecated or wrong-Domain refusal cases).
 func SeedProductDomainRegistry(ctx context.Context, s *store.Store, productID, homeProjectID, dir string, registry store.KnowledgeDomainRegistry) (store.KnowledgeHome, error) {
 	repo, err := initKnowledgeRepo(dir)
 	if err != nil {

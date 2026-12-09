@@ -36,7 +36,7 @@ func workflowLawFixtureRepo(t *testing.T, s *Store) string {
 // contract binds spec:one (mandated and modified), law:new (added), and the
 // root and child Domains, with one verification obligation on spec:one. The
 // law source is the committed law folder and Domain registry seedWorkflowLaw
-// writes; there is no SQL law projection to seed.
+// writes.
 func seedLawContextFixture(t *testing.T, s *Store, workID string, beforeStart ...func()) {
 	t.Helper()
 	ctx := context.Background()
@@ -295,7 +295,7 @@ func TestFullWorkListRefusesDomainMissingFromRegistry(t *testing.T) {
 }
 
 // assertLawContextDrift proves the law-context read refuses fail-closed on a
-// drifted projection with the typed diagnosis the law context owns.
+// drifted law context with the typed diagnosis the law context owns.
 func assertLawContextDrift(t *testing.T, err error, wantCandidate, wantRecovery string) {
 	t.Helper()
 	var failure *Failure

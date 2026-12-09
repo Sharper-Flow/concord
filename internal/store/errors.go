@@ -110,11 +110,11 @@ const (
 	KindStaleAttempt             FailureKind = "stale_attempt"
 	KindIdempotencyConflict      FailureKind = "idempotency_conflict"
 	// KindDomainRegistryAbsent marks a Domain read against a Product whose Git
-	// knowledge home has not projected a Domain registry. Absent is a refusal,
+	// knowledge home carries no committed Domain registry. Absent is a refusal,
 	// never an empty page: authoritative-empty requires a registry watermark.
 	KindDomainRegistryAbsent FailureKind = "domain_registry_absent"
 	// KindUnknownDomain marks a Domain reference that does not resolve to a
-	// current Domain in the Product's projected registry.
+	// current Domain in the Product's committed registry.
 	KindUnknownDomain FailureKind = "unknown_domain"
 	// KindWorkflowCompletionRequired marks a completion event attempted outside
 	// the ordered, single-transaction workflow completion entry point.

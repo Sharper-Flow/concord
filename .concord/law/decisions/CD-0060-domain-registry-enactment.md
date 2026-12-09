@@ -109,9 +109,8 @@ ground.
 
 ## Consequences
 
-- The knowledge manifest and the registry shard carry eight Domain entries: the
-  root and seven children. `.concord/docs/knowledge/domain-registry.json` is the shard;
-  the aggregate is generated from it.
+- `.concord/docs/knowledge/domain-registry.json` is the only carrier of Domain
+  entries and holds the root and the seven children this record enacts.
 - Every current law record declares `home_domain_id`. No current law is unhomed,
   which satisfies CD-0222 D9.2.
 - Twenty-one records gain `applies_to_domain_ids`.

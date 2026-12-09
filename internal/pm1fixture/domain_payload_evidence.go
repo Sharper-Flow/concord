@@ -32,9 +32,9 @@ const (
 // DomainPayloadEvidenceOptions names the identities the populated registry binds
 // to. Every field is required.
 type DomainPayloadEvidenceOptions struct {
-	// Dir is a caller-owned directory that receives the manifest Git repo.
+	// Dir is a caller-owned directory that receives the knowledge home Git repo.
 	Dir string
-	// ProductID owns the projected registry.
+	// ProductID owns the committed registry.
 	ProductID string
 	// ProjectID is the knowledge home Project.
 	ProjectID string
@@ -65,8 +65,8 @@ func (o DomainPayloadEvidenceOptions) validate() error {
 	return nil
 }
 
-// SeedDomainPayloadEvidence projects the two-Domain registry for opts.ProductID,
-// binds a nonterminal contract per work item to the child Domain.
+// SeedDomainPayloadEvidence commits the two-Domain registry for opts.ProductID
+// and binds a nonterminal contract per work item to the child Domain.
 // The Product and Project must already exist;
 // SeedProductAndProject creates them at the version this fixture expects.
 func SeedDomainPayloadEvidence(ctx context.Context, s *store.Store, opts DomainPayloadEvidenceOptions) error {
@@ -83,7 +83,7 @@ func SeedDomainPayloadEvidence(ctx context.Context, s *store.Store, opts DomainP
 // domainPayloadRepo commits a root Domain and one child that depends on it
 // under a governing law, plus the accepted decision homed to the child with
 // applicability out to the root. The registry is returned because the
-// architecture binding records its content fingerprint, not a projection row.
+// architecture binding records its content fingerprint.
 func domainPayloadRepo(dir string) (string, store.KnowledgeDomainRegistry, error) {
 	repo, err := initKnowledgeRepo(dir)
 	if err != nil {

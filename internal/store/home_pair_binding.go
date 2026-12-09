@@ -18,8 +18,8 @@ var knowledgeHomePairTables = []string{
 
 // locatorReferencedByKnowledge reports whether any Git-derived knowledge row
 // still names the Project/locator pair. Locators are stable identity (PM6
-// section 7); a removal that strands historical notes or law records is
-// refused rather than allowed to orphan them.
+// section 7); a removal that strands archived work records is refused rather
+// than allowed to orphan them.
 func locatorReferencedByKnowledge(ctx context.Context, q queryer, projectID, locatorID string) (bool, error) {
 	for _, table := range knowledgeHomePairTables {
 		query := fmt.Sprintf(`SELECT 1 FROM %s WHERE home_project_id = ? AND home_locator_id = ? LIMIT 1`, table) //nolint:gosec // table comes only from the closed knowledgeHomePairTables list above and no values are interpolated.

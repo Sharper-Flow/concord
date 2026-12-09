@@ -22,8 +22,8 @@ const (
 // seedWorkContextDomainRegistry commits the Domain registry fixture into the
 // workflow law home's repo: the Product root, the affected child, a current
 // child outside the approved affected scope, a deprecated child, and the
-// committed spec fixture's home Domain. The retired SQL Domain projection
-// stays empty — the validator reads the committed registry.
+// committed spec fixture's home Domain. The validator reads the committed
+// registry.
 func seedWorkContextDomainRegistry(t *testing.T, s *Store) {
 	t.Helper()
 	registry := KnowledgeDomainRegistry{

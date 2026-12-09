@@ -16,7 +16,7 @@ func TestUnavailableStoreRefusalMarshalsAsUnreachable(t *testing.T) {
 	failure := &store.Failure{
 		Kind:           store.KindUnavailable,
 		Op:             "resolve_committed_law",
-		Detail:         "cannot clear git-derived law_subjects",
+		Detail:         "cannot read store",
 		RetrySafe:      true,
 		RecoveryAction: "retry once the database is writable",
 	}

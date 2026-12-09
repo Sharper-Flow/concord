@@ -577,45 +577,6 @@ func seedCLIProduct(t *testing.T, dbPath, productID, projectID string) {
 	}
 }
 
-func seedCLIDomain(t *testing.T, dbPath, productID, domainID string) {
-	t.Helper()
-	s, err := store.Open(context.Background(), dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	tx, err := s.DatabaseForTesting().Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`INSERT INTO write_guard(active) VALUES(1)`); err != nil {
-		t.Fatal(err)
-	}
-	homeProject, homeLocator := "home-"+productID, "locator-"+productID
-	hash := "sha256:" + strings.Repeat("a", 64)
-	for _, statement := range []struct {
-		query string
-		args  []any
-	}{
-		{`INSERT INTO projects(id,display_name,version,created_at,updated_at) VALUES(?,?,1,'now','now')`, []any{homeProject, homeProject}},
-		{`INSERT INTO project_locators(locator_id,project_id,kind,locator_value,normalized_value,created_at,updated_at) VALUES(?,?, 'canonical_path', ?, ?, 'now', 'now')`, []any{homeLocator, homeProject, "/test/" + homeLocator, "/test/" + homeLocator}},
-		{`INSERT INTO product_projects(product_id,project_id,role) VALUES(?,?, 'secondary')`, []any{productID, homeProject}},
-		{`INSERT INTO domain_registries(product_id,home_project_id,home_locator_id,product_key,root_domain_id,schema_version,content_hash,scanned_commit_oid) VALUES(?,?,?,?,?,'1.0',?,'commit')`, []any{productID, homeProject, homeLocator, "key-" + productID, domainID, hash}},
-		{`INSERT INTO domains(home_project_id,home_locator_id,product_id,domain_id,name,purpose,parent_domain_id,status,registry_content_hash,scanned_commit_oid) VALUES(?,?,?,?,?,?,?,?,?,?)`, []any{homeProject, homeLocator, productID, domainID, domainID, "test domain", nil, "current", hash, "commit"}},
-	} {
-		if _, err := tx.Exec(statement.query, statement.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := tx.Exec(`DELETE FROM write_guard`); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestDocumentedBootstrapPayloadsRemainExecutable(t *testing.T) {
 	readme, err := os.ReadFile("../../adapter/opencode/README.md")
 	if err != nil {

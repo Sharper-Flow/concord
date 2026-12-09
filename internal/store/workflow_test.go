@@ -7,8 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -328,23 +326,6 @@ func seedWorkflowLaw(t *testing.T, s *Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The synthetic knowledge home carries the canonical shard layout, so the
-	// law context's registry locator resolves against a real file, and every
-	// projected law document opens inside the home checkout.
-	docsDir := filepath.Join(locatorPath, ".concord", "docs")
-	if err := os.MkdirAll(filepath.Join(docsDir, "knowledge"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	registry := `{"schema_version":"1.0","product_key":"product","root_domain_id":"product-root:product","domains":[{"domain_id":"product-root:product","name":"Root","purpose":"Synthetic law","status":"current","architecture_relations":[]}]}`
-	if err := os.WriteFile(filepath.Join(docsDir, "knowledge", "domain-registry.json"), []byte(registry+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(docsDir, "knowledge", "manifest.json"), []byte("{\"schema_version\":\"1.2\",\"supported_kinds\":[\"decision\",\"spec\"],\"indexed_kinds\":[\"decision\",\"spec\"]}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(docsDir, "spec.md"), []byte("# Synthetic test law\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	if err := ApplyOperation(context.Background(), s, Operation{
 		Events: []Event{operationEvent("workflow-law-locator-added", "project.locator_added", SubjectProject, "project", map[string]any{
 			"project_id": "project", "locator_id": "workflow-law-locator", "kind": string(LocatorCanonicalPath), "value": locatorPath, "normalized_value": normalized,
@@ -354,13 +335,13 @@ func seedWorkflowLaw(t *testing.T, s *Store) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	seedWorkflowLawProjection(t, s)
+	seedWorkflowLawHome(t, s)
 }
 
-// seedWorkflowLawProjection points the fixture's synthetic Product home at a
+// seedWorkflowLawHome points the fixture's synthetic Product home at a
 // committed law folder carrying the fixture law, so a pre-transaction
 // verification reads a real snapshot from it.
-func seedWorkflowLawProjection(t *testing.T, s *Store) {
+func seedWorkflowLawHome(t *testing.T, s *Store) {
 	t.Helper()
 	var repo string
 	if err := s.DatabaseForTesting().QueryRow(`SELECT normalized_value FROM project_locators WHERE project_id='project' AND locator_id='workflow-law-locator'`).Scan(&repo); err != nil {

@@ -12,9 +12,8 @@ import (
 )
 
 // This file carries the single-Domain evidence fixture: Concord's accepted
-// registry shape, committed in the Product's designated home rather than
-// written in as rows. Both the agent read plane and the launcher store port
-// seed from it, so neither rebuilds the same state.
+// registry shape, committed in the Product's designated home. Both the agent
+// read plane and the launcher store port seed from it.
 
 const (
 	// SingleDomainRootID is the one registry entry. It has no children and no
@@ -47,13 +46,13 @@ const (
 // repeated runs produce identical rows.
 var DomainEvidenceTime = time.Date(2026, 8, 8, 12, 0, 0, 0, time.UTC)
 
-// DomainEvidenceOptions names the identities the projected registry binds to.
+// DomainEvidenceOptions names the identities the committed registry binds to.
 // Every field is required: the fixture never invents an identity the caller did
 // not ask for.
 type DomainEvidenceOptions struct {
-	// Dir is a caller-owned directory that receives the manifest Git repo.
+	// Dir is a caller-owned directory that receives the knowledge home Git repo.
 	Dir string
-	// ProductID owns the projected registry.
+	// ProductID owns the committed registry.
 	ProductID string
 	// ProjectID is the knowledge home Project.
 	ProjectID string
@@ -171,7 +170,7 @@ func seedDomainEvidence(ctx context.Context, s *store.Store, opts DomainEvidence
 // domainEvidenceRepo commits the single-Domain registry with an empty
 // architecture relation set, plus the accepted decision homed to that Domain.
 // The registry is returned because the architecture binding records its
-// content fingerprint, not a projection row.
+// content fingerprint.
 func domainEvidenceRepo(dir string) (string, store.KnowledgeDomainRegistry, error) {
 	repo, err := initKnowledgeRepo(dir)
 	if err != nil {

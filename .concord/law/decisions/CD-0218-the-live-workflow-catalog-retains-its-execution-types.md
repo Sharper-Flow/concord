@@ -201,6 +201,7 @@ set at the D5 boundary.
 - Current type selection and admission checks are in
   [`workflow_plan_dispatch_test.go`](../../../internal/store/workflow_plan_dispatch_test.go)
   and [`workflow_plan_preflight_test.go`](../../../internal/store/workflow_plan_preflight_test.go).
+- Criterion 1 is proved by `internal/agent.TestCaptureNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite`.
 - Criterion 2 keeps its diagnosis anchors:
   `go test ./internal/store/ -run TestRecordDiagnosisRefusalsLeaveZeroWrites`
   and `go test ./internal/store/ -run TestRecordDiagnosisRecordsAllSectionsAtomically`.

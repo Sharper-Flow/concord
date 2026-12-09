@@ -84,6 +84,7 @@ func TestTxScopePropertiesBite(t *testing.T) {
 }
 
 func TestTxScopeLocalTransaction(t *testing.T) {
+	t.Parallel()
 	prefix := `package store; import ("database/sql"; "time"); type Store struct { db *sql.DB; path string; Clock func() time.Time }; func (s *Store) Path() string { return s.path }; `
 	tests := []struct {
 		name, body, opener string
@@ -96,6 +97,8 @@ func TestTxScopeLocalTransaction(t *testing.T) {
 		{"database", `func f(db *sql.DB) { tx, err := beginReadTx(nil, db); _, _ = tx, err; helper(db) }`, "beginReadTx", 1},
 		{"write receiver", `func f(s *Store) { var tx any; var err error; tx, err = s.beginStoreWriteTx(nil); _, _ = tx, err; s.Other() }`, "beginStoreWriteTx", 1},
 		{"inherited store", `func f(s *Store) { func() { tx, err := beginRead(nil, s, "op"); _, _ = tx, err; helper(s) }() }`, "beginRead", 1},
+		{"var declaration", `func f(s *Store) { var tx, err = beginReadTx(nil, s.db); _, _ = tx, err; s.Other() }`, "beginReadTx", 1},
+		{"selected name", `func f(s *Store, o struct{ s int }) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; _ = o.s }`, "", 0},
 		{"accessors", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; _ = s.Clock; _ = s.Path() }`, "", 0},
 		{"function field", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; s.Clock() }`, "", 0},
 		{"nil comparison", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; if s == nil {} }`, "", 0},
@@ -239,7 +242,6 @@ func scanTxScope(root string) ([]txScopeFinding, int) {
 	}
 	sort.Strings(paths)
 
-	var parsed []*ast.File
 	type parsedFile struct {
 		path string
 		file *ast.File
@@ -258,12 +260,15 @@ func scanTxScope(root string) ([]txScopeFinding, int) {
 			findings = append(findings, txScopeFinding{Path: rel, Line: 1, Identifier: filepath.Base(path), Property: 0, Message: "cannot parse: " + err.Error()})
 			continue
 		}
-		parsed = append(parsed, file)
 		files = append(files, parsedFile{rel, file, fset})
 	}
-	context := txScopeContextForFiles(parsed)
+	asts := make([]*ast.File, len(files))
+	for i, file := range files {
+		asts[i] = file.file
+	}
+	pkg := txScopeContextForFiles(asts)
 	for _, file := range files {
-		findings = append(findings, scanTxScopeFileWithContext(file.path, file.file, file.fset, context)...)
+		findings = append(findings, scanTxScopeFileWithContext(file.path, file.file, file.fset, pkg)...)
 	}
 	sort.Slice(findings, func(i, j int) bool {
 		if findings[i].Path != findings[j].Path {
@@ -281,7 +286,7 @@ func scanTxScopeFile(path string, file *ast.File, fset *token.FileSet) []txScope
 	return scanTxScopeFileWithContext(path, file, fset, txScopeContextForFiles([]*ast.File{file}))
 }
 
-func scanTxScopeFileWithContext(path string, file *ast.File, fset *token.FileSet, context txScopeContext) []txScopeFinding {
+func scanTxScopeFileWithContext(path string, file *ast.File, fset *token.FileSet, pkg txScopeContext) []txScopeFinding {
 	var findings []txScopeFinding
 	aliases := txSubprocessImportAliases(file)
 	var inspect func(ast.Node, []txScopeParam)
@@ -293,7 +298,7 @@ func scanTxScopeFileWithContext(path string, file *ast.File, fset *token.FileSet
 		case *ast.FuncDecl:
 			params := txScopeParams(n.Recv, n.Type.Params, aliases)
 			findings = append(findings, scanTxScopeFunction(path, n.Body, params, fset)...)
-			findings = append(findings, scanTxScopeLocalTransactions(path, n.Body, params, context, fset)...)
+			findings = append(findings, scanTxScopeLocalTransactions(path, n.Body, params, pkg, fset)...)
 			stores := txScopeStoreParams(params)
 			if n.Body != nil {
 				for _, decl := range n.Body.List {
@@ -305,7 +310,7 @@ func scanTxScopeFileWithContext(path string, file *ast.File, fset *token.FileSet
 			params := txScopeParams(nil, n.Type.Params, aliases)
 			findings = append(findings, scanTxScopeFunction(path, n.Body, params, fset)...)
 			stores := append(append([]txScopeParam(nil), enclosingStores...), txScopeStoreParams(params)...)
-			findings = append(findings, scanTxScopeLocalTransactions(path, n.Body, stores, context, fset)...)
+			findings = append(findings, scanTxScopeLocalTransactions(path, n.Body, stores, pkg, fset)...)
 			for _, decl := range n.Body.List {
 				inspect(decl, stores)
 			}
@@ -410,7 +415,9 @@ func txScopeInspectUses(node ast.Node, visit func(*ast.Ident, ast.Node)) {
 			return false
 		}
 		if id, ok := n.(*ast.Ident); ok && len(stack) != 0 {
-			visit(id, stack[len(stack)-1])
+			if sel, ok := stack[len(stack)-1].(*ast.SelectorExpr); !ok || sel.Sel != id {
+				visit(id, stack[len(stack)-1])
+			}
 		}
 		stack = append(stack, n)
 		return true
@@ -451,21 +458,29 @@ func scanTxScopeLocalTransactions(path string, body *ast.BlockStmt, params []txS
 		if _, ok := node.(*ast.FuncLit); ok {
 			return false
 		}
-		assign, ok := node.(*ast.AssignStmt)
-		if !ok {
+		var lhs, rhs []ast.Expr
+		switch n := node.(type) {
+		case *ast.AssignStmt:
+			lhs, rhs = n.Lhs, n.Rhs
+		case *ast.ValueSpec:
+			for _, name := range n.Names {
+				lhs = append(lhs, name)
+			}
+			rhs = n.Values
+		default:
 			return true
 		}
 		hasLocal := false
-		for _, lhs := range assign.Lhs {
-			if id, ok := lhs.(*ast.Ident); ok && id.Name != "_" {
+		for _, target := range lhs {
+			if id, ok := target.(*ast.Ident); ok && id.Name != "_" {
 				hasLocal = true
 			}
 		}
 		if !hasLocal {
 			return true
 		}
-		for _, rhs := range assign.Rhs {
-			call, ok := rhs.(*ast.CallExpr)
+		for _, value := range rhs {
+			call, ok := value.(*ast.CallExpr)
 			if !ok {
 				continue
 			}
@@ -491,7 +506,7 @@ func scanTxScopeLocalTransactions(path string, body *ast.BlockStmt, params []txS
 				}
 			}
 			if name != "" {
-				openings = append(openings, opening{assign.End(), name})
+				openings = append(openings, opening{node.End(), name})
 			}
 		}
 		return true

@@ -522,7 +522,7 @@ active code progress, coordination, or fresh-session resumption is accepted.
   unchanged and close the owned fence.
   `internal/store.TestSchemaFloorUpgradeRollbackAndRecovery` checks an injected
   migration failure rolls back specified tables and manifest, then succeeds
-  after removing the fault.
-  Recovery from an interrupted cutover is not proved by these tests.
-  Host-owned preservation of worktrees and uncommitted files is not proved by a
-  Concord test.
+  after removing the fault. These do not prove the survival inventory,
+  reconciliation of unresolved operations, recovery from an interrupted
+  cutover, or operator approval of the destructive operation. No Concord test
+  proves host-owned preservation of worktrees and uncommitted files.

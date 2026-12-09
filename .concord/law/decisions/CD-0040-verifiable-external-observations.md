@@ -72,7 +72,7 @@ An applicability scope answers where a finding or record applies.
 It does not answer what an observation examined. An external observation carries
 both when applicability matters:
 
-- **applicability scope:** Product/Project/component/tag reach;
+- **applicability scope:** Product/Project/Domain/tag reach;
 - **observed universe:** exact subjects, query/filter/shard/authorization scope,
   snapshot anchor, and traversal coverage.
 

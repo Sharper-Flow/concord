@@ -125,9 +125,9 @@ resolved Product knowledge home establishes the owning Product, so every
 installation that reads the same Git authority sees the same Domain IDs without
 embedding installation-local IDs in shared law.
 
-SQLite separately owns a Domain stage override. It does not create or rename
-a Domain, author law, or define architecture dependencies. A Project never
-becomes Domain identity. Domains never cross a Product boundary.
+SQLite does not create or rename a Domain, author law, or define architecture
+dependencies. A Project never becomes Domain identity. Domains never cross a
+Product boundary.
 
 A cross-cutting rule belongs to the Domain that enforces it. Law applicability
 names the other Domains the rule binds; it creates no additional owner.
@@ -135,10 +135,9 @@ The root Domain is not a catch-all: work whose behavior fits
 a child Domain homes there, and `affected_domain_ids` names only Domains whose
 law or assumptions the work can actually affect.
 
-A Product must have a PM6 knowledge home and an accepted Domain-registry migration
-delta before its first `changes_product_truth=true` contract can be approved.
-Missing either prerequisite fails closed; no installation-local fallback Domain
-is synthesized.
+A Product-changing type pick and contract approval require a designated on-mode
+knowledge home whose committed Domain registry reads. Missing either prerequisite
+fails closed; no installation-local fallback Domain is synthesized.
 
 `component` is retired as an authority term. UI prose may still use “component”
 as an ordinary description, but it cannot identify a second grouping entity or
@@ -276,7 +275,6 @@ A modified Domain must be affected. A modified or added law must be owned by an
 affected Domain. Law modifications remain a subset of the approved mandate.
 Law additions stay disjoint from modifications and existing law. Verification
 obligations name current mandated law and a closed workflow evidence kind.
-Local attachment mutations use expected versions.
 
 A work item whose picked workflow type is non-Product-changing cannot write
 Product law, Domain identity, Domain relations, or Product behavior. Research
@@ -319,12 +317,11 @@ owns each authoritative workflow mutation. They apply at:
 - any Concord-authorized merge/ship decision or acceptance of its result; and
 - completion.
 
-The preflight validates local attachment versions and relation grammar.
-Contract approval and revision also validate the architecture binding against
-the current Domain registry and accepted law by identity and membership. They
-refuse an added Domain the registry holds in any status and any other named
-Domain the registry does not hold as `current`. Neither contract law hashes nor
-registry approval hashes are stored.
+Contract approval and revision validate the architecture binding, including its
+relation tuples, against the current Domain registry and accepted law by identity
+and membership. They refuse an added Domain the registry holds in any status and
+any other named Domain the registry does not hold as `current`. Neither
+contract law hashes nor registry approval hashes are stored.
 
 A Product law or Domain registry change merged on main never invalidates work
 already in progress. After approval, no action compares contract freshness
@@ -361,28 +358,18 @@ owner. Durable promotion keeps its accepted destinations.
 
 ### D9. Migration reaches the clean vocabulary; compatibility is bounded
 
-Implementation uses an explicit major migration rather than permanent aliases:
+The current vocabulary has these boundaries:
 
-1. An operator-approved migration delta creates a Domain registry in every
-   Product knowledge home. It creates one stable root Domain ID derived from that
-   Git home's Product key and one Domain per existing component ID; existing IDs
-   are retained. No parallel component entity is created.
-2. The knowledge manifest advances compatibly. A legacy law with exactly one
-   `component_id` uses that Domain as its initial home. A law with zero or several
-   component IDs uses the Product-root Domain as its initial home and maps every
-   legacy component ID to `applies_to_domain_ids`. The migration delta may assign
-   a more precise home explicitly. The one-home invariant becomes mandatory with
-   the new manifest version, whose migration must therefore produce no unhomed
-   current law. New writes use `home_domain_id` and
-   `applies_to_domain_ids`.
-3. Historical `kind=epic` rows and `epic_entries` remain readable as recorded
-   rows; recorded rows read back unchanged ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
-   Recorded `component` applicability scopes read as `domain` with the retained ID.
-4. New writes use neither `kind=epic` nor `kind=initiative`. Historical
-   initiative work reads back unchanged and refuses new writes under CD-0213 D8.
-5. The agent surface carries no Epic or Initiative tool. Removal changes the
-   current generated manifest; no permanent alias or discovery surface is added.
-6. Surface identity and change evidence follow
+1. Each Product knowledge home's registry has one root Domain,
+   `product-root:<product key>`.
+2. Every law declares `home_domain_id` and optional `applies_to_domain_ids`.
+   The committed law read refuses unrecognized front-matter fields, including
+   `component_id`.
+3. `epic` and `initiative` are retired work kinds that the store neither holds
+   nor accepts ([CD-0213 D8](CD-0213-linear-mcp-is-the-only-planning-authority.md#d8-retired-planning-kinds-keep-no-history)).
+4. The agent surface carries no Epic or Initiative tool. The current generated
+   manifest carries no permanent alias or discovery surface for either.
+5. Surface identity and change evidence follow
    [CD-0042 D2–D4](CD-0042-pre-go-live-single-path.md#d2-the-current-agent-surface-has-one-identity),
    [TS8 §§1–3](../specs/agent-tool-surface-evolution.md#1-current-contract), and
    [TS9 §§1–3](../specs/agent-tool-surface-measurement.md#1-pre-go-live-authority).
@@ -390,15 +377,15 @@ Implementation uses an explicit major migration rather than permanent aliases:
    measurement policy require
    [CD-0042 D6's first-go-live decision](CD-0042-pre-go-live-single-path.md#d6-first-go-live-must-establish-future-evolution-law).
 
-The target state contains Domain only. Keeping “component” or
-“epic” indefinitely in storage while merely changing labels is rejected because
+The architecture vocabulary contains Domain only. Keeping “component” or
+“epic” in storage while merely changing labels is rejected because
 it preserves two vocabularies and invites future authority drift.
 
 ### D10. SQLite remains the right authority for the accepted envelope
 
 CD-0002 and CD-0011 remain unchanged. The architecture graph is represented by
 Git-authoritative Domain/law records, read at the verified law-folder commit,
-plus SQLite-held local stage overrides, workflow contracts, and work relations
+plus SQLite-held workflow contracts and work relations
 inside the existing single-host authority. The single committed SQLite write
 order supports the transactional operational checks in D7 without becoming a
 second architecture writer.
@@ -421,7 +408,7 @@ checks above.
 The constitutional change lands before runtime work. Implementation proceeds in
 dependency order:
 
-1. Git-authored Domain identity/relations, local attachment projections, manifest evolution, and compatibility
+1. Git-authored Domain identity/relations, manifest evolution, and compatibility
    rebuilds;
 2. architecture-bound workflow contracts;
 3. consequential-boundary revalidation and adversarial multi-process scenarios;
@@ -470,13 +457,11 @@ graph. Product law approval does not authorize live-state cutover.
    cross-Product Domain references fail the manifest transactionally.
 3. `depends_on` and `shares_contract_with` Domain relations refuse without a
    current governing law ID; subdomain cycles refuse.
-4. Legacy component/Epic rows and manifests read back through the canonical
-   Domain vocabulary without rewriting (CD-0242 D2).
-5. Current clients cannot write legacy component/Epic forms. Mismatched manifest
+4. Current clients cannot write legacy component/Epic forms. Mismatched manifest
    digests fail before a domain effect under
    [TS8 §3](../specs/agent-tool-surface-evolution.md#3-digest-failure-and-static-loading),
    without a client compatibility window.
-6. The accepted ten-process SQLite correctness, latency-population, backup,
+5. The accepted ten-process SQLite correctness, latency-population, backup,
    restore, and rebuild evidence remains green.
 
 ## Alternatives considered

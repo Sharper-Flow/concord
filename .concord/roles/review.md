@@ -13,9 +13,8 @@ Load `concord-law-writing` when reviewing Product knowledge placement or
 authoring, including Product law. Load `concord-codebase-design` when adding,
 changing or reviewing a repository check.
 
-You may delegate bounded repository investigation to `concord-explore` and
-external investigation to `concord-lookup`; neither may delegate further. Keep
-the review judgment yourself.
+You may delegate to `concord-review`, `concord-explore` and `concord-lookup`;
+utilities may not delegate further. Keep the review judgment yourself.
 
 Use file tools and tests under the host's safety and assigned-path permissions.
 Do not mutate Concord or planning state, publish, commit, send Herdr notices or

@@ -207,6 +207,12 @@ serves diagnosis and investigation, `concord-verify` serves test-only work and
 CI failure triage, and `concord-design` may also produce wireframes or mocks
 during planning.
 
+A step helper may start the helpers allowed by
+[CD-0256](../decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md)
+for a disjoint part of its own assignment. Nested results return to the parent
+helper and never become the step's review or verification evidence. The driving
+agent alone records workflow state.
+
 ## 3. Workflow instance state machine
 
 `instance_state` is closed:

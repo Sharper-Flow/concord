@@ -100,6 +100,20 @@ func TestWorkflowInsertBeforeRetry(t *testing.T) {
 	}
 }
 
+func TestWorkflowReplaySurvivesAmbientScopeDrift(t *testing.T) {
+	r, _, raw, first := committedWorkflowReplay(t)
+	before := workflowReplayEffectCounts(t, r.Store)
+	r.Envelope.ScopeVersion = "drifted-scope-version"
+	r.Envelope.RequestID = "replay-after-drift"
+	replay, err := Dispatch(context.Background(), r.Store, r.Authority, InvokeRequest{Tool: r.Tool, Operation: r.Operation, Input: raw}, r.Envelope)
+	if err != nil || replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != string(first.Result) {
+		t.Fatalf("replay=%+v error=%+v err=%v; want original result", replay, replay.Error, err)
+	}
+	if workflowReplayEffectCounts(t, r.Store) != before {
+		t.Fatal("replay changed durable progress")
+	}
+}
+
 func TestWorkflowReplayTransactionUsesCommittedResponse(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -119,25 +133,13 @@ func TestWorkflowReplayTransactionUsesCommittedResponse(t *testing.T) {
 	// metadata write, without reapplying the already committed action.
 	before := workflowReplayEffectCounts(t, s)
 	commits := s.DurableCommits()
-	var in actionMutationInput
-	if err := json.Unmarshal(input, &in); err != nil {
-		t.Fatal(err)
-	}
 	r := runtime{Store: s, Authority: service, Envelope: env, Tool: "concord_work_transition", Operation: "workflow_action"}
-	var response agentcontract.Envelope
-	var rejected, mutated bool
-	err = store.AuthorizeWorkflowActionAtBoundaryWithPreflightTx(ctx, s, store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID}, r.workflowActionReplayPreflight(ctx, agentcontract.NewBase(r.Tool, r.Operation), mutationDigest(r.Tool, r.Operation, env, input), grant, in, &response, &rejected), nil, func(*store.Transaction) error {
-		mutated = true
-		return nil
-	})
-	if mutated || workflowReplayEffectCounts(t, s) != before {
-		t.Fatalf("STOP: transaction replay repeated an effect: mutated=%t before=%+v after=%+v", mutated, before, workflowReplayEffectCounts(t, s))
+	response := workflowTransactionReplay(t, r, grant, input)
+	if workflowReplayEffectCounts(t, s) != before {
+		t.Fatalf("transaction replay repeated an effect: before=%+v after=%+v", before, workflowReplayEffectCounts(t, s))
 	}
-	if rejected {
-		t.Fatalf("transaction replay refused its committed response: response=%+v err=%v", response.Error, err)
-	}
-	if err != nil || response.Outcome != agentcontract.OutcomeOK || string(response.Result) != string(first.Result) {
-		t.Fatalf("transaction replay response=%+v err=%v, want original result=%s", response, err, first.Result)
+	if response.Outcome != agentcontract.OutcomeOK || string(response.Result) != string(first.Result) {
+		t.Fatalf("transaction replay response=%+v, want original result=%s", response, first.Result)
 	}
 	if err := response.Validate(); err != nil {
 		t.Fatalf("replay envelope: %v", err)
@@ -358,19 +360,23 @@ func workflowTransactionReplay(t *testing.T, r runtime, grant Authority, raw jso
 		t.Fatal(err)
 	}
 	base := agentcontract.NewBase(r.Tool, r.Operation)
-	var response agentcontract.Envelope
-	var rejected, mutated bool
-	err := store.AuthorizeWorkflowActionAtBoundaryWithPreflightTx(context.Background(), r.Store, store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID}, r.workflowActionReplayPreflight(context.Background(), base, mutationDigest(r.Tool, r.Operation, r.Envelope, raw), grant, in, &response, &rejected), nil, func(*store.Transaction) error {
+	op, _ := agentcontract.ValidateContractOperation(r.Tool, r.Operation)
+	execution := mutationExecution{runtime: r, base: base, raw: raw, digest: mutationDigest(r.Tool, r.Operation, r.Envelope, raw), contractOp: op, dispatchGrant: grant}
+	var mutated bool
+	ctx := context.Background()
+	err := store.AuthorizeWorkflowActionAtBoundaryWithPreflightTx(ctx, r.Store, store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID}, func(tx *store.Transaction) (bool, error) {
+		return execution.replayPhase(ctx, tx, true)
+	}, nil, func(*store.Transaction) error {
 		mutated = true
 		return nil
 	})
 	if mutated {
 		t.Fatal("transaction replay reached the business mutation")
 	}
-	if err != nil && !rejected {
+	if err != nil && !execution.resultRejected {
 		return failureEnvelope(base, err)
 	}
-	return response
+	return execution.response
 }
 
 func TestIdempotencyAuthorityLifetimeReplay(t *testing.T) {

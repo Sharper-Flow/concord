@@ -87,27 +87,32 @@ def inspect_envelope(messages):
 
 def inspect_background(messages, session):
     parent = [data for sid, _, data in messages if sid == session]
-    tools = [part for data in parent for part in data.get("content", [])
-             if part.get("name") == "subagent" and part.get("state", {}).get("input", {}).get("agent") == "concord-implement"]
-    if len(tools) != 1:
-        return None
-    state = tools[0].get("state", {})
-    metadata = state.get("metadata", {})
-    child = metadata.get("sessionID", "")
-    if state.get("status") != "completed" or metadata.get("status") != "running" or not child.startswith("ses_"):
-        return None
+    current = session
+    descendants = []
+    for agent in ("concord-implement", "concord-implement", "concord-explore"):
+        tools = [part for sid, _, data in messages if sid == current for part in data.get("content", [])
+                 if part.get("name") == "subagent"]
+        if len(tools) != 1 or tools[0].get("state", {}).get("input", {}).get("agent") != agent:
+            return None
+        state = tools[0].get("state", {})
+        metadata = state.get("metadata", {})
+        child = metadata.get("sessionID")
+        if (state.get("status") != "completed" or metadata.get("status") != "running"
+                or not isinstance(child, str) or not child.startswith("ses_")
+                or child in [session, *descendants]):
+            return None
+        descendants.append(child)
+        current = child
+    child, nested, utility = descendants
     child_messages = [(kind, data) for sid, kind, data in messages if sid == child]
-    nested = [part for _, data in child_messages for part in data.get("content", [])
-              if part.get("name") == "subagent" and part.get("state", {}).get("input", {}).get("agent") == "concord-explore"]
-    if (len(nested) != 1 or nested[0].get("state", {}).get("metadata", {}).get("status") != "running"
-            or not nested[0]["state"]["metadata"].get("sessionID", "").startswith("ses_")):
+    if not any(sid == utility for sid, _, _ in messages):
         return None
     reports = [data.get("text", "") for data in parent
                if f'<background-result kind="subagent" sessionID="{child}" state="completed"' in data.get("text", "")]
     if not reports or not any(kind == "idle" for kind, _ in child_messages):
         return None
     return {"status": "pass", "parent_session_id": session, "child_session_id": child,
-            "nested_session_id": nested[0]["state"]["metadata"].get("sessionID"), "report": reports[0]}
+            "nested_session_id": nested, "utility_session_id": utility, "report": reports[0]}
 
 
 def abort_passed(proof, alive):
@@ -168,7 +173,9 @@ class Model(BaseHTTPRequestHandler):
             self.standalone_started.set()
             if not self.standalone_continue.wait(90):
                 raise TimeoutError("standalone release switch was not released")
-        role = "explore" if "QUALIFICATION_EXPLORE" in text else "implement" if "QUALIFICATION_IMPLEMENT" in text else "primary"
+        role = ("explore" if "QUALIFICATION_EXPLORE" in text else
+                "nested" if "QUALIFICATION_NESTED" in text else
+                "implement" if "QUALIFICATION_IMPLEMENT" in text else "primary")
         if case and "shell" in names and not called and case["name"] not in self.permission_issued:
             self.permission_issued.add(case["name"])
             delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_permission",
@@ -176,8 +183,9 @@ class Model(BaseHTTPRequestHandler):
                          {"command": case.get("command", "touch qualification-" + case["name"])})}}]}
             finish = "tool_calls"
         elif self.scenario == "background" and "subagent" in names and not called and '<background-result kind="subagent"' not in text and role != "explore":
-            target = "concord-explore" if role == "implement" else "concord-implement"
-            prompt = "QUALIFICATION_EXPLORE" if role == "implement" else "QUALIFICATION_IMPLEMENT"
+            target = "concord-explore" if role == "nested" else "concord-implement"
+            prompt = {"primary": "QUALIFICATION_IMPLEMENT", "implement": "QUALIFICATION_NESTED",
+                      "nested": "QUALIFICATION_EXPLORE"}[role]
             delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": "call_" + role,
                      "type": "function", "function": {"name": "subagent", "arguments": json.dumps(
                          {"agent": target, "description": "Qualification child", "prompt": prompt})}}]}
@@ -335,7 +343,7 @@ def main(scenario):
     (config / "opencode.json").write_text(json.dumps({
         "autoupdate": False,
         "model": "qualification/model",
-        "experimental": {"subagent_depth": 2},
+        "experimental": {"subagent_depth": 3},
         "plugins": [str(registration)],
         "providers": {"qualification": {"name": "Qualification", "package": "@opencode/ai/providers/openai-compatible",
                       "settings": {"baseURL": f"http://{server.server_address[0]}:{server.server_port}/v1"},
@@ -474,18 +482,24 @@ def main(scenario):
             proof = None
             while time.monotonic() < deadline:
                 messages = load_messages(ready["url"], token, session)
-                children = [part.get("state", {}).get("metadata", {}).get("sessionID")
-                            for _, _, data in messages for part in data.get("content", [])
-                            if part.get("name") == "subagent"
-                            and part.get("state", {}).get("input", {}).get("agent") == "concord-implement"]
-                for child in children:
-                    if isinstance(child, str) and child.startswith("ses_"):
-                        messages.extend(load_messages(ready["url"], token, child))
+                generation = messages
+                seen = {session}
+                for agent in ("concord-implement", "concord-implement", "concord-explore"):
+                    children = [part.get("state", {}).get("metadata", {}).get("sessionID")
+                                for _, _, data in generation for part in data.get("content", [])
+                                if part.get("name") == "subagent"
+                                and part.get("state", {}).get("input", {}).get("agent") == agent]
+                    generation = []
+                    for child in children:
+                        if isinstance(child, str) and child.startswith("ses_") and child not in seen:
+                            seen.add(child)
+                            generation.extend(load_messages(ready["url"], token, child))
+                    messages.extend(generation)
                 proof = inspect_background(messages, session)
                 if proof:
                     break
                 time.sleep(0.1)
-            proof = proof or {"status": "fail", "reason": "missing running child, nested invocation, or completed report"}
+            proof = proof or {"status": "fail", "reason": "missing running generation, child idle, or completed report"}
             print(json.dumps({"background_subagent": proof}))
             return proof["status"] == "pass"
         else:

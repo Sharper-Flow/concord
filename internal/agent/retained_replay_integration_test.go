@@ -461,17 +461,17 @@ func TestRetainedReplayKeepsCommittedEmptyChangedRefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runtime{Store: s, Authority: service, Envelope: mutationEnvelope(grant, scopeVersion), Tool: "concord_work_transition", Operation: "lifecycle"}
+	r := runtime{Store: s, Authority: service, Envelope: mutationEnvelope(grant, scopeVersion), Tool: "concord_work_transition", Operation: "lifecycle", Reader: grant}
 	op, _ := agentcontract.ValidateContractOperation(r.Tool, r.Operation)
 	raw, _ := json.Marshal(map[string]any{"work_id": "work-1", "target": "in_progress", "reason": "retain response fixture", "expected_version": 1, "idempotency_key": "retained-reconcile"})
 	digest := mutationDigest(r.Tool, r.Operation, r.Envelope, raw)
 	scope := map[string]any{"product_id": "product-1", "project_ids": []string{"project-1"}, "work_ids": []string{"work-1"}}
 	effects := 0
 	execute := func() agentcontract.Envelope {
-		response, err := r.executeMutation(ctx, agentcontract.NewBase(r.Tool, r.Operation), raw, digest, scope, nil, nil, func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
+		response, err := r.executeMutation(ctx, agentcontract.NewBase(r.Tool, r.Operation), raw, digest, &mutationPlan{scope: scope, effect: func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 			effects++
 			return json.RawMessage(`{"changed_refs":[],"next_valid_intents":[]}`), nil, nil, nil
-		})
+		}})
 		if err != nil {
 			t.Fatalf("execute mutation: %v", err)
 		}

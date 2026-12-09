@@ -111,7 +111,7 @@ necessarily a fresh host. The
 installer also registers project-scoped conduct when linking a project; it does
 not modify unrelated configuration keys.
 
-For helper-to-utility delegation, set `experimental.subagent_depth` to `2` in
+For helper-to-helper-to-utility delegation, set `experimental.subagent_depth` to `3` in
 the host configuration. Concord does not set this host-owned value.
 
 ### Shared requirements and Product knowledge

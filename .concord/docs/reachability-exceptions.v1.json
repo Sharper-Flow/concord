@@ -20,10 +20,9 @@
         "internal/store/storetest",
         "internal/store/storetest/neighbor",
         "internal/store/storetest/projection",
-        "internal/testenv",
-        "internal/testutil/schemawire"
+        "internal/testenv"
       ],
-      "reason": "Shared test infrastructure isolates Git and process state, seeds acceptance and migrated-store fixtures, coordinates SQLite neighbors, and derives schema budgets. Production dependencies' tests import these helpers directly or through another declared helper; the checker derives those uses and refuses an orphaned declaration. None belongs in the shipped command dependency set."
+      "reason": "Shared test infrastructure isolates Git and process state, seeds acceptance and migrated-store fixtures, and coordinates SQLite neighbors. Production dependencies' tests import these helpers directly or through another declared helper; the checker derives those uses and refuses an orphaned declaration. None belongs in the shipped command dependency set."
     },
     {
       "id": "test-only-registry-assertions",

@@ -245,15 +245,16 @@ denials and the other helpers' workflow, host safety and no-bypass boundaries;
 read-only diagnostics are allowed, but command-text restrictions are not a sandbox.
 
 The native `concord-design` helper makes one bounded visual UI or UX change in
-assigned files in the worktree the caller names, by default the caller's, or produces a planning wireframe or mock
-the caller assigns. It has the implementer's edit-capable
-permissions, Concord reads, explore/lookup-only delegation and no-bypass boundaries.
-It leaves changes uncommitted there and returns checks and inspectable preview material:
-screenshots with their exact locations and a live preview URL whenever reachable,
-identifying the exact version shown. Missing scope or required approval returns
-needs-decision. The caller presents the material and obtains
-operator-owned UI/UX approval; a Task result never supplies it. Product browser
-tooling may be used when exposed by the host, but the profile adds no provider.
+assigned files in the worktree the caller names, by default the caller's, or
+produces a planning wireframe or mock the caller assigns. It has the
+implementer's edit-capable permissions, Concord reads, explore/lookup-only
+delegation and no-bypass boundaries. It leaves changes uncommitted there and
+returns checks and inspectable preview material: screenshots with their exact
+locations and a live preview URL whenever reachable, identifying the exact
+version shown. Missing scope or required approval returns needs-decision. The
+caller presents the material and obtains operator-owned UI/UX approval; a Task
+result never supplies it. Product browser tooling may be used when exposed by
+the host, but the profile adds no provider.
 
 Hosts that enable helper-to-utility delegation must set OpenCode's
 [`experimental.subagent_depth`](https://github.com/anomalyco/opencode/blob/6f0514052a3c859894ad01bb14cc14dda1e44b96/packages/core/src/session/subagent-depth.ts#L14)

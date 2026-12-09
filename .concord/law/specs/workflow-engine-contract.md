@@ -194,11 +194,11 @@ verifies the case.
 Implementation runs as a loop of slices. Each slice is delegated to the
 `implement` step's helper — `concord-design` when the slice is visual work —
 and each slice is followed by a `concord-review` of that slice in its worktree.
-Slices run in parallel when their files are disjoint or each has its own
-worktree. Each slice runs its checks in its worktree through the repository's
-existing host admission; checks within one worktree run serially. After
-integration, the combined change gets one final clean `concord-review` in the
-item worktree before completion.
+Independent slices may run in parallel when their files are disjoint or each
+has its own worktree; dependent slices run in sequence. Each slice runs its
+checks in its worktree through the repository's existing host admission; checks
+within one worktree run serially. After integration, the combined change gets
+one final clean `concord-review` in the item worktree before completion.
 
 The driving session may use host tools to create a worktree and branch for each
 slice from the item branch's committed tip. The helper works only in the

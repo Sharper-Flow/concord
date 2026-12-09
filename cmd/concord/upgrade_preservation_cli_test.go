@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -186,7 +187,7 @@ ORDER BY 1`)
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Fingerprint every actual table on either side of the floor. This is one
+	// Fingerprint every actual table at either schema. This is one
 	// schema-independent no-write observer, not an old/new query fallback.
 	tables, err := db.Query(`SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name`)
 	if err != nil {
@@ -251,8 +252,8 @@ type cutoverEvidenceQuery struct {
 	query string
 }
 
-// cutoverEvidenceQueries fingerprints the living evidence a cutover must carry
-// across the breaking floor. Every query names only columns that exist
+// cutoverEvidenceQueries fingerprints the living evidence an upgrade must carry
+// across the migration tail. Every query names only columns that exist
 // identically at the baseline and candidate schemas.
 var cutoverEvidenceQueries = []cutoverEvidenceQuery{
 	{"products", `SELECT id,display_name,stage_maturity,stage_audience_commitment,version,created_at,updated_at FROM products ORDER BY id`},
@@ -266,8 +267,8 @@ var cutoverEvidenceQueries = []cutoverEvidenceQuery{
 	{"effect_receipts", `SELECT effect_seq,event_id,kind,subject_type,subject_id,actor,payload_version,payload_digest FROM effect_receipts ORDER BY effect_seq`},
 }
 
-// retiredCutoverQueries fingerprints baseline state the retained breaking
-// tail retires; only the pre-migration snapshot keeps it.
+// retiredCutoverQueries fingerprints baseline state the migration tail
+// retires; only the pre-migration snapshot keeps it.
 var retiredCutoverQueries = []cutoverEvidenceQuery{
 	{"runtime_state_writers", `SELECT surface,definition_ref,knowledge_projection_version,digest,binary_version FROM runtime_state_writers ORDER BY surface,definition_ref,knowledge_projection_version,digest`},
 }
@@ -492,9 +493,22 @@ func TestUpgradePreservesLivingEvidence(t *testing.T) {
 		t.Fatal("retired state remains after migration")
 	}
 	assertPreserved(t, captureCutoverEvidence(t, mustOpenCutoverStore(t, path), cutoverEvidenceQueries), postCutoverWant)
+	code, out, errText = runRelease(t, candidateBinary, path, "upgrade", `{}`)
+	var noop struct {
+		SchemaVersion int    `json:"schema_version"`
+		Applied       []int  `json:"applied"`
+		Backup        string `json:"backup"`
+	}
+	if code != 0 || json.Unmarshal([]byte(out), &noop) != nil || noop.SchemaVersion != store.CurrentSchemaVersion() || len(noop.Applied) != 0 || noop.Backup != "" {
+		t.Fatalf("the candidate must operate the migrated store with no further migration: %d %s %s", code, out, errText)
+	}
+	migrated := releaseMigrationSnapshot(t, path)
 	code, out, errText = runRelease(t, baselineBinary, path, "upgrade", `{}`)
-	if code == 0 || (!strings.Contains(errText, "schema_unsupported") && !strings.Contains(errText, "restart")) {
-		t.Fatalf("old core must refuse migrated store: %d %s %s", code, out, errText)
+	if code != 1 || out != "" || !strings.Contains(errText, "schema_unsupported") || !strings.Contains(errText, fmt.Sprintf("this binary defines %d", bridgeReleaseSchema)) {
+		t.Fatalf("the baseline core must refuse the migrated store: %d %s %s", code, out, errText)
+	}
+	if releaseMigrationSnapshot(t, path) != migrated {
+		t.Fatal("the baseline core's refusal changed the migrated store")
 	}
 	assertPreserved(t, captureCutoverEvidence(t, mustOpenCutoverStore(t, path), cutoverEvidenceQueries), postCutoverWant)
 	for range 2 {

@@ -55,7 +55,7 @@ func TestMigrationTailFixtureReappliesEveryDeclaredStep(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path := filepath.Join(t.TempDir(), "store.db")
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	if _, err := store.Upgrade(context.Background(), path); err != nil {
 		t.Fatalf("reapply the complete migration tail: %v", err)
 	}

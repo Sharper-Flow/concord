@@ -31,7 +31,7 @@ func runUpgradeStdin(t *testing.T, stdin string) (int, string, string) {
 	return code, out.String(), errOut.String()
 }
 
-func pendingBreakingStore(t *testing.T, path string, unpoison bool) {
+func pendingMigrationStore(t *testing.T, path string, unpoison bool) {
 	t.Helper()
 	seedCLIMigrationPrefix(t, path, 199)
 	if unpoison {
@@ -115,7 +115,7 @@ func TestUpgradeFailureClosesItsOwnFenceAndCommitsNothing(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, false)
+	pendingMigrationStore(t, path, false)
 	code, _, errOut := runUpgradeStdin(t, `{}`)
 	if code != 1 {
 		t.Fatalf("a colliding migration must fail the upgrade: %d %s", code, errOut)
@@ -135,7 +135,7 @@ func TestUpgradeKeepsTheFenceWhenFinishOpenFailsAfterACommit(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	db, err := sql.Open("sqlite", store.SQLiteFileURI(path)+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
@@ -161,16 +161,7 @@ func TestUpgradeKeepsTheFenceWhenFinishOpenFailsAfterACommit(t *testing.T) {
 	if !strings.Contains(errOut, "fence retained") {
 		t.Fatalf("the refusal must name the retained fence: %s", errOut)
 	}
-	entries, err := os.ReadDir(filepath.Join(root, "backups"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var snapshots []string
-	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasPrefix(entry.Name(), "pre-upgrade-") && !strings.Contains(entry.Name(), ".json") && !strings.HasSuffix(entry.Name(), "-wal") && !strings.HasSuffix(entry.Name(), "-shm") {
-			snapshots = append(snapshots, filepath.Join(root, "backups", entry.Name()))
-		}
-	}
+	snapshots, _ := preUpgradeArtifacts(t, root)
 	if len(snapshots) != 1 {
 		t.Fatalf("finish-open failure must retain one snapshot: %v", snapshots)
 	}
@@ -179,5 +170,87 @@ func TestUpgradeKeepsTheFenceWhenFinishOpenFailsAfterACommit(t *testing.T) {
 	}
 	if !strings.Contains(errOut, snapshots[0]) {
 		t.Fatalf("finish-open failure must name retained snapshot: %s", errOut)
+	}
+}
+
+// preUpgradeArtifacts lists the pre-upgrade snapshot databases and manifests
+// under the data root's managed backups.
+func preUpgradeArtifacts(t *testing.T, root string) (snapshots, manifests []string) {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(root, "backups"))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasPrefix(name, "pre-upgrade-") {
+			continue
+		}
+		switch {
+		case strings.HasSuffix(name, ".json"):
+			manifests = append(manifests, filepath.Join(root, "backups", name))
+		case !strings.HasSuffix(name, "-wal") && !strings.HasSuffix(name, "-shm"):
+			snapshots = append(snapshots, filepath.Join(root, "backups", name))
+		}
+	}
+	return snapshots, manifests
+}
+
+// A failure before any migration commits closes the fence and claims no
+// commit. A stamped build keeps its verified snapshot; an unstamped build
+// refuses an existing store's migration at the snapshot and leaves nothing.
+func TestUpgradePreCommitFailureClosesFenceWithoutClaimingCommit(t *testing.T) {
+	for _, stamp := range []string{version.Development, "v-test"} {
+		t.Run(stamp, func(t *testing.T) {
+			previous := version.Value
+			version.Value = stamp
+			t.Cleanup(func() { version.Value = previous })
+			path, root := cliStoreRoot(t)
+			seedCLIMigrationPrefix(t, path, 199)
+			if stamp != version.Development {
+				// A read-only source lets the snapshot copy succeed while the
+				// live migration cannot write.
+				if err := os.Chmod(path, 0o400); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = os.Chmod(path, 0o600) })
+			}
+			before := releaseMigrationSnapshot(t, path)
+			code, out, errOut := runUpgradeStdin(t, `{}`)
+			if code != 1 || out != "" {
+				t.Fatalf("pre-commit failure = %d, %s, %s", code, out, errOut)
+			}
+			if strings.Contains(errOut, "may have committed") || strings.Contains(errOut, "fence retained") {
+				t.Fatalf("a pre-commit failure must not claim a commit: %s", errOut)
+			}
+			if fence, err := hostlease.ReadFence(root); err != nil || fence != nil {
+				t.Fatalf("pre-commit failure must close its own fence: %+v, %v", fence, err)
+			}
+			snapshots, manifests := preUpgradeArtifacts(t, root)
+			if stamp == version.Development {
+				if !strings.Contains(errOut, "unstamped development build refuses schema migration for an existing store") || !strings.Contains(errOut, unstampedRecoveryLine) {
+					t.Fatalf("the unstamped refusal must name the rule and the recovery: %s", errOut)
+				}
+				if len(snapshots) != 0 || len(manifests) != 0 {
+					t.Fatalf("the unstamped refusal must leave no snapshot: %v %v", snapshots, manifests)
+				}
+			} else {
+				if strings.Contains(errOut, "database snapshot or verification failed") || !strings.Contains(strings.ToLower(errOut), "readonly") {
+					t.Fatalf("the stamped refusal must come from the read-only live migration: %s", errOut)
+				}
+				if len(snapshots) != 1 {
+					t.Fatalf("pre-commit failure must retain the pre-migration snapshot: %v", snapshots)
+				}
+				if _, err := store.VerifyBackup(context.Background(), snapshots[0]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if releaseMigrationSnapshot(t, path) != before {
+				t.Fatal("pre-commit failure moved schema, manifest, or stored rows")
+			}
+		})
 	}
 }

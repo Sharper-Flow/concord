@@ -122,7 +122,7 @@ func runCompactCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		writeOperatorDiagnostic(errOut, "compact", "an existing maintenance fence is retained; compact will not adopt it")
 		return 1
 	}
-	boundary := upgradeFence{dataRoot: dataRoot, id: id, owned: true, strictCompact: true}
+	boundary := upgradeFence{dataRoot: dataRoot, id: id, owned: true, commandName: "compact"}
 	snapshot, present, err := snapshotBeforeMutation(path, dataRoot, "repair", version.Value)
 	if err == nil && !present {
 		err = fmt.Errorf("source database %s disappeared before the snapshot", path)

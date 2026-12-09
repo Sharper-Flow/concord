@@ -161,7 +161,7 @@ func runRelationAttribution(args []string, in io.Reader, out, errOut io.Writer) 
 		writeOperatorDiagnostic(errOut, command, "existing maintenance fence is retained; refusing to adopt it")
 		return 1
 	}
-	boundary := upgradeFence{dataRoot: root, id: fence.FenceID, owned: owned, strictCompact: true, commandName: command}
+	boundary := upgradeFence{dataRoot: root, id: fence.FenceID, owned: owned, commandName: command}
 	return runFencedAttribution(ctx, input, path, root, boundary, out, errOut)
 }
 

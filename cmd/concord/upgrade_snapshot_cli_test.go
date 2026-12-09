@@ -19,7 +19,7 @@ func snapshotUpgradeFixture(t *testing.T) (string, string) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	pending, err := store.PendingMigrations(context.Background(), path)
 	if err != nil || !pending {
 		t.Fatalf("fixture must have pending migrations: %v %v", pending, err)

@@ -13,7 +13,7 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The corpus scenarios are query-shaped and prove no schema-boundary claim. Criterion 1 states CD-0242 D2. The guarantee is proved by TestEventLogRetirementFreshStore (internal/store) and TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence (cmd/concord)."
+      "exemption": "The corpus scenarios are query-shaped and prove no schema-boundary claim. Criterion 1 states CD-0242 D2. The guarantee is proved by TestEventLogRetirementFreshStore (internal/store) and TestUpgradePreservesLivingEvidence (cmd/concord)."
     },
     {
       "criterion": 2,

@@ -153,7 +153,7 @@ func TestCompactDoesNotMigrateSource(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, _ := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	before, err := store.PendingMigrations(context.Background(), path)
 	if err != nil || !before {
 		t.Fatalf("fixture must have pending migrations: %v %v", before, err)

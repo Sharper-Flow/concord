@@ -181,22 +181,16 @@ func TestAttributionCLILifecycle(t *testing.T) {
 }
 
 func TestAttributionCLIRefusesForeignFence(t *testing.T) {
-	for _, kind := range []string{"fence"} {
-		t.Run(kind, func(t *testing.T) {
-			_, root := attributionCLIStore(t)
-			if kind == "fence" {
-				if _, err := hostlease.EnsureFence(root, hostlease.Fence{FenceID: "foreign", Operation: "foreign"}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if code, _, diag := attributionCall(t, attributionInput{Action: "inspect", Cutoff: "2090-01-01T00:00:00Z"}); code == 0 {
-				t.Fatalf("accepted %s: %s", kind, diag)
-			}
-			fence, err := hostlease.ReadFence(root)
-			if err != nil || (kind == "fence" && (fence == nil || fence.FenceID != "foreign")) || (kind == "session" && fence != nil) {
-				t.Fatalf("fence: %+v %v", fence, err)
-			}
-		})
+	_, root := attributionCLIStore(t)
+	if _, err := hostlease.EnsureFence(root, hostlease.Fence{FenceID: "foreign", Operation: "foreign"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, diag := attributionCall(t, attributionInput{Action: "inspect", Cutoff: "2090-01-01T00:00:00Z"}); code == 0 {
+		t.Fatalf("accepted a foreign fence: %s", diag)
+	}
+	fence, err := hostlease.ReadFence(root)
+	if err != nil || fence == nil || fence.FenceID != "foreign" {
+		t.Fatalf("fence: %+v %v", fence, err)
 	}
 }
 

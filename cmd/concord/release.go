@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -25,20 +24,18 @@ type upgradeInput struct {
 	MaintenanceFD *int `json:"maintenance_fd"`
 }
 
+// upgradeFence is one maintenance command's fence. Only an owned fence is
+// removed on close.
 type upgradeFence struct {
-	dataRoot      string
-	id            string
-	owned         bool
-	strictCompact bool
-	commandName   string
+	dataRoot    string
+	id          string
+	owned       bool
+	commandName string
 }
 
 func (boundary upgradeFence) command() string {
 	if boundary.commandName != "" {
 		return boundary.commandName
-	}
-	if boundary.strictCompact {
-		return "compact"
 	}
 	return "upgrade"
 }
@@ -169,25 +166,8 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 	return writeJSON(out, result, errOut)
 }
 
-func shellWord(word string) string {
-	if word == "" {
-		return "''"
-	}
-	needsQuoting := false
-	for _, r := range word {
-		if r == '\'' {
-			return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
-		}
-		if strings.ContainsRune(" \t\n\"\\$&<>()|;*?[]#~=`", r) {
-			needsQuoting = true
-		}
-	}
-	if needsQuoting {
-		return "'" + word + "'"
-	}
-	return word
-}
-
+// decodeReleaseInput applies the shared argument and stdin discipline to the
+// maintenance verbs. Each reads at most one strict JSON object.
 func decodeReleaseInput(args []string, in io.Reader, errOut io.Writer, command string, target any) int {
 	if len(args) != 0 {
 		writeDiagnostic(errOut, fmt.Sprintf("concord %s: unsupported arguments: %s", command, args[0]))

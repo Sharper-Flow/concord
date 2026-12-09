@@ -223,7 +223,7 @@ func TestManagedSnapshotRetentionDefersForUnreadableCompactHold(t *testing.T) {
 }
 
 func TestManagedSnapshotRetentionRecoveryExclusions(t *testing.T) {
-	for _, marker := range []string{"prepared-release.json", ".concord-transactions/pending/journal.json", ".concord-restore-interrupted", "backups/.concord-restore-interrupted"} {
+	for _, marker := range []string{".concord-transactions/pending/journal.json", ".concord-restore-interrupted", "backups/.concord-restore-interrupted"} {
 		t.Run(marker, func(t *testing.T) {
 			f := newRetentionFixture(t)
 			newest := f.snapshot(t, 0, 0)

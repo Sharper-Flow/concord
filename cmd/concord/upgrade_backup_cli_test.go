@@ -19,7 +19,7 @@ func TestUpgradeKeepsTheSnapshotWhenTheMigrationFails(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	backup := snapshotDatabase
 	t.Cleanup(func() { snapshotDatabase = backup })
 	snapshotDatabase = func(ctx context.Context, source, destination string) (store.BackupManifest, error) {

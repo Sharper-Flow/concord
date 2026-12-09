@@ -305,7 +305,7 @@ func TestInstallerRefusesMaintenanceWhileTheCoreHoldsIt(t *testing.T) {
 	repository := installerRepositoryRoot(t)
 	paths := newInteropPaths(t)
 	core := buildCoreFrom(t, repository, "v11.63.99-interop")
-	pendingBreakingStore(t, paths.dbPath, true)
+	pendingMigrationStore(t, paths.dbPath, true)
 
 	// Park the core behind the admission lock: its fence opening blocks
 	// there while it already holds the maintenance lock.

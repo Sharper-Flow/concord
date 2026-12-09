@@ -216,12 +216,6 @@ func realSnapshotDirectory(path string) bool {
 }
 
 func snapshotRecoveryExclusion(dataRoot string) (string, error) {
-	path := filepath.Join(dataRoot, "prepared-release.json")
-	if _, err := os.Lstat(path); err == nil {
-		return "unfinished recovery record: " + path, nil
-	} else if !os.IsNotExist(err) {
-		return "", err
-	}
 	transactions := filepath.Join(dataRoot, ".concord-transactions")
 	if info, err := os.Lstat(transactions); err == nil {
 		if !info.IsDir() {

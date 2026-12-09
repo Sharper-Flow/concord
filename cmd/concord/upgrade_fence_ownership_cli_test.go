@@ -16,7 +16,7 @@ func TestUpgradeRefusesWhileAnotherFenceExists(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	foreign := []byte(`{"fence_id":"foreign-uncertain-operation"}`)
 	if err := os.WriteFile(hostlease.FencePath(root), foreign, 0o600); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestUpgradeRefusesWhileAnotherMaintenanceRuns(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	release, err := hostlease.AcquireMaintenance(root)
 	if err != nil {
 		t.Fatal(err)

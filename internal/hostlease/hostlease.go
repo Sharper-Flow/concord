@@ -28,8 +28,7 @@ type Fence struct {
 	FenceID string `json:"fence_id"`
 	// CreatedAt is when the boundary opened, RFC 3339 UTC.
 	CreatedAt string `json:"created_at"`
-	// Operation attributes the fence to its opener. A missing or foreign
-	// operation authorizes no migration.
+	// Operation attributes the fence to its opener.
 	Operation string `json:"operation,omitempty"`
 	// RequestDigest binds a fence to its opener's validated request; only that
 	// identical request may adopt a retained fence.

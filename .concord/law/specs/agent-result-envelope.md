@@ -239,6 +239,11 @@ bounded evidence from its authority only when needed.
   intent bound covers the current finite producer: 16 step actions, 64
   registered declarations, and 3 single-fire appends.
 
+Operation result payload schemas declare no per-field maximums. Producers
+enforce the page and graph bounds above; the serialized envelope ceiling and its
+typed whole-result `limit_exceeded` refusal bound all other result content.
+Envelope fields keep the bounds this section lists.
+
 If the requested page would cross any bound, the core returns fewer complete items
 plus a non-null cursor and explicit omission/continuation metadata. It never cuts an
 item except through the lossless transport in [§8.2](#82-lossless-oversized-result-transport),

@@ -627,13 +627,34 @@ dispatcher performs this order:
 4. Validate authorization and any evidence the action binds. A cross-scope action
    requires `cross_scope`; otherwise the core returns `unauthorized`.
 5. Check the durable idempotency identity. A replay of the same operation
-   returns the original envelope without a second effect; a conflicting payload
-   returns `idempotency_conflict`.
+   returns the original authoritative envelope without transient plan
+   diagnostics or a second effect; a conflicting payload returns
+   `idempotency_conflict`.
 6. Execute the admitted graph mutation in one SQLite transaction, recording its
    operation result and effect receipts. External execution remains native-owned.
 7. Construct the [agent result envelope](agent-result-envelope.md) with `outcome`,
-   warnings, and recovery metadata; retain bound evidence in the store. Refusals are `error`; no fallback advancement
-   path exists.
+   warnings, and recovery metadata; retain bound evidence in the store. Refusals
+   are `error`; no fallback advancement path exists. After a fresh successful
+   `record_plan` commit, the core may add transient planned-write overlap
+   warnings under [CD-0084 D5](../decisions/CD-0084-tool-results-are-host-tool-results.md#d5-the-host-owns-sessions-and-tool-availability-the-agent-writes-completion).
+   The comparison uses a single post-commit snapshot, the granted `product_read`
+   capability, and the authenticated ambient Project. It binds the single-Project
+   source plan to the commit's receipt and compares only exact `change`-role paths with
+   current, single-Project, needed or in-progress Change or Fix peers in that
+   Project. A peer's latest plan must have a receipt and no later membership
+   replacement. The core selects at most 100 candidate plans in work ID order,
+   with one look-ahead, and examines at most 64 touches per plan. It returns at
+   most 13 matching path and peer pairs in path then work ID order, each in a
+   `planned_path_overlap` warning with the peer work ID as `source_id` and the
+   path in `details.path`. A separate Project-scoped
+   `planned_path_overlap_incomplete` warning reports a scan or result cap or
+   an individually skipped unusable peer. The comparison has a 250 ms
+   post-commit budget that may only shorten the request's remaining deadline.
+   Read denial, comparison failure or timeout omits the advisory. If the whole
+   advisory cannot fit the available warning slots and serialized envelope,
+   the core omits it. These warnings are point-in-time advice, not an
+   exhaustive claim, and are neither retained nor replayed; their omission
+   changes neither the authoritative result nor the mutation's effect.
 
 | Internal condition | agent-result-envelope error kind | Required recovery action |
 |---|---|---|

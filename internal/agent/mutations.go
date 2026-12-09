@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/sharper-flow/concord/internal/agentcontract"
 	"github.com/sharper-flow/concord/internal/payloadschema"
@@ -1468,7 +1469,49 @@ func (r runtime) executeMutation(ctx context.Context, base agentcontract.Envelop
 		}
 		return failureEnvelope(base, err), nil
 	}
+	if execution.fresh && r.workflowAdmission != nil && r.workflowAdmission.in.ActionID == "record_plan" && response.Outcome == agentcontract.OutcomeOK {
+		response = r.planOverlapWarnings(ctx, response, execution.operationID, execution.digest)
+	}
 	return response, nil
+}
+
+func (r runtime) planOverlapWarnings(ctx context.Context, response agentcontract.Envelope, operationID, digest string) agentcontract.Envelope {
+	ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
+	defer cancel()
+	inv := envelopeInvocation(r.Envelope, agentcontract.Capability("product_read"), r.Operation)
+	if inv.HostAssertionDigest == "" {
+		inv.HostAssertionDigest = digest
+	}
+	grant, err := r.Authority.Authorize(ctx, inv)
+	if err != nil || !slices.Contains(grant.ProjectScope, r.Envelope.AmbientProjectID) {
+		return response
+	}
+	if project, ok := grant.ScopeSnapshot["project_id"].(string); !ok || project != r.Envelope.AmbientProjectID {
+		return response
+	}
+	if err := validateRuntimeScope(ctx, r.Store, r.Envelope, grant, agentcontract.OperationRead); err != nil {
+		return response
+	}
+	result, err := r.Store.PlanPathOverlaps(ctx, r.Envelope.AmbientProjectID, r.workflowAdmission.in.WorkID, operationID+":semantic")
+	if err != nil {
+		return response
+	}
+	var notices []agentcontract.Notice
+	for _, match := range result.Matches {
+		notices = append(notices, agentcontract.Notice{Kind: "planned_path_overlap", SourceID: match.WorkID, Details: map[string]any{"path": match.Path}})
+	}
+	if result.Incomplete {
+		notices = append(notices, agentcontract.Notice{Kind: "planned_path_overlap_incomplete", SourceID: r.Envelope.AmbientProjectID})
+	}
+	if len(response.Warnings)+len(notices) > agentcontract.MaxNotices {
+		return response
+	}
+	candidate := response
+	candidate.Warnings = append(slices.Clone(response.Warnings), notices...)
+	if _, err := json.Marshal(candidate); err != nil || ctx.Err() != nil {
+		return response
+	}
+	return candidate
 }
 
 type mutationExecution struct {
@@ -1488,6 +1531,7 @@ type mutationExecution struct {
 	capability     agentcontract.Capability
 	operationID    string
 	stateReplay    bool
+	fresh          bool
 }
 
 func (m *mutationExecution) executeTx(ctx context.Context, tx *store.Transaction, durable bool) error {
@@ -1572,7 +1616,9 @@ func (m *mutationExecution) admitPhase(ctx context.Context, tx *store.Transactio
 }
 
 func (m *mutationExecution) applyPhase(ctx context.Context, tx *store.Transaction, durable bool) error {
-	return m.applyTx(ctx, tx, m.grant, idempotencyKey(m.raw), m.stateReplay, durable)
+	err := m.applyTx(ctx, tx, m.grant, idempotencyKey(m.raw), m.stateReplay, durable)
+	m.fresh = err == nil && !m.stateReplay
+	return err
 }
 
 func (m *mutationExecution) admitTx(grant Authority) error {

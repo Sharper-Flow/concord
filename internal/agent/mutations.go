@@ -187,7 +187,7 @@ func (r runtime) replayAuthorizedMutation(ctx context.Context, base agentcontrac
 	if op.ID == "concord_work_transition.workflow_action" {
 		if err := r.Store.Transact(ctx, func(tx *store.Transaction) error {
 			var err error
-			response, err = r.replayWorkflowActionTx(ctx, tx, base, record, authorizedScope)
+			response, err = r.recordedMutationResultTx(ctx, tx, base, record, authorizedScope)
 			return err
 		}); err != nil {
 			return agentcontract.Envelope{}, false, err

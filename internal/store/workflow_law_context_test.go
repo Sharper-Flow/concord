@@ -97,7 +97,7 @@ func TestFullWorkListResolvesContractLawAndDomainContext(t *testing.T) {
 		t.Fatal("law context resolved nothing for a contract that binds law")
 	}
 	homeRepo := workflowLawFixtureRepo(t, s)
-	// Each projected law path is home-qualified and openable inside the
+	// Each law path is home-qualified and openable inside the
 	// knowledge home's committed law folder.
 	wantLaws := []WorkflowLawContextLaw{
 		{Roles: []string{"added", "mandated"}, LawID: "law:new"},

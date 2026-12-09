@@ -6,9 +6,7 @@ package store
 // reference through the retained CD-0159 rules — the frozen default cohort,
 // or one live work whose exact historical contract is approved,
 // Product-changing, and admits the law. Unknown declared works are
-// unverified, not negative, and keep their declared tier. These tests hold
-// that admission at the new boundary; the retired rebuild-time proof they
-// replace lived in the knowledge-index projection.
+// unverified, not negative, and keep their declared tier.
 
 import (
 	"context"

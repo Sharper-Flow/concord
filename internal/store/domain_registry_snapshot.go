@@ -64,7 +64,7 @@ func lawSnapshotForProduct(ctx context.Context, q queryer, productID, op string)
 // transaction consumes, and a context-free caller cannot hand one on.
 func (s *Store) EnsureWorkProductKnowledgeFresh(ctx context.Context, workID string) error {
 	if s == nil || s.db == nil {
-		return newFailure(KindUnavailable, "knowledge_index", "store is not open", false, "open a store before reading the committed Domain registry")
+		return newFailure(KindUnavailable, "domain_registry", "store is not open", false, "open a store before reading the committed Domain registry")
 	}
 	_, err := s.EstablishKnowledgeSourceSetProof(ctx, workID)
 	return err

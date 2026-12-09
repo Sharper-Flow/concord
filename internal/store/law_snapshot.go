@@ -129,7 +129,7 @@ func loadLawFolderSnapshotWith(ctx context.Context, runner GitRunner, repo, comm
 	seen := map[string]bool{}
 	graph := map[string][]string{}
 	for _, id := range order {
-		if err := validateManifestRecordRelations(laws[id], laws, seen, graph); err != nil {
+		if err := validateLawRecordRelations(laws[id], laws, seen, graph); err != nil {
 			return nil, lawFileFailure(laws[id].Path, err)
 		}
 	}
@@ -298,8 +298,8 @@ func scanLawFolderTree(ctx context.Context, runner GitRunner, repo, commitOID st
 			return nil, err
 		}
 		placements = append(placements, placement)
-		if len(placements) > maxManifestRecords {
-			return nil, newFailure(KindKnowledgeIndexIncomplete, lawSnapshotOp,
+		if len(placements) > maxLawRecords {
+			return nil, newFailure(KindLawFolderIncomplete, lawSnapshotOp,
 				"committed law folder exceeds the bounded file count", true,
 				"retire superseded law so the folder stays bounded")
 		}
@@ -416,22 +416,22 @@ func loadLawFolderRecord(ctx context.Context, runner GitRunner, repo, commitOID 
 			}
 		}
 	}
-	if len(record.LawRelations) > maxManifestRelations {
+	if len(record.LawRelations) > maxKnowledgeRelations {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"law_relations exceed the bounded relation count: "+placement.path,
-			false, fmt.Sprintf("declare at most %d typed law relations", maxManifestRelations))
+			false, fmt.Sprintf("declare at most %d typed law relations", maxKnowledgeRelations))
 	}
 	record.Kind = placement.kind
 	record.Status = "accepted"
 	record.Path = placement.path
 	sum := sha256.Sum256(content)
 	record.SHA256 = "sha256:" + hex.EncodeToString(sum[:])
-	if !validManifestID(record.ID) || strings.ContainsAny(record.ID, "/\r\n\u2028\u2029") {
+	if !validKnowledgeID(record.ID) || strings.ContainsAny(record.ID, "/\r\n\u2028\u2029") {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"law ID is empty, oversized, unclean, or uses the reserved qualified form: "+placement.path,
 			false, "author one bounded stable law ID without '/'")
 	}
-	if record.Title == "" || utf8.RuneCountInString(record.Title) > maxManifestTitle || strings.TrimSpace(record.Title) != record.Title {
+	if record.Title == "" || utf8.RuneCountInString(record.Title) > maxKnowledgeTitle || strings.TrimSpace(record.Title) != record.Title {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"law title is empty, oversized, or not clean: "+placement.path, false, "author one bounded trimmed title")
 	}
@@ -446,7 +446,7 @@ func loadLawFolderRecord(ctx context.Context, runner GitRunner, repo, commitOID 
 	if err := validateKnowledgeCriterionBindings(record); err != nil {
 		return KnowledgeRecord{}, lawFileFailure(placement.path, err)
 	}
-	if err := validateManifestLawHome(record, registry); err != nil {
+	if err := validateLawHome(record, registry); err != nil {
 		return KnowledgeRecord{}, lawFileFailure(placement.path, err)
 	}
 	return record, nil

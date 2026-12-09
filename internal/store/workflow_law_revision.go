@@ -11,12 +11,10 @@ import (
 )
 
 // WorkflowLawContext is the bounded, typed resolution of the approved
-// contract's binding law and Domain references. The core turns every
-// contract-bound law ID and home or affected Domain ID into its projection
-// state in the full work list, so the context carries the title of
-// each binding law and a file locator that opens inside the Product's
-// designated knowledge home, not inside whatever repository the work
-// runs in.
+// contract's binding law and Domain references. The core resolves law IDs
+// against the committed law folder and Domain IDs against the committed Domain
+// registry. Each law carries its title and a locator inside the Product's
+// designated knowledge home.
 type WorkflowLawContext struct {
 	Laws    []WorkflowLawContextLaw    `json:"laws"`
 	Domains []WorkflowLawContextDomain `json:"domains"`
@@ -33,7 +31,7 @@ type WorkflowLawContextLaw struct {
 	Status string   `json:"status,omitempty"`
 	Title  string   `json:"title,omitempty"`
 	// Path is the knowledge home repository's absolute locator for the law
-	// document the projection recorded, so the reading agent opens it inside
+	// document resolved from the law folder, so the reading agent opens it inside
 	// the home checkout rather than the repository the work runs in.
 	Path          string   `json:"path,omitempty"`
 	ObligationIDs []string `json:"obligation_ids,omitempty"`
@@ -300,7 +298,7 @@ func knowledgeLawLocator(homeRepo, lawID, subjectPath string) (string, error) {
 }
 
 // checkKnowledgeLocatorReadable opens one repository-relative knowledge path
-// confined to the knowledge home checkout, so a projected path that escapes
+// confined to the knowledge home checkout, so a path that escapes
 // the home through ".." or a symlink cannot be advertised as readable.
 func checkKnowledgeLocatorReadable(homeRepo, relative string) error {
 	file, err := os.OpenInRoot(homeRepo, filepath.FromSlash(relative))

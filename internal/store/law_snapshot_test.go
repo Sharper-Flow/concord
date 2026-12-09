@@ -68,7 +68,7 @@ func lawSnapshotMustRegistry(t *testing.T, snapshot *lawFolderSnapshot) Knowledg
 	return registry
 }
 
-func TestLawFolderSnapshotIncludesFolderLawWithoutManifest(t *testing.T) {
+func TestLawFolderSnapshotIncludesFolderLaw(t *testing.T) {
 	content := lawSnapshotDecisionContent("CD-9101", "")
 	repo, commit := lawSnapshotFixture(t, map[string]string{
 		".concord/law/decisions/CD-9101-snapshot-decision.md": content,
@@ -588,7 +588,7 @@ func TestLawFolderSnapshotRequiresLowercaseCommitObject(t *testing.T) {
 }
 
 func TestLawFolderSnapshotBoundsRelationsWithValidTargets(t *testing.T) {
-	for _, count := range []int{maxManifestRelations, maxManifestRelations + 1} {
+	for _, count := range []int{maxKnowledgeRelations, maxKnowledgeRelations + 1} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			files := map[string]string{".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON}
 			var relations []string
@@ -600,7 +600,7 @@ func TestLawFolderSnapshotBoundsRelationsWithValidTargets(t *testing.T) {
 			files[".concord/law/decisions/CD-9199.md"] = lawSnapshotDecisionContent("CD-9199", `"law_relations":[`+strings.Join(relations, ",")+`]`)
 			repo, commit := lawSnapshotFixture(t, files)
 			snapshot, err := loadLawFolderSnapshot(t.Context(), repo, commit)
-			if count > maxManifestRelations {
+			if count > maxKnowledgeRelations {
 				requireFailureKind(t, err, KindInvalidNoteProof, "overbound relations with valid targets")
 				if !strings.Contains(err.Error(), "law_relations exceed the bounded relation count") {
 					t.Fatalf("relation bound refusal lost its cause: %v", err)

@@ -491,8 +491,7 @@ graph. Product law approval does not authorize live-state cutover.
 
 ### Cost
 
-- Workflow-contract, projection, and launcher migrations are major and require
-  compatibility evidence. Agent-surface changes follow TS8 and TS9.
+- Workflow-contract migrations are major and require compatibility evidence. Agent-surface changes follow TS8 and TS9.
 - The TS9 exception is not reusable.
 - Living-document updates are controlled; historical records remain intact.
 

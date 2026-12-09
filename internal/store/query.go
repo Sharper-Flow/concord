@@ -61,6 +61,8 @@ type Q8Request struct {
 	RelationKinds []string
 	Direction     string
 	Depth         int
+	Limit         int
+	Cursor        string
 }
 
 type Q1Result struct {
@@ -172,6 +174,7 @@ type Q8ResultPayload struct {
 const (
 	queryDefaultLimit = 20
 	queryMaxLimit     = 100
+	q8GraphLimit      = 200
 )
 
 func queryLimit(got int) (int, error) {
@@ -978,14 +981,85 @@ func relationSpecs(kinds []string) ([]relationSpec, error) {
 		kinds = relationDefaultQueryLabels
 	}
 	out := make([]relationSpec, 0, len(kinds))
-	for _, k := range kinds {
+	for i, k := range kinds {
 		s, ok := relationQueryLabels[k]
 		if !ok {
 			return nil, newFailure(KindInvalidFilter, "PM1.Q8", "unknown relation kind "+k, false, "use an accepted PM4 relation or inverse label")
 		}
+		if slices.Contains(kinds[:i], k) {
+			return nil, newFailure(KindInvalidFilter, "PM1.Q8", "relation kind "+k+" is repeated", false, "name each relation kind once")
+		}
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// q8Cursor keys a relation page by its last emitted edge. Relation kinds are
+// unique per request and each (kind, source, target) is emitted once, so that
+// triple totally orders a page.
+type q8Cursor struct {
+	Version                  int
+	QueryID, Work, Direction string
+	Kinds                    []string
+	Depth                    int
+	Kind, Source, Target     string
+}
+
+func q8CursorFor(req Q8Request, edge RelationEdge) q8Cursor {
+	direction, depth := req.Direction, req.Depth
+	if direction == "" {
+		direction = "outgoing"
+	}
+	if depth == 0 {
+		depth = 1
+	}
+	kinds := req.RelationKinds
+	if len(kinds) == 0 {
+		kinds = relationDefaultQueryLabels
+	}
+	return q8Cursor{Version: 1, QueryID: "PM1.Q8", Work: req.Work, Direction: direction, Depth: depth, Kinds: kinds,
+		Kind: edge.Kind, Source: edge.Source, Target: edge.Target}
+}
+
+func decodeQ8Cursor(raw string, req Q8Request) (q8Cursor, error) {
+	var c q8Cursor
+	b, err := base64.RawURLEncoding.DecodeString(raw)
+	expected := q8CursorFor(req, RelationEdge{})
+	if err != nil || json.Unmarshal(b, &c) != nil || c.Version != 1 || c.QueryID != expected.QueryID ||
+		c.Work != expected.Work || c.Direction != expected.Direction || c.Depth != expected.Depth ||
+		!slices.Equal(c.Kinds, expected.Kinds) || c.Kind == "" || c.Source == "" || c.Target == "" {
+		return q8Cursor{}, newFailure(KindInvalidCursor, "PM1.Q8", "cursor does not match the requested relation graph", false, "use a cursor returned for the same query and filters")
+	}
+	return c, nil
+}
+
+func q8Compare(edge RelationEdge, c q8Cursor) int {
+	if n := strings.Compare(edge.Kind, c.Kind); n != 0 {
+		return n
+	}
+	if n := strings.Compare(edge.Source, c.Source); n != 0 {
+		return n
+	}
+	return strings.Compare(edge.Target, c.Target)
+}
+
+// LimitPage preserves a prefix of the captured page and its source watermark.
+func (q Q8Result) LimitPage(req Q8Request, n int) (Q8Result, error) {
+	if n <= 0 || n > q8GraphLimit {
+		n = q8GraphLimit
+	}
+	if len(q.Edges) <= n {
+		return q, nil
+	}
+	b, err := json.Marshal(q8CursorFor(req, q.Edges[n-1]))
+	if err != nil {
+		return q, err
+	}
+	cursor := base64.RawURLEncoding.EncodeToString(b)
+	q.Edges = q.Edges[:n]
+	q.Result = &Q8ResultPayload{Edges: q.Edges}
+	q.NextCursor = &cursor
+	return q, nil
 }
 
 func readRelationDepth(ctx context.Context, tx *sql.Tx, work string, specs []relationSpec, direction string, depth int) ([]RelationEdge, error) {
@@ -1072,20 +1146,33 @@ func (s *Store) QueryQ8(ctx context.Context, req Q8Request) (Q8Result, error) {
 	if err := requireWork(ctx, tx, req.Work); err != nil {
 		return out, err
 	}
+	var cursor q8Cursor
+	if req.Cursor != "" {
+		cursor, err = decodeQ8Cursor(req.Cursor, req)
+		if err != nil {
+			return out, err
+		}
+	}
 	if depth > 1 || direction == "both" {
 		if err := readQ8DepthEdges(ctx, tx, req.Work, direction, depth, specs, &out); err != nil {
 			return out, err
 		}
-		out.Result = &Q8ResultPayload{Edges: out.Edges}
-		out.ResultMeta, err = queryMeta(ctx, tx, "PM1.Q8")
+	} else if err := readQ8DirectEdges(ctx, tx, req.Work, direction, specs, &out); err != nil {
 		return out, err
 	}
-	if err := readQ8DirectEdges(ctx, tx, req.Work, direction, specs, &out); err != nil {
-		return out, err
+	if req.Cursor != "" {
+		start := 0
+		for start < len(out.Edges) && q8Compare(out.Edges[start], cursor) <= 0 {
+			start++
+		}
+		out.Edges = out.Edges[start:]
 	}
 	out.Result = &Q8ResultPayload{Edges: out.Edges}
 	out.ResultMeta, err = queryMeta(ctx, tx, "PM1.Q8")
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return out.LimitPage(req, req.Limit)
 }
 
 // readQ8DepthEdges reads a depth-or-both query through the transitive walk,

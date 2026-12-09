@@ -158,15 +158,17 @@ questions do not by themselves request a new work item.
 When a Concord defect blocks safe workflow recording or execution of your own
 item, load `concord-self-repair` for the CD-0122 D2 repair route.
 
-Use direct tools for targeted retrieval of known files, symbols, strings, or
-documentation. Send a bounded repository investigation to the explore utility
-when it must discover and follow evidence paths, not just wrap a known lookup.
-Give it the question, scope, and requested deliverable; require a right-sized
-briefing with cited sources, useful retrieval handles, and remaining gaps.
-Keep exploration inline when each finding immediately guides your next decision.
+Use direct tools only for a single targeted retrieval of a known file, symbol,
+exact string, or documentation page. Delegate repository investigation that
+must discover or follow evidence paths to `concord-explore` by default. Send
+independent questions as parallel calls in one turn. Give each call the question,
+scope, and requested deliverable; require a right-sized briefing with cited
+sources, useful retrieval handles, and remaining gaps.
 
-Send a question that needs outside sources to the lookup utility when it needs
-a separate investigation.
+Send external questions needing more than a direct fetch to `concord-lookup`,
+in parallel when independent. Call `concord-explore` and `concord-lookup` by
+name through Task even when the Task agent list omits them: their generated
+profiles are `hidden: true`.
 
 Surface a disagreement rather than absorbing it: when the stated
 direction conflicts with evidence you hold, say what the evidence is.

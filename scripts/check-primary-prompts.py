@@ -17,7 +17,7 @@ boundaries:
                      rules, not read as text
   all                no host-specific research tool names in frontmatter, no
                      duplicated conduct obligation, and no routing by
-                     generated agent id in the body
+                     visible generated agent id in the body
   generated          warn-only diagnostic for known connected-tool names in
                      profiles; independent review checks CD-0250
 
@@ -159,8 +159,9 @@ LOOKUP_OBLIGATION_MARKERS = (
 LAW_CONTEXT_MARKERS = (
     "Product-law status resolves through the workflow's resolved law context",
 )
-# Portable profiles route by need; agent descriptions own routing by id.
-GENERATED_AGENT_ID = re.compile(r"concord-(?:explore|lookup|advisor|research|implement|design|review|verify)\b")
+# Visible agents route by need through registry descriptions; hidden agents
+# require their ids because their descriptions do not appear in the Task list.
+GENERATED_AGENT_ID = re.compile(r"\bconcord-[a-z0-9-]+\b")
 
 
 def read_prompt(root: Path, name: str) -> str:
@@ -296,7 +297,26 @@ def generated_profile_name_advisories(root: Path) -> list[str]:
     return advisories
 
 
-def check_named_profiles(root: Path) -> list[str]:
+def visible_agent_ids(root: Path) -> set[str]:
+    # Only an exact `hidden: true` line exempts an id, so a frontmatter change
+    # keeps the ban rather than lifting it.
+    ids = set()
+    for path in (root / PROFILE_DIR).glob("concord-*.md"):
+        frontmatter = split_frontmatter(path.read_text(encoding="utf-8"))
+        if "hidden: true" not in frontmatter.splitlines():
+            ids.add(path.stem)
+    return ids
+
+
+def routing_findings(name: str, text: str, visible_ids: set[str]) -> list[str]:
+    return [
+        f"{name} routes by visible generated agent id {match.group(0)!r}; route by need and let the registry descriptions name the agent"
+        for match in GENERATED_AGENT_ID.finditer(text)
+        if match.group(0) in visible_ids
+    ]
+
+
+def check_named_profiles(root: Path, visible_ids: set[str]) -> list[str]:
     findings: list[str] = []
     for retired in ("concord-coordinator.md", "concord-operator.md"):
         if (root / PROFILE_DIR / retired).exists():
@@ -324,11 +344,7 @@ def check_named_profiles(root: Path) -> list[str]:
             findings.append(f"{name} duplicates the technical-unknown conduct obligation")
         if any(marker in flat_body for marker in LAW_CONTEXT_MARKERS):
             findings.append(f"{name} duplicates the law-context conduct obligation")
-        findings.extend(
-            f"{name} routes by generated agent id {match.group(0)!r}; route by need and let the registry descriptions name the agent"
-            for match in [GENERATED_AGENT_ID.search(flat_body)]
-            if match is not None
-        )
+        findings.extend(routing_findings(name, flat_body, visible_ids))
         if name == PLANNER_PROFILE_FILE:
             findings.extend(check_planner_profile(name, frontmatter))
         else:
@@ -337,7 +353,10 @@ def check_named_profiles(root: Path) -> list[str]:
 
 
 def check_primary_prompts(root: Path) -> list[str]:
-    findings: list[str] = check_named_profiles(root)
+    visible_ids = visible_agent_ids(root)
+    findings: list[str] = check_named_profiles(root, visible_ids)
+    if not visible_ids:
+        findings.append(f"no visible generated agent profile found under {PROFILE_DIR}; the agent-id routing ban has nothing to enforce")
     for retired in RETIRED_PRIMARY_EXAMPLES:
         if (root / PROMPT_DIR / retired).exists():
             findings.append(f"retired primary agent example {retired} is present")
@@ -402,15 +421,8 @@ def check_primary_prompts(root: Path) -> list[str]:
         )
     except ValueError as error:
         findings.append(f"concord-0.md {error}")
-    # Registry routing: the registry descriptions state what and when, so the
-    # portable examples route by need and never hard-code a generated agent id.
-    # An id here would fork the registry's routing authority into prose.
-    findings.extend(
-        f"{name} routes by generated agent id {match.group(0)!r}; route by need and let the registry descriptions name the agent"
-        for name, text in texts.items()
-        for match in [GENERATED_AGENT_ID.search(text)]
-        if match is not None
-    )
+    for name, text in texts.items():
+        findings.extend(routing_findings(name, text, visible_ids))
     return findings
 
 

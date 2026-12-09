@@ -236,76 +236,6 @@ func scopeFromMap(scope map[string]any) *agentcontract.Scope {
 	return result
 }
 
-// preflightWorkflowActionRequest takes the authorized actor
-// separately from the envelope. The principal is derived from the
-// registered client, so the envelope carries no principal to build an actor
-// tuple from and none to partition idempotency by.
-func preflightWorkflowActionRequest(ctx context.Context, s *store.Store, raw []byte, env CallEnvelope, actor Authority) error {
-	var in actionMutationInput
-	if err := decodeOperationInput(raw, &in); err != nil {
-		return newRuntimeFailure("invalid_input", err.Error(), "", false)
-	}
-	if err := s.RequireActionableWork(ctx, in.WorkID, "workflow_action"); err != nil {
-		return err
-	}
-	payload, err := workflowActionFields(in.Fields)
-	if err != nil {
-		return newRuntimeFailure("invalid_input", err.Error(), "", false)
-	}
-	// An exact durable replay is allowed to bypass the now-advanced expected
-	// version. The digest comparison remains strict; no authorization callback
-	// or mutation is reached until the normal replay path validates the grant.
-	key := in.IdempotencyKey
-	prior, found, err := s.LookupMutationIdempotency(ctx, store.MutationIdempotencyKey{PrincipalRef: actor.PrincipalRef, Tool: "concord_work_transition", OperationKind: "workflow_action", IdempotencyKey: key})
-	if err != nil {
-		return err
-	}
-	if found {
-		if prior.CanonicalDigest != mutationDigest("concord_work_transition", "workflow_action", env, raw) {
-			return store.IdempotencyConflict("workflow_action", key)
-		}
-		return nil
-	}
-	// A bind-family action records evidence for one immutable subject. The
-	// refusal sits after the replay window so an exact replay of a request
-	// recorded before this rule keeps answering with its stored result.
-	if err := validateEvidenceKindBinding(in.ActionID, payload, in.Evidence); err != nil {
-		return newRuntimeFailure("invalid_input", err.Error(), "", false)
-	}
-	// An approval carries an architecture binding that the mutation verifies
-	// against the derived Domain registry inside its transaction. The demand
-	// for a fresh registry is therefore here, before that transaction opens:
-	// the store pools one connection, so a rebuild needs the
-	// connection the transaction would hold.
-	if in.ActionID == "approve_contract" {
-		if err := s.EnsureWorkProductKnowledgeFresh(ctx, in.WorkID); err != nil {
-			return err
-		}
-	}
-	_, preflightErr := store.WorkflowActionDefinitionFor(ctx, s, store.WorkflowActionPreflightRequest{
-		WorkID:           in.WorkID,
-		ExpectedVersion:  in.ExpectedVersion,
-		ActionID:         in.ActionID,
-		Payload:          payload,
-		Actor:            store.WorkflowActor{PrincipalRef: actor.PrincipalRef, ClientRef: actor.ClientRef, AgentRef: actor.AgentRef, SessionRef: actor.SessionRef, ActorClass: store.ActorAgent},
-		SessionProjectID: env.AmbientProjectID,
-	})
-	if preflightErr == nil {
-		return nil
-	}
-	// A concurrent exact request can commit between the idempotency read above
-	// and this version-sensitive preflight. Recheck the durable receipt once so
-	// that the later mutation transaction can return its stored result.
-	prior, found, lookupErr := s.LookupMutationIdempotency(ctx, store.MutationIdempotencyKey{PrincipalRef: actor.PrincipalRef, Tool: "concord_work_transition", OperationKind: "workflow_action", IdempotencyKey: key})
-	if lookupErr != nil || !found {
-		return preflightErr
-	}
-	if prior.CanonicalDigest != mutationDigest("concord_work_transition", "workflow_action", env, raw) {
-		return store.IdempotencyConflict("workflow_action", key)
-	}
-	return nil
-}
-
 // evidenceBindingFamily names the actions that bind caller-supplied evidence.
 // The default fill and consistency refusal share this list.
 func evidenceBindingFamily(actionID string) bool {
@@ -513,47 +443,75 @@ func (r runtime) knowledgeSourceProofForAction(ctx context.Context, base agentco
 	return verifiedCtx, nil
 }
 
-func (r runtime) mutateWorkflowAction(ctx context.Context, base agentcontract.Envelope, raw []byte, grant Authority, op agentcontract.ContractOperation) (agentcontract.Envelope, error) {
-	if r.Store == nil {
-		return coreError(base, "invalid_input", "workflow action requires a workflow authority", "contact_operator", false), nil
+type workflowActionAdmission struct {
+	in        actionMutationInput
+	preflight store.WorkflowActionPreflightRequest
+	action    store.WorkflowActionDefinition
+}
+
+type stateAdmissionHook func(context.Context, runtime, agentcontract.Envelope, []byte, Authority, agentcontract.ContractOperation) (*workflowActionAdmission, *agentcontract.Envelope)
+
+func mutationStateAdmission(op agentcontract.ContractOperation) stateAdmissionHook {
+	if op.ID == "concord_work_transition.workflow_action" {
+		return admitWorkflowAction
+	}
+	return nil
+}
+
+func admitWorkflowAction(ctx context.Context, r runtime, base agentcontract.Envelope, raw []byte, actor Authority, op agentcontract.ContractOperation) (*workflowActionAdmission, *agentcontract.Envelope) {
+	refuse := func(err error) (*workflowActionAdmission, *agentcontract.Envelope) {
+		out := failureEnvelope(base, err)
+		return nil, &out
 	}
 	var in actionMutationInput
 	if err := decodeOperationInput(raw, &in); err != nil {
-		return coreError(base, "invalid_input", err.Error(), "", false), nil
+		return refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
+	}
+	if len(in.WorkID) < 2 || len(in.WorkID) > 128 {
+		return refuse(newRuntimeFailure("invalid_input", "workflow action work_id is malformed", "", false))
 	}
 	if err := r.Store.RequireActionableWork(ctx, in.WorkID, "workflow_action"); err != nil {
-		return failureEnvelope(base, err), nil
+		return refuse(err)
 	}
 	payload, err := workflowActionFields(in.Fields)
 	if err != nil {
-		return coreError(base, "invalid_input", err.Error(), "", false), nil
+		return refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
 	}
 	payload = withEvidenceKindDefault(in.ActionID, payload, in.Evidence)
 	if err := validateEvidenceKindBinding(in.ActionID, payload, in.Evidence); err != nil {
-		return coreError(base, "invalid_input", err.Error(), "", false), nil
+		return refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
 	}
-	preflight := store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID, Payload: payload, Actor: store.WorkflowActor{PrincipalRef: grant.PrincipalRef, ClientRef: grant.ClientRef, AgentRef: grant.AgentRef, SessionRef: grant.SessionRef, ActorClass: store.ActorAgent}, SessionProjectID: r.Envelope.AmbientProjectID}
+	if in.ActionID == "approve_contract" {
+		// The approval's architecture binding is verified inside the mutation
+		// transaction, so a registry rebuild must happen here: the store pools one
+		// connection, which that transaction would hold.
+		if err := r.Store.EnsureWorkProductKnowledgeFresh(ctx, in.WorkID); err != nil {
+			return refuse(err)
+		}
+	}
+	preflight := store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID, Payload: payload, Actor: store.WorkflowActor{PrincipalRef: actor.PrincipalRef, ClientRef: actor.ClientRef, AgentRef: actor.AgentRef, SessionRef: actor.SessionRef, ActorClass: store.ActorAgent}, SessionProjectID: r.Envelope.AmbientProjectID}
 	action, err := store.WorkflowActionDefinitionFor(ctx, r.Store, preflight)
 	if err != nil {
-		// A state-derived action may close once its effect commits; the
-		// identical recorded request still replays.
-		if replay, handled, replayErr := r.replayMutationBeforeScope(ctx, base, raw, grant, op); replayErr != nil || handled {
-			if replayErr != nil {
-				return failureEnvelope(base, replayErr), nil
-			}
-			return replay, nil
+		// A concurrent identical request can commit after the pre-scope replay
+		// lookup and close this state-derived action; recheck the receipt once.
+		if replay, handled, replayErr := r.replayMutationBeforeScope(ctx, base, raw, actor, op); replayErr != nil {
+			return refuse(replayErr)
+		} else if handled {
+			return nil, &replay
 		}
-		return failureEnvelope(base, err), nil
+		return refuse(err)
 	}
+	return &workflowActionAdmission{in: in, preflight: preflight, action: action}, nil
+}
+
+func (r runtime) mutateWorkflowAction(ctx context.Context, base agentcontract.Envelope, raw []byte, grant Authority, op agentcontract.ContractOperation) (agentcontract.Envelope, error) {
+	if r.Store == nil || r.workflowAdmission == nil {
+		return coreError(base, "invalid_input", "workflow action requires a workflow authority", "contact_operator", false), nil
+	}
+	in, preflight, action := r.workflowAdmission.in, r.workflowAdmission.preflight, r.workflowAdmission.action
 	digest := mutationDigest(r.Tool, r.Operation, r.Envelope, raw)
 	operationID := "workflow-" + digest[7:31]
 	scope := map[string]any{"product_id": r.Envelope.SelectedProductID, "project_ids": []string{r.Envelope.AmbientProjectID}, "work_ids": []string{in.WorkID}, "scope_version": r.Envelope.ScopeVersion}
-	if replay, handled, replayErr := r.replayMutationBeforeScope(ctx, base, raw, grant, op); replayErr != nil || handled {
-		if replayErr != nil {
-			return failureEnvelope(base, replayErr), nil
-		}
-		return replay, nil
-	}
 	mutation := workflowActionMutation{runtime: r, base: base, in: in, grant: grant, preflight: preflight, scope: scope, digest: digest, operationID: operationID}
 	return mutation.execute(ctx, action)
 }

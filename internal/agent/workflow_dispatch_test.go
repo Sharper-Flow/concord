@@ -100,6 +100,20 @@ func TestWorkflowInsertBeforeRetry(t *testing.T) {
 	}
 }
 
+func TestWorkflowReplaySurvivesAmbientScopeDrift(t *testing.T) {
+	r, _, raw, first := committedWorkflowReplay(t)
+	before := workflowReplayEffectCounts(t, r.Store)
+	r.Envelope.ScopeVersion = "drifted-scope-version"
+	r.Envelope.RequestID = "replay-after-drift"
+	replay, err := Dispatch(context.Background(), r.Store, r.Authority, InvokeRequest{Tool: r.Tool, Operation: r.Operation, Input: raw}, r.Envelope)
+	if err != nil || replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != string(first.Result) {
+		t.Fatalf("replay=%+v error=%+v err=%v; want original result", replay, replay.Error, err)
+	}
+	if workflowReplayEffectCounts(t, r.Store) != before {
+		t.Fatal("replay changed durable progress")
+	}
+}
+
 func TestWorkflowReplayTransactionUsesCommittedResponse(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

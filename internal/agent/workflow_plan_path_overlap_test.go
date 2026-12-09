@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"testing"
 
 	"github.com/sharper-flow/concord/internal/agentcontract"
@@ -273,7 +274,7 @@ func TestRecordPlanOverlapExcludesReplacedMembership(t *testing.T) {
 	compositionRecordPlan(t, context.Background(), s, service, env, valid)
 	input := retryJSON(map[string]any{
 		"work_id": moved, "expected_version": agentCompositionWorkVersion(t, s, moved),
-		"memberships": []map[string]any{{"project_id": "project-1", "role": "primary"}},
+		"memberships":     []map[string]any{{"project_id": "project-1", "role": "primary"}},
 		"idempotency_key": "membership-replaced-after-plan",
 	})
 	replaced, err := Dispatch(context.Background(), s, service, InvokeRequest{Tool: "concord_work_relate", Operation: "set_memberships", Input: input}, env)
@@ -292,6 +293,131 @@ func TestRecordPlanOverlapExcludesReplacedMembership(t *testing.T) {
 	}
 	if count != 1 {
 		t.Fatalf("got %d overlaps after membership replacement, want one: %+v", count, response.Warnings)
+	}
+}
+
+// overlapWarnings returns the overlap pairs as "work|path" in envelope order
+// and whether the incomplete-scan warning is present.
+func overlapWarnings(response agentcontract.Envelope) ([]string, bool) {
+	var pairs []string
+	incomplete := false
+	for _, warning := range response.Warnings {
+		switch warning.Kind {
+		case "planned_path_overlap":
+			pairs = append(pairs, fmt.Sprintf("%s|%v", warning.SourceID, warning.Details["path"]))
+		case "planned_path_overlap_incomplete":
+			incomplete = true
+		}
+	}
+	return pairs, incomplete
+}
+
+func overlapRevisePlan(t *testing.T, s *store.Store, service *Service, env CallEnvelope, id, key string, touches []map[string]any) agentcontract.Envelope {
+	t.Helper()
+	fields := agentPlanFields()
+	fields["reason"] = "Plan scope changed."
+	fields["touches"] = touches
+	input := retryJSON(map[string]any{
+		"work_id": id, "expected_version": agentCompositionWorkVersion(t, s, id),
+		"action_id": "record_plan", "fields": fields, "idempotency_key": key,
+	})
+	response, err := Dispatch(context.Background(), s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: input}, env)
+	if err != nil || response.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("revise plan: response=%+v err=%v", response, err)
+	}
+	return response
+}
+
+// cloneOverlapPeers copies template's work item, single Project-1 membership,
+// workflow instance, retained plan and plan receipt into count peers named by
+// idFormat, each planning one change path named by pathFormat. A peer
+// population of scan-cap size through 100 full plan sequences would dominate
+// the test; the clones carry the same rows those sequences retain.
+func cloneOverlapPeers(t *testing.T, s *store.Store, template string, count int, idFormat, pathFormat string) {
+	t.Helper()
+	var base int64
+	if err := s.DatabaseForTesting().QueryRow(`SELECT last FROM store_sequences WHERE name='effect'`).Scan(&base); err != nil {
+		t.Fatal(err)
+	}
+	const series = `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i+1<?1) `
+	execPopulationStatement(t, s, series+`INSERT INTO work_items(id,kind,title,lifecycle,version,created_at,updated_at)
+SELECT printf(?2,i),kind,title,lifecycle,version,created_at,updated_at FROM n, work_items WHERE id=?3`, count, idFormat, template)
+	execPopulationStatement(t, s, series+`INSERT INTO work_projects(work_id,project_id,role)
+SELECT printf(?2,i),'project-1','primary' FROM n`, count, idFormat)
+	execPopulationStatement(t, s, series+`INSERT INTO workflow_instances(work_id,workflow_type,step_plan,instance_state,started_at)
+SELECT printf(?2,i),workflow_type,step_plan,instance_state,started_at FROM n, workflow_instances WHERE work_id=?3`, count, idFormat, template)
+	execPopulationStatement(t, s, series+`INSERT INTO workflow_plan_records(work_id,work_version,payload,recorded_at,actor,event_ref)
+SELECT printf(?2,i),work_version,json_set(payload,'$.touches',json_array(json_object('path',printf(?4,i),'role','change'))),recorded_at,actor,printf(?2,i)||':semantic'
+FROM n, workflow_plan_records WHERE work_id=?3`, count, idFormat, template, pathFormat)
+	execPopulationStatement(t, s, series+`INSERT INTO effect_receipts(event_id,effect_seq,kind,subject_type,subject_id,actor,payload_version)
+SELECT printf(?2,i)||':semantic',?4+1+i,r.kind,r.subject_type,printf(?2,i),r.actor,r.payload_version
+FROM n, workflow_plan_records p JOIN effect_receipts r ON r.event_id=p.event_ref WHERE p.work_id=?3`, count, idFormat, template, base)
+	execPopulationStatement(t, s, `UPDATE store_sequences SET last=? WHERE name='effect'`, base+int64(count))
+}
+
+func TestRecordPlanOverlapScanCapFollowsWorkIDOrder(t *testing.T) {
+	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition", "product_read"})
+	seedCurrentWorkflowDomainFixture(t, s)
+	env := mutationEnvelope(grant, mustScopeVersion(t, s))
+	peer := overlapReadyWork(t, s, service, env, "scan-peer")
+	source := overlapReadyWork(t, s, service, env, "scan-source")
+	shared := []map[string]any{{"path": "file:shared", "role": "change"}}
+	overlapSavePlan(t, s, service, env, peer, "scan-peer-plan", shared)
+	// Captured IDs are work-<hex>, so every clone sorts after the peer.
+	cloneOverlapPeers(t, s, peer, 99, "work-zzzz-cap-%03d", "file:clone-%03d")
+	pairs, incomplete := overlapWarnings(overlapSavePlan(t, s, service, env, source, "scan-source-at-cap", shared))
+	if len(pairs) != 1 || pairs[0] != peer+"|file:shared" || incomplete {
+		t.Fatalf("at 100 candidates: pairs=%v incomplete=%v", pairs, incomplete)
+	}
+	// The 101st candidate in work ID order shares the path but lies past the cap.
+	cloneOverlapPeers(t, s, peer, 1, "work-zzzz-cap-last", "file:shared")
+	pairs, incomplete = overlapWarnings(overlapRevisePlan(t, s, service, env, source, "scan-source-over-cap", shared))
+	if len(pairs) != 1 || pairs[0] != peer+"|file:shared" || !incomplete {
+		t.Fatalf("at 101 candidates: pairs=%v incomplete=%v", pairs, incomplete)
+	}
+}
+
+func overlapCaptureWork(t *testing.T, s *store.Store, service *Service, env CallEnvelope, key string, issue int, projects []string) string {
+	t.Helper()
+	input := retryJSON(map[string]any{
+		"title": key, "kind": "task", "project_ids": projects,
+		"human_key": "ZZ-" + strconv.Itoa(issue), "remote_issue_uuid": "fixture-" + key,
+		"url": "https://linear.app/example/issue/ZZ", "idempotency_key": key,
+	})
+	response, err := Dispatch(context.Background(), s, service, InvokeRequest{Tool: "concord_work_define", Operation: "capture", Input: input}, env)
+	if err != nil || response.Outcome != agentcontract.OutcomeOK || response.ChangedRefs == nil {
+		t.Fatalf("capture %s: error=%+v err=%v", key, response.Error, err)
+	}
+	id := (*response.ChangedRefs)[0].ID
+	ctx := context.Background()
+	compositionAction(t, ctx, s, service, env, id, "record_intake", map[string]any{"outcome": "proceed"})
+	compositionAction(t, ctx, s, service, env, id, "pick_type", map[string]any{"type": "change", "reason": "Fixture"})
+	compositionAction(t, ctx, s, service, env, id, "record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No questions."})
+	compositionRecordPlan(t, ctx, s, service, env, id)
+	return id
+}
+
+func TestRecordPlanOverlapExcludesOtherProjectsAndTerminalPeers(t *testing.T) {
+	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition", "product_read"})
+	seedCurrentWorkflowDomainFixture(t, s)
+	execPopulationStatement(t, s, `INSERT INTO projects(id,display_name,version,created_at,updated_at) VALUES('project-2','Second project',1,'now','now')`)
+	execPopulationStatement(t, s, `INSERT INTO product_projects(product_id,project_id,role) VALUES('product-1','project-2','secondary')`)
+	env := mutationEnvelope(grant, mustScopeVersion(t, s))
+	valid := overlapCaptureWork(t, s, service, env, "scope-valid-peer", 8101, []string{"project-1"})
+	multi := overlapCaptureWork(t, s, service, env, "scope-multi-project-peer", 8102, []string{"project-1", "project-2"})
+	other := overlapCaptureWork(t, s, service, env, "scope-other-project-peer", 8103, []string{"project-1"})
+	// A same-Product peer whose single membership is another Project, with
+	// no membership receipt after its plan: only the Project filter excludes it.
+	execPopulationStatement(t, s, `UPDATE work_projects SET project_id='project-2' WHERE work_id=?`, other)
+	terminal := overlapCaptureWork(t, s, service, env, "scope-cancelled-peer", 8104, []string{"project-1"})
+	cancel := retryJSON(map[string]any{"work_id": terminal, "expected_version": agentCompositionWorkVersion(t, s, terminal), "target": "cancelled", "reason": "Superseded fixture", "idempotency_key": "scope-cancel-peer"})
+	if out, err := Dispatch(context.Background(), s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "lifecycle", Input: cancel}, env); err != nil || out.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("cancel peer: response=%+v err=%v", out, err)
+	}
+	source := overlapReadyWork(t, s, service, env, "scope-source")
+	pairs, incomplete := overlapWarnings(overlapSavePlan(t, s, service, env, source, "scope-source-plan", []map[string]any{{"path": "file:one", "role": "change"}}))
+	if len(pairs) != 1 || pairs[0] != valid+"|file:one" || incomplete {
+		t.Fatalf("pairs=%v incomplete=%v; want only %s (excluded multi=%s other=%s terminal=%s)", pairs, incomplete, valid, multi, other, terminal)
 	}
 }
 

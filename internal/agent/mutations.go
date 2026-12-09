@@ -1470,20 +1470,19 @@ func (r runtime) executeMutation(ctx context.Context, base agentcontract.Envelop
 		return failureEnvelope(base, err), nil
 	}
 	if execution.fresh && r.workflowAdmission != nil && r.workflowAdmission.in.ActionID == "record_plan" && response.Outcome == agentcontract.OutcomeOK {
-		response = r.planOverlapWarnings(ctx, response, execution.operationID, execution.digest)
+		response = r.planOverlapWarnings(ctx, response, execution.grant, execution.operationID)
 	}
 	return response, nil
 }
 
-func (r runtime) planOverlapWarnings(ctx context.Context, response agentcontract.Envelope, operationID, digest string) agentcontract.Envelope {
+// planOverlapWarnings reads disclosure authority from the grant the committed
+// transaction issued, which already matched the probed host and current client
+// policy, so the advisory spends its budget on the comparison, not on another
+// Git probe.
+func (r runtime) planOverlapWarnings(ctx context.Context, response agentcontract.Envelope, grant Authority, operationID string) agentcontract.Envelope {
 	ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
 	defer cancel()
-	inv := envelopeInvocation(r.Envelope, agentcontract.Capability("product_read"), r.Operation)
-	if inv.HostAssertionDigest == "" {
-		inv.HostAssertionDigest = digest
-	}
-	grant, err := r.Authority.Authorize(ctx, inv)
-	if err != nil || !slices.Contains(grant.ProjectScope, r.Envelope.AmbientProjectID) {
+	if !containsCapability(grant.Capabilities, agentcontract.Capability("product_read")) || !slices.Contains(grant.ProjectScope, r.Envelope.AmbientProjectID) {
 		return response
 	}
 	if project, ok := grant.ScopeSnapshot["project_id"].(string); !ok || project != r.Envelope.AmbientProjectID {
@@ -1492,7 +1491,7 @@ func (r runtime) planOverlapWarnings(ctx context.Context, response agentcontract
 	if err := validateRuntimeScope(ctx, r.Store, r.Envelope, grant, agentcontract.OperationRead); err != nil {
 		return response
 	}
-	result, err := r.Store.PlanPathOverlaps(ctx, r.Envelope.AmbientProjectID, r.workflowAdmission.in.WorkID, operationID+":semantic")
+	result, err := r.Store.PlanPathOverlaps(ctx, r.Envelope.AmbientProjectID, r.workflowAdmission.in.WorkID, operationID)
 	if err != nil {
 		return response
 	}

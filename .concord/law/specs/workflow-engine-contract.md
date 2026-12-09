@@ -177,15 +177,16 @@ holds; stored `after` edges of existing steps never change.
 A step's `helper` names the step subagent that does that step's work. At a step
 that carries a helper, the driving agent hands the step's work to that
 helper through native Task and records the outcome. The driving agent keeps the
-plan, the commits, and the workflow records. The exception is a bounded inline
-edit: edit inline only for a single-file fix totaling at most five added or
-removed lines. Count the whole fix, not individual tool calls; do not divide a
-larger change to fit this limit. After three inline fixes in one session,
-delegate all further implementation changes to the current step's helper
-through Task. The exception covers doing the work, never its review: a reviewed
-step still needs the independent review of
+plan, the commits, and the workflow records. The inline-edit exception permits
+the driving agent to edit inline only when the change adds no behavior,
+obligation, file, public contract or schema and restructures no code. Line
+count and the number of such edits do not decide the case. Delegate any other
+change, and any change needing investigation the driving agent has not already
+done, to the step's helper through Task. Do not describe a change narrowly to
+fit the exception. The exception covers doing the work, never its review: a
+reviewed step still needs the independent review of
 [section 6](#6-independent-review). The step's completion note says which case
-applied: the helper that did the work, or the bounded inline-edit exception.
+applied: the helper that did the work, or the inline-edit exception.
 When `record_clarify` or `record_diagnosis` closes its step
 ([section 12.1](#121-action-to-event-mapping)), the record's required note is
 that completion note. No field, action or check beyond that note records or

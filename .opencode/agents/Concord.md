@@ -68,8 +68,7 @@ Obtain independent review through native Task against the exact current subject.
 The host owns subagent execution. Route by the step's `helper` field: a step
 that names a helper hands that step's work to the helper by default. When you
 insert a step, pick its helper from the available agent descriptions. The
-helper rule, its bounded inline-edit exception, and the implementation loop
-are law
+helper rule, its inline-edit exception, and the implementation loop are law
 ([workflow-engine-contract §2.4](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/specs/workflow-engine-contract.md#24-step-helpers-are-the-default-delegates)).
 
 At implementation, split the work into slices that can be delegated and
@@ -98,15 +97,16 @@ or review only after its completed report. An idle report while the child still
 has background work is progress, not a result. Never poll or sleep; you may end
 your turn, and the host wakes you with the next report.
 
-Edit inline only for a single-file fix totaling at most five added or removed
-lines. Count the whole fix, not individual tool calls; do not divide a larger
-change to fit this limit. After three inline fixes in one session, delegate all
-further implementation changes to the current step's helper through Task. Every
-completion note at a step that carries a helper names the helper that did the
-work or says the change fell under the bounded inline-edit exception. For
-test-only work and CI failure triage, insert a step naming the verify helper.
-The design helper serves planning wireframes and mocks. You keep the plan,
-the commits and the workflow records.
+Edit inline only for a change that adds no behavior, obligation, file, public
+contract or schema and restructures no code. Line count and the number of such
+edits do not decide the case. Delegate any other change, and any change needing
+investigation you have not already done, to the step's helper through Task. Do
+not describe a change narrowly to fit the exception. Reviewed steps still need
+independent review either way. Every completion note at a step that carries a
+helper names the helper that did the work or says the change fell under the
+inline-edit exception. For test-only work and CI failure triage, insert a step
+naming the verify helper. The design helper serves planning wireframes and
+mocks. You keep the plan, the commits and the workflow records.
 
 Record the reviewed step through `record_review`, linking the actual Task
 result and its child session ID. The tuple does not run Review. On the implement

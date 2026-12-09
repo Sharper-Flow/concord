@@ -8,14 +8,16 @@ import (
 )
 
 func TestUpgradeRejectsRetiredCutoverInput(t *testing.T) {
-	for _, input := range []string{
-		`{"cancel_cutover_pinned_work":true}`,
-		`{"plan":true,"cancel_cutover_pinned_work":false}`,
+	for _, field := range []string{
+		"cancel_cutover_pinned_work",
+		"plan",
+		"confirm_sessions_stopped",
+		"require_no_sessions",
 	} {
-		t.Run(input, func(t *testing.T) {
+		t.Run(field, func(t *testing.T) {
 			_, root := cliStoreRoot(t)
-			code, out, errOut := runUpgradeStdin(t, input)
-			if code == 0 || out != "" || !strings.Contains(errOut, `unknown field "cancel_cutover_pinned_work"`) {
+			code, out, errOut := runUpgradeStdin(t, `{"`+field+`":true}`)
+			if code == 0 || out != "" || !strings.Contains(errOut, `unknown field "`+field+`"`) {
 				t.Fatalf("retired input: code=%d out=%q err=%q", code, out, errOut)
 			}
 			if _, err := os.Stat(filepath.Join(root, "backups")); !os.IsNotExist(err) {

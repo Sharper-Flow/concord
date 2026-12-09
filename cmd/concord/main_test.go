@@ -445,7 +445,7 @@ func TestScopedUnsupportedUsage(t *testing.T) {
 	}{
 		{"canonical", []string{"backup", "--bogus"}, "backup"},
 		{"two-word", []string{"client", "register", "extra"}, "client-register"},
-		{"release-verb", []string{"host-lease", "--bogus"}, "host-lease"},
+		{"release-verb", []string{"upgrade", "--bogus"}, "upgrade"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

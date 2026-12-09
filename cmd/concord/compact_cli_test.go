@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -155,22 +154,23 @@ func TestCompactDoesNotMigrateSource(t *testing.T) {
 	t.Cleanup(func() { version.Value = previous })
 	path, _ := cliStoreRoot(t)
 	pendingBreakingStore(t, path, true)
-	before, err := store.PlanUpgradeReadiness(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
+	before, err := store.PendingMigrations(context.Background(), path)
+	if err != nil || !before {
+		t.Fatalf("fixture must have pending migrations: %v %v", before, err)
 	}
+	versions := migrationVersions(t, path)
 	var out, errOut bytes.Buffer
 	if code := runWithInput([]string{"compact"}, strings.NewReader(`{}`), &out, &errOut); code != 0 {
 		t.Fatalf("compact = %d: %s", code, errOut.String())
 	}
-	after, err := store.PlanUpgradeReadiness(context.Background(), path)
-	if err != nil || !reflect.DeepEqual(before.AppliedVersions, after.AppliedVersions) {
-		t.Fatalf("migrations changed: before=%v after=%v err=%v", before.AppliedVersions, after.AppliedVersions, err)
+	after, err := store.PendingMigrations(context.Background(), path)
+	if err != nil || !after || versions != migrationVersions(t, path) {
+		t.Fatalf("migrations changed: pending=%v err=%v", after, err)
 	}
 }
 
-func TestCompactRefusesBusyForeignFenceAndLiveLease(t *testing.T) {
-	for _, reason := range []string{"busy", "fence", "lease", "legacy"} {
+func TestCompactRefusesBusyForeignFence(t *testing.T) {
+	for _, reason := range []string{"busy", "fence"} {
 		t.Run(reason, func(t *testing.T) {
 			path, root := cliStoreRoot(t)
 			s, err := store.Open(context.Background(), path)
@@ -192,22 +192,6 @@ func TestCompactRefusesBusyForeignFenceAndLiveLease(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-			case "lease", "legacy":
-				start, err := hostlease.ProcessStart(os.Getpid())
-				if err != nil {
-					t.Fatal(err)
-				}
-				releaseRoot, binary, err := selfRelease()
-				if err != nil {
-					t.Fatal(err)
-				}
-				protocol := hostlease.CurrentFenceProtocol
-				if reason == "legacy" {
-					protocol = 0
-				}
-				if err := hostlease.Write(root, hostlease.Lease{PID: os.Getpid(), PidStart: start, ReleaseRoot: releaseRoot, CoreBinary: binary, SchemaVersion: store.CurrentSchemaVersion(), FenceProtocol: protocol}); err != nil {
-					t.Fatal(err)
-				}
 			}
 			var out, errOut bytes.Buffer
 			if code := runWithInput([]string{"compact"}, strings.NewReader(`{}`), &out, &errOut); code != 1 {
@@ -224,7 +208,7 @@ func TestCompactRefusesBusyForeignFenceAndLiveLease(t *testing.T) {
 	}
 }
 
-func TestCompactUsesResolvedStoreRootForLeaseFence(t *testing.T) {
+func TestCompactUsesResolvedStoreRootForFence(t *testing.T) {
 	path, root := cliStoreRoot(t)
 	s, err := store.Open(context.Background(), path)
 	if err != nil {
@@ -238,15 +222,7 @@ func TestCompactUsesResolvedStoreRootForLeaseFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(dbOverrideEnv, alias)
-	start, err := hostlease.ProcessStart(os.Getpid())
-	if err != nil {
-		t.Fatal(err)
-	}
-	releaseRoot, binary, err := selfRelease()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := hostlease.Write(root, hostlease.Lease{PID: os.Getpid(), PidStart: start, ReleaseRoot: releaseRoot, CoreBinary: binary, SchemaVersion: store.CurrentSchemaVersion(), FenceProtocol: hostlease.CurrentFenceProtocol}); err != nil {
+	if _, err := hostlease.EnsureFence(root, hostlease.Fence{FenceID: "foreign", Operation: "foreign"}); err != nil {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
@@ -254,35 +230,6 @@ func TestCompactUsesResolvedStoreRootForLeaseFence(t *testing.T) {
 		t.Fatalf("compact = %d: %s", code, errOut.String())
 	}
 	if _, err := os.Stat(filepath.Join(root, "backups")); !os.IsNotExist(err) {
-		t.Fatalf("snapshot created despite live lease: %v", err)
-	}
-}
-
-func TestCompactRefusesUnfenceableReleaseTree(t *testing.T) {
-	path, root := cliStoreRoot(t)
-	s, err := store.Open(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
-	}
-	legacy := filepath.Join(root, "legacy", "bin")
-	if err := os.MkdirAll(legacy, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(legacy, "concord"), []byte("legacy"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	var out, errOut bytes.Buffer
-	if code := runWithInput([]string{"compact"}, strings.NewReader(`{}`), &out, &errOut); code != 1 {
-		t.Fatalf("compact = %d: %s", code, errOut.String())
-	}
-	if !strings.Contains(errOut.String(), "cannot be excluded") || strings.Contains(errOut.String(), "confirm_sessions_stopped") {
-		t.Fatalf("diagnostic = %s", errOut.String())
-	}
-	fence, err := hostlease.ReadFence(root)
-	if err != nil || fence != nil {
-		t.Fatalf("fence = %+v: %v", fence, err)
+		t.Fatalf("snapshot created despite foreign fence: %v", err)
 	}
 }

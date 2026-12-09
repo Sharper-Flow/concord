@@ -6,9 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -182,24 +180,12 @@ func TestAttributionCLILifecycle(t *testing.T) {
 	}
 }
 
-func TestAttributionCLIRefusesForeignFenceAndLiveSession(t *testing.T) {
-	for _, kind := range []string{"fence", "session"} {
+func TestAttributionCLIRefusesForeignFence(t *testing.T) {
+	for _, kind := range []string{"fence"} {
 		t.Run(kind, func(t *testing.T) {
 			_, root := attributionCLIStore(t)
 			if kind == "fence" {
 				if _, err := hostlease.EnsureFence(root, hostlease.Fence{FenceID: "foreign", Operation: "foreign"}); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				start, err := hostlease.ProcessStart(os.Getpid())
-				if err != nil {
-					t.Fatal(err)
-				}
-				releaseRoot, binary, err := selfRelease()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := hostlease.Write(root, hostlease.Lease{PID: os.Getpid(), PidStart: start, ReleaseRoot: releaseRoot, CoreBinary: binary, SchemaVersion: store.CurrentSchemaVersion(), FenceProtocol: hostlease.CurrentFenceProtocol}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -291,17 +277,6 @@ func TestAttributionCLIRetainedFenceRecovery(t *testing.T) {
 			if fence, err := hostlease.ReadFence(root); err != nil || fence != nil {
 				t.Fatalf("fence: %+v %v", fence, err)
 			}
-			start, err := hostlease.ProcessStart(os.Getpid())
-			if err != nil {
-				t.Fatal(err)
-			}
-			releaseRoot, binary, err := selfRelease()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := hostlease.Write(root, hostlease.Lease{PID: os.Getpid(), PidStart: start, ReleaseRoot: releaseRoot, CoreBinary: binary, SchemaVersion: store.CurrentSchemaVersion(), FenceProtocol: hostlease.CurrentFenceProtocol}); err != nil {
-				t.Fatalf("session admission: %v", err)
-			}
 		})
 	}
 }
@@ -370,26 +345,6 @@ func TestAttributionCLIRetainedFenceRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := attributionInput{Action: "clear", BackupPath: inspected.Snapshot, Manifest: inspected.Manifest, IdempotencyKey: "refusal"}
-	start, err := hostlease.ProcessStart(os.Getpid())
-	if err != nil {
-		t.Fatal(err)
-	}
-	releaseRoot, binary, err := selfRelease()
-	if err != nil {
-		t.Fatal(err)
-	}
-	lease := hostlease.Lease{PID: os.Getpid(), PidStart: start, ReleaseRoot: releaseRoot, CoreBinary: binary, SchemaVersion: store.CurrentSchemaVersion(), FenceProtocol: hostlease.CurrentFenceProtocol}
-	if err := hostlease.Write(root, lease); err != nil {
-		t.Fatal(err)
-	}
-	leasePath := filepath.Join(hostlease.Directory(root), strconv.Itoa(os.Getpid())+".json")
-	leaseBytes, err := os.ReadFile(leasePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(leasePath); err != nil {
-		t.Fatal(err)
-	}
 	original := clearAttribution
 	t.Cleanup(func() { clearAttribution = original })
 	clearAttribution = func(*store.Store, context.Context, store.AttributionRequest) (store.AttributionResult, error) {
@@ -429,7 +384,7 @@ func TestAttributionCLIRetainedFenceRefusals(t *testing.T) {
 	for name, request := range map[string]attributionInput{"manifest": changedManifest, "backup": changedBackup, "action": changedAction, "key": changedKey} {
 		t.Run(name, func(t *testing.T) { assertRefusal(t, request, fenceBytes, foreign) })
 	}
-	for name, value := range map[string]any{"operation": "foreign", "release_root": "/other", "core_binary": "/other/core", "schema_version": -1, "request_digest": "sha256:foreign"} {
+	for name, value := range map[string]any{"operation": "foreign", "request_digest": "sha256:foreign"} {
 		t.Run(name, func(t *testing.T) {
 			var fence map[string]any
 			if err := json.Unmarshal(fenceBytes, &fence); err != nil {
@@ -460,15 +415,6 @@ func TestAttributionCLIRetainedFenceRefusals(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertRefusal(t, input, changed, foreign)
-	})
-	t.Run("live participant", func(t *testing.T) {
-		if err := os.WriteFile(fencePath, fenceBytes, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(leasePath, leaseBytes, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		assertRefusal(t, input, fenceBytes, "requires no live sessions")
 	})
 }
 

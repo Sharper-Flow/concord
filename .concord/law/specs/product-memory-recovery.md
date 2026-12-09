@@ -34,7 +34,7 @@
     },
     {
       "criterion": 7,
-      "exemption": "TestCompactCompletesAndReleasesFence; TestCompactRefusesBusyForeignFenceAndLiveLease; TestCompactRefusesChangedImplicitRowidBeforeMutation; TestCompactRefusesStoreOpenByAnotherConnection; TestCompactRefusesWhenScratchRestoreProofFails; TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot; TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase. These operation tests prove exclusion, restore and rowid checks, retention, and interrupted write-back."
+      "exemption": "TestCompactCompletesAndReleasesFence; TestCompactRefusesBusyForeignFence; TestCompactRefusesChangedImplicitRowidBeforeMutation; TestCompactRefusesStoreOpenByAnotherConnection; TestCompactRefusesWhenScratchRestoreProofFails; TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot; TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase. These operation tests prove exclusion, restore and rowid checks, retention, and interrupted write-back."
     }
   ]
 }
@@ -263,7 +263,7 @@ typed exemption naming the backup test that proves the guarantee.
 - Criterion 6 is proved by `TestBackupVerifyTamperAndOlderSchemaRejection`
   (`internal/store/atomic_operation_test.go`).
 - Criterion 7 is proved by `TestCompactCompletesAndReleasesFence` and
-  `TestCompactRefusesBusyForeignFenceAndLiveLease` (`cmd/concord/compact_cli_test.go`),
+  `TestCompactRefusesBusyForeignFence` (`cmd/concord/compact_cli_test.go`),
   `TestCompactRefusesChangedImplicitRowidBeforeMutation`,
   `TestCompactRefusesStoreOpenByAnotherConnection` and
   `TestCompactRefusesWhenScratchRestoreProofFails` (`internal/store/compact_test.go`),

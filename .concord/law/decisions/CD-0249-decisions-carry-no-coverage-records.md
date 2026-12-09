@@ -151,8 +151,8 @@ excuse new dead material.
 
 ## Verification
 
-- `cmd/concord.TestUpgradeSnapshotPrecedesBreakingMigration` proves the upgrade
-  route verifies a snapshot before a breaking migration (D1).
+- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` proves the upgrade
+  route verifies a snapshot before an existing store migrates (D1).
 - `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
   proves a snapshot failure commits no migration (D1).
 - `internal/store.TestSchemaFloorUpgradeRollbackAndRecovery` proves a failed

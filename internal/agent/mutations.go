@@ -241,7 +241,7 @@ func scopeFromMap(scope map[string]any) *agentcontract.Scope {
 // The default fill and consistency refusal share this list.
 func evidenceBindingFamily(actionID string) bool {
 	switch actionID {
-	case "bind_evidence", "record_report", "approve_operation":
+	case "bind_evidence", "record_report":
 		return true
 	default:
 		return false

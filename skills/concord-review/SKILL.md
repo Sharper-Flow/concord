@@ -43,6 +43,10 @@ Check the ticket end state, the repository standards the implementation will
 meet, and the governing law: every outcome has a checkable done condition and
 evidence, its dependencies name outcomes that exist, the touched paths cover the
 callers and readers, and every operator-reserved decision is settled or routed.
+For a plan that adds or changes a repository check, including what blocks lint
+or CI, load the shipped `concord-codebase-design` skill and apply its Check
+authority method. A missing or invalid authority class or blocking justification
+is a finding; so is blocking beyond the check's authority.
 Return pass, fixed with the corrections the owner records, or blocked.
 
 ## Review two axes
@@ -59,6 +63,12 @@ explain their concrete cost rather than promoting a preference into a standard.
 
 Use existing automated results for rules they cover. Spend review attention on
 what those checks cannot decide, not on duplicating their diagnostics.
+
+For implementation that adds or changes a repository check, including what
+blocks lint or CI, load the shipped `concord-codebase-design` skill and apply its
+Check authority method to the check and its plan. A missing or invalid authority
+class or blocking justification is a finding; so is blocking beyond the check's
+authority.
 
 ### Ticket end state or plan
 

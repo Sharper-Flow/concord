@@ -124,12 +124,12 @@ authority. Consequential acknowledgements retain their separate durability proof
 
 ## Verification
 
-- `internal/store.TestDurableTxCommitsUnderFull` proves a durable transaction
-  commits under `synchronous=FULL`, counts in `Store.DurableCommits`, and
-  returns the connection at `NORMAL` after a commit and after a rollback.
-- `internal/store.TestDurableCommitIgnoresPinnedReader` proves an open WAL
-  reader does not fail a durable commit.
-- `internal/store.TestDurableTransactFailureSurfaces` proves a durable
-  transaction failure reaches the caller.
-- `internal/agent.TestWorkflowReplayCommitsDurablyUnderPinnedReader` proves the
-  acknowledgement succeeds while another connection holds a WAL read mark.
+- D1: `internal/store.TestDurableTxCommitsUnderFull` checks `FULL` during a
+  durable transaction, its commit count, and `NORMAL` after commit and rollback.
+- D1: `internal/store.TestDurableCommitIgnoresPinnedReader` checks trusted-client
+  registration succeeds and commits durably with a pinned WAL reader.
+- D1: `internal/store.TestDurableTransactFailureSurfaces` checks a closed store
+  returns a retry-safe unavailable failure and no durable commit.
+- D1 and D3: `internal/agent.TestWorkflowReplayCommitsDurablyUnderPinnedReader`
+  checks workflow action replay succeeds and commits durably with a pinned
+  reader without repeating the action.

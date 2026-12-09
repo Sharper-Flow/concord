@@ -245,19 +245,18 @@ Utility results never become managed review or verification evidence.
 
 ## Verification
 
-- `python3 scripts/check-primary-prompts.py` validates the named profiles and the
-  inert intake example and their portable boundaries.
-- `python3 scripts/test-primary-prompts.py` proves the validator rejects broken
-  profiles and intake examples.
-- `python3 scripts/test-installer.py` proves all numbered primary-agent bytes
-  survive install, upgrade, repair, and uninstall while named profiles remain
-  managed.
-- The release workflow packages named primary profiles, never numbered host files.
-- `scripts/test-generate-agent-profiles.py` checks the verifier's, implementer's,
-  researcher's and designer's mode, tool grants, effective permission rules,
-  delegate boundary and inherited host safety denies.
-- Independent review checks the meaning of profile instructions; literal phrase
-  checks do not prove their meaning.
-- `adapter/opencode/session-scope.test.ts` checks native helper Task pass-through
-  without dispatch; `adapter/opencode/primary-role.test.ts` checks read access
-  and write refusal before transport.
+- `scripts/check-primary-prompts.py` checks profile and example permission
+  probes and portable text boundaries.
+  Independent review checks instruction meaning and portable boundaries (D2–D4).
+- `adapter/opencode/primary-role.test.ts#Concord-Planner is refused every work-state writer and keeps the reads`
+  checks Planner's adapter guard refuses each work-state writer before the
+  guarded call and permits the read tools (D2).
+- `scripts/test-installer.py`, in
+  `InstallerTests.test_numbered_primary_agents_survive_install_upgrade_repair_and_uninstall`,
+  checks that numbered primary-agent bytes survive install, upgrade, repair and
+  uninstall and stay outside the installer manifest's managed agent files (D1).
+- `scripts/test-generate-agent-profiles.py` checks the generated reviewer,
+  verifier, implementer, researcher and designer profiles' mode, tool and
+  Concord-writer denials, shell rules that keep inherited host denies, and
+  Task allowlists (D2).
+- Release review checks named-profile packaging (D1–D2).

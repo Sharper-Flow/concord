@@ -12,19 +12,19 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Client registration is a transport-layer property below scenario grain. The guarantee is proved by TestCommandBoundaryRejectsInvalidTrailingJSONAcrossCommands (cmd/concord/main_test.go) and TestCLIEndToEndRegistersClientAndInvokesRead (cmd/concord/main_test.go)."
+      "exemption": "Client registration is an authorization property below scenario grain; see Verification."
     },
     {
       "criterion": 2,
-      "exemption": "Secret non-exposure is a transport invariant. CD-0080 removes the grant token, so the remaining secret is the registered client key. The guarantee is proved by TestInvokeRejectsUnknownFieldWithoutEcho (cmd/concord/main_test.go) and TestAuthorityRefusalsCarryTheUnauthorizedKind (internal/agent/authority_refusal_kind_test.go)."
+      "exemption": "Key and envelope non-exposure is a transport invariant below scenario grain; see Verification."
     },
     {
       "criterion": 3,
-      "exemption": "Single-envelope stdout is a transport property. The guarantee is proved by TestDecodeInvokeRequestRejectsInvalidTrailingJSON (internal/agent/runtime_test.go) and the adapter contract tests (adapter/opencode/generated-contract-tests.ts)."
+      "exemption": "Single-envelope stdout and malformed-response classification are transport properties below scenario grain; see Verification."
     },
     {
       "criterion": 4,
-      "exemption": "Same-key retry is a dispatch property. The guarantee is proved by TestDispatchIdempotentReplaySurvivesAmbientScopeDrift (internal/agent/mutation_dispatch_test.go)."
+      "exemption": "Same-key retry is a transport property below scenario grain; see Verification for core replay evidence."
     }
   ]
 }
@@ -323,17 +323,19 @@ context, operation-bound authorization, same-key retries, and native-system owne
 
 ## Verification
 
-The transport is exercised below scenario grain, so every criterion carries a
-typed exemption in the record naming the test that proves the guarantee.
-
-- Criterion 1 is proved by `TestCommandBoundaryRejectsInvalidTrailingJSONAcrossCommands`
-  (`cmd/concord/main_test.go`) and `TestCLIEndToEndRegistersClientAndInvokesRead`
-  (`cmd/concord/main_test.go`).
-- Criterion 2 is proved by `TestInvokeRejectsUnknownFieldWithoutEcho`
-  (`cmd/concord/main_test.go`) and `TestAuthorityRefusalsCarryTheUnauthorizedKind`
-  (`internal/agent/authority_refusal_kind_test.go`).
-- Criterion 3 is proved by `TestDecodeInvokeRequestRejectsInvalidTrailingJSON`
-  (`internal/agent/runtime_test.go`) and the adapter contract tests
-  (`adapter/opencode/generated-contract-tests.ts`).
-- Criterion 4 is proved by `TestDispatchIdempotentReplaySurvivesAmbientScopeDrift`
-  (`internal/agent/mutation_dispatch_test.go`).
+- `cmd/concord.TestCLIEndToEndRegistersClientAndInvokesRead` checks a
+  registered client can invoke a read and its stdout decodes as one valid
+  envelope (criteria 1 and 3).
+- `internal/agent.TestAuthorityRefusalsCarryTheUnauthorizedKind` checks a
+  missing client and other authority failures produce an unauthorized error
+  (criterion 1).
+- `cmd/concord.TestInvokeRejectsUnknownFieldWithoutEcho` checks that a rejected
+  unknown field's value is absent from stdout and stderr (criterion 2).
+- `adapter/opencode/concord.test.ts#I/O, malformed, timeout, and cancellation outcomes remain schema-valid`
+  checks malformed read responses, including multiple JSON values, produce
+  schema-valid error envelopes (criterion 3), and that I/O and malformed-response
+  failures report no effect and direct `retry_same_request` (criterion 4).
+- `internal/agent.TestDispatchIdempotentReplaySurvivesAmbientScopeDrift`
+  checks core replay of the same request after scope drift returns the original
+  result without another effect and rejects changed input under the same key
+  (criterion 4).

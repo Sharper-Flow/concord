@@ -122,14 +122,18 @@ Scenario: intents stay honest
 
 ## Verification
 
-- Store tests derive the pin in one read-only transaction and prove the
-  version equals the committed `changed_refs` version.
-- Runtime tests prove every work mutation envelope carries the pin of each
-  listed work item that has one and one `work_pin_unavailable` notice that
-  counts those that have none, the mutation refuses when that pin cannot be
-  read, and every intent names an admitted action.
-- The generated payload schemas, the agent result envelope contract, and the adapter are
-  regenerated; the manifest digest changes once, in the same change.
+- `internal/store.TestReadWorkPinUsesOneTransactionAndDeclaredStepActions`
+  compares the transactional pin to the read pin and checks the plan-step
+  actions and their expected version (D1, D3).
+- `internal/agent.TestEveryMutationResultGuardsWorkPins` checks mutation result
+  guards for matching pin versions and omission counts;
+  `internal/agent.TestMutationPinOmissionKeepsOtherWorkPins` checks that a
+  work item without a workflow does not omit another item's pin;
+  `internal/agent.TestMutationPinOmissionRequiresExactShape` checks the notice
+  shape; and `internal/agent.TestMutationPinMissingWorkRefuses` checks refusal
+  when a required pin cannot be read (D2, D5).
+- `internal/agent.TestWorkflowReplayKeepsCommittedPinAfterLaterVersion` checks
+  that a replay retains the committed pin and changed-ref version (D2).
 
 ## Out of scope
 

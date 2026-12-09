@@ -294,7 +294,9 @@ existing method. Review judges a boundary move against a recorded architect
 step, and a variant's fit against analysis of the shared part, not the author's
 claim; missing records leave the outcome unproved. Carrier tests do not prove
 those judgments; the delivery's recorded independent review supplies the
-application evidence. A2 row 4's boundary-change handling remains open below.
+application evidence. Review also checks A2 row 4's architect decision for a
+boundary move and P12's applicable approval; shared stages alone do not prove
+that handling.
 
 R1 and A2 row 1 use D2's recorded-review method.
 The same `record_review` carrier holds R1/A2-1 claims; no test protects their
@@ -325,16 +327,18 @@ The follow-up item's rule label, link and saved view remain D6's open duty.
 
 D3 has no dedicated carrier. Review records an applied rule as a finding whose
 statement starts `conflict-rule:<rule ID>` in the `record_review` note. Nothing
-checks that statement form, or that a settlement outside Review names its rule.
+checks that statement form, or that a settlement outside Review names its rule;
+the latter is a gap owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item).
 
 The remaining enforcement and proof is assigned below:
 
-| Clauses | Open owner and limit of delivered proof |
+| Clauses | Mechanism or gap and limit of delivered proof |
 |---|---|
-| D3's letter-versus-intent conflict | [CON-1097](https://linear.app/sharper-flow/issue/CON-1097). The law-side review cases exercise raised and silently applied conflicts. They do not prove that agents raise a conflict they never report. |
-| R2, A2 rows 2 and 4 | [CON-1098](https://linear.app/sharper-flow/issue/CON-1098). `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` proves directed work-item sequencing, not selection of the shared-Domain step or release when the other change completes it. Shared stages do not by themselves prove A2 row 4's boundary-change handling. |
-| D4 and D5; CD-0243 runtime alignment | [CON-1100](https://linear.app/sharper-flow/issue/CON-1100). Recorded review does not establish prevention of external data loss, automatic six-class inference, or enforcement on the ad-hoc route. Contract-time consent does not establish informed approval of a specific loss. Classifications, carrier tests and the selected synthetic reviews do not prove whole-record runtime alignment. |
-| A2 row 6; D6 | [CON-1101](https://linear.app/sharper-flow/issue/CON-1101). Nothing enforces labels, raising-change links, the Linear view, or closure tracking. Nothing records or checks that the coordinator schedules a shipping-blocking unrelated bug first. |
+| D3's letter-versus-intent conflict | Recorded review carries the duty where the conflict is visible in the evidence. The law-side review cases exercise raised and silently applied conflicts. They do not prove that agents raise a conflict they never report; that gap is owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
+| R2, A2 row 2 | A coordinator decision records directed work-item sequencing; `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` proves that recording, not selection of the shared-Domain step or release when the other change completes it. Those duties are gaps owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
+| A2 row 4 | Recorded review carries boundary-change handling and P12's approval judgment as described above. Shared stages do not by themselves prove that handling. The architect decision for a new Domain is a gap owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
+| D4 and D5; CD-0243 runtime alignment | Recorded review carries D4's reason, tier and published-law judgments and the applicable approval-class judgment; the operator boundary carries required approvals. Recorded review does not establish prevention of external data loss, automatic six-class inference, or enforcement on the ad-hoc route. Contract-time consent does not establish informed approval of a specific loss. Classifications, carrier tests and the selected synthetic reviews do not prove whole-record runtime alignment. The ad-hoc-route and runtime-alignment gaps are owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
+| A2 row 6; D6 | The repair cases exercise follow-up filing for out-of-scope review findings, not a check that failed for a cause the change did not make; no review case proves row 6's handling or bug filing. Row 6's handling and bug filing, the follow-up ledger and shipping-blocking bug scheduling are gaps owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). Nothing enforces labels, raising-change links, the Linear view, or closure tracking. Nothing records or checks that the coordinator schedules a shipping-blocking unrelated bug first. |
 
 The surviving outcomes still need executable proof or an explicit
 owning law disposition. CD-0242 D4–D7 replaces the old

@@ -131,8 +131,11 @@ those host files.
 
 ## Verification
 
-- Project handoff tests retain D2's shared bind and placement read checks.
-- The generated `Concord` profile states the cross-repository boundary.
-  The profile's own boundary wording governs; literal phrase checks do not
-  prove its meaning or the absence of paraphrased move instructions
-  (CD-0055 D4).
+- `internal/store.TestProjectHandoffConsumeResolvesTheSharedBindForEverySessionOfTheProject`
+  checks the shared bind, unresolved-Project refusal and stale-contract refusal
+  (D2).
+- `internal/store.TestProjectHandoffConsumeAdmissionAndRetirementWithoutOwnershipRows`
+  checks handoff admission and retirement without ownership rows (D3).
+- Independent review checks the generated `Concord` profile's cross-repository
+  instructions; host placement and native Task behavior remain host-owned
+  (D1–D3).

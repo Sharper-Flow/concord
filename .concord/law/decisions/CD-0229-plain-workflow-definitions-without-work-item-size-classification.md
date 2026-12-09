@@ -85,9 +85,11 @@ requirements remain.
 
 ## Verification
 
-Plain definitions require template-contract and generated-contract parity checks.
-Size retirement requires refusal of retired events, preserved review blockers
-and snapshot-backed migration of existing stores, and public contracts that
-carry no size fields. Runtime result-schema validation rejects undeclared fields
-in closed result contracts. Presence of a migration or a declaration alone does
-not prove those outcomes.
+- `internal/store.TestRetiredEventKindsUseUnknownBoundary` checks D4's refusal
+  of `work.sized` and `work.resized` as unknown event kinds without changing
+  the work version or effect receipts.
+- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` checks that an upgrade
+  takes a verified pre-upgrade snapshot before applying a pending migration;
+  `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
+  checks that snapshot creation or verification failure leaves the migration
+  pending (D4).

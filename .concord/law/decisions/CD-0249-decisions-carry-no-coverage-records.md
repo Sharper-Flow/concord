@@ -151,17 +151,21 @@ excuse new dead material.
 
 ## Verification
 
-- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` proves the upgrade
-  route verifies a snapshot before an existing store migrates (D1).
+- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` checks that the upgrade
+  starts a snapshot before migrating and that the reported snapshot verifies
+  and retains the pre-upgrade schema (D1).
 - `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
   proves a snapshot failure commits no migration (D1).
 - `internal/store.TestSchemaFloorUpgradeRollbackAndRecovery` proves a failed
   migration rolls back and the upgrade can recover (D1).
-- `python3 scripts/test-reachability.py` proves the reachability refusals in
-  both directions — an undeclared unreachable subject and a declaration that
-  has become reachable — and that state obligations and the live-issue rule
-  hold for exceptions (D2).
+- `python3 scripts/test-reachability.py` checks undeclared unreachable subjects,
+  stale declarations, invalid exception states, missing reasons or issues,
+  and closed or absent outstanding issue pointers (D2).
 - `python3 scripts/test-update-issue-state.py` proves an outstanding pointer
   that names a closed issue is a finding (D2).
-- `python3 scripts/test-evidence-anchors.py` proves each anchor kind's
-  resolution and required-check wiring (D3).
+- `scripts/test-evidence-anchors.py` checks D3's adapter-test resolution,
+  unique non-deferred scenario identity, validator invocation and nesting,
+  and Go projection failure handling.
+- `scripts/test-project-tooling.py` checks a generated symbol's binding to an
+  artifact reader and scenario-to-consumer bindings (D3). Review judges whether
+  the cited assertions prove the obligation.

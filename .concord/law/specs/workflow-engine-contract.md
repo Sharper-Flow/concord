@@ -10,7 +10,7 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "No corpus scenario can express criterion 1's violating plan writes because dispatched actions compose well-formed writes. The production plan-write validator ValidateStepPlanWrite is covered by TestWorkflowStepPlanCompletionOrderingAndImmutability in internal/store/workflow_step_plan_test.go. The frontier admission refusal of a non-frontier incomplete step, shared by complete_step and record_review, is covered by TestWorkflowReviewFrontierAdmission in internal/store/workflow_review_attempt_test.go."
+      "exemption": "The Verification section identifies validator refusals and a frontier admission refusal relevant to criterion 1."
     },
     {
       "criterion": 2,
@@ -822,37 +822,30 @@ The contract does not invent audience storage or a new workflow type.
 
 ## Verification
 
-`TestWorkflowScenarioCorpusExecutesExactProductionActions`
-(`internal/store/workflow_conformance_test.go`) executes the scenarios in
+`internal/store.TestWorkflowScenarioCorpusExecutesExactProductionActions` executes the scenarios in
 `.concord/scenarios/workflow-engine.v1.json`, using production dispatch for
 workflow actions and reading prepared state for capture.
 
-- Section 3's blocked exits are proved through public dispatch by
-  `TestWorkflowStartExecutionMovesBlockedInstanceToRunning`,
-  `TestWorkflowCheckpointExecutionMovesBlockedInstanceToRunning`, and
-  `TestWorkflowCompleteMovesBlockedInstanceToCompleted`.
-  `TestTerminalLifecycleClosesTheWorkflowInstance` proves intake-to-cancelled.
-  All four are in `internal/store/workflow_instance_terminal_test.go`.
-- Criterion 1 is proved against the production `ValidateStepPlanWrite` validator
-  by `TestWorkflowStepPlanCompletionOrderingAndImmutability`
-  (`internal/store/workflow_step_plan_test.go`), which asserts each of the four
-  violating writes refuses. The refusal kind is `KindInvalidOperation`, which
-  surfaces as `invalid_input` at the agent boundary, and the validator runs
-  before the plan is stored (`internal/store/workflow_plan_storage.go`), so a
-  refused write records no plan change. Dispatched actions compose
-  well-formed writes, so no corpus scenario can express these violating writes.
-  The criterion's dispatch half is the frontier admission refusal:
-  `TestWorkflowReviewFrontierAdmission`
-  (`internal/store/workflow_review_attempt_test.go`) drives the admission
-  `complete_step` shares with `record_review`
-  (`internal/store/workflow_preflight.go`) and asserts a step neither on the
-  frontier nor completed refuses; the refusal kind is
-  `KindIllegalLifecycleTransition`, which surfaces as `invalid_transition` at
-  the agent boundary.
-- `WF37-action-availability-before-register` proves the separate refusal of an
-  action before a workflow type is picked, with `invalid_transition` and no
-  fallback; it does not prove criterion 1.
-- Criterion 2 is proved by the bound `WF19-completion-one-transaction`
-  scenario, which fails a completion inside its transaction and asserts that
-  no completion record, terminal metadata, or lifecycle change
-  remains.
+- `internal/store.TestWorkflowStartExecutionMovesBlockedInstanceToRunning` and
+  `internal/store.TestWorkflowCheckpointExecutionMovesBlockedInstanceToRunning`
+  check the respective blocked-to-running actions. `internal/store.TestWorkflowCompleteMovesBlockedInstanceToCompleted`
+  checks blocked-to-completed; `internal/store.TestTerminalLifecycleClosesTheWorkflowInstance`
+  checks cancellation from intake (§3).
+- `internal/store.TestWorkflowStepPlanCompletionOrderingAndImmutability`
+  checks validator refusals for out-of-order completion, alteration of a
+  completed attempt, a changed `after` edge and removal of a required step.
+  `internal/store.TestWorkflowReviewFrontierAdmission` checks that
+  `record_review` admission refuses a non-frontier incomplete step
+  (criterion 1).
+- `WF37-action-availability-before-register` checks that `confirm_premise`
+  before type pick returns `invalid_transition` and leaves state unchanged.
+- `WF19-completion-one-transaction` injects a completion append conflict and
+  asserts no completion effect or terminal metadata remains and the lifecycle
+  stays in progress (criterion 2).
+- `internal/store.TestWorkflowInsertBeforeUnstartedStep` checks that insertion
+  appends its ID to two unstarted steps' prerequisites.
+  `internal/store.TestWorkflowInsertBeforeRefusals` checks missing, completed,
+  cyclic and reused-ID refusals without changing the plan or work version.
+  `internal/store.TestWorkflowInsertBeforeStartedOrCheckpointed` checks the
+  named start and checkpoint refusals and unchanged plan and version
+  (criterion 3).

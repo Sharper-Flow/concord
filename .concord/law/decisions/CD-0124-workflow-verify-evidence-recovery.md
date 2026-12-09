@@ -66,10 +66,18 @@ deployment or stranded-work recovery.
 
 ## Verification
 
-- The step templates declare which required steps carry `bind_evidence`; its
-  action
-  policy gives it hold execution mode, and `confirm_premise` remains the
-  premise-confirmation action.
+- `internal/store.TestWorkflowExecutionModesPreserveCurrentSemantics` checks
+  `bind_evidence` is hold and `confirm_premise` is advance.
+  `internal/store.TestEvidenceBindingStaysFrontierBoundBeforeItsStep` checks
+  refusal before a declaring step. `internal/store.TestFrontierEvidenceBindingWithoutContract`
+  checks binding without an active contract while the plan is incomplete;
+  `internal/store.TestFrontierEvidenceBindingRefusesAmbiguousContracts` and
+  `internal/store.TestPlanCompleteEvidenceBindingRefusesAmbiguousContracts`
+  check ambiguous-contract refusal. `internal/store.TestPlanCompleteItemStillBindsEvidence`
+  checks two fresh bindings after plan completion with an active contract.
+- `internal/store.TestOrdinaryEvidenceBindingEnforcesVersionAndPreservesAuthority`
+  checks a binding leaves the active contract and frontier intact, and refuses
+  identity reuse at a different version without an additional binding.
 - Each refusal leg has an executable witness: invalid and stale requests —
   `internal/store.TestLateBindingRefusesUndeclaredEvidenceKind` and
   `internal/store.TestExternalCheckRecoveryPreservesEvidenceRefusals` refuse
@@ -80,4 +88,6 @@ deployment or stranded-work recovery.
   `internal/store.TestTerminalWorkflowRefusesEvidenceBindingWithoutEffects`
   refuses with work version, plan, effect receipts and durable operations
   unchanged.
-- Replay tests prove one durable binding for one successful request identity.
+- Delivery review carries D5: it checks source, deployment and recovery
+  evidence separately, because source and test results do not establish
+  deployment or recovery.

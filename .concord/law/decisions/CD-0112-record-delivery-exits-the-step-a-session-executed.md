@@ -58,4 +58,12 @@ host's subagent execution.
 
 ## Verification
 
-- `go test ./internal/store ./internal/agent` checks delivery admission.
+- `internal/agent.TestRecordDeliveryExitsTheStepTheSessionExecuted` proves
+  delivery at review does not move the step (D2).
+- `internal/agent.TestRecordDeliveryOnInsertedFrontier` proves delivery records
+  the artifact without a start or a plan change (D2).
+- `internal/agent.TestMigratedTerminalDeliveryReplacementReplay` proves a
+  completed item's delivery replacement holds lifecycle and replays without
+  another effect (D2).
+- `internal/store.TestWorkflowRetainedDecisionRecordRead` checks that retained
+  decision records remain readable on the item-scoped full read (D3).

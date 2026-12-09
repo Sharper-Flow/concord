@@ -66,7 +66,7 @@ current Concord reads (CD-0016), never a terminal session identifier.
 
 ## Verification
 
-- `go test ./cmd/concord/ -run TestLauncherAndCommandCarryNoMultiplexerKnowledge`
-  proves D1 structurally through the command-source scan.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass.
+- `cmd/concord.TestLauncherAndCommandCarryNoMultiplexerKnowledge` scans the
+  command package for a finite set of multiplexer names. Review checks D1's
+  broader placement boundary across Concord components and D2's canonical
+  resume and handoff sources.

@@ -10,31 +10,31 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Backup mechanics are not scenario-observable. The guarantee is proved by TestBackupUsesOnlineSnapshotAndPM10Manifest (internal/store/backup_test.go) and TestBackupAndRestoreRoundTripViaCLI (cmd/concord/main_test.go)."
+      "exemption": "internal/store.TestBackupUsesOnlineSnapshotAndPM10Manifest checks manifest fields and verification."
     },
     {
       "criterion": 2,
-      "exemption": "Interrupted-backup behavior is an operation property. The guarantee is proved by TestInterruptedBackupRemovesPartialSnapshotAndManifest (internal/store/backup_test.go)."
+      "exemption": "internal/store.TestInterruptedBackupVerificationDiscardsSnapshotAndStaging checks cancellation after verification staging begins."
     },
     {
       "criterion": 3,
-      "exemption": "FK-only corruption detection is a verification property. Rejection by the store Backup function and its deletion of the failed candidate are proved by TestBackupDeletesForeignKeyCorruptCandidate; removal of a candidate and its manifest after verification fails by cancellation is proved by TestInterruptedBackupVerificationDiscardsSnapshotAndStaging (internal/store/backup_test.go)."
+      "exemption": "internal/store.TestBackupDeletesForeignKeyCorruptCandidate checks refusal and cleanup of the candidate and manifest."
     },
     {
       "criterion": 4,
-      "exemption": "Operation-only checks: TestRestoreStageRejectsCurrentStateTampering (internal/store/backup_current_state_test.go); TestBackupRestoreDoesNotInterpretHistoryPayloads and TestInterruptedBackupVerificationDiscardsSnapshotAndStaging (internal/store/backup_test.go); TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence (cmd/concord/upgrade_snapshot_cli_test.go)."
+      "exemption": "See Verification for restore-stage tamper refusal, backup cancellation cleanup and pre-upgrade snapshot failure checks."
     },
     {
       "criterion": 5,
-      "exemption": "Restore staging and promotion is an operation property. The guarantee is proved by TestRestoreBackupUsesCleanOnlineRestoreAndPromotesVerifiedDatabase, TestRestoreBackupRefusesExistingDestinationUntouched, and TestInterruptedRestoreRemovesStagingAndLeavesDestinationAbsent (internal/store/backup_test.go)."
+      "exemption": "See Verification for successful restore, existing-destination refusal and cancellation cleanup checks."
     },
     {
       "criterion": 6,
-      "exemption": "Tamper and schema-direction rejection is a verification property. The guarantee is proved by TestBackupVerifyTamperAndOlderSchemaRejection (internal/store/atomic_operation_test.go)."
+      "exemption": "internal/store.TestBackupVerifyTamperAndOlderSchemaRejection checks tampering and schema direction at VerifyBackup."
     },
     {
       "criterion": 7,
-      "exemption": "TestCompactCompletesAndReleasesFence; TestCompactRefusesBusyForeignFence; TestCompactRefusesChangedImplicitRowidBeforeMutation; TestCompactRefusesStoreOpenByAnotherConnection; TestCompactRefusesWhenScratchRestoreProofFails; TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot; TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase. These operation tests prove exclusion, restore and rowid checks, retention, and interrupted write-back."
+      "exemption": "The named operation tests in Verification check fencing, scratch-restore refusal, rowid comparison, held-snapshot retention and interrupted write-back."
     }
   ]
 }
@@ -232,43 +232,30 @@ restore proof before introducing a daemon, remote store, or blob mechanism.
 
 ## Verification
 
-No corpus scenario exercises backup machinery, so every criterion carries a
-typed exemption naming the backup test that proves the guarantee.
-
-- Criterion 1 is proved by `TestBackupUsesOnlineSnapshotAndPM10Manifest`
-  (`internal/store/backup_test.go`) and
-  `TestBackupAndRestoreRoundTripViaCLI` (`cmd/concord/main_test.go`).
-- Criterion 2 is proved by
-  `TestInterruptedBackupRemovesPartialSnapshotAndManifest`
-  (`internal/store/backup_test.go`).
-- Criterion 3: rejection by the store `Backup` function and its deletion of
-  the failed candidate are proved by
-  `TestBackupDeletesForeignKeyCorruptCandidate`; removal after verification
-  fails by cancellation is proved by
-  `TestInterruptedBackupVerificationDiscardsSnapshotAndStaging`
-  (`internal/store/backup_test.go`).
-- Criterion 4 is proved by
-  `TestRestoreStageRejectsCurrentStateTampering`
-  (`internal/store/backup_current_state_test.go`),
-  `TestBackupRestoreDoesNotInterpretHistoryPayloads` and
-  `TestInterruptedBackupVerificationDiscardsSnapshotAndStaging`
-  (`internal/store/backup_test.go`),
-  `TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
-  (`cmd/concord/upgrade_snapshot_cli_test.go`).
-- Criterion 5 is proved by
-  `TestRestoreBackupUsesCleanOnlineRestoreAndPromotesVerifiedDatabase`,
-  `TestRestoreBackupRefusesExistingDestinationUntouched`, and
-  `TestInterruptedRestoreRemovesStagingAndLeavesDestinationAbsent`
-  (`internal/store/backup_test.go`).
-- Criterion 6 is proved by `TestBackupVerifyTamperAndOlderSchemaRejection`
-  (`internal/store/atomic_operation_test.go`).
-- Criterion 7 is proved by `TestCompactCompletesAndReleasesFence` and
-  `TestCompactRefusesBusyForeignFence` (`cmd/concord/compact_cli_test.go`),
-  `TestCompactRefusesChangedImplicitRowidBeforeMutation`,
-  `TestCompactRefusesStoreOpenByAnotherConnection` and
-  `TestCompactRefusesWhenScratchRestoreProofFails` (`internal/store/compact_test.go`),
-  `TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot`
-  (`cmd/concord/snapshot_retention_test.go`),
-  and `TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase`
-  (`internal/store/internal/sqlitedb/compact_test.go`). Section 6 records the reopen criteria
-  for each guarantee.
+- `internal/store.TestBackupUsesOnlineSnapshotAndPM10Manifest` checks manifest
+  fields and verification (criterion 1).
+- `internal/store.TestInterruptedBackupVerificationDiscardsSnapshotAndStaging`
+  checks cleanup after cancellation during verification staging (criterion 2).
+- `internal/store.TestBackupDeletesForeignKeyCorruptCandidate` checks FK-only
+  refusal and candidate and manifest cleanup (criterion 3).
+- `internal/store.TestRestoreStageRejectsCurrentStateTampering` checks the
+  verifier in isolation; `internal/store.TestInterruptedBackupVerificationDiscardsSnapshotAndStaging`
+  checks cancellation cleanup; and
+  `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
+  checks that snapshot failure stops upgrade (criterion 4).
+- `internal/store.TestRestoreBackupUsesCleanOnlineRestoreAndPromotesVerifiedDatabase`
+  checks successful restore and verification;
+  `internal/store.TestRestoreBackupRefusesExistingDestinationUntouched` checks
+  no replacement; and `internal/store.TestInterruptedRestoreRemovesStagingAndLeavesDestinationAbsent`
+  checks cancellation cleanup (criterion 5).
+- `internal/store.TestBackupVerifyTamperAndOlderSchemaRejection` checks tamper
+  and schema-direction refusal at backup verification (criterion 6).
+- `cmd/concord.TestCompactCompletesAndReleasesFence` checks the verified held
+  snapshot and fence; `cmd/concord.TestCompactRefusesBusyForeignFence` checks
+  admission; `internal/store.TestCompactRefusesChangedImplicitRowidBeforeMutation`,
+  `internal/store.TestCompactRefusesStoreOpenByAnotherConnection`, and
+  `internal/store.TestCompactRefusesWhenScratchRestoreProofFails` check
+  pre-write refusals; `cmd/concord.TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot`
+  checks hold retention; and
+  `internal/store/internal/sqlitedb.TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase`
+  checks interrupted write-back (criterion 7).

@@ -82,13 +82,13 @@ establish workflow readiness or remove current verification and review duties.
 
 ## Verification
 
-- Ownership and worktree inspection tools and CLI entry routes are absent from
-  their authored manifests.
-- Work removal and completion retain their non-ownership refusals without
-  ownership tables.
-- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` verifies a snapshot
-  before an upgrade; `internal/store.TestUpgradePreservesRetainedWork`
-  checks preservation of retained work.
-- Session preparation, those explicit reads, and Review keep their non-worktree checks.
-- Knowledge, law coverage, documentation links, and generated projections agree
-  with this boundary.
+- **D1:** Host conduct and review own branch and worktree isolation. Review
+  checks the Concord entry routes against the host-ownership boundary.
+- **D2:** `go_test` anchor `cmd/concord.TestUpgradeSnapshotPrecedesMigration`
+  checks a verified snapshot before a pending upgrade;
+  `internal/store.TestUpgradePreservesRetainedWork` checks retained work row
+  preservation.
+- **D3–D4:** Review checks host placement against Concord authority and
+  session preparation's identity and directory requirements.
+- **D5:** Review checks development authority and GitHub-native evidence
+  against their owning decisions.

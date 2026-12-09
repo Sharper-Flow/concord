@@ -546,21 +546,20 @@ graph. Product law approval does not authorize live-state cutover.
 
 ## Verification
 
-- `internal/store.TestFirstCallApproveContractAdmitsAddedDomainWithLaw` proves approval of a declared Domain addition with its first law against the registry.
+- D5: `internal/store.TestFirstCallApproveContractAdmitsAddedDomainWithLaw` checks approval of one declared Domain addition with its first law and refusal of registered, unaffected, overlapping and lawless additions, and an unknown affected Domain.
 - `internal/store.TestLawGraphRelationsRejectInvalidShapes` checks rejection of
   unknown targets and kinds, self-relations, reverse conflict duplicates and
   non-subject endpoints, and detects a directed cycle (D3, D4).
   `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` proves the
-  committed read refuses an unknown relation target. The read calls the same
-  validator, but the test does not prove the other failures at that boundary.
-- `python3 scripts/test-check-domain-registry.py` proves the referential checks without a participation rule.
+  committed read refuses an unknown relation target.
+- D12: `python3 scripts/test-check-domain-registry.py` exercises selected registry referential checks and accepts a fixture with no Domain relations.
 - `internal/store.TestReviewedStepRecordsBesideASharedDomainWriter` proves D6
   at a consequential action: an executing peer that modifies the same Domain
   does not block `record_review`.
-- `internal/store.TestResolveOverlapRecordsRoutineRelations` proves the `resolve_overlap` relation writer.
-- `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` proves the
-  carried one-home invariant: applicability without exactly one declared home
-  refuses at the committed read.
-- `internal/store.TestWorkflowActionsSurviveLaterLawChanges` proves a law
-  amendment, a law deletion, or a Domain registry change leaves in-progress
-  work admitted (D7).
+- D4 and D6: `internal/store.TestResolveOverlapRecordsRoutineRelations` checks that the transaction writer records `depends_on` and `blocks`, increments both work versions and refuses `compatible_with`.
+- D3: `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` checks the
+  committed read refuses a missing, null, empty or dangling home, and
+  applicability that repeats the home.
+- D7: `internal/store.TestWorkflowActionsSurviveLaterLawChanges` checks review
+  preflight and `record_review` after a law amendment, law deletion, or an
+  unrelated Domain addition, without requiring a new contract.

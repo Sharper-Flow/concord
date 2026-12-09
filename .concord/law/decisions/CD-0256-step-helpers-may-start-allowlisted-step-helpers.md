@@ -67,7 +67,12 @@ and [CD-0157 D5](CD-0157-the-registry-gains-an-advisory-utility.md).
 
 ## Verification
 
-- `scripts/test-generate-agent-profiles.py` checks effective per-helper Task
-  rules and generator refusal of a non-allowlisted helper allow.
-- `scripts/qualify-opencode-host.py` `background_subagent` proves
+- `scripts/test-generate-agent-profiles.py` `test_step_helper_task_allowlists`
+  checks projected per-helper Task rules; `test_helper_refuses_non_allowlisted_task`
+  checks generator refusal of invalid helper grants and missing required grants.
+- The host carries the depth ceiling under CD-0088: host configuration sets
+  `experimental.subagent_depth`, and host qualification through
+  `scripts/qualify-opencode-host.py` `background_subagent` exercises
   helper → helper → utility at depth 3 on the pinned host.
+- Independent review checks the conduct and evidence boundaries for nested
+  results.

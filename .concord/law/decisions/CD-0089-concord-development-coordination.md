@@ -107,11 +107,10 @@ remains an evidence claim governed by its owning records.
 
 ## Verification
 
-- New Concord assignments, work already underway, and authorized defect repair
-  follow the development route in `priorities.md`.
-- Planned work and defect claims link to authoritative Linear issues.
-- Main-branch review and merge claims link to the pull request and required
-  checks. Eligible phase-local integration claims link to the local merge and
-  recorded gate evidence required by CD-0241, with existing independent review
-  preserved.
-- The readiness floor does not block Concord development.
+- **D1:** Conduct review checks assignments and repair against the route in
+  [`priorities.md`](../constitution/priorities.md#how-concords-own-development-runs-during-the-rebuild).
+- **D2:** Review checks planning claims against Linear and main-branch
+  delivery claims against the pull request and required checks. For eligible
+  phase-local integration, review checks the local merge and gate evidence
+  under CD-0241 and the independent review.
+- **D3:** Review checks that readiness claims do not become a development gate.

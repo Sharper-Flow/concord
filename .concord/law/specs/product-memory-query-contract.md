@@ -18,7 +18,7 @@
     },
     {
       "criterion": 3,
-      "exemption": "The corpus has no item-scoped readiness scenario. TestOverlapBlocksRemovesWorkFromReady (internal/store/planning_operation_retirement_test.go) checks the list readiness flag and the blocker relation while the blocker is live, and the released readiness flag after it becomes terminal."
+      "exemption": "internal/store.TestOverlapBlocksRemovesWorkFromReady checks ready IDs and the blocker relation."
     },
     {
       "criterion": 4,
@@ -303,15 +303,10 @@ PM2–PM5 and CD-0008 govern storage, membership, evidence binding, and unreadab
 
 ## Verification
 
-The scenario bindings are executed by `TestAcceptedQ1ToQ8AndDomainCorpus`
-(`internal/store/query_corpus_test.go`).
-
-- Criterion 1 is proved by the bound `Q1-ambiguous-project` scenario, which
-  resolves ambiguous ownership and asserts typed ambiguity candidates instead
-  of guessed context.
-- Criterion 2 is proved by the bound `Q3-authoritative-empty` scenario, which
-  lists with a matching-but-empty filter and asserts authoritative empty.
-- Criterion 3 is proved by `TestOverlapBlocksRemovesWorkFromReady`
-  (`internal/store/planning_operation_retirement_test.go`).
-- Criterion 4 is proved by the bound `Q2-stale-requires-review` scenario,
-  which orients on a stale snapshot and asserts the typed error.
+- `Q1-ambiguous-project` checks the ambiguity error and candidates (criterion 1).
+- `Q3-authoritative-empty` checks empty items and omissions (criterion 2).
+- `internal/store.TestAcceptedQ1ToQ8AndDomainCorpus` executes those scenarios.
+- `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks the list
+  ready IDs and blocker relation, including release (criterion 3).
+- `Q2-stale-requires-review` checks the expected error shape (criterion 4),
+  with the corpus adapter injecting the error before Q2.

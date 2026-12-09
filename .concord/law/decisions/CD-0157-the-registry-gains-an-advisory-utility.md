@@ -138,6 +138,11 @@ carries that objection into the work record itself.
 
 ## Verification
 
-- `python3 scripts/check-agent-contracts.py` validates the closed registry and
-  the adapter projection.
-- The generator tests prove the advisory tool projection and body template.
+- `scripts/check-agent-contracts.py` validates registry and adapter projection
+  consistency (D1).
+- `scripts/test-generate-agent-profiles.py`, in
+  `ProfileTests.test_declared_utility_tool_and_command_grants_are_exact`,
+  checks the generated utility tool effects against the manifest and admits
+  each declared command; this includes the advisor (D1).
+- Independent review checks the generated advisory instructions, including the
+  caller's unanchored problem, disclosure, and non-evidence boundary (D2–D5).

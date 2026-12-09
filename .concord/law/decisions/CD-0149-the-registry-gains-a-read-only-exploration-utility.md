@@ -84,7 +84,12 @@ hidden from the operator agent cycle.
 
 ## Verification
 
-- `python3 scripts/check-agent-contracts.py` validates the closed registry and
-  the adapter projection.
-- The generator tests prove per-utility tool projection and the read-only
-  exploration body.
+- `scripts/check-agent-contracts.py` validates the registry and adapter
+  projection (D1, D3).
+- `scripts/test-generate-agent-profiles.py` checks that projected utility
+  tool grants follow the declared allowances, declared shell commands are
+  allowed, and `git stash` is denied. It also checks refusal of selected
+  mutating and nested-task tool allowances (D1, D3).
+- Review checks the exploration body and the utility's exclusion from workflow
+  proof (D2, D4). Host review checks effective tool access and the host-owned
+  interpreter exposure (D1).

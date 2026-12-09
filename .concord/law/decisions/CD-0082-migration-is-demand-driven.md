@@ -113,13 +113,15 @@ activities do not establish accepted release or maturity evidence.
 
 ## Verification
 
-- Current documents state local migration authority and safeguards without a
-  global migration or generic replacement policy.
-- The knowledge record identifies this decision;
-  generated manifests are rebuilt by their owning scripts.
-- Store tests prove D4: Concord refuses a store below schema version 199 before
-  any mutation and names the bridge release, a fresh store applies the retained
-  migrations to the baseline, and a schema version 199 store upgrades through
-  the retained migrations.
-- Each change to the baseline compares the baseline plus migration 199 with a
-  fresh store that the v67.0.0 bridge release creates.
+- **D1–D3:** Review checks local migration authority, readiness and bounded
+  relations against their owning law and the changed operation.
+- **D4:** `go_test` anchor `internal/store.TestOpenRefusesStoreBelowSupportedFloor`
+  checks the bridge-release refusal and selected unchanged store and host
+  properties. `internal/store.TestSchemaFloorFreshManifest` checks the fresh
+  migration manifest, and `internal/store.TestSchemaFloorUpgradeFrom199`
+  checks the upgrade report from version 199.
+  `internal/store.TestSchemaFloorRetainedChecksumsAndAdmission` checks
+  retained checksums and acceptance of an old manifest row.
+- **D4:** `go_test` anchor `internal/store.TestSchemaBaselinePinMatchesDefinition`
+  pins the baseline. Review of each baseline change compares baseline plus
+  migration 199 with a fresh store from the bridge release.

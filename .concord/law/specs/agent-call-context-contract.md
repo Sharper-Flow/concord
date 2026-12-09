@@ -13,19 +13,19 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The corpus scenario AJ1-ambiguous-product proves read-side refusal through TestAgentJobsCorpus (internal/agent/agent_jobs_corpus_test.go). TestAmbiguousProductRefusesMutationBeforeEffects (internal/agent/product_project_authority_test.go) proves mutation refusal before effects."
+      "exemption": "Mutation ambiguity is below scenario grain; see Verification for refusal evidence."
     },
     {
       "criterion": 2,
-      "exemption": "Context freshness is an envelope property below scenario grain. The guarantee is proved by TestStaleUnchangedScopePermitsReadAndRejectsMutationBeforeAnyEffect (internal/agent/context_freshness_test.go)."
+      "exemption": "Context freshness is below scenario grain; see Verification for refresh and refusal evidence."
     },
     {
       "criterion": 3,
-      "exemption": "Replay across scope drift is a dispatch property. The guarantee is proved by TestDispatchIdempotentReplaySurvivesAmbientScopeDrift (internal/agent/mutation_dispatch_test.go)."
+      "exemption": "Replay across scope drift is a dispatch property; see Verification for the tested scope."
     },
     {
       "criterion": 4,
-      "exemption": "Cross-scope authorization is an envelope property. The guarantee is proved by TestDispatchCrossProductCaptureKeepsCapabilityWithoutConsent (internal/agent/mutation_dispatch_test.go)."
+      "exemption": "Cross-scope authorization is an envelope property; see Verification for capability evidence."
     }
   ]
 }
@@ -391,17 +391,15 @@ identity.
 
 ## Verification
 
-- Criterion 1 is proved by the bound `AJ1-ambiguous-product` scenario of
-  `.concord/scenarios/agent-jobs.v1.json`, executed by `TestAgentJobsCorpus`
-  (`internal/agent/agent_jobs_corpus_test.go`) for read-side refusal.
-  Mutation refusal before effects is proved by
-  `TestAmbiguousProductRefusesMutationBeforeEffects`
-  (`internal/agent/product_project_authority_test.go`).
-- Criterion 2 is proved by
-  `TestStaleUnchangedScopePermitsReadAndRejectsMutationBeforeAnyEffect`
-  (`internal/agent/context_freshness_test.go`).
-- Criterion 3 is proved by
-  `TestDispatchIdempotentReplaySurvivesAmbientScopeDrift`
-  (`internal/agent/mutation_dispatch_test.go`).
-- Criterion 4 is proved by `TestDispatchCrossProductCaptureKeepsCapabilityWithoutConsent`
-  (`internal/agent/mutation_dispatch_test.go`).
+- Criterion 1: scenario `AJ1-ambiguous-product` checks read-side refusal
+  and candidate IDs. `internal/agent.TestAmbiguousProductRefusesMutationBeforeEffects`
+  checks mutation refusal and unchanged current rows and receipts.
+- Criterion 2: `internal/agent.TestStaleUnchangedScopePermitsReadAndRejectsMutationBeforeAnyEffect`
+  checks a successful stale read with a `context_refreshed` warning, then
+  a `stale_context` mutation refusal without an effect sequence change.
+- Criterion 3: `internal/agent.TestDispatchIdempotentReplaySurvivesAmbientScopeDrift`
+  checks the original capture result and unchanged effect sequence on replay
+  after envelope scope-version drift, and a changed-digest conflict.
+- Criterion 4: `internal/agent.TestDispatchCrossProductCaptureKeepsCapabilityWithoutConsent`
+  checks a shared-Project capture is denied without `cross_scope` and succeeds
+  with it, retaining both Products in the authorized scope snapshot.

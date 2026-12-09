@@ -52,10 +52,15 @@ Effect truth on a partially-applied mutation is exactly what
 
 ## Verification
 
-```text
-go test ./internal/agent/
-cd adapter/opencode && bun test
-```
-
-Green on the delivery branch; the three version-skew adapter failures
-reproduce on `main` unchanged and are out of scope.
+- `internal/agent.TestGeneratedContractRejectsUndeclaredAllOfMembers` checks
+  producer rejection of an undeclared envelope member (D1).
+- `internal/agentcontract.TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome`
+  checks decoding rejects an unknown top-level field on ok and error envelopes
+  and an unknown nested error field (D1).
+- `internal/payloadschema.TestUnevaluatedRefusalNamesEveryLeftoverField`
+  checks rejection of unevaluated properties (D1).
+- `internal/agent.TestErrorOutcomeContractAdmitsChangedRefs` checks that an
+  error outcome admits a committed reference (D2).
+- `adapter/opencode/concord.test.ts#a mutation error preserves committed refs through the adapter boundary`
+  checks a simulated core error's changed reference survives the adapter
+  boundary (D2).

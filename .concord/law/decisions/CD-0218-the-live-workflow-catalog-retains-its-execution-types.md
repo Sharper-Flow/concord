@@ -174,8 +174,8 @@ successor relations, and consumer-cutover evidence update together, never before
 CD-0007 governs bootstrap, platform, and authority duties.
 CD-0012 governs explicit end-state, non-vacuity, immutable approval, and
 independent acceptance. CD-0013 governs current-state workflow recording,
-declared actions, and independent acceptance. CD-0039 D1 through D4 and D7 through
-D9 govern attributed reports, failures, and effects.
+declared actions, and independent acceptance. CD-0039 D1 through D4, D8 and D9
+govern attributed reports, confirmation refusal, and effects.
 
 CD-0077 governs operator kind separation, stored historical names, and immutable
 migration checksums. CD-0198 governs evidence, approval, and start floors.
@@ -186,12 +186,9 @@ resolve that obligation through an approved successor set.
 ## Verification
 
 - D1: `internal/agent.TestCaptureOpensIntakeForEveryWorkKind` checks intake without a type or plan for all five kinds. `internal/agent.TestPickTypeCopiesEachTemplateAndCaptureKindSetsNone` checks exact template copies for all four types through dispatch. `internal/store.TestWorkflowStepPlanTemplatesCopyValid` checks valid, ordered, required, unattempted steps; `internal/store.TestWorkflowStepPlanTypePickRefusesNonTemplatePlan` checks refusal of altered template copies.
-- D1 and criterion 1: `internal/agent.TestCaptureNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` and `internal/agent.TestPickTypeNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` check refusals with unchanged table row counts. The `approve_contract` input schema has no workflow family or type ref field.
+- D1 and criterion 1: `internal/agent.TestCaptureNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` checks refusal of one retired family field; `internal/agent.TestPickTypeNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` checks four retired type values. Both compare table row counts. The `approve_contract` input schema has no workflow family or type ref field.
 - D2: `internal/store.TestWorkflowStepPlanCompletionOrderingAndImmutability` checks refusal of required-step removal and prerequisite changes. `internal/store.TestWorkflowInsertBeforeUnstartedStep` checks insertion as the last prerequisite; `internal/store.TestWorkflowInsertBeforeStartedOrCheckpointed` and `internal/store.TestWorkflowStepPlanEdgeInsertionRefusesCompletedTarget` check refusals for started, checkpointed and completed targets.
-- D2: The [fix template](../../../contracts/workflow-step-templates.v1.json) requires diagnosis. A regression test that fails before the fix is a [conduct rule](../../instructions/completion.md) judged by Review, not an engine check.
+- D2: The [fix template](../../../contracts/workflow-step-templates.v1.json) requires diagnosis. A regression test that fails before the fix is a [conduct rule](../../instructions/completion.md) judged by Review.
 - Criterion 2: `internal/store.TestRecordDiagnosisRefusalsLeaveZeroWrites` checks refusal without a diagnosis event or step advance; `internal/store.TestRecordDiagnosisRecordsAllSectionsAtomically` is the positive control.
-- Criterion 3: `internal/store.TestReportedCompletionDiscardsStepsAndPreservesDelivery` checks that completion leaves delivery and evidence-binding rows unchanged, sets completed instance and lifecycle state, and preserves pre-completion receipts, operations and work identity unchanged. `internal/store.TestPublishedIssueLinksSurviveWithRetainedLinkage` checks retained issue identity and authorization scope, and issue identity after outcome-note deletion. `internal/store.TestPublishedExecutionAbsenceReaders` checks typed absence with the canonical home, note path, commit and hash, without fabricated values; `internal/store.TestPublishedExecutionAbsenceProjectGuards` checks that out-of-scope reads do not reveal the note path.
+- Criterion 3: `internal/store.TestReportedCompletionDiscardsStepsAndPreservesDelivery` checks delivery and evidence-binding rows, completed instance and lifecycle state, pre-completion receipts and operations, and non-transition work columns. `internal/store.TestPublishedIssueLinksSurviveWithRetainedLinkage` checks issue identity and authorization scope from a seeded archived linkage, and issue identity after outcome-note deletion. `internal/store.TestPublishedExecutionAbsenceReaders` checks typed absence from that seeded linkage with the canonical home, note path, commit and hash, without fabricated values; `internal/store.TestPublishedExecutionAbsenceProjectGuards` checks selected out-of-scope reads do not reveal the note path.
 - Criterion 4: `internal/agent.TestContractRevisionPreservesExecutionAndLegislativeSubjects` checks through dispatch that a running fix item's `revise_intent` commits the next contract version without changing its step, plan or evidence rows, and that confirmation and completion succeed with that proof under [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates).
-
-These runtime witnesses establish enforcement, not live consumer disposition,
-supersession publication or release activation. D5 still governs those operator actions.

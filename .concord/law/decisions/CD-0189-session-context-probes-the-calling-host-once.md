@@ -97,7 +97,11 @@ registry than the one the session asserted against.
 
 ## Verification
 
-- `go test ./cmd/concord/ -run TestSessionPrepareProbesTheCallingHostOnce`
-  proves D2: one bare probe on the session-prepare side.
-- `go test ./cmd/concord/ -run TestDeterministicHostRegistryRefusalsExit2`
-  proves D3: probe and registry refusals are typed and deterministic.
+- `cmd/concord.TestSessionPrepareProbesTheCallingHostOnce` checks one bare
+  probe and registered and unregistered handles in the active worktree.
+- `cmd/concord.TestDeterministicHostRegistryRefusalsExit2` checks nonzero
+  probe exit and missing executable refusals before identity.
+  `cmd/concord.TestTimedOutRegistryProbeTypedAndExit1` checks a typed timeout
+  and refusal before identity.
+- Review checks D1, D4 and D5's host placement, no-launch and no-wrapper
+  boundaries across Concord components.

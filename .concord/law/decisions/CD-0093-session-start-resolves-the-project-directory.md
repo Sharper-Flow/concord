@@ -120,14 +120,17 @@ has one owner (CD-0088 D1).
 
 ## Verification
 
-- `TestSessionPrepareMultiProject` and
-  `TestSessionPrepareRefusesForeignScopeBeforeCallbacks` cover D1: host-created
-  checkouts resolve their Project without claim rows; foreign work and Product
-  scope refuse before identity callbacks.
-- `TestSessionPrepareProbesTheCallingHostOnce` covers D2 and D3: preparation
-  probes the calling host once in the current work directory and refuses an
-  unregistered agent handle.
-- `go test ./cmd/concord/ -run TestDeterministicHostRegistryRefusalsExit2`
-  proves D3: probe and registry refusals are typed and deterministic.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass.
+- `cmd/concord.TestSessionPrepareMultiProject` checks admission from two member
+  Project worktrees, refusal from both main checkouts before callbacks, and
+  unchanged receipt and revision counts for boot reads.
+  `cmd/concord.TestSessionPrepareRefusesForeignScopeBeforeCallbacks` checks
+  foreign Product and nonmember Project refusals before callbacks.
+- `cmd/concord.TestSessionPrepareProbesTheCallingHostOnce` checks one probe
+  and refusal of an unregistered handle in the active worktree.
+  `cmd/concord.TestSessionPrepareRunsIdentityBeforeBoot` checks identity precedes
+  boot and a failed registry callback prevents both.
+- `cmd/concord.TestDeterministicHostRegistryRefusalsExit2` checks nonzero probe
+  exit and missing executable refusals before identity.
+  `cmd/concord.TestTimedOutRegistryProbeTypedAndExit1` checks a typed timeout
+  and refusal before identity.
+- Review checks the host-owned environment boundary in D5.

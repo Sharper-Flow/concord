@@ -13,23 +13,23 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Envelope closure is a per-call schema property. The guarantee is proved by TestEnvelopeRejectsUnknownVariantsAndFields and TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome (internal/agentcontract/envelope_test.go)."
+      "exemption": "Envelope closure is a per-call schema property. See Verification for tested cases."
     },
     {
       "criterion": 2,
-      "exemption": "Completeness and refusal are per-call properties. TestDispatchWorkRemovalCommitsWithRecordedLinearIssue (internal/agent/work_removal_linear_test.go) checks the named work-pin omission, and TestUnavailableStoreRefusalMarshalsAsUnreachable (internal/agent/unreachable_envelope_test.go) checks the typed unreachable refusal and payload exclusion."
+      "exemption": "Completeness and refusal are per-call properties. See Verification for tested cases."
     },
     {
       "criterion": 3,
-      "exemption": "Output bounds are producer-enforced per call. Proof: TestEnvelopeHasHardSerializedLimit, TestMutationResultProducerRejectsMalformedAndOverBudgetResults, TestFullWorkReadBytePagesEnumerateExactlyOnce, TestWorkSummaryBytePagesKeepContinuation, TestMutationProjectionRequiresRetainedIdentity, TestMutationResultReceiptFailureRollsBackEffect, TestMutationResultRetainedBytesScopeAndReplay, TestFullWorkListProjectionMixedEnumeration, TestFullWorkListProjectionMultibyteEnvelopeFit."
+      "exemption": "Output bounds are producer-enforced per call. See Verification for tested cases."
     },
     {
       "criterion": 4,
-      "exemption": "Cursor binding is a dispatch property. The guarantee is proved by TestAuthenticatedCursorBindsOperationAndRejectsTampering (internal/agent/runtime_test.go)."
+      "exemption": "Cursor binding is a per-call property. See Verification for tested cases."
     },
     {
       "criterion": 5,
-      "exemption": "Durable-outcome honesty is an envelope property. TestOutcomeMismatchIsClosedAndCannotDowngrade (internal/agentcontract/envelope_test.go) proves closed outcome classification without a publication operation."
+      "exemption": "Durable-outcome classification is an envelope property. See Verification for a schema rejection case."
     }
   ]
 }
@@ -443,34 +443,35 @@ compatibility treatment. Prose convenience is not sufficient evidence.
 
 ## Verification
 
-The envelope is a per-call property below scenario grain, so every criterion
-carries a typed exemption in the record naming the envelope test that proves
-the guarantee.
-
-- Criterion 1 is proved by `TestEnvelopeRejectsUnknownVariantsAndFields` and
-  `TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome`
-  (`internal/agentcontract/envelope_test.go`).
-- Criterion 2 is proved by `TestDispatchWorkRemovalCommitsWithRecordedLinearIssue`
-  (`internal/agent/work_removal_linear_test.go`), which checks the named work-pin
-  omission, and `TestUnavailableStoreRefusalMarshalsAsUnreachable`
-  (`internal/agent/unreachable_envelope_test.go`), which checks the typed refusal
-  and payload exclusion.
-- Criterion 3's inline bound and producer refusal are proved by
-  `TestEnvelopeHasHardSerializedLimit` (`internal/agentcontract/envelope_test.go`)
-  and `TestMutationResultProducerRejectsMalformedAndOverBudgetResults`
-  (`internal/agent/envelope_test.go`). Byte-bounded pages and continuation are
-  proved by `TestFullWorkReadBytePagesEnumerateExactlyOnce` and
-  `TestWorkSummaryBytePagesKeepContinuation` (`internal/agent/read_envelope_budget_test.go`).
-  Mutation projection, rollback and retained fragments are proved by
-  `TestMutationProjectionRequiresRetainedIdentity`,
-  `TestMutationResultReceiptFailureRollsBackEffect` and
-  `TestMutationResultRetainedBytesScopeAndReplay` (`internal/agent/mutation_projection_test.go`).
-  Full-list projection and continuation are proved by
-  `TestFullWorkListProjectionMixedEnumeration` and
-  `TestFullWorkListProjectionMultibyteEnvelopeFit`
-  (`internal/agent/work_list_projection_test.go`).
-- Criterion 4 is proved by `TestAuthenticatedCursorBindsOperationAndRejectsTampering`
-  (`internal/agent/runtime_test.go`).
-- Criterion 5 is proved by `TestOutcomeMismatchIsClosedAndCannotDowngrade`
-  (`internal/agentcontract/envelope_test.go`).
-  Section 12 records the falsifiers for each guarantee.
+- Criterion 1: `internal/agentcontract.TestEnvelopeRejectsUnknownVariantsAndFields`
+  rejects an unknown outcome and top-level field.
+  `internal/agentcontract.TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome`
+  rejects unknown top-level fields on `ok` and `error`, and a nested error field.
+- Criterion 2: `internal/agent.TestDispatchWorkRemovalCommitsWithRecordedLinearIssue`
+  checks the work-pin omission on removal.
+  `internal/agent.TestUnavailableStoreRefusalMarshalsAsUnreachable` checks an
+  unavailable-store refusal and rejects a payload on that refusal.
+- Criterion 3: `internal/agentcontract.TestEnvelopeHasHardSerializedLimit`
+  rejects an oversized envelope.
+  `internal/agent.TestMutationResultProducerRejectsMalformedAndOverBudgetResults`
+  checks malformed and over-budget mutation result refusals.
+  `internal/agent.TestFullWorkReadBytePagesEnumerateExactlyOnce` checks intact
+  full work items and explicit continuation across byte-bounded pages;
+  `internal/agent.TestWorkSummaryBytePagesKeepContinuation` checks summary
+  enumeration across pages.
+  `internal/agent.TestMutationProjectionRequiresRetainedIdentity` checks
+  projection requires retained identity and withholds intent authority;
+  `internal/agent.TestMutationResultReceiptFailureRollsBackEffect` checks
+  rollback on receipt failure.
+  `internal/agent.TestMutationResultRetainedBytesScopeAndReplay` checks retained
+  bytes, scope, fragment reconstruction and replay.
+  `internal/agent.TestFullWorkListProjectionMixedEnumeration` checks intact
+  reconstruction and list continuation; `internal/agent.TestFullWorkListProjectionMultibyteEnvelopeFit`
+  checks multibyte reconstruction and rejects a mid-rune cursor.
+- Criterion 4: `internal/agent.TestAuthenticatedCursorBindsOperationAndRejectsTampering`
+  checks decoder rejection of wrong operation and tampering.
+  `internal/agent.TestFullWorkListProjectionCursorIntegrity` checks typed
+  `invalid_cursor` refusals for changed scope and filters and tampering.
+- Criterion 5: `internal/agentcontract.TestEnvelopeRejectsRetiredPublicationVariants`
+  asserts that the decoder and published schema reject `pending` and `partial`
+  variants built from a mutation success envelope.

@@ -31,35 +31,35 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Policy-only planning authority under CD-0213 D1. The CON-801 deletion slices remove the Concord planning write routes and carry their runtime evidence."
+      "exemption": "Independent review carries criterion 1's planning-authority policy under CD-0213 D1."
     },
     {
       "criterion": 2,
-      "exemption": "Process-authority assignment distinguishes eligible phase-local integration from main-branch merge evidence. Repository review, installed workflow admission, and CI retain their existing verification contracts."
+      "exemption": "Pull-request review and required checks carry main-branch merge evidence; CD-0241 carries eligible phase-local integration evidence."
     },
     {
       "criterion": 3,
-      "exemption": "Policy-only preservation of branch and worktree isolation. Existing worktree contracts and tests own runtime verification."
+      "exemption": "The host carries branch and worktree isolation under CD-0088 D1."
     },
     {
       "criterion": 4,
-      "exemption": "Policy-only requirement for explicit law amendment."
+      "exemption": "Independent review carries criterion 4 under CD-0230; no executable check decides whether a change contradicts law."
     },
     {
       "criterion": 5,
-      "exemption": "The pull-request link check owns this criterion and runs per pull request, not as a repository test."
+      "exemption": "scripts/check-pr-linear-link.py requires a non-closing issue reference on managed work branches and refuses closing phrases."
     },
     {
       "criterion": 6,
-      "exemption": "This contract preserves durable workflow authority. Generated agent contracts and store workflow tests own its runtime evidence."
+      "exemption": "scripts/check-agent-contracts.py validates generated contracts; internal/store.TestDeliveryAssertionRecorded checks a delivery action's durable record and receipt."
     },
     {
       "criterion": 7,
-      "exemption": "Independent review checks the no-runtime-dependency-on-another-coordination-system's-state boundary; dedicated independence witnesses and their tests are retired."
+      "exemption": "Independent review carries criterion 7's independence boundary because it assesses repository-owned agent surfaces."
     },
     {
       "criterion": 8,
-      "exemption": "Policy-only foreign-Product route under CD-0213 D6. Concord has no write path for it, so no Concord runtime evidence applies."
+      "exemption": "The other Product's Linear team carries the route under CD-0213 D6; review confirms Concord creates no work unit."
     },
     {
       "criterion": 9,
@@ -67,11 +67,11 @@
     },
     {
       "criterion": 10,
-      "exemption": "Policy-only defect-repair application under CD-0122 D2. Repository isolation and public review evidence remain required."
+      "exemption": "Host isolation and independent pull-request review carry criterion 10 under CD-0122 D2 and CD-0088 D1."
     },
     {
       "criterion": 11,
-      "exemption": "Policy-only storage prohibition under CD-0213 D6. The store refuses an in-repository database path structurally."
+      "exemption": "Review checks that no route writes planning backlog into a repository; cmd/concord.TestDatabaseOverrideRefusesRepositoryLocalPath checks refusal of a repository-local database override."
     }
   ]
 }
@@ -202,33 +202,29 @@ The other boundaries retain their stated scope.
 
 ## Verification
 
-- Criterion 1: CD-0213 D1 owns the rule. `internal/store.TestRetiredEventKindsUseUnknownBoundary`
-  checks that retired event kinds, including the sizing, planning-mode and
-  initiative-entry kinds, are refused without changing work version or effect
-  receipts. It does not prove that Concord has no other planning write route
-  or planning copy.
+- Criterion 1: independent review carries the planning-authority policy under
+  CD-0213 D1.
 - Criterion 2: main-branch merge claims require the public pull request and
   required checks. Eligible phase-local integration claims use CD-0241's local
-  merge evidence and do not establish release publication or installation.
-  `python3 scripts/check-doc-links.py` validates the cited records only; it does
-  not prove a merge or workflow admission.
+  merge evidence.
 - Criterion 3: review host-owned branch and worktree isolation under CD-0088 D1;
   Concord's ownership service is not its enforcement surface.
 - Criterion 4: independent review applies CD-0230's conflict rules to detect
   contradictions and require explicit amendment; no executable check decides
   whether a change contradicts law.
-- Criterion 5: `python3 scripts/check-pr-linear-link.py` enforces the
-  non-closing reference on each pull request.
+- Criterion 5: `python3 scripts/check-pr-linear-link.py` requires a non-closing
+  issue reference on managed work branches and refuses closing phrases.
 - Criterion 6: `python3 scripts/check-agent-contracts.py` validates the
   generated contracts, and `internal/store.TestAppendEventRoundTripsEveryField`
-  covers the event records.
+  checks durable effect receipt fields and payload digest.
+  `internal/store.TestDeliveryAssertionRecorded` checks a successful delivery
+  action's recorded artifact and receipt.
 - Criterion 7: independent review checks that repository-owned agent surfaces
-  hold no runtime dependency on another coordination system's state. The dedicated
-  independence and operational-coverage witnesses, their tests, and their
-  history-only runbooks are retired; they are not current readiness gates.
-- Criterion 8: CD-0213 D6 owns the foreign-Product route, and Concord has no
-  write path for it.
+  hold no runtime dependency on another coordination system's state.
+- Criterion 8: the other Product's Linear team carries the route under CD-0213
+  D6; review confirms Concord creates no work unit.
 - Criterion 9: review against CD-0122 D1.
 - Criterion 10: review against CD-0122 D2 and host isolation under CD-0088 D1.
-- Criterion 11: the store refuses an in-repository database path in
-  `cmd/concord.TestDatabaseOverrideRefusesRepositoryLocalPath`.
+- Criterion 11: review checks that no route writes planning backlog into a
+  repository. `cmd/concord.TestDatabaseOverrideRefusesRepositoryLocalPath`
+  checks refusal of a repository-local database override.

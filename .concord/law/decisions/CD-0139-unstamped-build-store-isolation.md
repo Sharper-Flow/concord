@@ -66,7 +66,17 @@ the installer manages, it does so only as a core the installer placed there
 
 ## Verification
 
-- Store tests prove an unstamped open refuses an existing store without changing its manifest.
-- Store tests prove an unstamped upgrade refuses an existing store without changing its manifest.
-- Store tests prove an unstamped build migrates a fresh store and admits an up-to-date store.
-- Store tests prove stamped open and upgrade behavior follows CD-0257 D2.
+- `internal/store.TestUnstampedOpenDoesNotMigrateAnExistingStore` checks
+  refusal and an unchanged manifest version for existing stores with pending
+  migrations (D1).
+- `internal/store.TestUnstampedUpgradeDoesNotMigrateAnExistingStore` checks
+  the corresponding upgrade refusal, unchanged manifest version, retry safety,
+  and isolation-route guidance (D1, D4).
+- `internal/store.TestUnstampedOpenStillCreatesAFreshStore` checks the fresh
+  store's manifest version and migration count (D2).
+- `internal/store.TestOpenRefusesPendingAdditiveWithoutWriting` checks a
+  stamped open refuses a pending additive migration without changing the store
+  file or permissions; `internal/store.TestUpgradeAppliesAllPendingMigrations`
+  checks a stamped upgrade applies the pending tail (D5).
+- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` checks a stamped
+  upgrade verifies a pre-migration snapshot and applies the pending tail (D5).

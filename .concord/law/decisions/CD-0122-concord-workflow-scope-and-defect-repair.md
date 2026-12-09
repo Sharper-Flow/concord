@@ -95,7 +95,12 @@ roles require their own owning source and rollout.
 
 ## Verification
 
-This is a repository policy amendment. The development-authority contract,
-project instructions, knowledge index, document links, public-content checks, and repository
-verification checks validate the policy artifacts. No host configuration or
-runtime workflow capability changes in this decision.
+- D1 and D3 are conduct and authority boundaries: independent review checks
+  claims against explicit managed participation, accepted law and repository
+  evidence. Host isolation and permissions remain host-owned; review checks
+  branch and worktree evidence rather than treating repository policy as host
+  enforcement.
+- D2: review checks the blocking defect, isolated repair branch and worktree,
+  public pull request and required checks, and absence of fabricated workflow
+  records. The [self-repair method](../../../skills/concord-self-repair/SKILL.md)
+  carries the session conduct; it does not grant authority.

@@ -116,14 +116,7 @@ the rung bars in D3 and D4 already state what each claim must prove.
 
 ## Verification
 
-- This record exists with status `accepted` as a law file under
-  `.concord/law/decisions/`
-  ([law-folder-authority](../constitution/law-folder-authority.md)).
-- This decision is prose-only governance: it governs how a Product is
-  matured, not how it behaves at runtime.
-- `rollout-plan.md` §4 points at this decision as the accepted bounded need,
-  without restating the ladder.
-- Concord's `maturity` remains `prototype` and its `audience_commitment` remains
-  `operator_only`.
-- `python3 scripts/check-json.py`, `check-doc-links.py`, and
-  `check-public-content.py` pass.
+- **D1, D3–D4:** Review of a promotion checks its cited evidence against
+  every applicable target-rung bar.
+- **D5–D6:** Conduct and review distinguish an evidence claim from a schedule
+  and check Concord's rung against the operator's choice.

@@ -144,3 +144,18 @@ review itself. Surface changes remain subject to TS8.
 
 The spec mandate, law-conflict resolution, forward-linking, operator approval
 boundaries, storage authority and TS8 surface evolution rules remain in force.
+
+## Verification
+
+- `internal/agent.TestContractRevisionPreservesExecutionAndLegislativeSubjects`
+  checks a contract revision preserves the current step, plan, legislative
+  subjects and bound proof, and that the revised contract can be confirmed and
+  completed (D1, D9).
+- `internal/agent.TestAgentWorkflowCompositionUsesSelectedSuccessorFamily`
+  checks that a forward link records the selected successor's workflow type and
+  refuses a successor without a workflow instance (D6).
+- `internal/store.TestSmallImplementationCompletionRetainsDeliveryAndConfirmation`
+  checks completion retains delivery and premise confirmation (D9).
+- Independent Review carries D6–D7's judgment that delivery meets the stated
+  goal without substituting discovered work; the executor cannot judge its own
+  solution.

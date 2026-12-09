@@ -119,16 +119,13 @@ evidence that the implication was not enough.
 
 ## Verification
 
-- `go test ./cmd/concord/ -run
-  'TestRemovedLaunchEntriesRefuseWithoutExecuting|TestRemovedLaunchArgvZeroDoesNotForward|TestRemovedLauncherVerbPrintsUsageWithoutOpeningAuthority'`
-  proves the removed entry verbs, argv[0] forwarding, and launcher verb reach
-  no launch: the refusals exit without executing a child, argv[0] does not
-  forward, and bare invocation prints usage without opening authority. The
-  removed operator repair command is one of the refused entries in
-  `TestRemovedLaunchEntriesRefuseWithoutExecuting`, which asserts exit 2, no
-  stdin read, and no authority storage for it.
-- `go test ./cmd/concord/ -run TestLauncherAndCommandCarryNoMultiplexerKnowledge`
-  proves D1 structurally by scanning the command package for multiplexer
-  identifiers.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass.
+- `cmd/concord.TestRemovedLaunchEntriesRefuseWithoutExecuting` checks selected
+  removed entries, including operator repair, for exit 2, no stdin read, no
+  authority storage and no advertised entry in usage.
+  `cmd/concord.TestRemovedLaunchArgvZeroDoesNotForward` checks the argv[0]
+  route refuses without opening authority storage.
+- `cmd/concord.TestLauncherAndCommandCarryNoMultiplexerKnowledge` scans the
+  command package for a finite set of multiplexer names. Review checks D1's
+  broader placement boundary across Concord components.
+- Review checks D2's host-owned session start and D3's canonical-state
+  continuity against the current implementation.

@@ -167,34 +167,24 @@ Host tools own within-repository placement too.
 
 ## Verification
 
-- `python3 scripts/test-installer.py` proves D4: the tuple entry survives an
-  upgrade with its options and deregisters whole.
-- `go test ./cmd/concord/ -run
-  TestLauncherAndCommandCarryNoMultiplexerKnowledge` proves the binaries
-  stay multiplexer-free.
-- `go test ./internal/store/ -run
-  TestManagedExecutionGateAdmitsEverySessionOfTheReceivingProject`
-  proves D5's widened bind: a second session of the receiving Project
-  dispatches under a frontier the first session consumed, the stale-bind
-  refusal after a contract replacement is equal for both sessions, and a
-  session that resolves no Project stays refused.
-  `go test ./internal/store/ -run
-  TestManagedExecutionGateRefusesUnresolvedProjectOnHandoffBearingWork`
-  proves an unresolved or non-member Project refuses admission on
-  handoff-bearing work. `go test ./internal/store/ -run
-  TestProjectHandoffConsumeResolvesTheSharedBindForEverySessionOfTheProject`
-  proves the consume resolves the shared bind for a second session and
-  refuses a replay from a session that resolves no Project, and
-  `go test ./internal/store/ -run
-  TestSessionResumeRendersTheAddressedFrontierToTheReceivingProject`
-  proves the widened frontier read through the handoff selection the full
-  work list shares. `go test ./internal/store/ -run
-  TestManagedExecutionGateKeepsTheWrongProjectBindRefusedAndSourceExecutionAdmitted`
-  proves the widened bind never crosses Projects: a session of the source
-  Project acquires no bind while that Project's own execution stays
-  admitted. `go test ./internal/store/ -run
-  TestProjectHandoffConsumeAdmissionAndRetirementWithoutOwnershipRows`
-  proves record, consume, admission, and retirement succeed with no Concord
-  ownership row. `bun test
-  adapter/opencode/project_handoff_end_to_end.test.ts`
-  exercises the receiving session's bounded job and standing bind.
+- `scripts/test-installer.py` checks D4 at the function seam:
+  `PluginEntryTupleUnitTest.test_plan_keeps_a_tuple_entry_untouched` checks
+  that planning preserves the tuple and its options;
+  `PluginEntryTupleUnitTest.test_remove_drops_the_whole_tuple_and_keeps_neighbours`
+  checks removal of the whole tuple while preserving neighboring entries.
+- `internal/store.TestProjectHandoffRefusesNonMemberTargetAndSelfAddress`
+  checks non-member target refusal (D2).
+- `internal/store.TestProjectHandoffRefusesDirtySourceWorktree` and
+  `internal/store.TestProjectHandoffRefusesUnverifiedArtifactDigest` check
+  dirty, digest-mismatched and outside-worktree artifacts (D5).
+- `internal/store.TestProjectHandoffConsumeResolvesTheSharedBindForEverySessionOfTheProject`
+  checks the shared bind and equal stale-contract refusal;
+  `internal/store.TestManagedExecutionGateRefusesUnresolvedProjectOnHandoffBearingWork`
+  checks unresolved and non-member admission refusal (D5).
+- `internal/store.TestSessionResumeRendersTheAddressedFrontierToTheReceivingProject`
+  checks the receiving Project's consumed frontier and bounded job (D5).
+- `internal/store.TestRetirementReadinessRequiresEveryVerifiedFact` and
+  `internal/store.TestRetirementUnfinishedActionBlocksReadiness` check
+  preservation, handoff and unfinished-action readiness facts (D5).
+- Host and independent review check placement and coordinator instructions
+  (D1, D3–D4).

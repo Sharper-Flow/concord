@@ -68,6 +68,6 @@ unrecordable by the sessions that produced it.
 
 ## Verification
 
-- The publication commit is proved by review: the lesson file lands in one
-  commit on a branch, and the pull request's required checks pass. The review
-  proves the publication.
+- The pull request, operator review and required checks carry D1–D2's lesson
+  publication approval: the lesson remains candidate text until merge, and a
+  reflection follows the same route.

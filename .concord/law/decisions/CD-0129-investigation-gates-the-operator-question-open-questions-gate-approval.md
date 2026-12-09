@@ -48,8 +48,16 @@ This record adds no approval gate for architecture.
 
 ## Verification
 
-```text
-go test ./internal/store/ -run 'TestEngineeringConfirmation'
-go test ./internal/store/ ./internal/agent/...
-cd adapter/opencode && bun test dispatch_route_end_to_end
-```
+- `internal/store.TestEngineeringConfirmation` checks the recorded coordinator
+  and rejects an operator-class invoker (D1).
+- `internal/agent.TestConfirmPremiseEnvelopeKeepsThePublishedWireFormat`
+  checks that confirmation has no choice or decision-context digest input (D1).
+- `internal/store.TestWorkPinEngineeringConfirmPremiseOmitsDigest` checks
+  that the advertised confirmation intent requires no fields, and
+  `internal/store.TestConfirmPremisePayloadValidation` checks that the
+  action payload refuses choice and digest fields (D1).
+- `internal/store.TestWorkflowContractProductGuardRequiresBinding` checks that
+  a Product-changing approval or successor contract without an architecture
+  binding refuses (D4). `internal/store.TestWorkflowArchitectureBindingStrictShape`
+  checks that a binding missing or nulling any field refuses (D4).
+- Operator decisions in conversation are checked by conduct review (D1).

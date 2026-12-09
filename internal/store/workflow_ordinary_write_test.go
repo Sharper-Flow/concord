@@ -95,7 +95,7 @@ func TestWorkflowRecordActionOwnership(t *testing.T) {
 			t.Errorf("%s must own a current record", action)
 		}
 	}
-	for _, action := range []string{"record_proposal", "record_design", "record_alignment", "record_finding", "record_conclusion", "record_report", "record_decision", "record_research", "record_option"} {
+	for _, action := range []string{"record_finding", "record_conclusion", "record_report"} {
 		if workflowRecordAction(action) {
 			t.Errorf("%s is not a current-record owner", action)
 		}

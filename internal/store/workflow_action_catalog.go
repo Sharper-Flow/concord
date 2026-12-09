@@ -79,8 +79,6 @@ func builtinWorkflowActionCatalog() workflowActionCatalog {
 		"approve_contract":     nil,
 		"bind_evidence":        nil,
 		"checkpoint_execution": nil,
-		"checkpoint_refine":    nil,
-		"checkpoint_repair":    nil,
 		"complete":             nil,
 		"complete_step":        nil,
 		"confirm_premise":      {confirmPremisePayload},

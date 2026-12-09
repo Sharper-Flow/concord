@@ -755,7 +755,7 @@ completed step it appends a repeated attempt.
 | `confirm_premise`, `link_successor` | `workflow.premise_confirmed`, `workflow.successor_linked`, respectively, plus `workflow.action_completed` |
 | `frame_research`, `record_finding`, `record_conclusion`, `record_delivery` | `workflow.action_completed`; delivery carries its assertion and links |
 | `start_execution` | `workflow.action_started` |
-| `checkpoint_execution`, `checkpoint_refine`, `checkpoint_repair` | `workflow.action_checkpointed` |
+| `checkpoint_execution` | `workflow.action_checkpointed` |
 | `complete` | `workflow.completed` and the terminal lifecycle transition, after the completion gate |
 
 Whole-work delivery still requires complete parent admission, integration

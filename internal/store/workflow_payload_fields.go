@@ -6,11 +6,3 @@ func nonNilStrings(values []string) []string {
 	}
 	return values
 }
-
-var confirmPremisePayload = withClosedPayload(confirmPremiseActionFields)
-
-func confirmPremiseActionFields() []WorkflowPayloadField {
-	return []WorkflowPayloadField{
-		actionContractVersionField(false),
-	}
-}

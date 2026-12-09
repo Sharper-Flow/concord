@@ -10,7 +10,7 @@ import (
 
 func TestCurrentActionStringFieldsRequireNonBlank(t *testing.T) {
 	t.Parallel()
-	for id := range builtinWorkflowActionCatalog() {
+	for id := range builtinActionPolicies {
 		action, err := catalogAction(id)
 		if err != nil {
 			t.Fatal(err)

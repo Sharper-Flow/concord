@@ -99,7 +99,8 @@
       "state": "out_of_scope",
       "functions": [
         "internal/store.WorkflowPlanActionContract",
-        "internal/store.WorkflowPlanContractUpdatePayload"
+        "internal/store.WorkflowPlanContractUpdatePayload",
+        "internal/store.WorkflowPlanWriteActionIDs"
       ],
       "reason": "The contract generator and store tests use these projection helpers; the analysis roots ./cmd/... and cannot see those callers."
     },

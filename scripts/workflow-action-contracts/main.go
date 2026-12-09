@@ -95,7 +95,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	actionIDs := map[string]bool{"record_intake": true, "record_clarify": true, "pick_type": true, "insert_step": true}
+	actionIDs := map[string]bool{}
+	for _, id := range store.WorkflowPlanWriteActionIDs() {
+		actionIDs[id] = true
+	}
 	for _, template := range templates.Types {
 		for _, step := range template.Steps {
 			for _, id := range step.Actions {

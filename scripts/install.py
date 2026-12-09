@@ -127,9 +127,7 @@ ADAPTER_FILES = (
     "generated-contracts.ts",
     "generated-primary-profiles.ts",
     "generated-release.ts",
-    "host-lease.ts",
     "index.ts",
-    "manifest-pin.ts",
     "mutation-result.ts",
     "primary-role.ts",
     "release-entry.ts",
@@ -142,6 +140,7 @@ ADAPTER_FILES = (
 # traversing key still cannot reach a delete. Append on retirement; never
 # remove an entry while an installation that records it may still exist.
 RETIRED_ADAPTER_FILES = (
+    "host-lease.ts", "manifest-pin.ts",
     "host-prompt.ts", "move-session.ts", "turn-move-boundary.ts", "work-start-continuation.ts", "workflow-status.ts",
     "project-link.ts",
     "continuity-hook.ts",

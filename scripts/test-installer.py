@@ -391,6 +391,24 @@ class InstallerTests(unittest.TestCase):
         # silent default: the core names the tree it actually sits in and the
         # digest the staged adapter actually pins.
         synthetic_digest = self.synthetic_pair_digest(version)
+        outcome_upgrade = '''import json, os, pathlib, sys
+request = json.load(sys.stdin)
+log = pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_LOG"])
+with log.open("a", encoding="utf-8") as output:
+    output.write(json.dumps(request) + "\\n")
+mode = os.environ["CONCORD_TEST_OUTCOME_MODE"]
+backup = os.environ["CONCORD_TEST_OUTCOME_BACKUP"]
+if mode == "before":
+    print(json.dumps({"migration_committed": False, "backup": backup}))
+    print("synthetic snapshot failure", file=sys.stderr)
+    sys.exit(1)
+if mode == "after" and not pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_MARKER"]).exists():
+    pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_MARKER"]).write_text("committed")
+    print(json.dumps({"migration_committed": True, "backup": backup}))
+    print("synthetic post-commit failure", file=sys.stderr)
+    sys.exit(1)
+print(json.dumps({"schema_version": 111, "applied": [111], "backup": backup}))
+'''
         cutover_upgrade = '''import json, os, pathlib, sys
 request = json.load(sys.stdin)
 log = pathlib.Path(os.environ["CONCORD_TEST_CUTOVER_LOG"])
@@ -433,6 +451,7 @@ else:
             '    if [ -n "$CONCORD_TEST_HOST_LEASES_FAIL" ]; then echo "leases unavailable" >&2; exit 1; fi\n'
             '    if [ -n "$CONCORD_TEST_HOST_LEASES" ] && [ -f "$CONCORD_TEST_HOST_LEASES" ]; then cat "$CONCORD_TEST_HOST_LEASES"; else printf \'{"leases":[]}\\n\'; fi ;;\n'
             "  upgrade)\n"
+            f'    if [ -n "$CONCORD_TEST_OUTCOME_MODE" ]; then exec python3 -c {shlex.quote(outcome_upgrade)}; fi\n'
             f'    if [ -n "$CONCORD_TEST_CUTOVER_LOG" ]; then exec python3 -c {shlex.quote(cutover_upgrade)}; fi\n'
             '    if [ -n "$CONCORD_TEST_UPGRADE_PLAN_FAIL" ]; then echo "concord upgrade: readiness_unknown: the store cannot be read" >&2; exit 1; fi\n'
             '    if [ -n "$CONCORD_TEST_UPGRADE_PLAN" ] && [ -f "$CONCORD_TEST_UPGRADE_PLAN" ]; then cat "$CONCORD_TEST_UPGRADE_PLAN"; else printf \'{"store_present":false,"fresh_store":true,"applied_versions":[],"schema_version":0,"pending":[],"pending_breaking":[],"activation_blocked":false,"compatibility_floor":0,"migration_command":"concord upgrade","activation_command":"","maintenance_fence":null}\\n\'; fi ;;\n'
@@ -465,6 +484,52 @@ else:
     def run_installer(self, *arguments: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         command = [sys.executable, str(SCRIPT), *arguments, "--root", str(self.root)]
         return subprocess.run(command, text=True, capture_output=True, env=self.env if env is None else env)
+
+    def outcome_fixture(self, mode: str) -> tuple[dict[str, str], Path, Path]:
+        self.make_release("v1.0.0")
+        self.make_release("v1.1.0")
+        result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        log = self.root / "upgrade-log"
+        backup = self.root / "snapshot.db"
+        env = dict(self.env, CONCORD_TEST_OUTCOME_MODE=mode,
+                   CONCORD_TEST_OUTCOME_LOG=str(log), CONCORD_TEST_OUTCOME_BACKUP=str(backup),
+                   CONCORD_TEST_OUTCOME_MARKER=str(self.root / "committed"))
+        return env, log, backup
+
+    def test_immediate_upgrade_activates_and_removes_old_release(self) -> None:
+        env, log, _ = self.outcome_fixture("success")
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "data/concord/current").resolve(), self.root / "data/concord/v1.1.0")
+        self.assertFalse((self.root / "data/concord/v1.0.0").exists())
+        request = json.loads(log.read_text().splitlines()[0])
+        self.assertIsInstance(request["maintenance_fd"], int)
+
+    def test_upgrade_failure_before_commit_keeps_old_and_reports_backup(self) -> None:
+        env, _, backup = self.outcome_fixture("before")
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.root / "data/concord/current").resolve(), self.root / "data/concord/v1.0.0")
+        self.assertIn(str(backup), result.stdout + result.stderr)
+        self.assertIn("synthetic snapshot failure", result.stdout + result.stderr)
+
+    def test_upgrade_failure_after_commit_recovers_forward(self) -> None:
+        env, log, _ = self.outcome_fixture("after")
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / "data/concord/current").resolve(), self.root / "data/concord/v1.1.0")
+        self.assertFalse((self.root / "data/concord/v1.0.0").exists())
+        self.assertEqual(2, len(log.read_text().splitlines()))
+
+    def test_stamped_core_binary_uses_current_root(self) -> None:
+        self.make_release("v1.0.0")
+        result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data_root = self.root / "data/concord"
+        stamped = (data_root / "current/adapter/opencode" / installer.RELEASE_CONSTANTS_FILE).read_text()
+        self.assertIn(f'export const coreBinary: string = "{data_root}/current/bin/concord"', stamped)
+        self.assertNotIn("releaseRoot", stamped)
 
     @contextlib.contextmanager
     def assert_workspace_cleanup(self, prefix: str):

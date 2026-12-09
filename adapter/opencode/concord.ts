@@ -1,9 +1,7 @@
 import { clientRef } from "./credentials"
-import { contractOperations, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
-import { activeManifestDigest, adoptManifestDigest, resolveDiskManifestDigest } from "./manifest-pin"
+import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
 import { validateGeneratedEnvelope, validateGeneratedPayload, envelopeFailurePath, payloadFailurePath } from "./generated-contract-tests"
 import { concordBinaryPath, CoreBinaryUnavailable } from "./core-runtime"
-import { hostLeaseFault } from "./host-lease"
 import { reconstructMutationResult } from "./mutation-result"
 
 type ToolContext = {
@@ -343,7 +341,7 @@ export function registeredInputSchema(toolName: string): JSONSchema {
 }
 
 function baseEnvelope(toolName: string, operation: string) {
-  return { schema_version: "1.0", manifest_digest: activeManifestDigest(), origin: "adapter", tool: toolName, operation, outcome: "error", next_cursor: null, omissions: [], warnings: [] }
+  return { schema_version: "1.0", manifest_digest: manifestDigest, origin: "adapter", tool: toolName, operation, outcome: "error", next_cursor: null, omissions: [], warnings: [] }
 }
 
 // Producers select a closed tuple key; the generated envelope schema validates
@@ -359,7 +357,6 @@ export const adapterErrorTuples = {
   cancelled_no_effect: { kind: "cancelled", adapter_reason: "cancelled_no_effect", effect_state: "none", recovery: "retry_same_request" },
   manifest_mismatch: { kind: "transport_failure", adapter_reason: "manifest_mismatch", effect_state: "none", recovery: "contact_operator" },
   context_resolution_failed: { kind: "transport_failure", adapter_reason: "context_resolution_failed", effect_state: "none", recovery: "contact_operator" },
-  host_lease_missing: { kind: "transport_failure", adapter_reason: "host_lease_missing", effect_state: "none", recovery: "contact_operator" },
   unknown_effect: { kind: "operation_conflict", adapter_reason: "unknown_effect", effect_state: "possible", recovery: "reconcile_operation" },
   session_directory_unreadable: { kind: "transport_failure", adapter_reason: "session_directory_unreadable", effect_state: "none", recovery: "retry_same_request" },
   invalid_cli_input: { kind: "invalid_input", adapter_reason: "invalid_cli_input", effect_state: "none", recovery: "correct_request" },
@@ -549,7 +546,7 @@ function salvageDetails(raw: string): Record<string, unknown> | undefined {
 // describes the whole response rather than one member, and version skew is
 // classified at the call site before this detail reaches an operator.
 function coreResponseFailure(response: any, toolName: string, operation: string): string | null {
-  if (!response || typeof response !== "object" || response.schema_version !== "1.0" || response.manifest_digest !== activeManifestDigest() || response.origin !== "core" || response.tool !== toolName || response.operation !== operation || !["ok", "error"].includes(response.outcome)) return "the envelope identity"
+  if (!response || typeof response !== "object" || response.schema_version !== "1.0" || response.manifest_digest !== manifestDigest || response.origin !== "core" || response.tool !== toolName || response.operation !== operation || !["ok", "error"].includes(response.outcome)) return "the envelope identity"
   if (!validateGeneratedEnvelope(response)) return `member ${envelopeFailurePath(response)} failed the generated envelope contract`
   if (response.outcome === "error") return null
   if (response.result !== undefined) {
@@ -567,7 +564,7 @@ function coreResponseFailure(response: any, toolName: string, operation: string)
 // module. The condition is deterministic, so it is classified instead of
 // folded into malformed_core_response.
 function isVersionSkew(response: any): boolean {
-  return !!response && typeof response === "object" && response.schema_version === "1.0" && response.origin === "core" && typeof response.manifest_digest === "string" && response.manifest_digest !== activeManifestDigest()
+  return !!response && typeof response === "object" && response.schema_version === "1.0" && response.origin === "core" && typeof response.manifest_digest === "string" && response.manifest_digest !== manifestDigest
 }
 
 function operationIsMutation(toolName: string, operation: string): boolean {
@@ -586,18 +583,10 @@ function unknownOutcomeEnvelope(toolName: string, operation: string, requestID: 
   return adapterError(toolName, operation, requestID, transportFailure ? "io_failure_retry" : "malformed_core_response_retry", message, details)
 }
 
-// One classifier for a thrown runner error at any invoke stage: the first
-// invoke and the version-skew retry. invokeRan marks
-// the version-skew retry: its first child already ran and may have committed,
-// so a missing binary on the retry no longer proves an absent effect and
-// every mutation throw there takes the mutation classification. A read cannot
-// have written, so it keeps the transport event the error names. A mutation
-// whose child started may have committed before the abort, the timeout, or
-// the crash killed it, so the refusal takes the operation's unknown-outcome
-// classification: a possible effect with the reconcile recovery.
-function invokeRunnerFailureEnvelope(toolName: string, operation: string, requestID: string, error: unknown, signal: AbortSignal, invokeRan: boolean) {
+// A missing binary or a read cannot have written; a started mutation may have.
+function invokeRunnerFailureEnvelope(toolName: string, operation: string, requestID: string, error: unknown, signal: AbortSignal) {
   const failure = runnerFailure(error, signal)
-  if ((failure.key === "missing_binary" && !invokeRan) || !operationIsMutation(toolName, operation)) {
+  if (failure.key === "missing_binary" || !operationIsMutation(toolName, operation)) {
     return failureEnvelope(toolName, operation, requestID, failure, "spawn_failure")
   }
   return unknownOutcomeEnvelope(toolName, operation, requestID, true, failure.message)
@@ -611,7 +600,7 @@ function selectedProductID() {
 type AmbientContext = { projectID: string; productIDs: string[]; scopeVersion: string; mainWorktree: boolean }
 
 function concordCallEnvelope(context: ToolContext, sessionDirectory: string, ambient: AmbientContext, selectedProduct: string) {
-  return { schema_version: "1.0", request_id: `${context.sessionID}-${context.messageID}`, client_ref: clientRef(), principal_ref: "", session_ref: context.sessionID, agent_ref: context.agent, directory: sessionDirectory, worktree: sessionDirectory, ambient_project_id: ambient.projectID, selected_product_id: selectedProduct, scope_version: ambient.scopeVersion, manifest_digest: activeManifestDigest() }
+  return { schema_version: "1.0", request_id: `${context.sessionID}-${context.messageID}`, client_ref: clientRef(), principal_ref: "", session_ref: context.sessionID, agent_ref: context.agent, directory: sessionDirectory, worktree: sessionDirectory, ambient_project_id: ambient.projectID, selected_product_id: selectedProduct, scope_version: ambient.scopeVersion, manifest_digest: manifestDigest }
 }
 
 async function resolveAmbientContext(context: Pick<ToolContext, "signal">, sessionDirectory: string): Promise<AmbientContext> {
@@ -648,11 +637,6 @@ async function resolveSessionDirectory(context: ToolContext): Promise<string> {
 async function invokeConcordOperationRaw(toolName: string, args: HostToolArgs, context: ToolContext): Promise<CoreConcordEnvelope> {
   const operation = args.operation
   const requestID = `${context.sessionID}-${context.messageID}`
-  // CD-0111 D2: a session that could not claim its host lease runs closed.
-  // The installer would treat it as absent and could remove the release it
-  // runs, so no core call leaves before the lease exists.
-  const leaseFault = hostLeaseFault()
-  if (leaseFault) return adapterError(toolName, operation, requestID, "host_lease_missing", `${leaseFault}; no operation ran`)
   let ambient: AmbientContext
   let sessionDirectory: string
   try { sessionDirectory = await resolveSessionDirectory(context) } catch (error) { return failureEnvelope(toolName, operation, requestID, error, "context_resolution_failed") }
@@ -661,7 +645,7 @@ async function invokeConcordOperationRaw(toolName: string, args: HostToolArgs, c
   const envelope: any = concordCallEnvelope(context, sessionDirectory, ambient, selectedProduct)
   const run = async (input: any) => runner.run([concordBinaryPath(), "invoke"], JSON.stringify({ call_envelope: envelope, tool: toolName, operation, input }), context.signal)
   let result: any
-  try { result = await run(args.input) } catch (error) { return invokeRunnerFailureEnvelope(toolName, operation, requestID, error, context.signal, false) }
+  try { result = await run(args.input) } catch (error) { return invokeRunnerFailureEnvelope(toolName, operation, requestID, error, context.signal) }
   if (result.exitCode !== 0 && !result.stdout.trim()) {
     if (result.exitCode === CLI_INPUT_REFUSAL_EXIT && result.stdout === "") return cliInputRefusal(toolName, operation, requestID, result.stderr)
     return unknownOutcomeEnvelope(toolName, operation, requestID, true, result.stderr.slice(0, MAX_STDERR))
@@ -670,47 +654,9 @@ async function invokeConcordOperationRaw(toolName: string, args: HostToolArgs, c
   try { response = singleJSON(result.stdout) } catch (error) {
     return unknownOutcomeEnvelope(toolName, operation, requestID, false, String(error), salvageDetails(result.stdout))
   }
-  const skewRefusal = () => {
-    const disk = resolveDiskManifestDigest()
-    const diskDetail = disk === null ? "the digest on disk could not be read" : `the adapter files on disk stamp ${disk}`
-    // CD-0111 D4: no refusal names a session restart. The session's core and
-    // contract pin to one release (D1), so a digest the retry could not heal
-    // is a defect; the operator gets both digests.
-    const skewDetail = `core contract digest ${response.manifest_digest} does not match this adapter's ${activeManifestDigest()}; ${diskDetail}; under the pinned release pair this mismatch is a defect, so contact the operator with both digests`
-    if (!operationIsMutation(toolName, operation)) return adapterError(toolName, operation, requestID, "manifest_mismatch", skewDetail)
-    return adapterError(toolName, operation, requestID, "unknown_effect", `${skewDetail}, then reconcile this operation`)
-  }
   const contractFailure = coreResponseFailure(response, toolName, operation)
   if (contractFailure && isVersionSkew(response)) {
-    // Version skew self-heal (issue #885). A release that lands mid-session
-    // leaves this process pinning the previous contract digest, and a session
-    // resumed by id restores that pin even across a process restart. When the
-    // files on disk stamp exactly the digest the core answered with, only the
-    // pin is stale: adopt the disk digest and retry the same request once.
-    // Reads retry freely; a mutation's replay is absorbed by the core's
-    // idempotency, so the retry cannot double-apply.
-    const disk = resolveDiskManifestDigest()
-    if (disk !== null && disk === response.manifest_digest && adoptManifestDigest(disk)) {
-      envelope.manifest_digest = activeManifestDigest()
-      let retryResult: any
-      try { retryResult = await run(args.input) } catch (error) { return invokeRunnerFailureEnvelope(toolName, operation, requestID, error, context.signal, true) }
-      if (retryResult.exitCode !== 0 && !retryResult.stdout.trim()) {
-        if (retryResult.exitCode === CLI_INPUT_REFUSAL_EXIT && retryResult.stdout === "" && !operationIsMutation(toolName, operation)) return cliInputRefusal(toolName, operation, requestID, retryResult.stderr)
-        return unknownOutcomeEnvelope(toolName, operation, requestID, true, retryResult.stderr.slice(0, MAX_STDERR))
-      }
-      let retryResponse: any
-      try { retryResponse = singleJSON(retryResult.stdout) } catch (error) {
-        return unknownOutcomeEnvelope(toolName, operation, requestID, false, String(error), salvageDetails(retryResult.stdout))
-      }
-      if (!coreResponseFailure(retryResponse, toolName, operation)) {
-        response = retryResponse
-      } else {
-        response = retryResponse
-        return skewRefusal()
-      }
-    } else {
-      return skewRefusal()
-    }
+    return adapterError(toolName, operation, requestID, "manifest_mismatch", `This session's adapter predates the installed Concord core; adapter digest ${manifestDigest}; core digest ${response.manifest_digest}; restart the session to load the installed release.`)
   } else if (contractFailure) {
     return unknownOutcomeEnvelope(toolName, operation, requestID, false, `core response failed the generated TS7 contract: ${contractFailure}`, salvageDetails(result.stdout))
   }

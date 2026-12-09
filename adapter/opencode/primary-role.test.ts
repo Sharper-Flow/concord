@@ -1,9 +1,8 @@
 // Registered primary and utility roles retain their declared tool boundaries.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { beforeAll, describe, expect, test } from "bun:test"
 import ConcordAdapterPlugin from "./concord-plugin"
 import { guardPrimaryRole, PrimaryRoleRefusal } from "./primary-role"
 import { roleDeniedConcordTools } from "./generated-primary-profiles"
-import { configureHostLease } from "./host-lease"
 import { fakeV2Context } from "./v2-context.fixture"
 
 
@@ -150,11 +149,4 @@ describe("primary role guard", () => {
       await expect(definition.execute({ request: { operation: "lifecycle", input: {} } }, context("concord-explore"))).rejects.toBeInstanceOf(PrimaryRoleRefusal)
     }
   })
-})
-
-// The factory's host-lease claim fails against the unstamped repository
-// placeholder; the suite's files share one process in an order no file
-// controls, so this file resets the factory's shared lease and peer state.
-afterAll(() => {
-  configureHostLease({ reset: true })
 })

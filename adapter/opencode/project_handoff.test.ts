@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test"
 import ConcordAdapterPlugin from "./concord-plugin"
 import { configureCoreBinary, type CoreRunner } from "./core-runtime"
 import { manifestDigest } from "./generated-contracts"
-import { configureHostLease } from "./host-lease"
 import { configureConcordAdapter, work_trace } from "./concord"
 import { fakeV2Context } from "./v2-context.fixture"
 
@@ -19,26 +18,8 @@ const context = () =>
     sessionDirectory: async () => "/worktree",
   }) satisfies Parameters<typeof work_trace.execute>[1]
 
-// fakeHost wires the plugin's session context so the session lookup
-// answers the host-placed checkout, and swaps the runner
-// seam the owning invoke route uses. The plugin setup claims the host
-// lease at load, so the file stamps the release identity and answers the
-// claim leg the way an installed release would, or every operation would
-// refuse closed before the transport runs (CD-0111 D2). The runner models
-// the real two-leg transport: `concord project-resolve` for the ambient
-// context, then `concord invoke` for the typed consume.
+// The fake host supplies the session directory and the two-leg core runner.
 async function fakeHost(runner: CoreRunner) {
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" },
-    runner: {
-      async run(argv: string[]) {
-        if (argv[1] === "host-lease") {
-          return { exitCode: 0, stdout: JSON.stringify({ pid: 4242, pid_start: 1, release_root: "/releases/v11.0.0", core_binary: "concord", schema_version: 93, manifest_digest: manifestDigest, directory: "/worktree", worktree: "/worktree" }), stderr: "" }
-        }
-        throw new Error("unexpected host-lease invocation: " + argv.join(" "))
-      },
-    } as never,
-  })
   configureConcordAdapter({ runner })
   const { context, tools } = fakeV2Context(async () => ({ location: { directory: "/worktree" } }))
   await ConcordAdapterPlugin.setup(context)
@@ -92,7 +73,6 @@ function coreEnvelope(tool: string, operation: string, outcome: string, extra: R
 
 afterEach(async () => {
   configureConcordAdapter({ reset: true })
-  configureHostLease({ reset: true })
 })
 
 describe("project_retirement preserves the core's derived state", () => {

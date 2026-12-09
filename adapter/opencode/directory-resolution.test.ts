@@ -2,25 +2,17 @@ import { afterEach, expect, test } from "bun:test"
 import ConcordAdapterPlugin from "./concord-plugin"
 import { configureConcordAdapter } from "./concord"
 import { configureCoreBinary } from "./core-runtime"
-import { configureHostLease } from "./host-lease"
 import { contractOperations, manifestDigest } from "./generated-contracts"
 import { validateGeneratedEnvelope } from "./generated-contract-tests"
 import { fakeV2Context } from "./v2-context.fixture"
 
 afterEach(() => {
   configureConcordAdapter({ reset: true })
-  configureHostLease({ reset: true })
   configureCoreBinary(null)
 })
 
 function configureLease() {
   configureCoreBinary("concord")
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/test" },
-    runner: { async run() {
-      return { exitCode: 0, stderr: "", stdout: JSON.stringify({ release_root: "/releases/test", core_binary: "concord", manifest_digest: manifestDigest }) }
-    } },
-  })
 }
 
 test("ordinary tool entries resolve the live directory on every call", async () => {

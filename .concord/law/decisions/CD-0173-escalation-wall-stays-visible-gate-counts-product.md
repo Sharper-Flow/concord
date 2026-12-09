@@ -26,4 +26,9 @@ actions under [CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-
 
 ## Verification
 
+- The adapter test `setup registers the catalog through the v2 tool editor`
+  proves D1 at the host boundary: the plugin registers only the published
+  Concord tools and the `context` hook, and no Task or tool-execution hook, so
+  launching or completing a native Task writes nothing to Concord. The store
+  keeps no dispatch window or worker attempt state under CD-0242 D6.
 - Committed law-folder snapshot validation checks this record's registration.

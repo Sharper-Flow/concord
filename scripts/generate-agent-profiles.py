@@ -17,6 +17,10 @@ STASH_DENIALS = ("git stash *", "git * stash *", "*/git stash *", "*/git * stash
 STEP_HELPER_READ_ROUTE = ("read", "glob", "grep")
 STEP_HELPER_BOUNDARY = f"""## Shared boundaries
 
+Work only under the worktree the caller names, defaulting to the caller's
+worktree. Use absolute paths under that root and set it as the shell working
+directory for every command. Do not edit elsewhere.
+
 Command-text restrictions are hygiene, not a sandbox: do not use the CLI, a
 direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence

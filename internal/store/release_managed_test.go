@@ -239,8 +239,8 @@ func TestReleaseManagedStoreRefusesEveryPathEntryPoint(t *testing.T) {
 					}
 					return err
 				}},
-				{"Upgrade", func(_, dbPath string) error { _, err := Upgrade(ctx, dbPath, nil); return err }},
-				{"PlanUpgradeReadiness", func(_, dbPath string) error { _, err := PlanUpgradeReadiness(ctx, dbPath); return err }},
+				{"Upgrade", func(_, dbPath string) error { _, err := Upgrade(ctx, dbPath); return err }},
+				{"PendingMigrations", func(_, dbPath string) error { _, err := PendingMigrations(ctx, dbPath); return err }},
 				{"BackupDatabase source", func(_, dbPath string) error {
 					_, err := BackupDatabase(ctx, dbPath, filepath.Join(t.TempDir(), "copy.db"))
 					return err

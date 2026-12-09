@@ -84,7 +84,7 @@ DELETE FROM write_guard`)
 	if got := designProposalSnapshot(t, db); !reflect.DeepEqual(got, before) {
 		t.Fatal("failed migration changed predecessor")
 	}
-	if _, err := Upgrade(ctx, path, nil); err != nil {
+	if _, err := Upgrade(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	current := designProposalSnapshot(t, db)

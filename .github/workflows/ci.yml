@@ -180,14 +180,12 @@ jobs:
         run: python3 scripts/check-json.py --adapter-tests-external --contract-tests-external
       - name: Validate durable tier
         run: python3 scripts/check-durable-tier.py
-      - name: Validate migration compatibility declarations
-        run: python3 scripts/check-migration-compatibility.py
-      - name: Test migration compatibility classifier
-        run: python3 scripts/test-migration-compatibility.py
       - name: Check vocabulary generators
         run: python3 scripts/generate-work-kinds.py --check && python3 scripts/generate-native-run-statuses.py --check && python3 scripts/generate-relation-vocabulary.py --check
       - name: Validate native-run vocabulary
         run: python3 scripts/check-native-run-statuses.py
+      - name: Test schema baseline reader
+        run: python3 scripts/test-migration-source.py
       - name: Test native Go result artifacts
         run: python3 scripts/test-go-test-results.py
       - name: Test verification phase reporting

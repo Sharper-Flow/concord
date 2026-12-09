@@ -236,10 +236,10 @@ func TestCommitBoundaryTruth(t *testing.T) {
 					db, connector = commitBoundaryDB(t, path, landed)
 					if !landed {
 						connector.cancel, connector.rollbackFault = cancel, unprovedRollback
-						connector.cancelSQL = "INSERT INTO schema_migrations (version, name, checksum, applied_at, breaking)"
+						connector.cancelSQL = "INSERT INTO schema_migrations (version, name, checksum, applied_at)"
 					}
 					var versions []int
-					versions, err = migrateOnce(ctx, db, migrateForUpgrade, nil, func() time.Time { return time.Unix(1, 0) })
+					versions, err = migrateOnce(ctx, db, migrateForUpgrade, func() time.Time { return time.Unix(1, 0) })
 					if len(versions) != 0 {
 						t.Errorf("failed commit returned versions %v", versions)
 					}

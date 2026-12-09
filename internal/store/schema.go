@@ -18,47 +18,6 @@ type migration struct {
 	Version int
 	Name    string
 	SQL     string
-	// Breaking states that a binary predating this migration can no longer
-	// operate the database correctly once it applies. It is true when the
-	// migration removes or renames a schema object an older binary may name,
-	// or constrains an existing one so that an older binary's writes can be
-	// rejected. Creating a table, an index, or a trigger, and adding a
-	// nullable or defaulted column, leave an older binary unaffected: it never
-	// names what it does not know.
-	//
-	// One additive shape is not safe under a rolling upgrade: state that later
-	// effects must keep true. A column the fold advances, or a new table the
-	// write path maintains per effect, needs a writer an older binary does not
-	// run, so the state drifts behind its effects with no convergence
-	// (migration 108's last_activity_at drifted this way).
-	// FoldMaintained names that shape beside the SQL, and
-	// scripts/check-migration-compatibility.py binds an advance declaration
-	// to this bit.
-	//
-	// The manifest records this bit per applied migration, and the highest
-	// breaking version applied is the database's compatibility floor. A binary
-	// that defines that version may open the database even when later
-	// migrations have run. scripts/check-migration-compatibility.py classifies
-	// the SQL and refuses a declaration its statements contradict, so the bit
-	// cannot drift from what the migration does.
-	Breaking bool
-	// FoldMaintained declares how the fold keeps an added column true or the
-	// write path maintains a newly created table per effect. The SQL shape
-	// cannot see the Go fold writer, so this declaration is the author's
-	// signed claim beside the SQL: the checker holds it to a closed
-	// vocabulary and to its consequences, and cannot derive it.
-	//
-	// "advance": the fold moves the column as later events apply, or the
-	// write path maintains a new table per effect. An older binary leaves
-	// either state wrong with no convergence — the migration 108 /
-	// last_activity_at class. Such a step must declare Breaking: true.
-	//
-	// "origin": on a column added to a pre-existing table, the fold sets the
-	// column once and first derivation wins —
-	// the execution_started_at class.
-	//
-	// Empty: the step declares no fold-maintained state.
-	FoldMaintained string
 }
 
 // migrationRunner is the narrow surface one migration step needs: read the
@@ -82,26 +41,26 @@ func applyMigration(ctx context.Context, q migrationRunner, m migration) error {
 // ones.
 var migrations = []migration{
 	{
-		Version: 199, Name: "retire_workflow_design_proposal_records", Breaking: true,
+		Version: 199, Name: "retire_workflow_design_proposal_records",
 		SQL: `
 DROP TABLE workflow_design_records;
 DROP TABLE workflow_proposal_records;
 `,
 	},
 	{
-		Version: 200, Name: "retire_workflow_contract_law_modifications", Breaking: true,
+		Version: 200, Name: "retire_workflow_contract_law_modifications",
 		SQL: `
 DROP TABLE workflow_contract_law_modifications;
 `,
 	},
 	{
-		Version: 201, Name: "retire_runtime_state_writers", Breaking: true,
+		Version: 201, Name: "retire_runtime_state_writers",
 		SQL: `
 DROP TABLE runtime_state_writers;
 `,
 	},
 	{
-		Version: 202, Name: "workflow_diagnosis_records", Breaking: true, FoldMaintained: "advance",
+		Version: 202, Name: "workflow_diagnosis_records",
 		SQL: `
 CREATE TABLE workflow_diagnosis_records (
     work_id TEXT PRIMARY KEY REFERENCES work_items(id) ON DELETE RESTRICT,
@@ -168,10 +127,6 @@ type manifestSnapshot struct {
 	countErr   error
 	applied    map[int]appliedMigration
 	appliedErr error
-	// legacy marks a manifest without the compatibility column; legacyErr
-	// is its refusal and replaces appliedErr for every caller.
-	legacy    bool
-	legacyErr error
 }
 
 func inspectManifestSnapshot(ctx context.Context, db *sql.DB, probe string) manifestSnapshot {
@@ -204,10 +159,6 @@ func inspectManifest(ctx context.Context, tx queryer, probe string) manifestSnap
 	result.present = true
 	result.countErr = tx.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&result.count)
 	result.applied, result.appliedErr = appliedMigrations(ctx, tx)
-	if result.appliedErr != nil && strings.Contains(result.appliedErr.Error(), "no such column: breaking") {
-		result.legacy = true
-		result.legacyErr = legacyManifestMigrations(ctx, tx)
-	}
 	return result
 }
 
@@ -215,12 +166,9 @@ func inspectManifest(ctx context.Context, tx queryer, probe string) manifestSnap
 type migrationScope int
 
 const (
-	// migrateForOpen applies pending additive steps and stops before the
-	// first pending breaking step. A database with no applied
-	// migration has no older release to protect and applies every step.
+	// migrateForOpen applies pending steps only to a fresh database.
 	migrateForOpen migrationScope = iota
-	// migrateForUpgrade applies every pending step, breaking ones included.
-	// Upgrade checks live sessions inside the migration transaction.
+	// migrateForUpgrade applies every pending step.
 	migrateForUpgrade
 	// migrateForUnstamped applies every pending step only after the caller has
 	// established that no migration is recorded. The transaction checks that
@@ -229,12 +177,10 @@ const (
 	migrateForUnstamped
 )
 
-// Migrate brings the database up to this binary's schema version, breaking
-// steps included. It is idempotent, applies the manifest and all pending
+// Migrate brings the database up to this binary's schema version. It is
+// idempotent, applies the manifest and all pending
 // steps in one transaction, and fails closed on drift or on a database
-// written by a newer binary. Open never calls it: an open applies additive
-// steps only, through migrateAtOpen, and a breaking step waits for concord
-// upgrade.
+// written by a newer binary. Open uses migrateAtOpen instead.
 //
 // Concurrent openers of one database are serialized by SQLite. The first
 // caller applies the manifest; the rest observe a busy database. Because the
@@ -243,25 +189,23 @@ const (
 // budget, and each retry re-checks the read-only fast path so a waiter returns
 // as soon as the winner commits.
 func Migrate(ctx context.Context, db *sql.DB, clock ...func() time.Time) error {
-	_, err := migrate(ctx, db, migrateForUpgrade, nil, clock...)
+	_, err := migrate(ctx, db, migrateForUpgrade, clock...)
 	return err
 }
 
 func migrateUnstamped(ctx context.Context, db *sql.DB, clock ...func() time.Time) error {
-	_, err := migrate(ctx, db, migrateForUnstamped, nil, clock...)
+	_, err := migrate(ctx, db, migrateForUnstamped, clock...)
 	return err
 }
 
-// migrateAtOpen applies the pending additive steps and refuses with
-// KindUpgradeRequired when the next pending step is breaking. The additive
-// steps it applied stay committed; the refusal names the step and the
-// command that applies it.
+// migrateAtOpen migrates a fresh store and refuses pending migrations on an
+// existing store with KindUpgradeRequired.
 func migrateAtOpen(ctx context.Context, db *sql.DB, clock ...func() time.Time) error {
-	_, err := migrate(ctx, db, migrateForOpen, nil, clock...)
+	_, err := migrate(ctx, db, migrateForOpen, clock...)
 	return err
 }
 
-func migrate(ctx context.Context, db *sql.DB, scope migrationScope, held []HeldSchema, clock ...func() time.Time) ([]int, error) {
+func migrate(ctx context.Context, db *sql.DB, scope migrationScope, clock ...func() time.Time) ([]int, error) {
 	deadline := time.Now().Add(migrationLockBudget)
 	delay := migrationRetryInitialDelay
 	for {
@@ -272,7 +216,7 @@ func migrate(ctx context.Context, db *sql.DB, scope migrationScope, held []HeldS
 		if current {
 			return nil, nil
 		}
-		applied, err := migrateOnce(ctx, db, scope, held, clock...)
+		applied, err := migrateOnce(ctx, db, scope, clock...)
 		if err == nil {
 			return applied, nil
 		}
@@ -300,9 +244,8 @@ func migrate(ctx context.Context, db *sql.DB, scope migrationScope, held []HeldS
 // binary's schema version. It reads without opening a write transaction, so a
 // routine open of an up-to-date database never contends for the write lock.
 // Drift and newer-binary detection still run here: skipping the write
-// transaction must never skip the manifest check. An open-scoped pass also
-// refuses here when the next pending step is breaking, so a database that
-// waits for concord upgrade is refused without a write transaction.
+// transaction must never skip the manifest check. An open-scoped pass refuses
+// any pending migration without a write transaction.
 func migrationManifestCurrent(ctx context.Context, db *sql.DB, scope migrationScope) (bool, error) {
 	snapshot := inspectManifestSnapshot(ctx, db, "migrationManifestCurrent")
 	if snapshot.inspectErr != nil {
@@ -315,9 +258,6 @@ func migrationManifestCurrent(ctx context.Context, db *sql.DB, scope migrationSc
 	if !snapshot.present {
 		return false, snapshot.emptyErr
 	}
-	if snapshot.legacy {
-		return false, snapshot.legacyErr
-	}
 	if snapshot.appliedErr != nil {
 		return false, nil
 	}
@@ -328,13 +268,11 @@ func migrationManifestCurrent(ctx context.Context, db *sql.DB, scope migrationSc
 	if err := checkManifest(applied); err != nil {
 		return false, err
 	}
-	if scope == migrateForOpen {
-		if blocked := openStopsBefore(applied); blocked != nil {
-			return false, upgradeRequired(*blocked)
-		}
-	}
 	for _, m := range migrations {
 		if _, done := applied[m.Version]; !done {
+			if scope == migrateForOpen {
+				return false, upgradeRequired(m)
+			}
 			return false, nil
 		}
 	}
@@ -375,9 +313,6 @@ func unstampedStoreFresh(ctx context.Context, db *sql.DB) (map[int]appliedMigrat
 	if snapshot.count == 0 {
 		return nil, false, unknownManifest()
 	}
-	if snapshot.legacy {
-		return nil, false, snapshot.legacyErr
-	}
 	if snapshot.appliedErr != nil {
 		return nil, false, snapshot.appliedErr
 	}
@@ -402,7 +337,6 @@ type unstampedRefusal struct {
 	FirstPending     int
 	FirstPendingName string
 	Pending          int
-	PendingBreaking  int
 }
 
 // UnstampedRecovery is the isolation route every unstamped migration refusal
@@ -415,8 +349,8 @@ func unstampedMigrationRefused(applied map[int]appliedMigration) *Failure {
 }
 
 func (refusal unstampedRefusal) failure(lead string) *Failure {
-	return newFailure(KindInvalidOperation, "open", fmt.Sprintf("%s at schema version %d (%q); this build would apply %d pending migration(s) from %d %q, %d breaking; the store does not record which release applied its migrations",
-		lead, refusal.SchemaVersion, refusal.HeadName, refusal.Pending, refusal.FirstPending, refusal.FirstPendingName, refusal.PendingBreaking), true, UnstampedRecovery)
+	return newFailure(KindInvalidOperation, "open", fmt.Sprintf("%s at schema version %d (%q); this build would apply %d pending migration(s) from %d %q; the store does not record which release applied its migrations",
+		lead, refusal.SchemaVersion, refusal.HeadName, refusal.Pending, refusal.FirstPending, refusal.FirstPendingName), true, UnstampedRecovery)
 }
 
 func unstampedRefusalFacts(applied map[int]appliedMigration) unstampedRefusal {
@@ -435,30 +369,8 @@ func unstampedRefusalFacts(applied map[int]appliedMigration) unstampedRefusal {
 			refusal.FirstPending, refusal.FirstPendingName = m.Version, m.Name
 		}
 		refusal.Pending++
-		if m.Breaking {
-			refusal.PendingBreaking++
-		}
 	}
 	return refusal
-}
-
-// openStopsBefore reports the breaking step an open-scoped pass may not
-// apply: the first pending step, when it is breaking and the database already
-// carries applied migrations. A fresh database applies every step.
-func openStopsBefore(applied map[int]appliedMigration) *migration {
-	if len(applied) == 0 {
-		return nil
-	}
-	for i := range migrations {
-		if _, done := applied[migrations[i].Version]; done {
-			continue
-		}
-		if migrations[i].Breaking {
-			return &migrations[i]
-		}
-		return nil
-	}
-	return nil
 }
 
 // migrationLockContended reports whether a failure means another process holds
@@ -477,16 +389,15 @@ func migrationLockContended(err error) bool {
 	return strings.Contains(err.Error(), "database is locked") || strings.Contains(err.Error(), "database table is locked")
 }
 
-// upgradeRequired is the open-time refusal for a pending breaking step. It
+// upgradeRequired is the open-time refusal for a pending step. It
 // writes nothing and names the command that applies the step.
 func upgradeRequired(m migration) *Failure {
 	return newFailure(KindUpgradeRequired, "open",
-		fmt.Sprintf("the database stops before breaking migration %d (%s); this binary defines schema version %d and never applies a breaking migration at open",
-			m.Version, m.Name, CurrentSchemaVersion()),
-		true, fmt.Sprintf("run concord upgrade; it refuses while a live session holds a release that predates migration %d", m.Version))
+		fmt.Sprintf("the database has pending migration %d (%s); this binary defines schema version %d", m.Version, m.Name, CurrentSchemaVersion()),
+		true, "run concord upgrade")
 }
 
-func migrateOnce(ctx context.Context, db *sql.DB, scope migrationScope, held []HeldSchema, clock ...func() time.Time) ([]int, error) {
+func migrateOnce(ctx context.Context, db *sql.DB, scope migrationScope, clock ...func() time.Time) ([]int, error) {
 	write, err := beginWriteTx(ctx, db, nil, schemaWriteAdmission)
 	if err != nil {
 		return nil, wrapFailure(KindUnavailable, "migrate", "cannot begin schema migration", true,
@@ -506,9 +417,6 @@ func migrateOnce(ctx context.Context, db *sql.DB, scope migrationScope, held []H
 			return rollback(snapshot.emptyErr)
 		}
 	} else {
-		if snapshot.legacy {
-			return rollback(snapshot.legacyErr)
-		}
 		if snapshot.appliedErr != nil {
 			return rollback(snapshot.appliedErr)
 		}
@@ -519,9 +427,11 @@ func migrateOnce(ctx context.Context, db *sql.DB, scope migrationScope, held []H
 		if err := checkManifest(applied); err != nil {
 			return rollback(err)
 		}
-		if scope == migrateForUpgrade {
-			if err := CheckUpgradeSessions(pendingBreakingList(applied), held); err != nil {
-				return rollback(err)
+		if scope == migrateForOpen {
+			for _, m := range migrations {
+				if _, done := applied[m.Version]; !done {
+					return rollback(upgradeRequired(m))
+				}
 			}
 		}
 	}
@@ -550,15 +460,12 @@ func migrateOnce(ctx context.Context, db *sql.DB, scope migrationScope, held []H
 		}
 	}
 
-	versions, stopped, err := applyPendingMigrations(ctx, tx, scope, applied, clock...)
+	versions, err := applyPendingMigrations(ctx, tx, applied, clock...)
 	if err != nil {
 		return rollback(err)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, ordinaryCommitFailure(ctx, write, "migrate", "cannot commit schema migration", err)
-	}
-	if stopped != nil {
-		return nil, upgradeRequired(*stopped)
 	}
 	return versions, nil
 }
@@ -589,66 +496,41 @@ func inspectUnstampedManifest(ctx context.Context, tx *sql.Tx) (bool, error) {
 	return false, nil
 }
 
-func applyPendingMigrations(ctx context.Context, tx *sql.Tx, scope migrationScope, applied map[int]appliedMigration, clock ...func() time.Time) ([]int, *migration, error) {
+func applyPendingMigrations(ctx context.Context, tx *sql.Tx, applied map[int]appliedMigration, clock ...func() time.Time) ([]int, error) {
 	var versions []int
-	var stopped *migration
 	for i := range migrations {
 		m := migrations[i]
 		if _, done := applied[m.Version]; done {
 			continue
 		}
-		if scope == migrateForOpen && m.Breaking && len(applied) > 0 {
-			stopped = &migrations[i]
-			break
-		}
 		if err := applyMigration(ctx, tx, m); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if err := advanceStoreRevision(ctx, tx); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
+		// The retained compatibility column uses its existing default.
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, name, checksum, applied_at, breaking) VALUES (?, ?, ?, ?, ?)`,
-			m.Version, m.Name, m.checksum(), nowFromClock(firstClock(clock)).Format(time.RFC3339Nano), m.Breaking); err != nil {
-			return nil, nil, wrapFailure(KindUnavailable, "migrate",
+			`INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)`,
+			m.Version, m.Name, m.checksum(), nowFromClock(firstClock(clock)).Format(time.RFC3339Nano)); err != nil {
+			return nil, wrapFailure(KindUnavailable, "migrate",
 				fmt.Sprintf("cannot record migration %d (%s)", m.Version, m.Name), true,
 				"retry once the database is writable", err)
 		}
 		versions = append(versions, m.Version)
 	}
-	return versions, stopped, nil
+	return versions, nil
 }
 
-// appliedMigration is one manifest row: what was applied, and whether it left
-// an older binary able to operate the database.
+// appliedMigration is one manifest row.
 type appliedMigration struct {
 	Checksum string
-	Breaking bool
 }
 
 // appliedMigrations reads the manifest through the caller's queryer, so the
 // read opens no write transaction.
 func appliedMigrations(ctx context.Context, tx queryer) (map[int]appliedMigration, error) {
-	return readManifest(ctx, tx, `SELECT version, checksum, breaking FROM schema_migrations ORDER BY version`)
-}
-
-// legacyManifestMigrations reads a manifest that predates the breaking
-// column. A manifest claiming a supported version without the column has
-// unknown provenance and is never repaired in place.
-func legacyManifestMigrations(ctx context.Context, tx queryer) error {
-	applied, err := readManifest(ctx, tx, `SELECT version, checksum, 1 FROM schema_migrations ORDER BY version`)
-	if err != nil {
-		return err
-	}
-	if len(applied) == 0 {
-		return unknownManifest()
-	}
-	for version := range applied {
-		if version >= 199 {
-			return unknownManifest()
-		}
-	}
-	return checkManifest(applied)
+	return readManifest(ctx, tx, `SELECT version, checksum FROM schema_migrations ORDER BY version`)
 }
 
 func readManifest(ctx context.Context, tx queryer, query string) (map[int]appliedMigration, error) {
@@ -663,12 +545,11 @@ func readManifest(ctx context.Context, tx queryer, query string) (map[int]applie
 	for rows.Next() {
 		var version int
 		var checksum string
-		var breaking bool
-		if err := rows.Scan(&version, &checksum, &breaking); err != nil {
+		if err := rows.Scan(&version, &checksum); err != nil {
 			return nil, wrapFailure(KindUnavailable, "migrate", "cannot read a manifest row", true,
 				"confirm the database is readable", err)
 		}
-		applied[version] = appliedMigration{Checksum: checksum, Breaking: breaking}
+		applied[version] = appliedMigration{Checksum: checksum}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, wrapFailure(KindUnavailable, "migrate", "cannot read the schema manifest", true,
@@ -681,23 +562,8 @@ func readManifest(ctx context.Context, tx queryer, query string) (map[int]applie
 // definition. Both directions matter: an edited historical step means the live
 // schema no longer matches the code, and an unknown newer step means the
 // database was written by a binary that knows more than this one.
-// The rule is the compatibility floor, not version equality. A migration this
-// binary does not define is admitted when the database recorded it as
-// additive, because an additive migration only adds schema objects and this
-// binary never names them. A breaking one is refused: it removed or
-// constrained something this binary still writes.
-//
-// The floor is the highest breaking version applied, so one breaking migration
-// closes the door for every binary older than it, and later additive
-// migrations do not move it further. Nothing here blocks an upgrade; a newer
-// binary defines everything the database records and migrates forward.
-//
-// Either refusal names a version chosen across the whole map rather than the
-// first one the range happens to reach: the earliest drifted migration, and
-// the highest breaking version this binary does not define. Go randomizes map
-// order, so returning from inside the range made the reported number vary
-// between runs against one unchanged database, and the operator read that as
-// the database moving under them.
+// Either refusal chooses a deterministic version across the whole map: the
+// earliest drifted migration or the highest migration this binary cannot define.
 func checkManifest(applied map[int]appliedMigration) error {
 	if len(applied) > 0 {
 		if _, ok := applied[199]; !ok {
@@ -723,7 +589,7 @@ func checkManifest(applied map[int]appliedMigration) error {
 		known[m.Version] = m
 	}
 
-	floor := 0
+	unknown := 0
 	drifted := 0
 	for version, row := range applied {
 		if version < 199 {
@@ -731,8 +597,8 @@ func checkManifest(applied map[int]appliedMigration) error {
 		}
 		m, ok := known[version]
 		if !ok {
-			if row.Breaking && version > floor {
-				floor = version
+			if version > unknown {
+				unknown = version
 			}
 			continue
 		}
@@ -747,11 +613,10 @@ func checkManifest(applied map[int]appliedMigration) error {
 			fmt.Sprintf("migration %d (%s) no longer matches its recorded checksum", drifted, known[drifted].Name),
 			false, "restore the original migration definition; applied migrations are immutable")
 	}
-	if floor > 0 {
+	if unknown > 0 {
 		return newFailure(KindSchemaUnsupported, "migrate",
-			fmt.Sprintf("the database requires a binary that defines schema version %d; this binary defines %d, and migration %d changed the schema in a way this binary cannot operate",
-				floor, CurrentSchemaVersion(), floor),
-			true, "upgrade to a binary that defines this schema version and retry")
+			fmt.Sprintf("the store contains migration %d, which this binary does not define", unknown),
+			true, "this binary predates the installed store; restart the session to use the installed release")
 	}
 	return nil
 }

@@ -127,8 +127,8 @@ func TestEarlyRollbackTruth(t *testing.T) {
 				t.Fatal(err)
 			}
 			cause := errors.New("injected migration manifest insert refusal")
-			db, connector := earlyRollbackDB(t, path, "INSERT INTO schema_migrations (version, name, checksum, applied_at, breaking) VALUES (?, ?, ?, ?, ?)", 201, cause, fault)
-			versions, err := migrateOnce(ctx, db, migrateForUpgrade, nil, func() time.Time { return time.Unix(1, 0) })
+			db, connector := earlyRollbackDB(t, path, "INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)", 201, cause, fault)
+			versions, err := migrateOnce(ctx, db, migrateForUpgrade, func() time.Time { return time.Unix(1, 0) })
 			if len(versions) != 0 {
 				t.Errorf("failed migration returned versions %v", versions)
 			}
@@ -163,7 +163,7 @@ func TestEarlyRollbackTruth(t *testing.T) {
 			}
 			db, connector := earlyRollbackDB(t, path, "", 0, nil, fault)
 			connector.base.failRollback.Store(fault)
-			versions, err := migrateOnce(ctx, db, migrateForUnstamped, nil)
+			versions, err := migrateOnce(ctx, db, migrateForUnstamped)
 			if connector.base.failRollback.Load() {
 				t.Fatal("stop path did not reach rollback")
 			}

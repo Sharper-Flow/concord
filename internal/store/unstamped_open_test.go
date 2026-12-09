@@ -49,15 +49,9 @@ func assertUnstampedFacts(t *testing.T, err error, lead string, applied int) {
 	if index < 0 || index+1 >= len(migrations) {
 		t.Fatalf("schema %d has no pending migration", applied)
 	}
-	breaking := 0
-	for _, m := range migrations[index+1:] {
-		if m.Breaking {
-			breaking++
-		}
-	}
 	head, next := migrations[index], migrations[index+1]
-	want := fmt.Sprintf("%s at schema version %d (%q); this build would apply %d pending migration(s) from %d %q, %d breaking; the store does not record which release applied its migrations",
-		lead, head.Version, head.Name, len(migrations)-index-1, next.Version, next.Name, breaking)
+	want := fmt.Sprintf("%s at schema version %d (%q); this build would apply %d pending migration(s) from %d %q; the store does not record which release applied its migrations",
+		lead, head.Version, head.Name, len(migrations)-index-1, next.Version, next.Name)
 	if failure.Detail != want {
 		t.Fatalf("refusal detail = %q, want %q", failure.Detail, want)
 	}
@@ -94,9 +88,7 @@ func TestUnstampedOpenDoesNotMigrateAnExistingStore(t *testing.T) {
 	}
 }
 
-// A stamped release binary keeps today's behavior: it applies the pending
-// additive run at open and stops before a breaking step. The refusal above
-// is reserved for unstamped builds, so releases keep migrating forward.
+// An unstamped build initializes a fresh store.
 func TestUnstampedOpenStillCreatesAFreshStore(t *testing.T) {
 	if version.Value != version.Development {
 		t.Skip("binary is release-stamped; the unstamped refusal does not apply")
@@ -130,7 +122,7 @@ func TestUnstampedUpgradeDoesNotMigrateAnExistingStore(t *testing.T) {
 			}
 			before := manifestMax(t, path)
 
-			_, err := Upgrade(context.Background(), path, nil)
+			_, err := Upgrade(context.Background(), path)
 			assertUnstampedRefusal(t, err, window.applied)
 			var failure *Failure
 			_ = errors.As(err, &failure)

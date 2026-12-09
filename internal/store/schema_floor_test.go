@@ -124,7 +124,7 @@ func schemaFloorFixture199(t *testing.T) string {
 	if err := applyMigration(ctx, db, first); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,name,checksum,applied_at,breaking) VALUES(?,?,?,?,?)`, first.Version, first.Name, first.checksum(), "2026-01-01T00:00:00Z", first.Breaking); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO schema_migrations(version,name,checksum,applied_at,breaking) VALUES(?,?,?,?,?)`, first.Version, first.Name, first.checksum(), "2026-01-01T00:00:00Z", 0); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
@@ -137,7 +137,7 @@ func TestSchemaFloorUpgradeFrom199(t *testing.T) {
 	useStampedBuild(t)
 	ctx := context.Background()
 	path := schemaFloorFixture199(t)
-	report, err := Upgrade(ctx, path, nil)
+	report, err := Upgrade(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestSchemaFloorUpgradeRollbackAndRecovery(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Upgrade(ctx, path, nil); err == nil {
+	if _, err := Upgrade(ctx, path); err == nil {
 		t.Fatal("upgrade unexpectedly succeeded")
 	}
 	db, err = sql.Open(driverName, dataSourceName(path))
@@ -183,7 +183,7 @@ func TestSchemaFloorUpgradeRollbackAndRecovery(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Upgrade(ctx, path, nil); err != nil {
+	if _, err := Upgrade(ctx, path); err != nil {
 		t.Fatalf("upgrade after repair: %v", err)
 	}
 }
@@ -210,9 +210,9 @@ func TestSchemaFloorRefusesBackupAndUpgrade(t *testing.T) {
 			t.Fatalf("error = %v, want %s", err, KindSchemaUnsupported)
 		}
 	}
-	_, err = PlanUpgradeReadiness(ctx, path)
+	_, err = PendingMigrations(ctx, path)
 	assertUnsupported(err)
-	_, err = Upgrade(ctx, path, nil)
+	_, err = Upgrade(ctx, path)
 	assertUnsupported(err)
 	destination := filepath.Join(dir, "backup.db")
 	started := false
@@ -233,20 +233,16 @@ func TestSchemaFloorRetainedChecksumsAndAdmission(t *testing.T) {
 		if want, ok := migrationChecksumPins[m.Version]; !ok || m.checksum() != want {
 			t.Fatalf("migration %d checksum = %s, pin = %s", m.Version, m.checksum(), want)
 		}
-		applied[m.Version] = appliedMigration{Checksum: m.checksum(), Breaking: m.Breaking}
+		applied[m.Version] = appliedMigration{Checksum: m.checksum()}
 	}
-	applied[1] = appliedMigration{Checksum: "retired", Breaking: true}
+	applied[1] = appliedMigration{Checksum: "retired"}
 	if err := checkManifest(applied); err != nil {
 		t.Fatalf("retired manifest entry refused: %v", err)
 	}
-	applied[203] = appliedMigration{Checksum: "future", Breaking: false}
-	if err := checkManifest(applied); err != nil {
-		t.Fatalf("additive future entry refused: %v", err)
-	}
-	applied[203] = appliedMigration{Checksum: "future", Breaking: true}
+	applied[203] = appliedMigration{Checksum: "future"}
 	assertFailureKind(t, checkManifest(applied), KindSchemaUnsupported)
 	delete(applied, 203)
-	applied[200] = appliedMigration{Checksum: "forged", Breaking: true}
+	applied[200] = appliedMigration{Checksum: "forged"}
 	assertFailureKind(t, checkManifest(applied), KindSchemaDrift)
 	delete(applied, 200)
 	assertFailureKind(t, checkManifest(applied), KindSchemaDrift)

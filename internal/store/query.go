@@ -181,6 +181,8 @@ const (
 // Q8GraphLimit is the relation graph's edge bound: the most edges one Q8
 // page returns, and its page size when the caller gives no limit.
 const Q8GraphLimit = 200
+
+// q8NodeLimit is the most distinct work items one Q8 page's edges may name.
 const q8NodeLimit = 100
 
 func queryLimit(got int) (int, error) {
@@ -1050,6 +1052,8 @@ func q8Compare(edge RelationEdge, c q8Cursor) int {
 }
 
 // LimitPage preserves a prefix of the captured page and its source watermark.
+// The prefix ends before the edge that would exceed n edges or q8NodeLimit
+// distinct endpoints, and keeps only the nodes its edges name.
 func (q Q8Result) LimitPage(req Q8Request, n int) (Q8Result, error) {
 	if n <= 0 || n > Q8GraphLimit {
 		n = Q8GraphLimit

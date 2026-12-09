@@ -74,9 +74,12 @@ func TestQ8RelationPageBound(t *testing.T) {
 	if len(got.Edges) != 200 || got.ResultMeta.NextCursor == nil {
 		t.Fatalf("relation read returned %d edges with next_cursor %v; want 200 and a continuation", len(got.Edges), got.ResultMeta.NextCursor)
 	}
+	if len(got.Nodes) != 68 {
+		t.Fatalf("relation read returned %d nodes; want the 68 distinct endpoints", len(got.Nodes))
+	}
 	for i, edge := range got.Edges {
 		if edge.Target != fmt.Sprintf("dep-%03d", i%67) || edge.Kind != kinds[i/67] {
-			t.Fatalf("edge %d target = %q", i, edge.Target)
+			t.Fatalf("edge %d = %s -> %q", i, edge.Kind, edge.Target)
 		}
 	}
 	short, err := got.LimitPage(req, 2)
@@ -90,7 +93,7 @@ func TestQ8RelationPageBound(t *testing.T) {
 	}
 	req.Cursor = *got.NextCursor
 	last, err := s.QueryQ8(ctx, req)
-	if err != nil || len(last.Edges) != 1 || last.Edges[0].Target != "dep-066" || last.NextCursor != nil {
+	if err != nil || len(last.Edges) != 1 || last.Edges[0].Target != "dep-066" || last.Edges[0].Kind != "implements" || last.NextCursor != nil {
 		t.Fatalf("last page = %+v, %v", last, err)
 	}
 	req.Cursor = "not-base64!"
@@ -132,6 +135,9 @@ func TestQ8RelationNodeBound(t *testing.T) {
 	short, err := first.LimitPage(req, 2)
 	if err != nil || len(short.Edges) != 2 || len(short.Nodes) != 3 || short.NextCursor == nil || !reflect.DeepEqual(short.Nodes, short.Result.Nodes) {
 		t.Fatalf("short page: %+v, %v", short, err)
+	}
+	if short.Nodes[0].ID != "blocked" || short.Nodes[1].ID != "node-000" || short.Nodes[2].ID != "node-001" {
+		t.Fatalf("short page nodes = %+v; want blocked, node-000, node-001", short.Nodes)
 	}
 	req.Cursor = *short.NextCursor
 	resumed, err := s.QueryQ8(ctx, req)

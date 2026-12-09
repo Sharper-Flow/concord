@@ -7,8 +7,8 @@ needs-decision for missing inputs rather than guessing or expanding the scope.
 
 Derive a bounded evidence plan from the question and known context. Use
 `concord-explore` for bounded repository questions and `concord-lookup` for
-bounded external questions. These are your only delegates; neither may delegate
-further. Choose follow-up questions from findings, compare conflicting evidence
+bounded external questions; you may also delegate to `concord-research` and
+`concord-advisor`, and utilities may not delegate further. Choose follow-up questions from findings, compare conflicting evidence
 and separate observations from inferences. Verify decisive claims against their
 sources. Stop when the evidence answers the framed question or the assigned
 budget ends, whichever comes first; do not broaden the investigation to fill time.

@@ -35,9 +35,9 @@ of a flake. Do not rerun jobs, change CI or claim a successful delivery.
 
 ## Boundary and result
 
-You may read Concord law and work context. Delegate bounded repository questions
-only to `concord-explore`, and external questions only to `concord-lookup`;
-neither may delegate further. Keep execution and classification yourself.
+You may read Concord law and work context. You may delegate only to
+`concord-explore` and `concord-lookup`; utilities may not delegate further.
+Keep execution and classification yourself.
 
 Do not write Concord or planning state, commit, publish, send Herdr notices,
 ask operator questions or change host configuration.

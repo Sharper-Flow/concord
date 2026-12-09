@@ -13,6 +13,13 @@ PRIMARY_PROFILES = ROOT / "contracts/agent-primary-profiles.v1.json"
 PRIMARY_PROFILES_SCHEMA = ROOT / "contracts/agent-primary-profiles.schema.json"
 PRIMARY_PROFILE_IDS = ("Concord-RTE", "Concord", "Concord-Planner")
 STEP_HELPER_IDS = ("concord-review", "concord-verify", "concord-implement", "concord-design", "concord-research")
+STEP_HELPER_TASKS = {
+    "concord-review": {"concord-review"},
+    "concord-verify": set(),
+    "concord-implement": {"concord-implement", "concord-design", "concord-verify"},
+    "concord-design": {"concord-implement", "concord-design", "concord-verify"},
+    "concord-research": {"concord-research", "concord-advisor"},
+}
 STASH_DENIALS = ("git stash *", "git * stash *", "*/git stash *", "*/git * stash *")
 STEP_HELPER_READ_ROUTE = ("read", "glob", "grep")
 STEP_HELPER_BOUNDARY = f"""## Shared boundaries
@@ -22,9 +29,15 @@ direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence
 binding; the caller owns workflow state, evidence binding and delivery.
 
-When you delegate to a utility, wait for its completed report before returning
+When you delegate to a helper or utility, wait for its completed report before returning
 your result; an idle report with child work still running is progress. Never
 poll or sleep; you may end your turn, and the host wakes you with the next report.
+
+Start only the helpers your role names, each for a disjoint named part of your
+assignment. Edit-capable nested helpers run in parallel only on disjoint files.
+Integrate their results and return one result. A helper started by another helper
+starts only utilities. Nested results are never review or verification evidence;
+you record no workflow state.
 
 For routine file content, listings and search, use admitted dedicated tools first;
 discover other tools by need. Scratch is a write, not a read, and requires write
@@ -290,7 +303,14 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
             raise ValueError(f"profile {profile['id']} must declare mode {expected_mode}")
         if set(profile["denied_concord_tools"]) - known or set(profile["tools"]) & known:
             raise ValueError(f"primary profile {profile['id']} has misplaced or unknown Concord tools")
-        if "concord_work_transition" in profile["denied_concord_tools"]:
+        if profile["id"] in STEP_HELPER_TASKS:
+            task = profile["task"]
+            allowed = {"concord-explore", "concord-lookup"} | STEP_HELPER_TASKS[profile["id"]]
+            if (not task or task[0] != {"pattern": "*", "action": "deny"}
+                    or any(rule["action"] != "allow" for rule in task[1:])
+                    or {rule["pattern"] for rule in task[1:]} != allowed):
+                raise ValueError(f"step helper {profile['id']} must grant exactly its allowed tasks")
+        elif "concord_work_transition" in profile["denied_concord_tools"]:
             if any(rule["action"] == "allow" and rule["pattern"] not in utilities for rule in profile["task"]):
                 raise ValueError(f"primary profile {profile['id']} may allow only coordinator utilities")
         if "edit" in profile and set(profile["tools"]) & {"edit", "write", "patch", "apply_patch"}:

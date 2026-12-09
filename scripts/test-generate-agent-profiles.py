@@ -219,9 +219,9 @@ class ProfileTests(unittest.TestCase):
                         "concord --version", "concord client show"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         tasks = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-research", "concord-advisor"):
             self.assertEqual(checks.evaluate(tasks, agent), "allow", agent)
-        for agent in (*generator.PRIMARY_PROFILE_IDS, *generator.STEP_HELPER_IDS, "concord-advisor", "general", "build", "unknown"):
+        for agent in (*generator.PRIMARY_PROFILE_IDS, "concord-review", "concord-verify", "concord-implement", "concord-design", "general", "build", "unknown"):
             self.assertEqual(checks.evaluate(tasks, agent), "deny", agent)
         driver = next(profile for profile in self.profiles["profiles"] if profile["id"] == "Concord")
         driver_tasks = checks.permission_rules(checks.split_frontmatter(generator.primary_projection(driver, "Role\n")), "task")
@@ -229,7 +229,7 @@ class ProfileTests(unittest.TestCase):
         for other in self.profiles["profiles"]:
             if other["id"] in (*generator.STEP_HELPER_IDS, "Concord-Planner"):
                 rules = [(rule["pattern"], rule["action"]) for rule in other["task"]]
-                self.assertEqual(checks.evaluate(rules, "concord-research"), "deny", other["id"])
+                self.assertEqual(checks.evaluate(rules, "concord-research"), "allow" if other["id"] == "concord-research" else "deny", other["id"])
 
     def test_designer_effective_permissions(self):
         profile = next(profile for profile in self.profiles["profiles"] if profile["id"] == "concord-design")
@@ -260,13 +260,13 @@ class ProfileTests(unittest.TestCase):
                         "concord --help", "concord --version", "concord client show"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         tasks = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-implement", "concord-design", "concord-verify"):
             self.assertEqual(checks.evaluate(tasks, agent), "allow", agent)
-        for agent in (*generator.PRIMARY_PROFILE_IDS, *generator.STEP_HELPER_IDS, "concord-advisor", "general", "build", "unknown"):
+        for agent in (*generator.PRIMARY_PROFILE_IDS, "concord-review", "concord-research", "concord-advisor", "general", "build", "unknown"):
             self.assertEqual(checks.evaluate(tasks, agent), "deny", agent)
         for other in self.profiles["profiles"]:
             rules = [(rule["pattern"], rule["action"]) for rule in other["task"]]
-            expected = "allow" if other["id"] in ("Concord", "Concord-RTE") else "deny"
+            expected = "allow" if other["id"] in ("Concord", "Concord-RTE", "concord-implement", "concord-design") else "deny"
             self.assertEqual(checks.evaluate(rules, "concord-design"), expected, other["id"])
 
     def test_implementer_effective_permissions(self):
@@ -287,9 +287,9 @@ class ProfileTests(unittest.TestCase):
         for command in ("git diff", "bin/oc-test targeted -- python3 scripts/test-generate-agent-profiles.py", "concord --help", "concord --version", "concord client show"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         task = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-verify", "concord-implement", "concord-design"):
             self.assertEqual(checks.evaluate(task, agent), "allow", agent)
-        for agent in ("general", "concord-advisor", "concord-review", "concord-verify", "concord-implement"):
+        for agent in ("general", "concord-advisor", "concord-review"):
             self.assertEqual(checks.evaluate(task, agent), "deny", agent)
 
     def test_verifier_is_model_free_and_has_declared_tool_permissions(self):
@@ -351,9 +351,9 @@ class ProfileTests(unittest.TestCase):
                         "go test ./cmd/concord -run TestCommandSpecs", "git diff origin/main -- cmd/concord", "git -C /synthetic/concord status", "ls cmd/concord", "gh pr view 1", "gh pr diff 1", "gh pr checks 1"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         task = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-review"):
             self.assertEqual(checks.evaluate(task, agent), "allow")
-        for agent in ("concord-advisor", "concord-review", "concord-implement", "general", "build"):
+        for agent in ("concord-advisor", "concord-implement", "general", "build"):
             self.assertEqual(checks.evaluate(task, agent), "deny")
 
     def test_step_helpers_cli_denies_self_asserted_workflow_identity(self):
@@ -412,9 +412,9 @@ class ProfileTests(unittest.TestCase):
             for command in ("go test ./internal/agent", "go test ./cmd/concord -run TestCommandSpecs"):
                 self.assertEqual(action(reviewer, "bash", command), "allow", command)
             self.assertEqual(action(reviewer, "question"), "deny")
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-review"):
                 self.assertEqual(action(reviewer, "task", agent), "allow", agent)
-            for agent in ("general", "concord-review", "concord-advisor"):
+            for agent in ("general", "concord-advisor"):
                 self.assertEqual(action(reviewer, "task", agent), "deny", agent)
             verifier = resolve("concord-verify")
             self.assertEqual(verifier["mode"], "subagent")
@@ -427,7 +427,7 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(action(verifier, "bash", command), "deny", command)
             for command in ("bin/oc-test targeted -- python3 scripts/test-generate-agent-profiles.py", "gh run view 1 --log-failed"):
                 self.assertEqual(action(verifier, "bash", command), "allow", command)
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-verify", "concord-implement", "concord-design"):
                 self.assertEqual(action(verifier, "task", agent), "allow", agent)
             for agent in ("general", "concord-review", "concord-verify", "concord-advisor"):
                 self.assertEqual(action(verifier, "task", agent), "deny", agent)
@@ -442,9 +442,9 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(action(implementer, "bash", command), "deny", command)
             for command in ("git diff", "bin/oc-test targeted -- python3 scripts/test-generate-agent-profiles.py", "concord --help"):
                 self.assertEqual(action(implementer, "bash", command), "allow", command)
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-verify", "concord-implement", "concord-design"):
                 self.assertEqual(action(implementer, "task", agent), "allow", agent)
-            for agent in ("general", "concord-review", "concord-verify", "concord-implement", "concord-advisor"):
+            for agent in ("general", "concord-review", "concord-advisor"):
                 self.assertEqual(action(implementer, "task", agent), "deny", agent)
             researcher = resolve("concord-research")
             self.assertEqual(researcher["mode"], "subagent")
@@ -456,9 +456,9 @@ class ProfileTests(unittest.TestCase):
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(researcher, "bash", command), "deny", command)
             self.assertEqual(action(researcher, "bash", "git diff"), "allow")
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-research", "concord-advisor"):
                 self.assertEqual(action(researcher, "task", agent), "allow", agent)
-            for agent in (*generator.STEP_HELPER_IDS, "concord-advisor", "general"):
+            for agent in ("concord-review", "concord-verify", "concord-implement", "concord-design", "general"):
                 self.assertEqual(action(researcher, "task", agent), "deny", agent)
             designer = resolve("concord-design")
             self.assertEqual(designer["mode"], "subagent")
@@ -470,10 +470,38 @@ class ProfileTests(unittest.TestCase):
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(designer, "bash", command), "deny", command)
             self.assertEqual(action(designer, "bash", "git diff"), "allow")
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-implement", "concord-design", "concord-verify"):
                 self.assertEqual(action(designer, "task", agent), "allow", agent)
-            for agent in (*generator.STEP_HELPER_IDS, "concord-advisor", "general"):
+            for agent in ("concord-review", "concord-research", "concord-advisor", "general"):
                 self.assertEqual(action(designer, "task", agent), "deny", agent)
+
+    def test_step_helper_task_allowlists(self):
+        allowed = {
+            "concord-review": {"concord-review"},
+            "concord-verify": set(),
+            "concord-implement": {"concord-implement", "concord-design", "concord-verify"},
+            "concord-design": {"concord-implement", "concord-design", "concord-verify"},
+            "concord-research": {"concord-research", "concord-advisor"},
+        }
+        targets = set(allowed) | {"concord-explore", "concord-lookup", "concord-advisor", "general", "unknown", "Concord"}
+        for profile in self.profiles["profiles"]:
+            if profile["id"] not in allowed:
+                continue
+            rules = checks.permission_rules(checks.split_frontmatter(generator.primary_projection(profile, "Role\n")), "task")
+            for target in targets:
+                with self.subTest(profile=profile["id"], target=target):
+                    expected = "allow" if target in allowed[profile["id"]] | {"concord-explore", "concord-lookup"} else "deny"
+                    self.assertEqual(checks.evaluate(rules, target), expected)
+
+    def test_helper_refuses_non_allowlisted_task(self):
+        profiles = copy.deepcopy(self.profiles)
+        reviewer = next(profile for profile in profiles["profiles"] if profile["id"] == "concord-review")
+        reviewer["task"].append({"pattern": "concord-implement", "action": "allow"})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            path.write_text(json.dumps(profiles))
+            with self.assertRaises(ValueError):
+                generator.load_primary_profiles(self.manifest, path)
 
 
 if __name__ == "__main__":

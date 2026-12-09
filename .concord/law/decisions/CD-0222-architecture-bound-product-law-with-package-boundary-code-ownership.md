@@ -455,7 +455,8 @@ graph. Product law approval does not authorize live-state cutover.
 1. A Product law or Domain registry change merged on main after approval leaves
    an in-progress item's contract, records, and evidence admissible.
 2. Every current spec and decision resolves to one home Domain; dangling or
-   cross-Product Domain references fail the manifest transactionally.
+   cross-Product Domain references fail the committed law read with a named
+   failure.
 3. `depends_on` and `shares_contract_with` Domain relations refuse without a
    current governing law ID; subdomain cycles refuse.
 4. Current clients cannot write legacy component/Epic forms. Mismatched manifest
@@ -507,8 +508,8 @@ graph. Product law approval does not authorize live-state cutover.
 
 ### Cost
 
-- Knowledge-manifest, workflow-contract, projection, and launcher migrations are major and
-  require compatibility evidence. Agent-surface changes follow TS8 and TS9.
+- Workflow-contract, projection, and launcher migrations are major and require
+  compatibility evidence. Agent-surface changes follow TS8 and TS9.
 - The TS9 exception is not reusable.
 - Living-document updates are controlled; historical records remain intact.
 

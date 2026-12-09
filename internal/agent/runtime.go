@@ -165,6 +165,7 @@ type runtime struct {
 	Budget                 budgetInput
 	Reader                 Authority
 	mutationIdempotencyKey string
+	workflowAdmission      *workflowActionAdmission
 }
 
 // Dispatch validates the generated input schema, revalidates TS5 authority,
@@ -185,13 +186,7 @@ func Dispatch(ctx context.Context, s *store.Store, authority *Service, request I
 			Details: map[string]any{"message": "Current law uses locally fetched origin/HEAD; remote freshness is unchecked. At the designated Git home, run git fetch origin and retry; no checkout advance is required."},
 		})
 	}
-	if op.ID == "concord_work_transition.workflow_action" {
-		var refusal *agentcontract.Envelope
-		ctx, refusal = preflightDispatchWorkflowAction(ctx, s, authority, request, env, op, base)
-		if refusal != nil {
-			return *refusal, nil
-		}
-	} else if err := agentcontract.ValidateOperationPayload(request.Tool, request.Operation, request.Input, false); err != nil {
+	if err := agentcontract.ValidateOperationPayload(request.Tool, request.Operation, request.Input, false); err != nil {
 		return coreError(base, "invalid_input", err.Error(), "correct_request", false), nil
 	}
 	ctx, cancel, budget, budgetErr := applyBudget(ctx, op, request.Input)
@@ -228,42 +223,10 @@ func operationUsesCurrentLaw(op agentcontract.ContractOperation) bool {
 	return slices.Contains(agentcontract.GeneratedPayloadRules[op.ResultSchema].Properties, "work_pins")
 }
 
-func preflightDispatchWorkflowAction(ctx context.Context, s *store.Store, authority *Service, request InvokeRequest, env CallEnvelope, op agentcontract.ContractOperation, base agentcontract.Envelope) (context.Context, *agentcontract.Envelope) {
-	refuse := func(out agentcontract.Envelope) (context.Context, *agentcontract.Envelope) { return ctx, &out }
-	// Generated outer-shape validation rejects duplicate or missing action
-	// fields. Semantic workflow payload validation follows actor authorization.
-	if err := agentcontract.ValidateOperationPayload(request.Tool, request.Operation, request.Input, false); err != nil {
-		return refuse(coreError(base, "invalid_input", err.Error(), "correct_request", false))
-	}
-	var strictAction actionMutationInput
-	if err := decodeOperationInput(request.Input, &strictAction); err != nil {
-		return refuse(coreError(base, "invalid_input", err.Error(), "", false))
-	}
-	if len(strictAction.WorkID) < 2 || len(strictAction.WorkID) > 128 {
-		return refuse(coreError(base, "invalid_input", "workflow action work_id is malformed", "", false))
-	}
-	if s == nil || authority == nil {
-		return refuse(coreError(base, "unreachable", "workflow authority is not available", "contact_operator", true))
-	}
-	// The workflow actor tuple and the idempotency partition both key on
-	// principal_ref, which is derived from the registered client rather
-	// than accepted from input. Identity
-	// authorization therefore precedes the preflight; Product and Project
-	// scope stay out of it, because scope is validated after the budget.
-	actorInv := Invocation{ClientRef: env.ClientRef, SessionRef: env.SessionRef, AgentRef: env.AgentRef, Directory: env.Directory, Worktree: env.Worktree, ManifestDigest: env.ManifestDigest, HostAssertionDigest: env.HostAssertionDigest, RequiredCapability: op.Capability, RequiredOperation: request.Operation}
-	actor, actorErr := authority.Authorize(ctx, actorInv)
-	if actorErr != nil {
-		return refuse(failureEnvelope(base, actorErr))
-	}
-	if err := preflightWorkflowActionRequest(ctx, s, request.Input, env, actor); err != nil {
-		return refuse(failureEnvelope(base, err))
-	}
-	return ctx, nil
-}
-
 func dispatchAuthorizedRequest(ctx context.Context, s *store.Store, authority *Service, request InvokeRequest, env CallEnvelope, op agentcontract.ContractOperation, base agentcontract.Envelope, budget budgetInput) (agentcontract.Envelope, error) {
 	inv := envelopeInvocation(env, op.Capability, request.Operation)
-	if op.Kind != agentcontract.OperationRead && op.ID != "concord_work_transition.workflow_action" {
+	var admission *workflowActionAdmission
+	if op.Kind != agentcontract.OperationRead {
 		if _, identityExtractErr := extractMutationWorkIdentity(request.Input); identityExtractErr != nil {
 			return base, identityExtractErr
 		}
@@ -279,6 +242,13 @@ func dispatchAuthorizedRequest(ctx context.Context, s *store.Store, authority *S
 				return failureEnvelope(base, replayErr), nil
 			}
 			return replay, nil
+		}
+		if hook := mutationStateAdmission(op); hook != nil {
+			var refusal *agentcontract.Envelope
+			admission, refusal = hook(ctx, r, base, request.Input, identityGrant, op)
+			if refusal != nil {
+				return *refusal, nil
+			}
 		}
 	}
 	if env.ScopeVersion == "" {
@@ -303,7 +273,7 @@ func dispatchAuthorizedRequest(ctx context.Context, s *store.Store, authority *S
 	if err := validateRequestedScope(ctx, s, env, grant, request, op.Kind); err != nil {
 		return failureEnvelope(base, err), nil
 	}
-	r := runtime{Store: s, Authority: authority, Envelope: env, Tool: request.Tool, Operation: request.Operation, Budget: budget, Reader: grant, mutationIdempotencyKey: idempotencyKey(request.Input)}
+	r := runtime{Store: s, Authority: authority, Envelope: env, Tool: request.Tool, Operation: request.Operation, Budget: budget, Reader: grant, mutationIdempotencyKey: idempotencyKey(request.Input), workflowAdmission: admission}
 	if op.Kind != agentcontract.OperationRead {
 		return r.mutate(ctx, base, request.Input, grant, op)
 	}

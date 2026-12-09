@@ -154,7 +154,7 @@ func TestDefaultCheckoutShelvingTransactionRaces(t *testing.T) {
 				t.Fatalf("plan: %+v %v", out, err)
 			}
 			removalFixtureSQL(t, s, tc.sql)
-			out, err := r.executeMutation(t.Context(), base, raw, digest, plan.scope, nil, plan.intents, plan.effect)
+			out, err := r.executeMutation(t.Context(), base, raw, digest, plan)
 			if err != nil || out.Error == nil {
 				t.Fatalf("race must refuse: %+v %v", out, err)
 			}

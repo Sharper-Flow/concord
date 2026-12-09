@@ -43,7 +43,7 @@ func TestMutationDurabilityUsesDeclaredBaseline(t *testing.T) {
 	}
 	before := s.DurableCommits()
 	r := runtime{Store: s, Authority: service, Envelope: env, Tool: "concord_work_transition", Operation: "remove", Reader: grant}
-	response, err := r.executeMutation(ctx, agentcontract.NewBase("concord_work_transition", "remove"), raw, digest, scope, nil, nil, effect)
+	response, err := r.executeMutation(ctx, agentcontract.NewBase("concord_work_transition", "remove"), raw, digest, &mutationPlan{scope: scope, effect: effect})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,12 +77,12 @@ func TestMutationDurabilityDeclarations(t *testing.T) {
 	t.Parallel()
 
 	durableInitial := map[string]bool{
-		"concord_work_transition.remove":      true,
-		"concord_work_relate.resolve_overlap": true,
+		"concord_work_transition.remove":          true,
+		"concord_work_transition.workflow_action": true,
+		"concord_work_relate.resolve_overlap":     true,
 	}
 	replayBaseline := func(op agentcontract.ContractOperation) bool {
-		return durableInitial[op.ID] ||
-			op.ID == "concord_work_transition.workflow_action"
+		return durableInitial[op.ID]
 	}
 
 	declared := map[string]bool{}

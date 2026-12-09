@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -91,7 +92,7 @@ func TestQ8RelationDepthPages(t *testing.T) {
 	if err != nil || len(last.Edges) != 1 || last.NextCursor != nil {
 		t.Fatalf("last depth page = %+v, %v", last, err)
 	}
-	edges := append(first.Edges, last.Edges...)
+	edges := slices.Concat(first.Edges, last.Edges)
 	for i, want := range []struct {
 		source, target string
 		depth          int

@@ -55,50 +55,21 @@ class NativeTaskInstallerTests(unittest.TestCase):
                 with self.subTest(skills=skills):
                     path.write_text(json.dumps({"skills": skills}))
                     with self.assertRaisesRegex(installer.InstallerError, message):
-                        installer.plan_config(path, "/synthetic/skills", None)
+                        installer.plan_config(path, "/synthetic/skills")
 
     def test_v2_config_registers_skills_array(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = installer.paths_for(Path(directory))
-            plan = installer.plan_config(paths.config_file, installer.stable_skill_path(paths), None)
+            plan = installer.plan_config(paths.config_file, installer.stable_skill_path(paths))
             config = installer.jsonc_data(plan.text)
             self.assertEqual(config["skills"], [installer.stable_skill_path(paths)])
 
-    def test_v2_plugin_registration_migrates_legacy_tuple(self):
+    def test_managed_skills_object_refuses_with_manual_edit_guidance(self):
         with tempfile.TemporaryDirectory() as directory:
-            paths = installer.paths_for(Path(directory))
-            old = str((paths.tools_dir / "concord-plugin.ts").resolve())
-            target = installer.plugin_entry_path(paths)
-            text = json.dumps({"plugin": [[old, {"label": "keep"}], "other"]})
-            paths.config_file.parent.mkdir(parents=True)
-            paths.config_file.write_text(text)
-            with mock.patch.object(installer, "command_status", return_value="/synthetic/tool"), \
-                    mock.patch.object(installer.platform, "system", return_value="Linux"), \
-                    mock.patch.object(installer.platform, "machine", return_value="x86_64"):
-                config = installer.jsonc_data(installer.preflight(paths, "v1.0.0", None).text)
-            self.assertEqual(config["plugin"], ["other"])
-            self.assertEqual(config["plugins"], [{"package": target, "options": {"label": "keep"}}])
-
-    def test_v2_skills_migrates_managed_object(self):
-        with tempfile.TemporaryDirectory() as directory:
-            paths = installer.paths_for(Path(directory))
-            paths.config_file.parent.mkdir(parents=True)
-            path = installer.stable_skill_path(paths)
-            paths.config_file.write_text(json.dumps({"skills": {"paths": [path, "/other"]}}))
-            plan = installer.plan_config(paths.config_file, path, path)
-            self.assertEqual(installer.jsonc_data(plan.text)["skills"], [path, "/other"])
-
-    def test_v2_skills_migration_preserves_jsonc_comments_and_urls(self):
-        with tempfile.TemporaryDirectory() as directory:
-            paths = installer.paths_for(Path(directory))
-            paths.config_file.parent.mkdir(parents=True)
-            old = str(paths.data_root / "v1.0.0" / "skills")
-            text = '{"skills": { /* note */ "paths": ["https://example.org/skills", ' + json.dumps(old) + '], // keep\n }}'
-            paths.config_file.write_text(text)
-            plan = installer.plan_config(paths.config_file, installer.stable_skill_path(paths), old)
-            self.assertEqual(installer.jsonc_data(plan.text)["skills"], ["https://example.org/skills", installer.stable_skill_path(paths)])
-            self.assertIn("/* note */", plan.text)
-            self.assertIn("// keep", plan.text)
+            path = Path(directory) / "opencode.json"
+            path.write_text(json.dumps({"skills": {"paths": ["/synthetic/skills"]}}))
+            with self.assertRaisesRegex(installer.InstallerError, "incompatible skills value; add .* manually"):
+                installer.plan_config(path, "/synthetic/skills")
 
     def test_v2_skills_preserves_foreign_entries_and_removes_only_managed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -106,7 +77,7 @@ class NativeTaskInstallerTests(unittest.TestCase):
             paths.config_file.parent.mkdir(parents=True)
             paths.config_file.write_text('{"skills": ["/other", /* keep */]}')
             managed = installer.stable_skill_path(paths)
-            plan = installer.plan_config(paths.config_file, managed, None)
+            plan = installer.plan_config(paths.config_file, managed)
             self.assertEqual(installer.jsonc_data(plan.text)["skills"], [managed, "/other"])
             self.assertIn("/* keep */", plan.text)
             paths.config_file.write_text(plan.text)
@@ -120,7 +91,7 @@ class NativeTaskInstallerTests(unittest.TestCase):
             text = '{"skills": {"paths": ["/other"]}}'
             paths.config_file.write_text(text)
             with self.assertRaises(installer.InstallerError):
-                installer.plan_config(paths.config_file, installer.stable_skill_path(paths), None)
+                installer.plan_config(paths.config_file, installer.stable_skill_path(paths))
             self.assertEqual(paths.config_file.read_text(), text)
 
     def test_null_config_shapes_refuse_and_trailing_comma_is_preserved(self):
@@ -129,12 +100,12 @@ class NativeTaskInstallerTests(unittest.TestCase):
             paths.config_file.parent.mkdir(parents=True)
             paths.config_file.write_text('{"skills": null}')
             with self.assertRaises(installer.InstallerError):
-                installer.plan_config(paths.config_file, installer.stable_skill_path(paths), None)
+                installer.plan_config(paths.config_file, installer.stable_skill_path(paths))
             for key in ("plugin", "plugins"):
                 with self.subTest(key=key), self.assertRaises(installer.InstallerError):
-                    installer.plan_plugin_entry(json.dumps({key: None}), "/synthetic/adapter")
+                    installer.plan_plugin_entry(json.dumps({"plugins": None}), "/synthetic/adapter")
             paths.config_file.write_text('{"other": true, // keep\n}')
-            text = installer.plan_config(paths.config_file, installer.stable_skill_path(paths), None).text
+            text = installer.plan_config(paths.config_file, installer.stable_skill_path(paths)).text
             text = installer.plan_plugin_entry(text, "/synthetic/adapter")
             self.assertTrue(installer.jsonc_data(text)["other"])
             self.assertIn("// keep", text)
@@ -687,29 +658,6 @@ esac''',
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertEqual(self.config.read_bytes(), before_bytes)
         self.assertEqual(self.config.stat().st_mtime_ns, before_mtime)
-
-    def test_upgrade_migrates_a_versioned_skills_registration_once(self) -> None:
-        self.make_release("v1.0.0", "old")
-        self.make_release("v1.1.0", "new")
-        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(first.returncode, 0, first.stderr)
-
-        old_skill = str(self.root / "data" / "concord" / "v1.0.0" / "skills")
-        stable_skill = str(self.root / "data" / "concord" / "current" / "skills")
-        self.config.write_text(self.config.read_text(encoding="utf-8").replace(stable_skill, old_skill), encoding="utf-8")
-        manifest_path = self.root / "data" / "concord" / installer.MANIFEST_NAME
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["skill_path"] = old_skill
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-        upgraded = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-
-        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
-        config = self.config.read_text(encoding="utf-8")
-        self.assertIn(stable_skill, config)
-        self.assertNotIn(old_skill, config)
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        self.assertEqual(manifest["skill_path"], stable_skill)
 
     def retention_report(self, *release_roots: str) -> Path:
         report = self.root / "host-leases.json"
@@ -2524,14 +2472,7 @@ esac''',
                 self.assertEqual(placed.read_text(encoding="utf-8"), "untouched\n")
         manifest_path.write_text(json.dumps(original), encoding="utf-8")
 
-    def test_upgrade_from_a_pre_agents_manifest_refuses_with_the_remedy(self) -> None:
-        """An installation predating central agents refuses with instructions.
-
-        The manifest key set is an equality invariant, so an older manifest
-        without agent_files and stable_root cannot be upgraded in place. The
-        refusal must name the remedy rather than leave the operator guessing,
-        and it must not fire for manifests that are wrong in some other way.
-        """
+    def test_upgrade_refuses_a_manifest_missing_required_fields(self) -> None:
         self.make_release("v1.0.0")
         self.make_release("v1.1.0")
         first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
@@ -2545,7 +2486,7 @@ esac''',
 
         second = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
         self.assertNotEqual(second.returncode, 0)
-        self.assertIn("run uninstall, then install", second.stdout + second.stderr)
+        self.assertIn("unknown or missing fields", second.stdout + second.stderr)
 
         # A manifest missing an unrelated field keeps the generic refusal.
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -2629,44 +2570,6 @@ esac''',
     def test_uninstall_refuses_entry_directory_before_changes(self) -> None:
         self.assert_damaged_entry_refuses_without_changes("uninstall", "directory")
 
-    def test_install_refuses_duplicate_legacy_registrations_without_changes(self) -> None:
-        tools = str(self.root / "config/opencode/tools/concord-plugin.ts")
-        current = str(self.data_root / "current/adapter/opencode")
-        original = json.dumps({"plugin": [tools], "plugins": [current]})
-        self.config.write_text(original)
-        self.make_release("v1.0.0")
-        result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("cannot safely merge managed plugin entries", result.stderr)
-        self.assertEqual(self.config.read_text(), original)
-        self.assertFalse((self.data_root / "v1.0.0").exists())
-        transactions = self.data_root / installer.TRANSACTION_PARENT
-        self.assertFalse(transactions.exists() and any(transactions.iterdir()))
-
-    def test_entry_migrates_legacy_registration_with_options(self) -> None:
-        self.make_release("v1.0.0", include_entry=False)
-        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(first.returncode, 0, first.stderr)
-        legacy = str(self.data_root / "current/adapter/opencode")
-        self.assertIn(legacy, installer.jsonc_data(self.config.read_text())["plugins"])
-        self.make_release("v1.1.0")
-        for options in (None, {"session_opener": "keep", "host_command": "keep"}):
-            with self.subTest(options=options):
-                value = legacy if options is None else {"package": legacy, "options": options}
-                self.config.write_text(json.dumps({"skills": [str(self.data_root / "current/skills")],
-                                                   "plugins": [value]}))
-                upgraded = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-                self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
-                expected = self.plugin_entry_path() if options is None else {"package": self.plugin_entry_path(), "options": options}
-                self.assertEqual(installer.jsonc_data(self.config.read_text())["plugins"], [expected])
-                # Reinstall the legacy release before checking the other form.
-                reverted = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-                self.assertEqual(reverted.returncode, 0, reverted.stderr)
-                self.assertEqual(installer.jsonc_data(self.config.read_text())["plugins"], [value])
-                self.assertTrue((Path(self.plugin_entry_path()) / "index.ts").is_file())
-                status = self.run_installer("status")
-                self.assertEqual(status.returncode, 0, status.stderr)
-
     def test_entry_repair_status_idempotence_and_uninstall(self) -> None:
         self.make_release("v1.0.0")
         installed = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
@@ -2704,9 +2607,9 @@ esac''',
         self.assertFalse(entry.exists())
         self.assertTrue(stray.exists())
 
-    def test_pre_entry_releases_recover_to_the_legacy_registration(self) -> None:
-        self.make_release("v1.0.0", include_entry=False)
-        self.make_release("v1.1.0", include_entry=False)
+    def test_pre_entry_releases_recover_to_the_current_registration(self) -> None:
+        self.make_release("v1.0.0")
+        self.make_release("v1.1.0")
         first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertEqual(first.returncode, 0, first.stderr)
         stopped = self.run_after_phase("manifest_committed", "install", "--version", "v1.1.0",
@@ -2714,8 +2617,7 @@ esac''',
         self.assertEqual(stopped.returncode, 97, stopped.stderr)
         recovered = self.run_installer("status")
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
-        self.assertIn(str(self.data_root / "current/adapter/opencode"),
-                      installer.jsonc_data(self.config.read_text())["plugins"])
+        self.assertIn(self.plugin_entry_path(), installer.jsonc_data(self.config.read_text())["plugins"])
         self.assertIn('"version": "v1.1.0"', recovered.stdout)
 
     def test_install_registers_plugin_entry(self) -> None:
@@ -2754,11 +2656,11 @@ esac''',
         self.assertEqual(self.config.read_text(encoding="utf-8"), before)
 
     def test_install_refuses_a_non_array_plugin_value(self) -> None:
-        self.config.write_text('{\n  "keep": true,\n  "plugin": "not-an-array"\n}\n', encoding="utf-8")
+        self.config.write_text('{\n  "keep": true,\n  "plugins": "not-an-array"\n}\n', encoding="utf-8")
         self.make_release("v1.0.0")
         result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("plugin value is not an array", result.stderr)
+        self.assertIn("plugins value is not an array", result.stderr)
         self.assertIn("manually", result.stderr)
         self.assert_retained_empty_lock_root()
 
@@ -2777,14 +2679,14 @@ esac''',
         """CD-0182: an operator tuple entry with its options survives an upgrade."""
         entry = self.plugin_entry_path()
         self.config.write_text(
-            json.dumps({"keep": True, "plugin": [[entry, {"operator_label": "ops"}], "/operator/other"]}, indent=2),
+            json.dumps({"keep": True, "plugins": [[entry, {"operator_label": "ops"}], "/operator/other"]}, indent=2),
             encoding="utf-8",
         )
         self.make_release("v1.0.0")
         result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertEqual(result.returncode, 0, result.stderr)
         config = self.config.read_text(encoding="utf-8")
-        plugin = installer.jsonc_data(config)["plugin"]
+        plugin = installer.jsonc_data(config)["plugins"]
         self.assertEqual(config.count(entry), 1, "the upgrade must not add a duplicate bare entry")
         tuples = [item for item in plugin if isinstance(item, list)]
         self.assertEqual(len(tuples), 1)
@@ -2802,7 +2704,7 @@ esac''',
             + "    ]"
         )
         self.config.write_text(
-            '{\n  "keep": true,\n  "plugin": [\n' + tuple_text + ',\n    "/operator/other"\n  ]\n}\n',
+            '{\n  "keep": true,\n  "plugins": [\n' + tuple_text + ',\n    "/operator/other"\n  ]\n}\n',
             encoding="utf-8",
         )
         self.make_release("v1.0.0")
@@ -2815,7 +2717,7 @@ esac''',
         config = self.config.read_text(encoding="utf-8")
         self.assertNotIn(entry, config)
         self.assertNotIn("operator_label", config)
-        plugin = installer.jsonc_data(config)["plugin"]
+        plugin = installer.jsonc_data(config)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_existing_skills_config_and_launcher_are_not_clobbered(self) -> None:
@@ -5218,20 +5120,20 @@ esac''',
 class PluginEntryTupleUnitTest(unittest.TestCase):
     """CD-0182: the installer recognizes the tuple form of the managed entry."""
 
-    ENTRY = "/tools/concord-plugin.ts"
+    ENTRY = "/synthetic/adapter-entry"
 
     def test_plan_keeps_a_tuple_entry_untouched(self) -> None:
-        text = '{\n  "plugin": [\n    ["%s", {"labels": ["x"]}]\n  ]\n}\n' % self.ENTRY
+        text = '{\n  "plugins": [\n    ["%s", {"labels": ["x"]}]\n  ]\n}\n' % self.ENTRY
         self.assertEqual(installer.plan_plugin_entry(text, self.ENTRY), text)
 
     def test_plan_still_adds_a_bare_entry_when_absent(self) -> None:
-        text = '{\n  "keep": true,\n  "plugin": [\n    ["/operator/plugin", {"agents": {}}]\n  ]\n}\n'
+        text = '{\n  "keep": true,\n  "plugins": [\n    ["/operator/plugin", {"agents": {}}]\n  ]\n}\n'
         planned = installer.plan_plugin_entry(text, self.ENTRY)
         self.assertIn(self.ENTRY, installer.jsonc_data(planned)["plugins"])
 
     def test_remove_drops_the_whole_tuple_and_keeps_neighbours(self) -> None:
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n    ["/operator/plugin", {"agents": {}}],\n'
+            '{\n  "keep": true,\n  "plugins": [\n    ["/operator/plugin", {"agents": {}}],\n'
             '    ["%s", {"labels": ["x", "a]b"]}],\n    "/operator/other"\n  ]\n}\n' % self.ENTRY
         )
         result = installer.remove_plugin_entry(text, self.ENTRY)
@@ -5239,13 +5141,13 @@ class PluginEntryTupleUnitTest(unittest.TestCase):
         self.assertNotIn("labels", result)
         self.assertIn("/operator/plugin", result)
         self.assertIn("/operator/other", result)
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, [["/operator/plugin", {"agents": {}}], "/operator/other"])
 
     def test_remove_ignores_a_bracket_inside_a_block_comment(self) -> None:
         """A ``/* [ */`` comment before the tuple never becomes the open bracket."""
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n'
+            '{\n  "keep": true,\n  "plugins": [\n'
             '    /* [ comment bracket */ "/operator/other",\n'
             '    ["%s", {"labels": ["x"]}]\n  ]\n}\n' % self.ENTRY
         )
@@ -5254,24 +5156,24 @@ class PluginEntryTupleUnitTest(unittest.TestCase):
         self.assertNotIn("labels", result)
         self.assertIn("comment bracket", result)
         self.assertIn("/operator/other", result)
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_remove_ignores_a_bracket_inside_a_line_comment(self) -> None:
         text = (
-            '{\n  "plugin": [\n'
+            '{\n  "plugins": [\n'
             '    // [ comment bracket\n'
             '    ["%s", {"labels": ["x"]}],\n    "/operator/other"\n  ]\n}\n' % self.ENTRY
         )
         result = installer.remove_plugin_entry(text, self.ENTRY)
         self.assertNotIn(self.ENTRY, result)
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_remove_ignores_a_close_bracket_inside_a_comment(self) -> None:
         """A ``/* ] */`` comment inside the tuple's options cannot end the span."""
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n'
+            '{\n  "keep": true,\n  "plugins": [\n'
             '    ["/operator/other"],\n'
             '    ["%s", /* ] comment */ {"labels": ["x"]}]\n  ]\n}\n' % self.ENTRY
         )
@@ -5280,13 +5182,13 @@ class PluginEntryTupleUnitTest(unittest.TestCase):
         self.assertNotIn("labels", result)
         # The neighbour survives whole and the remainder still parses: a span
         # that ended at the comment's ']' would strand the comment body.
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, [["/operator/other"]])
 
     def test_remove_skips_a_block_comment_between_the_tuple_and_its_comma(self) -> None:
         """A comment between the tuple and its separating comma hides nothing."""
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n'
+            '{\n  "keep": true,\n  "plugins": [\n'
             '    ["%s", {"labels": ["x"]}] /* after */, "/operator/other"\n  ]\n}\n'
             % self.ENTRY
         )
@@ -5295,24 +5197,24 @@ class PluginEntryTupleUnitTest(unittest.TestCase):
         self.assertNotIn("labels", result)
         # The neighbour survives and the remainder still parses: a span that
         # stopped at the comment would strand a leading comma before it.
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_remove_skips_a_line_comment_between_the_tuple_and_its_comma(self) -> None:
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n'
+            '{\n  "keep": true,\n  "plugins": [\n'
             '    ["%s", {"labels": ["x"]}] // tuple note\n'
             '    ,\n    "/operator/other"\n  ]\n}\n' % self.ENTRY
         )
         result = installer.remove_plugin_entry(text, self.ENTRY)
         self.assertNotIn(self.ENTRY, result)
         self.assertNotIn("labels", result)
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_remove_skips_a_block_comment_before_the_trailing_tuples_comma(self) -> None:
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n'
+            '{\n  "keep": true,\n  "plugins": [\n'
             '    "/operator/other", /* tuple note */\n'
             '    ["%s", {"labels": ["x"]}]\n  ]\n}\n' % self.ENTRY
         )
@@ -5321,12 +5223,12 @@ class PluginEntryTupleUnitTest(unittest.TestCase):
         self.assertNotIn("labels", result)
         # The comma before the comment goes with the tuple; a span that kept
         # it would leave a trailing comma after "/operator/other".
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_remove_skips_a_full_line_comment_before_the_tuples_comma(self) -> None:
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n'
+            '{\n  "keep": true,\n  "plugins": [\n'
             '    "/operator/other",\n'
             '    // tuple note\n'
             '    ["%s", {"labels": ["x"]}]\n  ]\n}\n' % self.ENTRY
@@ -5334,27 +5236,27 @@ class PluginEntryTupleUnitTest(unittest.TestCase):
         result = installer.remove_plugin_entry(text, self.ENTRY)
         self.assertNotIn(self.ENTRY, result)
         self.assertNotIn("labels", result)
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_remove_skips_a_comment_between_the_bare_token_and_its_comma(self) -> None:
         text = (
-            '{\n  "keep": true,\n  "plugin": [\n'
+            '{\n  "keep": true,\n  "plugins": [\n'
             '    "%s" /* note */, "/operator/other"\n  ]\n}\n' % self.ENTRY
         )
         result = installer.remove_plugin_entry(text, self.ENTRY)
         self.assertNotIn(self.ENTRY, result)
-        plugin = installer.jsonc_data(result)["plugin"]
+        plugin = installer.jsonc_data(result)["plugins"]
         self.assertEqual(plugin, ["/operator/other"])
 
     def test_remove_keeps_the_bare_form_behavior(self) -> None:
-        text = '{\n  "keep": true,\n  "plugin": [\n    "/operator/other",\n    "%s"\n  ]\n}\n' % self.ENTRY
+        text = '{\n  "keep": true,\n  "plugins": [\n    "/operator/other",\n    "%s"\n  ]\n}\n' % self.ENTRY
         result = installer.remove_plugin_entry(text, self.ENTRY)
         self.assertNotIn(self.ENTRY, result)
-        self.assertEqual(installer.jsonc_data(result)["plugin"], ["/operator/other"])
+        self.assertEqual(installer.jsonc_data(result)["plugins"], ["/operator/other"])
 
     def test_remove_is_a_noop_when_absent(self) -> None:
-        text = '{\n  "keep": true,\n  "plugin": ["/operator/other"]\n}\n'
+        text = '{\n  "keep": true,\n  "plugins": ["/operator/other"]\n}\n'
         self.assertEqual(installer.remove_plugin_entry(text, self.ENTRY), text)
 
 

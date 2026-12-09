@@ -1320,7 +1320,7 @@ def stable_skill_path(paths: Paths) -> str:
     return str(paths.stable_root / "skills")
 
 
-def plan_config(path: Path, skill_path: str, old_skill_path: str | None) -> ConfigPlan:
+def plan_config(path: Path, skill_path: str) -> ConfigPlan:
     if not path.exists():
         text = '{\n  "skills": [' + json.dumps(skill_path) + ']\n}\n'
         return ConfigPlan(path, text, True, text)
@@ -1340,42 +1340,6 @@ def plan_config(path: Path, skill_path: str, old_skill_path: str | None) -> Conf
             f'{separator}\n  "skills": [{json.dumps(skill_path)}]\n'
         )
         return ConfigPlan(path, original[:end] + addition + original[end:], True, addition)
-    if isinstance(skills, dict):
-        values = skills.get("paths")
-        if (set(skills) != {"paths"} or not isinstance(values, list)
-                or not all(isinstance(value, str) for value in values)
-                or not any(value in values for value in (skill_path, old_skill_path) if value)):
-            raise InstallerError(f"OpenCode config {path} has an incompatible skills.paths value; add {registration_snippet(skill_path)} manually")
-        matches = list(re.finditer(r'"skills"\s*:\s*\{', original))
-        if len(matches) != 1:
-            raise InstallerError(f"cannot safely migrate skills in {path}")
-        start = matches[0].end() - 1
-        end = start + outer_object_end(original[start:]) + 1
-        body = original[start:end]
-        key = json.dumps("paths")
-        managed = skill_path if skill_path in values else old_skill_path
-        token = json.dumps(managed)
-        if body.count(key) != 1 or original.count(token) != 1:
-            raise InstallerError(f"cannot safely migrate skills in {path}")
-        key_start = body.index(key)
-        colon = skip_jsonc_space(body, key_start + len(key))
-        if colon >= len(body) or body[colon] != ":":
-            raise InstallerError(f"cannot safely migrate skills in {path}")
-        array_start, array_end = jsonc_array_span_around(original, original.index(token))
-        if not (start < array_start < array_end < end):
-            raise InstallerError(f"cannot safely migrate skills in {path}")
-        prefix = body[1:key_start] + body[colon + 1:array_start - start]
-        suffix = original[array_end:end - 1]
-        significant = _skip_ws_comments_right(suffix, 0)
-        if significant < len(suffix) and suffix[significant] == ",":
-            suffix = suffix[:significant] + suffix[significant + 1:]
-        if _skip_ws_comments_right(prefix, 0) != len(prefix) or _skip_ws_comments_right(suffix, 0) != len(suffix):
-            raise InstallerError(f"cannot safely migrate skills in {path}")
-        array = original[array_start:array_end]
-        if managed != skill_path:
-            array = array.replace(token, json.dumps(skill_path))
-        replacement = prefix + array + suffix
-        return ConfigPlan(path, original[:start] + replacement + original[end:], True, body)
     if not isinstance(skills, list):
         raise InstallerError(
             f"OpenCode config {path} has an incompatible skills value; "
@@ -1389,15 +1353,6 @@ def plan_config(path: Path, skill_path: str, old_skill_path: str | None) -> Conf
         )
     if skill_path in values:
         return ConfigPlan(path, original, False, None)
-    if old_skill_path and old_skill_path in values:
-        old_json = json.dumps(old_skill_path)
-        if original.count(old_json) != 1:
-            raise InstallerError(
-                f"cannot safely replace the managed skills path in {path}; "
-                f"replace {old_skill_path!r} with {skill_path!r} manually"
-            )
-        replacement = json.dumps(skill_path)
-        return ConfigPlan(path, original.replace(old_json, replacement), True, old_json)
     matches = list(re.finditer(r'"skills"\s*:\s*\[', original))
     if len(matches) != 1:
         raise InstallerError(f"cannot locate skills array in {path}")
@@ -1412,7 +1367,7 @@ def remove_path_from_config(path: Path, skill_path: str) -> str:
     if not isinstance(parsed, dict):
         return original
     skills = parsed.get("skills")
-    values = skills.get("paths") if isinstance(skills, dict) else skills
+    values = skills
     if not isinstance(values, list) or skill_path not in values:
         return original
     token = json.dumps(skill_path)
@@ -1424,10 +1379,6 @@ def remove_path_from_config(path: Path, skill_path: str) -> str:
 def plugin_entry_path(paths: Paths) -> str:
     """Real directory of the installed plugin entry."""
     return str(paths.adapter_entry)
-
-
-def legacy_plugin_entry_path(paths: Paths) -> str:
-    return str(paths.stable_root / "adapter" / "opencode")
 
 
 def drop_string_token(original: str, token: str) -> str:
@@ -1486,46 +1437,20 @@ def is_plugin_entry(candidate: object, entry_path: str) -> bool:
     return isinstance(candidate, list) and len(candidate) >= 1 and candidate[0] == entry_path
 
 
-def plan_plugin_entry(text: str, entry_path: str, old_entry_path: str | None = None) -> str:
-    """Register the directory, migrating the old file and preserving options."""
+def plan_plugin_entry(text: str, entry_path: str) -> str:
+    """Register the current entry without changing an existing registration."""
     parsed = jsonc_data(text)
     if not isinstance(parsed, dict):
         raise InstallerError(
             f"OpenCode config is not an object; add {json.dumps(entry_path)} to its plugin array manually"
         )
-    plugin = parsed.get("plugin")
-    if "plugin" in parsed and not isinstance(plugin, list):
-        raise InstallerError("OpenCode config plugin value is not an array; edit it manually")
     native = parsed.get("plugins")
     if "plugins" in parsed and not isinstance(native, list):
         raise InstallerError("OpenCode config plugins value is not an array; edit it manually")
     native = native or []
-    legacy = [item for item in (plugin or []) + native if old_entry_path and is_plugin_entry(item, old_entry_path)]
-    if len(legacy) > 1:
-        raise InstallerError("cannot safely migrate duplicate managed plugin entries")
-    existing = [item for item in native if is_plugin_entry(item, entry_path)]
-    existing_legacy = [item for item in (plugin or []) if is_plugin_entry(item, entry_path)]
-    if existing_legacy and not legacy and not existing:
+    if any(is_plugin_entry(item, entry_path) for item in native):
         return text
-    if legacy and existing:
-        raise InstallerError("cannot safely merge managed plugin entries; edit them manually")
-    options = None
-    if legacy:
-        item = legacy[0]
-        if isinstance(item, list):
-            if len(item) != 2 or not isinstance(item[1], dict):
-                raise InstallerError("cannot safely migrate managed plugin options")
-            options = item[1]
-        elif isinstance(item, dict):
-            options = item.get("options")
-            if options is not None and not isinstance(options, dict):
-                raise InstallerError("cannot safely migrate managed plugin options")
-        text = remove_plugin_entry(text, old_entry_path)
-        parsed = jsonc_data(text)
-        native = parsed.get("plugins") or []
-    if existing:
-        return text
-    token = json.dumps({"package": entry_path, "options": options} if options is not None else entry_path)
+    token = json.dumps(entry_path)
     if "plugins" not in parsed:
         end = outer_object_end(text)
         before = text[:end]
@@ -1708,7 +1633,7 @@ def remove_plugin_entry(text: str, entry_path: str) -> str:
     parsed = jsonc_data(text)
     if not isinstance(parsed, dict):
         return text
-    candidates = [item for key in ("plugin", "plugins") for item in (parsed.get(key) if isinstance(parsed.get(key), list) else []) if is_plugin_entry(item, entry_path)]
+    candidates = [item for item in (parsed.get("plugins") if isinstance(parsed.get("plugins"), list) else []) if is_plugin_entry(item, entry_path)]
     if not candidates:
         return text
     token = json.dumps(entry_path)
@@ -1757,16 +1682,8 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
         "launcher_target",
         "config_path",
     }
-    # Older manifests have no retained release or credential ownership record.
-    # Both fields remain optional on read so those manifests can be upgraded safely.
-    optional = {"credential_directory", "retained_releases"}
+    optional = {"retained_releases"}
     if not required <= set(manifest) <= required | optional or manifest.get("managed_by") != "concord-installer-v1":
-        missing = required - set(manifest)
-        if manifest.get("managed_by") == "concord-installer-v1" and missing and missing <= {"agent_files", "stable_root"}:
-            raise InstallerError(
-                "installed by an older installer that records no central agents or stable root; "
-                "run uninstall, then install, to upgrade"
-            )
         raise InstallerError("refusing installer manifest with unknown or missing fields")
     version = manifest.get("version")
     if not isinstance(version, str) or not VERSION_RE.fullmatch(version):
@@ -1839,12 +1756,9 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
         safe_relative_target(paths.agents_dir, name, "agent file")
 
     expected_skill = paths.stable_root / "skills"
-    legacy_skill = paths.data_root / version / "skills"
     skill_path = manifest.get("skill_path")
-    if not isinstance(skill_path, str) or skill_path not in {str(expected_skill), str(legacy_skill)}:
+    if not isinstance(skill_path, str) or skill_path != str(expected_skill):
         raise InstallerError("installer manifest has a redirected skills path")
-    # Accept the versioned path only when reading a pre-stable-path manifest.
-    # The next upgrade or repair writes the stable path back to the manifest.
     safe_relative_target(paths.data_root, f"{version}/skills", "skills")
 
     # The stable root is the path projects embed so they survive upgrades; the
@@ -1871,10 +1785,6 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
     if not isinstance(config_path, str) or config_path != str(paths.config_file.resolve(strict=False)):
         raise InstallerError("installer manifest has a redirected OpenCode config path")
     safe_relative_target(paths.config_file.parent, paths.config_file.name, "OpenCode config")
-    if "credential_directory" in manifest:
-        credential_directory = manifest.get("credential_directory")
-        if not isinstance(credential_directory, str) or credential_directory != str(paths.data_home / "keyrings"):
-            raise InstallerError("installer manifest has a redirected Secret Service credential directory")
 
 
 def load_manifest(paths: Paths) -> dict[str, object] | None:
@@ -1924,7 +1834,7 @@ def validate_adapter_entry_path(paths: Paths) -> None:
         raise InstallerError(f"refusing non-regular adapter entry path {entry}")
 
 
-def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None, *, entry_available: bool = True) -> ConfigPlan:
+def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None) -> ConfigPlan:
     failures: list[str] = []
     failures.extend(
         f"refusing symlinked managed path {managed_parent}"
@@ -1974,22 +1884,9 @@ def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None
         old_version = old_manifest.get("version")
         if not isinstance(old_version, str):
             failures.append("existing installer manifest has no valid version")
-    old_skill = old_manifest.get("skill_path") if old_manifest else None
-    if old_skill is not None and not isinstance(old_skill, str):
-        failures.append("existing installer manifest has no valid skills path")
     try:
-        config_plan = plan_config(paths.config_file, stable_skill_path(paths), old_skill)
-        entry = plugin_entry_path(paths) if entry_available else legacy_plugin_entry_path(paths)
-        previous = legacy_plugin_entry_path(paths) if entry_available else plugin_entry_path(paths)
-        old_entry = str((paths.tools_dir / "concord-plugin.ts").resolve())
-        parsed = jsonc_data(config_plan.text)
-        entries = [item for key in ("plugin", "plugins") for item in
-                   (parsed.get(key) if isinstance(parsed.get(key), list) else [])]
-        if any(is_plugin_entry(item, old_entry) for item in entries):
-            if any(is_plugin_entry(item, previous) for item in entries):
-                raise InstallerError("cannot safely merge managed plugin entries; edit them manually")
-            previous = old_entry
-        plugin_text = plan_plugin_entry(config_plan.text, entry, previous)
+        config_plan = plan_config(paths.config_file, stable_skill_path(paths))
+        plugin_text = plan_plugin_entry(config_plan.text, plugin_entry_path(paths))
         if plugin_text != config_plan.text:
             config_plan = ConfigPlan(config_plan.path, plugin_text, True, config_plan.managed_fragment)
     except InstallerError as error:
@@ -2836,8 +2733,7 @@ def config_registers_entry(text: str, paths: Paths) -> bool:
     parsed = jsonc_data(text)
     return isinstance(parsed, dict) and any(
         is_plugin_entry(item, plugin_entry_path(paths))
-        for key in ("plugin", "plugins")
-        for item in (parsed.get(key) if isinstance(parsed.get(key), list) else [])
+        for item in (parsed.get("plugins") if isinstance(parsed.get("plugins"), list) else [])
     )
 
 
@@ -3649,7 +3545,7 @@ def install(args: argparse.Namespace) -> int:
     manifest = load_manifest(paths)
     prepared = load_prepared_release(paths)
     runtime_preflight(paths)
-    config_plan = preflight(paths, version, manifest, entry_available=(paths.data_root / version / "adapter/opencode/release-entry.ts").is_file() if manifest and manifest.get("version") == version else True)
+    config_plan = preflight(paths, version, manifest)
     if manifest and manifest.get("version") == version and (
             managed_adapter_records(manifest) or not adapter_entry_intact(paths, paths.data_root / version)):
         return repair(args)
@@ -3741,7 +3637,7 @@ def install(args: argparse.Namespace) -> int:
             source = extracted / "adapter" / "opencode" / name
             if source.is_file():
                 shutil.copy2(source, source_stage / "adapter" / "opencode" / name)
-        config_plan = preflight(paths, version, manifest, entry_available=(source_stage / "adapter/opencode/release-entry.ts").is_file())
+        config_plan = preflight(paths, version, manifest)
         version_root = paths.data_root / version
         stamp_release_constants(source_stage / "adapter" / "opencode", version_root.resolve())
         # The staged tree declares the fence protocol its core speaks, so
@@ -4115,7 +4011,7 @@ def activate(args: argparse.Namespace, *, require_quiet: bool = False) -> int:
     prepared = record_boundary_ownership(paths, prepared, str(fence["fence_id"]), version)
     # Runtime usability cannot veto completing a committed migration.
     # Managed-path and configuration safety still apply.
-    config_plan = preflight(paths, version, manifest, entry_available=(version_root / "adapter/opencode/release-entry.ts").is_file())
+    config_plan = preflight(paths, version, manifest)
     with tempfile.TemporaryDirectory(prefix="concord-activator-") as temporary:
         source_stage = Path(temporary) / "version"
         shutil.copytree(version_root, source_stage, symlinks=False)
@@ -4348,7 +4244,7 @@ def repair(args: argparse.Namespace) -> int:
             for path in sorted((source_stage / "agents").glob(AGENT_GLOB))
         }
         runtime_preflight(paths)
-        config_plan = preflight(paths, installed, manifest, entry_available=(source_stage / "adapter/opencode/release-entry.ts").is_file())
+        config_plan = preflight(paths, installed, manifest)
         repairs = plan_repair(paths, manifest, config_plan, version_records, agent_stage_records)
         new_manifest = {
             "managed_by": "concord-installer-v1",
@@ -4459,7 +4355,7 @@ def uninstall(args: argparse.Namespace) -> int:
     config_path = safe_relative_target(paths.config_file.parent, paths.config_file.name, "OpenCode config")
     current_config = config_path.read_text(encoding="utf-8") if config_path.exists() else None
     if current_config is not None:
-        new_config = remove_plugin_entry(remove_plugin_entry(remove_path_from_config(config_path, skill_path), plugin_entry_path(paths)), legacy_plugin_entry_path(paths))
+        new_config = remove_plugin_entry(remove_path_from_config(config_path, skill_path), plugin_entry_path(paths))
     else:
         new_config = None
     # Validate every project-scoped target before opening the uninstall

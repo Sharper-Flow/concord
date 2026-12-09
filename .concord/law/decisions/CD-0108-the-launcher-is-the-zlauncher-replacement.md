@@ -87,10 +87,11 @@ write authority beside the typed mutation surface.
 
 ## Verification
 
-- `go test ./cmd/concord/ -run
-  'TestRemovedLaunchEntriesRefuseWithoutExecuting|TestRemovedLaunchArgvZeroDoesNotForward'`
-  proves the removed entry verbs reach no launch and start no process.
-- [The Domain registry checker](../../../scripts/check-domain-registry.py) checks
-  that law-record Domain fields and Domain registry entries resolve to declared
-  Domains and current law; [the document link checker](../../../scripts/check-doc-links.py)
-  checks bounded relative Markdown paths and heading anchors.
+- `cmd/concord.TestRemovedLaunchEntriesRefuseWithoutExecuting` checks selected
+  removed entry arguments refuse without reading stdin or opening authority
+  storage, and selected names do not appear in usage.
+  `cmd/concord.TestRemovedLaunchArgvZeroDoesNotForward` checks the argv[0]
+  route refuses without opening authority storage.
+- `cmd/concord.TestSessionPrepareMultiProject` checks unchanged receipt and
+  revision counts during boot preparation. Review checks the broader D1–D4
+  placement, continuity, dispatch and write boundaries.

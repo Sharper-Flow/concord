@@ -142,17 +142,14 @@ because it produces a durable grant record as a side effect of asking.
 
 ## Verification
 
-- `TestProjectResolveAnswersDirectoryToProjectAndProductHop` proves D1's output
-  shape against a real git repository and registered locators.
-- `TestProjectResolveRefusesUnregisteredRepository` proves the typed refusal and
-  that no payload is written on refusal.
-- `TestProjectResolveWritesNothing` proves D3's read-only claim by comparing
-  durable store counts before and after the call
-.
-- `TestProjectResolveRequiresDirectory` proves the verb refuses an absent or
-  empty directory.
-- `TestRunHelpListsExactCommandFormsAndStdinShapes` and
-  `TestCommandRouterAcceptsCanonicalAndTwoWordFormsWithoutPanicking` cover the
-  verb's registration and both invocation forms.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass.
+- `cmd/concord.TestProjectResolveAnswersDirectoryToProjectAndProductHop`
+  checks Project and Product IDs, nonempty scope version and canonical path,
+  and a canonical-path locator. `cmd/concord.TestProjectResolveVersionedRemoteAndPathOnlyOrigins`
+  checks normalized remote and locator kind for remote and path-only origins.
+- `cmd/concord.TestProjectResolveRefusesUnregisteredRepository` checks a
+  nonzero exit, unknown-locator diagnostic and empty output; it does not assert
+  the failure kind. `cmd/concord.TestProjectResolveRequiresDirectory` checks
+  absent and empty directory refusals.
+- `cmd/concord.TestProjectResolveWritesNothing` compares durable store counts
+  on a successful read. Review checks D2's unauthenticated operator boundary
+  and D3's exclusion from the agent surface.

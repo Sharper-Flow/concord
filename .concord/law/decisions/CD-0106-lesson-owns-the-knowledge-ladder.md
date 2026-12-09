@@ -100,5 +100,8 @@ already holds learned usage.
 
 ## Verification
 
-- This record sits under `.concord/law/decisions/` on the default branch.
-- Repository document and link validators pass.
+- Review checks knowledge placement, graduation citations, and the absence of
+  copied vendor content against D2–D4. Host conduct and skill review checks
+  placement of Product-independent procedures (D2).
+- Review checks that Concord surfaces do not integrate or promote from episode
+  (D1); document location alone does not prove that boundary.

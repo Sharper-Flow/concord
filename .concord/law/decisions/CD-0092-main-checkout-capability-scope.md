@@ -81,9 +81,12 @@ capability and operation declarations govern authorization.
 
 ## Verification
 
-- `concord_work_define.capture` and `revise_intent` succeed from a registered
-  Project's default checkout.
-- Implementation-bearing capabilities keep the typed refusal from the same
-  checkout.
-- The allowlist is one declaration, and a test pins each capability's side.
-- The knowledge record and repository validators pass.
+- **D1–D3:** `go_test` anchor `internal/agent.TestAuthorizeAllowsWorkDefineOnMainWorktree`
+  checks authorization of `work_define` and `product_read` on the main
+  checkout. `internal/agent.TestMainCheckoutAllowlistDeclaresBothSides` checks
+  the capability and operation allowlists, including CD-0094's operation-scoped
+  exceptions.
+- **D1–D2:** `go_test` anchor `internal/agent.TestMainCheckoutRefusesImplementationOperations`
+  checks the typed, no-effect refusal for `workflow_action`.
+- **D4:** Host conduct and review check that main-checkout access grants no
+  implementation authority.

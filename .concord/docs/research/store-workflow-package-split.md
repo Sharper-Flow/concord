@@ -44,11 +44,20 @@ and keep `TestTxScope` as the structural guard over the one-connection rule.
   It has four functions that open a read transaction from the pool:
   `workflow_preflight.go:40`, `workflow_takeover.go:23`,
   `workflow_resume_read.go:35` and `:113`. `ReadWorkPin`
-  (`workpin.go:50`) is a fifth pool-opening entry point.
+  (`workpin.go:51`) is a fifth pool-opening entry point.
 - About 137 W functions take `*Transaction`, `queryer` or `*sql.Tx`.
 - `TestTxScope` already refuses a transaction-scoped function that also takes
   or references `*Store` (`internal/store/txscope_test.go`, property 1). CD-0055
   names that test as the proof of the transaction-scope rule.
+- The guard is syntactic and has one gap that matters here. It inspects
+  functions whose parameters are transaction handles and closures passed to
+  `Transact`, `TransactDurable`, `readSnapshot` or `ReadTransaction`. It does
+  not inspect a function that holds `*Store` and opens its own read
+  transaction with `beginReadTx`, which is how all five entry points above
+  work. At the subject commit, none of them uses `s` or `s.db` after its
+  transaction opens, so none makes a nested pool call. Design B would not close this gap: those
+  entry points need both the pool and the transaction, so they would stay in
+  the composing store layer.
 
 ### The Store/Tx duplication sits mostly outside the workflow engine
 
@@ -64,8 +73,8 @@ and keep `TestTxScope` as the structural guard over the one-connection rule.
 
 ### Workflow code needs much of the rest of the store
 
-W uses 103 distinct R symbols. About 70 are unexported (an estimate from
-capitalization, not a compiler inventory).
+W uses 103 distinct R symbols. 65 of them have an unexported name or
+receiver type (an estimate from capitalization, not a compiler inventory).
 
 - `errors.go` alone takes 677 references: `newFailure` (271), `wrapFailure`
   (61) and the `Kind*` failure constants.
@@ -95,7 +104,7 @@ which is indirection, not a seam with something varying across it.
 
 ### Tests would move with the code
 
-The 153 `workflow*_test.go` and `workpin*_test.go` files (19.8k lines) are all
+The 154 `workflow*_test.go` and `workpin*_test.go` files (20.6k lines) are all
 internal `package store` tests that use unexported fixtures. A split relocates
 or rewrites them.
 
@@ -112,20 +121,21 @@ Domain registry would not change.
 
 | Design | Meets "cannot compile"? | Cost | Twins removed? | Guard |
 |---|---|---|---|---|
-| A. `internal/workflow` imports `internal/store` | No: workflow code can still name `*store.Store`. | Breaks 84 back-references; exports about 70 symbols; moves 153 test files. | No | Unchanged |
+| A. `internal/workflow` imports `internal/store` | No: workflow code can still name `*store.Store`. | Breaks 84 back-references; exports about 65 symbols; moves 154 test files. | No | Unchanged |
 | B. Tx-scoped core without `Store`, workflow on the core, store composes both | Yes, for workflow code. | The core absorbs errors, events, write scope, effect application, projections and law readers, which is most of the shared store. Breaks the same cycles and moves the same tests. | Not by itself | Still needed for the rest of the store and for the nil-comparison and open-cursor properties |
-| C. One package, `TestTxScope` as the structural guard (chosen) | Enforced by the structural guard, not the compiler | None | No | Unchanged |
+| C. One package, `TestTxScope` as the structural guard (chosen) | Enforced by the structural guard, not the compiler, except inside functions that open their own read transaction | None | No | Unchanged |
 | D. Move only the five pool-opening workflow entry points | No: no package boundary | Small | No | Unchanged |
 
 Only B reaches the stated end state. Its cost is a restructuring of most of the
 store package, and it gives back a compiler check over code that already passes
 the existing structural check. The guard stays either way, because the rest of
 the store and the guard's nil-comparison and open-cursor properties still need
-it.
+it. Neither B nor C covers the `beginReadTx` entry points; closing that gap is
+a guard change, independent of any package split.
 
 ## Uncertainty
 
-- The count of about 70 symbols needing export comes from identifier
+- The count of about 65 symbols needing export comes from identifier
   capitalization, not from compiling a split.
 - Design B's exact core contents and adapter signatures were not designed, so
   its migration cost is an order-of-magnitude estimate.

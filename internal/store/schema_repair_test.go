@@ -83,7 +83,7 @@ func TestManifestRefusalNamesTheSameMigrationEveryTime(t *testing.T) {
 				t.Fatalf("attempt %d: err=%v, want schema_unsupported", i, err)
 			}
 			if !strings.Contains(failure.Detail, want) {
-				t.Fatalf("attempt %d: refusal %q must name schema version %d, the highest breaking migration", i, failure.Detail, highest)
+				t.Fatalf("attempt %d: refusal %q must name migration %d, the highest unknown migration", i, failure.Detail, highest)
 			}
 		}
 	})

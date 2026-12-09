@@ -108,7 +108,7 @@ func TestBackupDatabaseCompactsFreePagesWithoutChangingSource(t *testing.T) {
 	}
 }
 
-func TestBackupDatabasePreservesPendingAdditiveAndBreakingSchema(t *testing.T) {
+func TestBackupDatabasePreservesPendingSchema(t *testing.T) {
 	useStampedBuild(t)
 	_, applied := pendingWindow(t)
 	root := t.TempDir()

@@ -340,8 +340,7 @@ type unstampedRefusal struct {
 }
 
 // UnstampedRecovery is the isolation route every unstamped migration refusal
-// names. The readiness plan blocks on the same rule without a
-// refusal, so the command layer names it from here.
+// names.
 const UnstampedRecovery = "set CONCORD_DB_PATH to a fresh path outside any repository, then retry"
 
 func unstampedMigrationRefused(applied map[int]appliedMigration) *Failure {

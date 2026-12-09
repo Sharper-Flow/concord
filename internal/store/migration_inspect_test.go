@@ -41,6 +41,26 @@ func TestPendingMigrationsReadsWithoutCreatingOrChangingStore(t *testing.T) {
 	}
 }
 
+func TestPendingMigrationsFailsClosedOnUnreadableStore(t *testing.T) {
+	dir := t.TempDir()
+	junk := filepath.Join(dir, "junk.db")
+	if err := os.WriteFile(junk, []byte("this is not a database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := PendingMigrations(context.Background(), junk)
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Kind != KindReadinessUnknown {
+		t.Fatalf("unreadable store: %v, want %s", err, KindReadinessUnknown)
+	}
+	empty := filepath.Join(dir, "empty.db")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := PendingMigrations(context.Background(), empty); err != nil || pending {
+		t.Fatalf("empty file: pending=%v err=%v, want a fresh store", pending, err)
+	}
+}
+
 func TestPendingMigrationsReadsCrossProcessWAL(t *testing.T) {
 	const childPath = "TEST_CONCORD_PENDING_WAL_PATH"
 	if path := os.Getenv(childPath); path != "" {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,9 +10,22 @@ import (
 
 func TestOpenRefusesPendingAdditiveWithoutWriting(t *testing.T) {
 	useStampedBuild(t)
-	path := filepath.Join(t.TempDir(), "store.db")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "store.db")
 	current := CurrentSchemaVersion()
 	if err := openMigratedTo(t, path, current).Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []struct {
+		path string
+		mode os.FileMode
+	}{{dir, 0o755}, {path, 0o644}} {
+		if err := os.Chmod(target.path, target.mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
 		t.Fatal(err)
 	}
 	original := migrations
@@ -26,6 +40,19 @@ func TestOpenRefusesPendingAdditiveWithoutWriting(t *testing.T) {
 	var failure *Failure
 	if !failureAs(err, &failure) || failure.Kind != KindUpgradeRequired || failure.EffectPossible {
 		t.Fatalf("Open = %v; want no-effect upgrade_required", err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("refused open changed the store file: %v", err)
+	}
+	for _, target := range []struct {
+		path string
+		mode os.FileMode
+	}{{dir, 0o755}, {path, 0o644}} {
+		info, err := os.Stat(target.path)
+		if err != nil || info.Mode().Perm() != target.mode {
+			t.Fatalf("refused open changed %s permissions: %v %v", target.path, info, err)
+		}
 	}
 	if got := manifestMax(t, path); got != current {
 		t.Fatalf("manifest advanced to %d", got)

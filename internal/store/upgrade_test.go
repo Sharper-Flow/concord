@@ -48,7 +48,7 @@ func manifestMax(t *testing.T, path string) int {
 
 func TestOpenStopsBeforeAPendingMigration(t *testing.T) {
 	useStampedBuild(t)
-	breaking, applied := pendingWindow(t)
+	pending, applied := pendingWindow(t)
 	path := filepath.Join(t.TempDir(), "older.db")
 	if err := openMigratedTo(t, path, applied).Close(); err != nil {
 		t.Fatal(err)
@@ -59,8 +59,8 @@ func TestOpenStopsBeforeAPendingMigration(t *testing.T) {
 	if !failureAs(err, &failure) || failure.Kind != KindUpgradeRequired {
 		t.Fatalf("Open() error = %v, want %s", err, KindUpgradeRequired)
 	}
-	if !strings.Contains(failure.Detail, strconv.Itoa(breaking.Version)) {
-		t.Fatalf("refusal %q must name migration %d", failure.Detail, breaking.Version)
+	if !strings.Contains(failure.Detail, strconv.Itoa(pending.Version)) {
+		t.Fatalf("refusal %q must name migration %d", failure.Detail, pending.Version)
 	}
 	if !strings.Contains(failure.RecoveryAction, "concord upgrade") {
 		t.Fatalf("recovery %q must name concord upgrade", failure.RecoveryAction)
@@ -72,7 +72,7 @@ func TestOpenStopsBeforeAPendingMigration(t *testing.T) {
 		t.Fatal("a refusal that writes nothing must be retry safe")
 	}
 	if got, want := manifestMax(t, path), applied; got != want {
-		t.Fatalf("schema version after open = %d, want %d: open must not apply the breaking step", got, want)
+		t.Fatalf("schema version after open = %d, want %d: open must not apply a pending step", got, want)
 	}
 
 	// A second open refuses the same way without changing the manifest.

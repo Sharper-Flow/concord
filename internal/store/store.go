@@ -100,7 +100,7 @@ func DefaultPath() (string, error) {
 // An unstamped build migrates only a fresh store and admits an existing
 // store only when every known migration is already applied.
 func Open(ctx context.Context, path string) (*Store, error) {
-	s, err := openUnmigrated(ctx, path)
+	s, err := openUnmigrated(ctx, path, true)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ type UpgradeReport struct {
 // Upgrade applies every pending migration. An unstamped build refuses pending
 // migrations in an existing store and applies them only to a fresh store.
 func Upgrade(ctx context.Context, path string) (UpgradeReport, error) {
-	s, err := openUnmigrated(ctx, path)
+	s, err := openUnmigrated(ctx, path, version.Value == version.Development)
 	if err != nil {
 		return UpgradeReport{}, err
 	}
@@ -259,8 +259,10 @@ func manifestVersions(ctx context.Context, db *sql.DB) (map[int]appliedMigration
 
 // openUnmigrated prepares the file, the directory, and the connection without
 // touching the schema. Open and Upgrade share it and differ only in the
-// migration scope they apply next.
-func openUnmigrated(ctx context.Context, path string) (*Store, error) {
+// migration scope they apply next. With refusePending, an existing store with
+// pending migrations is refused in the read-only preflight, before any effect;
+// the migration pass rechecks inside its transaction.
+func openUnmigrated(ctx context.Context, path string, refusePending bool) (*Store, error) {
 	if path == "" {
 		return nil, newFailure(KindUnavailable, "open", "empty database path", false,
 			"pass a database path or use DefaultPath")
@@ -268,7 +270,7 @@ func openUnmigrated(ctx context.Context, path string) (*Store, error) {
 	if err := AdmitStorePath(path); err != nil {
 		return nil, err
 	}
-	if err := preflightExistingStore(ctx, path); err != nil {
+	if err := preflightExistingStore(ctx, path, refusePending); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil { //nolint:gosec // path is the explicit operator-selected authority path and private permissions constrain its parent.
@@ -294,7 +296,7 @@ func openUnmigrated(ctx context.Context, path string) (*Store, error) {
 	return s, nil
 }
 
-func preflightExistingStore(ctx context.Context, path string) error {
+func preflightExistingStore(ctx context.Context, path string, refusePending bool) error {
 	if _, err := os.Stat(path); err != nil { //nolint:gosec // path is the explicit operator-selected authority path AdmitStorePath already admitted.
 		if os.IsNotExist(err) {
 			return nil
@@ -310,7 +312,18 @@ func preflightExistingStore(ctx context.Context, path string) error {
 	if err != nil || fresh {
 		return err
 	}
-	return checkManifest(applied)
+	if err := checkManifest(applied); err != nil || !refusePending {
+		return err
+	}
+	for _, m := range migrations {
+		if _, done := applied[m.Version]; !done {
+			if version.Value == version.Development {
+				return unstampedMigrationRefused(applied)
+			}
+			return upgradeRequired(m)
+		}
+	}
+	return nil
 }
 
 // finishOpen runs the post-migration steps every opener shares: the stranded

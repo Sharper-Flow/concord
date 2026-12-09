@@ -138,7 +138,7 @@ func TestMigrationRollbackDiscardsAppliedVersions(t *testing.T) {
 	}
 	cause := errors.New("injected manifest insert failure")
 	db, connector := earlyRollbackDB(t, path, "INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)", 201, cause, false)
-	versions, err := migrate(ctx, db, migrateForUpgrade, nil)
+	versions, err := migrate(ctx, db, migrateForUpgrade)
 	if !connector.reached.Load() || !errors.Is(err, cause) || len(versions) != 0 {
 		t.Fatalf("failed migrate returned versions %v, error %v, fault reached %v", versions, err, connector.reached.Load())
 	}
@@ -146,7 +146,7 @@ func TestMigrationRollbackDiscardsAppliedVersions(t *testing.T) {
 		t.Fatalf("after rollback manifest = %d, want 199", got)
 	}
 	retryDB := openRawDatabase(t, path)
-	versions, err = migrate(ctx, retryDB, migrateForUpgrade, nil)
+	versions, err = migrate(ctx, retryDB, migrateForUpgrade)
 	if want := migrationVersionsAfter(199); err != nil || !slices.Equal(versions, want) {
 		t.Fatalf("retry returned versions %v, error %v; want %v", versions, err, want)
 	}

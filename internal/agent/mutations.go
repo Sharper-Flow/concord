@@ -976,9 +976,9 @@ func (r runtime) planResolveOverlap(_ context.Context, base agentcontract.Envelo
 // planWorkflowAction plans concord_work_transition.workflow_action. The
 // owning-action boundary runs the phases: replay precedes the version-sensitive
 // preflight and handoff refusal, which precede authorization and the effect.
-func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Envelope, _ []byte, digest string, _ Authority, _ agentcontract.ContractOperation, plan *mutationPlan) (agentcontract.Envelope, error, bool) {
+func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Envelope, digest string, plan *mutationPlan) (agentcontract.Envelope, bool) {
 	if r.Store == nil || r.workflowAdmission == nil {
-		return coreError(base, "invalid_input", "workflow action requires a workflow authority", "contact_operator", false), nil, true
+		return coreError(base, "invalid_input", "workflow action requires a workflow authority", "contact_operator", false), true
 	}
 	in, preflight, action := r.workflowAdmission.in, r.workflowAdmission.preflight, r.workflowAdmission.action
 	plan.scope["work_ids"] = []string{in.WorkID}
@@ -994,12 +994,12 @@ func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Enve
 		var err error
 		takeover, err = store.WorkflowStartTakeoverRead(ctx, r.Store, action, preflight)
 		if err != nil {
-			return failureEnvelope(base, err), nil, true
+			return failureEnvelope(base, err), true
 		}
 	}
 	verified, refusal := r.knowledgeSourceProofForAction(ctx, base, in.ActionID, in.WorkID, preflight.Payload)
 	if refusal != nil {
-		return *refusal, nil, true
+		return *refusal, true
 	}
 	plan.proofCtx = verified
 	scopeJSON, _ := json.Marshal(plan.scope)
@@ -1023,7 +1023,7 @@ func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Enve
 			func(tx *store.Transaction) error { return execution.admitPhase(ctx, tx, true) },
 			func(tx *store.Transaction) error { return execution.applyPhase(ctx, tx, true) })
 	}
-	return agentcontract.Envelope{}, nil, false
+	return agentcontract.Envelope{}, false
 }
 
 // mutate dispatches one mutation operation to its handler. A handler answers
@@ -1038,7 +1038,7 @@ func (r runtime) mutate(ctx context.Context, base agentcontract.Envelope, raw []
 	var handled bool
 	switch op.ID {
 	case "concord_work_transition.workflow_action":
-		answer, err, handled = r.planWorkflowAction(ctx, base, raw, digest, grant, op, plan)
+		answer, handled = r.planWorkflowAction(ctx, base, digest, plan)
 	case "concord_work_define.capture":
 		answer, err, handled = r.planCapture(ctx, base, raw, digest, grant, op, plan)
 	case "concord_work_define.revise_intent":
@@ -1568,14 +1568,14 @@ func (m *mutationExecution) admitPhase(ctx context.Context, tx *store.Transactio
 		return errMutationDurabilityRequired
 	}
 	m.grant = grant
-	return m.admitTx(ctx, tx, grant)
+	return m.admitTx(grant)
 }
 
 func (m *mutationExecution) applyPhase(ctx context.Context, tx *store.Transaction, durable bool) error {
 	return m.applyTx(ctx, tx, m.grant, idempotencyKey(m.raw), m.stateReplay, durable)
 }
 
-func (m *mutationExecution) admitTx(ctx context.Context, tx *store.Transaction, grant Authority) error {
+func (m *mutationExecution) admitTx(grant Authority) error {
 	r, base := m.runtime, m.base
 	if grant.MainWorktree && m.contractOp.ID == "concord_work_transition.remove" {
 		if grant.ScopeVersion != r.Envelope.ScopeVersion {

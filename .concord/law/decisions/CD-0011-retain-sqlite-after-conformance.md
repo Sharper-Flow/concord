@@ -77,8 +77,8 @@ measure host isolation. Every correctness failure fails the run independently.
 
 ## Evidence
 
-- The ten-process conformance test checks exact effects, retries, and online
-  backup and restore; see Verification.
+- Required-check runs of the ten-process conformance test completed with all
+  correctness invariants satisfied.
 
 ## Consequences
 

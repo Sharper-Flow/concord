@@ -228,9 +228,9 @@ permitting it.
 
 The runner therefore requires an explicit probe sentinel. A binding must query
 durable state, prove the prohibited effect is absent, and record that finding; an
-unprobed `absent` path fails with `no probe recorded`. A test asserts that the evaluator rejects an
-unprobed `absent` assertion, which is what keeps this property from silently
-regressing.
+unprobed `absent` path fails with `no probe recorded`. A test asserts that the
+evaluator rejects an unprobed `absent` assertion, which is what keeps this
+property from silently regressing.
 
 ### Approved amendments
 
@@ -272,8 +272,8 @@ cost is one version each.
 The two paths coincide for single-project work and diverge for cross-Project work,
 which is why the fixture's `work-cross` is version 4 where a production capture plus
 one transition would reach 3. The 2026-08-28 entry below resolves that divergence.
-It does not weaken these scenarios,
-because the fixture-independent increment assertion below is what carries the law.
+The divergence does not weaken these scenarios, because the fixture-independent
+increment assertion below is what carries the law.
 
 The accounting explains every Product-memory query work version exactly. `work-cross` is version 4
 because it is the cross-Project item: two `work_project.added` records plus one

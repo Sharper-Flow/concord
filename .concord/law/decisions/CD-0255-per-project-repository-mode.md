@@ -60,7 +60,8 @@ written file and `.concord/` out of git through the clone's local exclude
 (`.git/info/exclude`), which is never committed; link and unlink add and remove
 those entries idempotently. A repository the resolver cannot resolve is treated
 as off. Shipped conduct guidance names the rule for agents; guidance plus the
-local exclude carry it, and Concord adds no enforced commit or push gate.
+local exclude carry it, and Concord adds no enforced commit or push gate
+(owner decision, 2026-11-06).
 
 ### D4. Off-mode Projects have no Product law by default
 

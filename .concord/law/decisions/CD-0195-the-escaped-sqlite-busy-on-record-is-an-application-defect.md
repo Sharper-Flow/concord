@@ -108,7 +108,7 @@ stated order, and no engine replacement occurs without a failing comparison.
   comparison before any replacement.
 - **Name writer queue depth the cause.** Rejected: the wall-time gap between
   refused and successful calls tracks the in-transaction git work, and the
-  source diagnosis names the holder.
+  Context names that work as the holder.
 - **Raise `busy_timeout`.** Rejected: a longer wait hides the holder instead
   of removing it, and CD-0045 keeps the bound at zero escaped busy.
 

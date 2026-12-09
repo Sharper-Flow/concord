@@ -99,8 +99,7 @@ per-Project host environment.
 - A managed session operates in the host-placed directory whose Project and work
   scope preparation verified; identity and context use that same directory.
 - The agent substitution class stays closed, because the identity check and
-  the probe share one active
-  directory.
+  the probe share one active directory.
 - CD-0079 answers the directory-to-Project question with the read-only
   `project-resolve` verb. This record opens no operator read path.
 

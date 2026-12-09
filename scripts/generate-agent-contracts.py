@@ -643,7 +643,9 @@ def project_workflow_plan_template_defs(defs: dict) -> None:
         if isinstance(node, list):
             return [rewrite(value) for value in node]
         if isinstance(node, dict):
-            result = {key: rewrite(value) for key, value in node.items()}
+            # Plan definitions project into result payloads, which declare no
+            # per-field maximums; the template keeps its own write bounds.
+            result = {key: rewrite(value) for key, value in node.items() if key not in {"maxItems", "maxLength", "x-maxBytes", "x-maxArrayBytes", "maxProperties"}}
             if "enum" in result and "type" not in result and all(isinstance(value, str) for value in result["enum"]):
                 result["type"] = "string"
             ref = result.get("$ref")

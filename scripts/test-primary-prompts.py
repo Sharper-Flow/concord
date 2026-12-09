@@ -254,9 +254,28 @@ class PrimaryPromptCheckTests(unittest.TestCase):
         self.assertTrue(any("concord-operator" in finding for finding in findings))
 
     def test_named_profile_body_routing_by_generated_id_reports(self) -> None:
-        self.rewrite("Concord.md", lambda text: text + "\nAsk concord-explore.\n")
+        self.rewrite("Concord.md", lambda text: text + "\nAsk concord-review.\n")
         findings = self.findings()
-        self.assertTrue(any("Concord.md" in finding and "concord-explore" in finding for finding in findings))
+        self.assertTrue(any("Concord.md" in finding and "concord-review" in finding for finding in findings))
+
+    def test_hidden_utility_id_is_accepted(self) -> None:
+        self.rewrite("Concord.md", lambda text: text + "\nAsk concord-explore.\n")
+        self.assertEqual(self.findings(), [])
+
+    def test_example_routing_uses_profile_visibility(self) -> None:
+        self.rewrite("concord-0.md", lambda text: text + "\nAsk concord-explore and concord-review.\n")
+        findings = self.findings()
+        self.assertTrue(any("concord-0.md" in finding and "concord-review" in finding for finding in findings), findings)
+        self.assertFalse(any("concord-0.md" in finding and "concord-explore" in finding for finding in findings), findings)
+
+    def test_routing_tracks_changed_profile_visibility(self) -> None:
+        self.rewrite("concord-explore.md", lambda text: text.replace("hidden: true\n", "hidden: false\n"))
+        self.assertTrue(any("Concord.md" in finding and "concord-explore" in finding for finding in self.findings()))
+
+    def test_routing_ban_fails_closed_without_visible_profiles(self) -> None:
+        for path in (self.root / check_primary_prompts.PROFILE_DIR).glob("concord-*.md"):
+            path.unlink()
+        self.assertTrue(any("no visible generated agent profile" in finding for finding in self.findings()))
 
     def test_named_profile_host_tool_in_frontmatter_reports(self) -> None:
         self.rewrite("Concord.md", lambda text: text.replace(rule("webfetch", "*", "allow"), rule("webfetch", "*", "allow") + rule("exa_*", "*", "allow"), 1))

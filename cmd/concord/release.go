@@ -32,7 +32,6 @@ type upgradeFence struct {
 	dataRoot    string
 	id          string
 	owned       bool
-	newlyOpened bool
 	commandName string
 }
 
@@ -63,7 +62,8 @@ func enterUpgradeMaintenance(dataRoot string) (upgradeFence, error) {
 	if fence.FenceID != id && fence.Operation != hostlease.FenceOperationUpgrade {
 		return upgradeFence{}, fmt.Errorf("an existing maintenance fence at %s is retained; upgrade will not adopt it", hostlease.FencePath(dataRoot))
 	}
-	return upgradeFence{dataRoot: dataRoot, id: fence.FenceID, owned: true, newlyOpened: fence.FenceID == id}, nil
+	// An adopted fence outlives this run's failures; only success removes it.
+	return upgradeFence{dataRoot: dataRoot, id: fence.FenceID, owned: fence.FenceID == id}, nil
 }
 
 func leaveUpgradeMaintenance(boundary upgradeFence) error {
@@ -106,63 +106,25 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) (exit
 	}
 	releaseAdmission, err := hostlease.AcquireAdmissionExclusive(dataRoot, admissionWait)
 	if err != nil {
-		if boundary.newlyOpened {
-			boundary.close(errOut)
-		}
+		boundary.close(errOut)
 		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
 		return 1
 	}
 	defer releaseAdmission()
-	info, statErr := os.Stat(path)
-	if statErr != nil && !os.IsNotExist(statErr) {
-		boundary.close(errOut)
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(statErr))
-		return 1
-	}
-	if statErr == nil && info.Size() == 0 {
-		boundary.close(errOut)
-		writeOperatorDiagnostic(errOut, "upgrade", fmt.Sprintf("snapshot of %s failed; existing database is empty; no migration was applied", path))
-		return 1
-	}
-	pending, err := store.PendingMigrations(context.Background(), path)
+	fresh, pending, snapshotPath, err := prepareUpgrade(path, dataRoot)
 	if err != nil {
 		boundary.close(errOut)
 		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
 		return 1
 	}
-	snapshotPath := ""
-	if pending {
-		var present bool
-		snapshotPath, present, err = snapshotBeforeMutation(path, dataRoot, "upgrade", version.Value)
-		if err == nil && !present {
-			err = fmt.Errorf("source database %s disappeared before the snapshot", path)
-		}
-		if err != nil {
-			boundary.close(errOut)
-			writeOperatorDiagnostic(errOut, "upgrade", fmt.Sprintf("snapshot %s failed; no migration was applied: %s", snapshotPath, diagnosticText(err)))
-			return 1
-		}
-		verifiedSnapshot = snapshotPath
-	}
-	var report store.UpgradeReport
-	if os.IsNotExist(statErr) {
-		var fresh *store.Store
-		fresh, err = store.Open(context.Background(), path)
-		if err == nil {
-			err = fresh.Close()
-			report = store.UpgradeReport{SchemaVersion: store.CurrentSchemaVersion(), Applied: []int{}}
-		}
-	} else {
-		report, err = store.Upgrade(context.Background(), path)
-	}
+	verifiedSnapshot = snapshotPath
+	report, err := applyUpgrade(path, fresh)
 	if err != nil {
 		diagnostic := diagnosticText(err)
 		if snapshotPath != "" {
 			diagnostic += "\nverified database snapshot: " + snapshotPath
 		}
-		stillPending, inspectErr := store.PendingMigrations(context.Background(), path)
-		_, afterStatErr := os.Stat(path)
-		committed = inspectErr != nil || (pending && !stillPending) || (os.IsNotExist(statErr) && afterStatErr == nil)
+		committed = upgradeMayHaveCommitted(path, fresh, pending)
 		if committed {
 			diagnostic += "\nmigration may have committed; maintenance fence retained"
 		} else {
@@ -171,7 +133,7 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) (exit
 		writeOperatorDiagnostic(errOut, "upgrade", diagnostic)
 		return 1
 	}
-	committed = pending || os.IsNotExist(statErr)
+	committed = pending || fresh
 	if err := leaveUpgradeMaintenance(boundary); err != nil {
 		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
 		return 1
@@ -186,6 +148,54 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) (exit
 		result["snapshot_retention"] = retention
 	}
 	return writeJSON(out, result, errOut)
+}
+
+// prepareUpgrade classifies the store and, when an existing store has pending
+// migrations, takes the verified snapshot. An error means nothing was applied.
+func prepareUpgrade(path, dataRoot string) (fresh, pending bool, snapshotPath string, err error) {
+	info, statErr := os.Stat(path)
+	if statErr != nil && !os.IsNotExist(statErr) {
+		return false, false, "", statErr
+	}
+	if statErr == nil && info.Size() == 0 {
+		return false, false, "", fmt.Errorf("snapshot of %s failed; existing database is empty; no migration was applied", path)
+	}
+	fresh = os.IsNotExist(statErr)
+	pending, err = store.PendingMigrations(context.Background(), path)
+	if err != nil || !pending {
+		return fresh, pending, "", err
+	}
+	snapshotPath, present, err := snapshotBeforeMutation(path, dataRoot, "upgrade", version.Value)
+	if err == nil && !present {
+		err = fmt.Errorf("source database %s disappeared before the snapshot", path)
+	}
+	if err != nil {
+		return fresh, pending, "", fmt.Errorf("snapshot %s failed; no migration was applied: %s", snapshotPath, diagnosticText(err))
+	}
+	return fresh, pending, snapshotPath, nil
+}
+
+// applyUpgrade migrates an existing store; a fresh store migrates at open.
+func applyUpgrade(path string, fresh bool) (store.UpgradeReport, error) {
+	if !fresh {
+		return store.Upgrade(context.Background(), path)
+	}
+	s, err := store.Open(context.Background(), path)
+	if err != nil {
+		return store.UpgradeReport{}, err
+	}
+	if err := s.Close(); err != nil {
+		return store.UpgradeReport{}, err
+	}
+	return store.UpgradeReport{SchemaVersion: store.CurrentSchemaVersion(), Applied: []int{}}, nil
+}
+
+// upgradeMayHaveCommitted classifies a failed upgrade; an uninspectable store
+// counts as committed.
+func upgradeMayHaveCommitted(path string, fresh, pending bool) bool {
+	stillPending, inspectErr := store.PendingMigrations(context.Background(), path)
+	_, afterStatErr := os.Stat(path)
+	return inspectErr != nil || (pending && !stillPending) || (fresh && afterStatErr == nil)
 }
 
 // decodeReleaseInput applies the shared argument and stdin discipline to the

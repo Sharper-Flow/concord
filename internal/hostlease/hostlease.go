@@ -105,20 +105,17 @@ func ReadFence(dataRoot string) (*Fence, error) {
 // RemoveFenceOwned closes only the matching fence. An absent fence is a no-op;
 // a different identity remains untouched, protecting concurrent boundaries.
 func RemoveFenceOwned(dataRoot string, fenceID string) error {
-	_, err := func() (struct{}, error) {
-		existing, err := ReadFence(dataRoot)
-		if err != nil {
-			return struct{}{}, err
-		}
-		if existing == nil || existing.FenceID != fenceID {
-			return struct{}{}, nil
-		}
-		if err := os.Remove(FencePath(dataRoot)); err != nil && !os.IsNotExist(err) {
-			return struct{}{}, fmt.Errorf("hostlease: cannot remove %s: %w", FencePath(dataRoot), err)
-		}
-		return struct{}{}, nil
-	}()
-	return err
+	existing, err := ReadFence(dataRoot)
+	if err != nil {
+		return err
+	}
+	if existing == nil || existing.FenceID != fenceID {
+		return nil
+	}
+	if err := os.Remove(FencePath(dataRoot)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("hostlease: cannot remove %s: %w", FencePath(dataRoot), err)
+	}
+	return nil
 }
 
 // NewFenceID pre-mints an identity so an opener can distinguish its own fence
@@ -178,7 +175,7 @@ func AcquireMaintenance(dataRoot string) (func(), error) {
 
 // AcquireMaintenanceInherited validates and shares the installer's lock with its
 // upgrade child, using the normal post-flock checks. Closing the duplicate must
-// not LOCK_UN: Linux shares flock ownership with the parent until cutover exits.
+// not LOCK_UN: Linux shares flock ownership with the parent until the installer exits.
 func AcquireMaintenanceInherited(dataRoot string, descriptor int) (func(), error) {
 	file, err := acquireMaintenanceLock(dataRoot, func(path string) (*os.File, error) {
 		duplicate, err := syscall.Dup(descriptor)

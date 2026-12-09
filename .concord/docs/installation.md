@@ -347,12 +347,11 @@ Keep the treatment snapshot and its hold until undo is no longer needed. Each
 valid hold keeps its snapshot from managed cleanup; release one by removing the exact hold
 file. A refusal before treatment closes a newly opened fence and writes no row. A clear
 or undo failure that may have written reports `fence retained: true`: repeat
-the identical request with the same release and
-binary. The command adopts only its matching request fence. A committed
-operation replays its recorded result; an uncommitted one re-checks the manifest.
-After success, it closes the fence and ordinary calls resume. A different
-request, operation, release, binary or schema, or a fence without a request
-digest, refuses and leaves the fence unchanged. A further uncertain failure retains the fence.
+the identical request. The command adopts only its matching request fence. A
+committed operation replays its recorded result; an uncommitted one re-checks
+the manifest. After success, it closes the fence and ordinary calls resume. A
+different request or operation, or a fence without a request digest, refuses
+and leaves the fence unchanged. A further uncertain failure retains the fence.
 A crash can leave a hidden
 `.concord-attribution-*` copy of a snapshot, with SQLite sidecars, beside it.
 The copy holds store data; delete it while no attribution command runs.
@@ -376,15 +375,16 @@ managed namespace are not subject to cleanup.
 The maintenance lock serializes cleanup with upgrade and installer operations.
 Restore from a managed snapshot holds its source data root's maintenance lock
 even when its destination is elsewhere; it never starts cleanup.
-Any maintenance fence (`maintenance.json`), entry in `.concord-transactions`, or
-`.concord-restore-*` staging in the data root or its backups directory excludes
+Cleanup runs only after its command removes its maintenance fence. Any entry in
+`.concord-transactions`, or `.concord-restore-*` staging in the data root or its backups directory excludes
 the entire snapshot set from cleanup. Malformed records also exclude cleanup;
 their age never proves recovery finished. A valid `.compact-hold.json` file
 keeps only the snapshot it names. That snapshot still counts toward eight and,
 when outside the ordinary limits, is reported as protected excess. An unreadable
 or malformed hold, or one naming a different snapshot, defers cleanup of the
 entire set. The operator releases a hold by removing the exact hold file.
-Rerunning `concord upgrade` adopts and clears a retained upgrade fence.
+Rerunning `concord upgrade` adopts a retained upgrade fence and clears it only
+when the upgrade succeeds.
 
 Upgrade reports `snapshot_retention` in its JSON result, including the
 deleted count, protected excess, and any exclusion reason. Protected excess

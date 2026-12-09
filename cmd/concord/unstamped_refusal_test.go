@@ -55,8 +55,8 @@ func installRelease(t *testing.T, dataRoot, release string) {
 }
 
 // cliDataRootState records every entry under root with the digest of each
-// regular file, so a refused command that wrote a store, WAL, lease, lock,
-// fence, or snapshot is visible.
+// regular file, so a refused command that wrote a store, WAL, lock, fence,
+// or snapshot is visible.
 func cliDataRootState(t *testing.T, root string) string {
 	t.Helper()
 	var state []string
@@ -85,7 +85,7 @@ func cliDataRootState(t *testing.T, root string) string {
 // A branch, development, or test build of concord never opens the store of a
 // data root the installer manages, whatever its stamp. This test
 // binary is such a build. Every command route refuses before it reads or
-// writes the store, its leases, its locks, or its fences, names the installed
+// writes the store, its locks, or its fences, names the installed
 // release, and names the recovery.
 func TestReleaseManagedStoreRefusesABinaryTheInstallerDidNotPlace(t *testing.T) {
 	routes := []struct {

@@ -334,17 +334,10 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 	}
 	var invokeRequest agent.InvokeRequest
 	if command == "invoke" {
-		var env agent.CallEnvelope
-		invokeRequest, env, err = agent.DecodeInvokeRequest(raw)
-		if err != nil {
-			writeDiagnostic(errOut, diagnosticText(err))
-			return inputRefusalExit
-		}
-		if env.ManifestDigest != agentcontract.ManifestDigest {
-			return writeJSON(out, agentcontract.NewCoreError(agentcontract.NewBase(invokeRequest.Tool, invokeRequest.Operation), agentcontract.TypedError{
-				Kind: "unauthorized", RetrySafe: false, RecoveryAction: agentcontract.RecoveryAction{Kind: "contact_operator"}, EffectState: agentcontract.EffectNone,
-				Message: "manifest digest mismatch: this session predates the installed release; restart the session",
-			}), errOut)
+		var code int
+		var ok bool
+		if invokeRequest, code, ok = decodeInvokeCall(raw, out, errOut); !ok {
+			return code
 		}
 	}
 	path, err := databasePath()
@@ -379,28 +372,14 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 		}
 		return writeJSON(out, report, errOut)
 	}
-	releaseAdmission, err := hostlease.AcquireAdmissionShared(filepath.Dir(path))
-	if err == nil {
-		var fence *hostlease.Fence
-		fence, err = hostlease.ReadFence(filepath.Dir(path))
-		if err == nil && fence != nil {
-			err = fmt.Errorf("resource_busy: %s in progress; retry after it finishes", fence.Operation)
-		}
-		if err != nil {
-			releaseAdmission()
-		}
-	}
+	releaseAdmission, err := admitStoreUse(filepath.Dir(path))
 	if err != nil {
-		message := "resource_busy: maintenance in progress; retry after it finishes"
-		if !errors.Is(err, hostlease.ErrAdmissionBusy) {
-			message = err.Error()
-		}
 		if command == "invoke" {
 			return writeJSON(out, agentcontract.NewCoreError(agentcontract.NewBase(invokeRequest.Tool, invokeRequest.Operation), agentcontract.TypedError{
-				Kind: "resource_busy", RetrySafe: true, RecoveryAction: agentcontract.RecoveryAction{Kind: "retry_same_request"}, EffectState: agentcontract.EffectNone, Message: message,
+				Kind: "resource_busy", RetrySafe: true, RecoveryAction: agentcontract.RecoveryAction{Kind: "retry_same_request"}, EffectState: agentcontract.EffectNone, Message: err.Error(),
 			}), errOut)
 		}
-		writeDiagnostic(errOut, message)
+		writeDiagnostic(errOut, diagnosticText(err))
 		return 1
 	}
 	defer releaseAdmission()
@@ -436,6 +415,44 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 	default:
 		return runInternal(command, raw, service, s, out, errOut)
 	}
+}
+
+// decodeInvokeCall decodes an invoke request and refuses a call envelope from
+// another release before any lock or store access.
+func decodeInvokeCall(raw []byte, out, errOut io.Writer) (agent.InvokeRequest, int, bool) {
+	request, env, err := agent.DecodeInvokeRequest(raw)
+	if err != nil {
+		writeDiagnostic(errOut, diagnosticText(err))
+		return request, inputRefusalExit, false
+	}
+	if env.ManifestDigest != agentcontract.ManifestDigest {
+		return request, writeJSON(out, agentcontract.NewCoreError(agentcontract.NewBase(request.Tool, request.Operation), agentcontract.TypedError{
+			Kind: "unauthorized", RetrySafe: false, RecoveryAction: agentcontract.RecoveryAction{Kind: "contact_operator"}, EffectState: agentcontract.EffectNone,
+			Message: "manifest digest mismatch: this session predates the installed release; restart the session",
+		}), errOut), false
+	}
+	return request, 0, true
+}
+
+// admitStoreUse takes the shared admission lock an ordinary command holds while
+// it uses the store. It refuses while maintenance holds the lock or a fence exists.
+func admitStoreUse(dataRoot string) (func(), error) {
+	release, err := hostlease.AcquireAdmissionShared(dataRoot)
+	if errors.Is(err, hostlease.ErrAdmissionBusy) {
+		return nil, errors.New("resource_busy: maintenance in progress; retry after it finishes")
+	}
+	if err != nil {
+		return nil, err
+	}
+	fence, err := hostlease.ReadFence(dataRoot)
+	if err == nil && fence != nil {
+		err = fmt.Errorf("resource_busy: %s in progress; retry after it finishes", fence.Operation)
+	}
+	if err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
 }
 
 func validateRequiredCommandFields(command string, raw []byte) error {

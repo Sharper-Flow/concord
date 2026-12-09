@@ -32,6 +32,25 @@ func TestUpgradeAdoptsRetainedUpgradeFence(t *testing.T) {
 	}
 }
 
+// A rerun that fails before migrating leaves a retained fence for operator recovery.
+func TestUpgradeRetainsAdoptedFenceOnSnapshotFailure(t *testing.T) {
+	path, root := cliStoreRoot(t)
+	pendingMigrationStore(t, path, true)
+	if _, err := hostlease.EnsureFence(root, hostlease.Fence{FenceID: "retained", Operation: hostlease.FenceOperationUpgrade}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "backups"), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, diagnostic := runUpgradeStdin(t, `{}`)
+	if code != 1 {
+		t.Fatalf("upgrade = %d, stdout %q, stderr %q", code, out, diagnostic)
+	}
+	if fence, err := hostlease.ReadFence(root); err != nil || fence == nil || fence.FenceID != "retained" {
+		t.Fatalf("retained fence = %+v, %v", fence, err)
+	}
+}
+
 func TestUpgradeSnapshotFailureReportsUncommitted(t *testing.T) {
 	path, root := cliStoreRoot(t)
 	pendingMigrationStore(t, path, true)

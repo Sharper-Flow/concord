@@ -48,6 +48,9 @@ func storeTableRowCounts(t *testing.T, db *sql.DB) map[string]int {
 		}
 		tables = append(tables, name)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	if err := rows.Close(); err != nil {
 		t.Fatal(err)
 	}

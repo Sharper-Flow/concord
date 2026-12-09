@@ -36,9 +36,8 @@ identity check, and registry probe must run.
 The substitution defect this record closed did not begin as a managed-session
 question. A session asserted an agent identity against one registry while the
 host executed another, because the two steps ran in different directories.
-Issues #426, #428, #430, and #466 closed earlier instances of that class, and
-issue #664 recorded the cost: the refusal arrived only after the session had
-already started.
+Earlier instances of that class were closed, but a refusal still arrived only
+after the session had already started.
 
 One work directory governs the
 context read, the agent definition resolution, and the registry probe, and
@@ -80,8 +79,8 @@ managed action starts on a fallback directory or a degraded probe.
 
 An agent handle the current directory's registry does not register refuses on
 the same terms. CD-0049 D4 already admits no degraded start for agent
-identity, and #664 records the cost of learning about a substituted executor
-after the session is running rather than before.
+identity; learning about a substituted executor after the session is running
+is too late.
 
 ### D4. Probe the calling host
 
@@ -99,9 +98,8 @@ per-Project host environment.
 
 - A managed session operates in the host-placed directory whose Project and work
   scope preparation verified; identity and context use that same directory.
-- The agent substitution class #426, #428, #430, and #466 closed stays
-  closed, because the identity check and the probe share one active
-  directory.
+- The agent substitution class stays closed, because the identity check and
+  the probe share one active directory.
 - CD-0079 answers the directory-to-Project question with the read-only
   `project-resolve` verb. This record opens no operator read path.
 

@@ -32,8 +32,7 @@ A workflow completion recorded `workflow.completed` and left the work item
 `in_progress`. The lifecycle and the Linear status stranded while the instance
 showed completed. The lifecycle moved only when an external-effect step began,
 so it no longer named execution once any action could start an item. A lifecycle `completed` target could also bypass the workflow
-completion gate, which stranded items whose workflow had already finished
-(CON-221, CON-192).
+completion gate, which stranded items whose workflow had already finished.
 
 ## Decision
 

@@ -33,10 +33,10 @@
 > **Does not decide:** mutation tools (TS4), ambient context or authorization
 > envelope (TS5), transport (TS6), [shared success/error envelope](agent-result-envelope.md), schema
 > evolution (TS8).
-> **Amended direction:** CD-0222 retires component as an authority identity, and
-> CD-0042 requires #197 to replace component filters/context directly with Domain
-> on the pre-go-live primary path. Component inputs are not a compatibility
-> contract; new Domain writes remain unauthorized until #197 lands.
+> **Amended direction:** CD-0222 makes Domain the canonical architectural identity
+> and retires component as an authority identity. Under CD-0042, the pre-go-live
+> primary path uses Domain rather than component inputs; component inputs are
+> not a compatibility contract.
 > **Amended by [CD-0242](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) D2:** the `history` read
 > serves recorded mutations within the store's finite retained categories; no
 > event history or replay exists.

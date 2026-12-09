@@ -304,7 +304,7 @@ This decision produces:
   `concord_work_transition.workflow_action` is required under TS8 once the engine
   ships.
 - Each item's step plan is a durable artifact; every plan write passes the one
-  plan-write check before it saves (CON-1574; the workflow-engine-contract §2.3).
+  plan-write check before it saves (the workflow-engine-contract §2.3).
 
 ### What this forecloses
 

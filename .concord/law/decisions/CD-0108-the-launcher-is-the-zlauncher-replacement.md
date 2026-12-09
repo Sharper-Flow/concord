@@ -70,7 +70,8 @@ surface.
 ## Rejected alternatives
 
 **Iterate on the shipped interactive launcher.** Rejected: the operator judged
-the gap too wide, and issue 908 deleted the surface rather than iterating.
+the gap too wide, and [CD-0219](CD-0219-the-terminal-launcher-tui-is-retired.md)
+deleted the surface rather than iterating.
 
 **Keep a Concord entry route beside the host start.** Rejected: session start
 and resume belong to the host (CD-0078), and a second launch entry keeps that

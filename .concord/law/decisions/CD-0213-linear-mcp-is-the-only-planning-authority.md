@@ -113,7 +113,7 @@ impact or overlap dependencies.
 ## Alternatives considered
 
 - Repair the mirror: fix outbox reclaim, title limits, and membership comments.
-  The operator rejected this route under CON-801, because each repair keeps a
+  The operator rejected this route because each repair keeps a
   second planning copy.
 - Keep a local-only mode for Products without Linear. This keeps the full
   planning store for one route that no current Product uses.

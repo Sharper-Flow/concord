@@ -42,7 +42,7 @@
 
 Each workflow type's required steps live once in the machine-readable template
 contract `contracts/workflow-step-templates.v1.json`; when the type is picked,
-its steps are copied into the item's own stored plan (CON-1574). There is no
+its steps are copied into the item's own stored plan. There is no
 definition registry, digest, or per-kind fixed chain. Common runtime action
 and payload implementations remain shared under CD-0242 D3.
 

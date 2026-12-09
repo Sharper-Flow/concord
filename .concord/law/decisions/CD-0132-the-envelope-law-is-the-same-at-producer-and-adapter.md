@@ -34,7 +34,7 @@ implemented only `additionalProperties: false`, so it accepted envelopes
 the adapter refused. `auditReclaimPostCommitFailure` attached
 `changed_refs` to an error envelope without validating it: the audit's
 committed writes reached callers only as adapter salvage, and the failure
-surfaced as an unrelated `operation_ref` member (issue 1039).
+surfaced as an unrelated `operation_ref` member.
 
 ## Decision
 

@@ -1125,7 +1125,11 @@ func (r runtime) q8(base agentcontract.Envelope, q store.Q8Result) (agentcontrac
 	for _, e := range q.Edges {
 		edges = append(edges, map[string]any{"from": e.Source, "to": e.Target, "kind": e.Kind, "depth": e.Depth, "relation_id": e.RelationID})
 	}
-	return r.resultEnvelope(base, q.ResultMeta, map[string]any{"nodes": []any{}, "edges": edges})
+	nodes := make([]workSummary, 0, len(q.Nodes))
+	for _, w := range q.Nodes {
+		nodes = append(nodes, summary(w))
+	}
+	return r.resultEnvelope(base, q.ResultMeta, map[string]any{"nodes": nodes, "edges": edges})
 }
 
 // SignedCursor remains an agent-facing alias while the authority owns its

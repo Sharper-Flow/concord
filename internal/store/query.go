@@ -164,11 +164,13 @@ type RelationEdge struct {
 type Q8Result struct {
 	ResultMeta
 	Edges  []RelationEdge   `json:"edges"`
+	Nodes  []WorkItem       `json:"nodes"`
 	Result *Q8ResultPayload `json:"result"`
 }
 
 type Q8ResultPayload struct {
 	Edges []RelationEdge `json:"edges"`
+	Nodes []WorkItem     `json:"nodes"`
 }
 
 const (
@@ -179,6 +181,7 @@ const (
 // Q8GraphLimit is the relation graph's edge bound: the most edges one Q8
 // page returns, and its page size when the caller gives no limit.
 const Q8GraphLimit = 200
+const q8NodeLimit = 100
 
 func queryLimit(got int) (int, error) {
 	if got == 0 {
@@ -1051,17 +1054,39 @@ func (q Q8Result) LimitPage(req Q8Request, n int) (Q8Result, error) {
 	if n <= 0 || n > Q8GraphLimit {
 		n = Q8GraphLimit
 	}
-	if len(q.Edges) <= n {
-		return q, nil
+	ids := map[string]bool{}
+	cut := len(q.Edges)
+	for i, edge := range q.Edges {
+		added := 0
+		if !ids[edge.Source] {
+			added++
+		}
+		if edge.Target != edge.Source && !ids[edge.Target] {
+			added++
+		}
+		if i >= n || len(ids)+added > q8NodeLimit {
+			cut = i
+			break
+		}
+		ids[edge.Source], ids[edge.Target] = true, true
 	}
-	b, err := json.Marshal(q8CursorFor(req, q.Edges[n-1]))
-	if err != nil {
-		return q, err
+	if cut < len(q.Edges) {
+		b, err := json.Marshal(q8CursorFor(req, q.Edges[cut-1]))
+		if err != nil {
+			return q, err
+		}
+		cursor := base64.RawURLEncoding.EncodeToString(b)
+		q.NextCursor = &cursor
+		q.Edges = q.Edges[:cut]
 	}
-	cursor := base64.RawURLEncoding.EncodeToString(b)
-	q.Edges = q.Edges[:n]
-	q.Result = &Q8ResultPayload{Edges: q.Edges}
-	q.NextCursor = &cursor
+	nodes := make([]WorkItem, 0, len(q.Nodes))
+	for _, node := range q.Nodes {
+		if ids[node.ID] {
+			nodes = append(nodes, node)
+		}
+	}
+	q.Nodes = nodes
+	q.Result = &Q8ResultPayload{Edges: q.Edges, Nodes: q.Nodes}
 	return q, nil
 }
 
@@ -1170,12 +1195,43 @@ func (s *Store) QueryQ8(ctx context.Context, req Q8Request) (Q8Result, error) {
 		}
 		out.Edges = out.Edges[start:]
 	}
-	out.Result = &Q8ResultPayload{Edges: out.Edges}
 	out.ResultMeta, err = queryMeta(ctx, tx, "PM1.Q8")
 	if err != nil {
 		return out, err
 	}
-	return out.LimitPage(req, req.Limit)
+	out, err = out.LimitPage(req, req.Limit)
+	if err != nil {
+		return out, err
+	}
+	ids := map[string]bool{}
+	for _, edge := range out.Edges {
+		ids[edge.Source], ids[edge.Target] = true, true
+	}
+	if len(ids) > 0 {
+		placeholders := make([]string, 0, len(ids))
+		args := make([]any, 0, len(ids))
+		for id := range ids {
+			placeholders = append(placeholders, "?")
+			args = append(args, id)
+		}
+		query := `SELECT id,kind,title,lifecycle,version,created_at,updated_at,coalesce(terminal_time,'') FROM work_items WHERE id IN (` + strings.Join(placeholders, ",") + `) ORDER BY id` //nolint:gosec // Only generated placeholders are interpolated.
+		out.Nodes, err = scanWorkItems(ctx, tx, query, args...)
+		if err != nil {
+			return out, err
+		}
+		if len(out.Nodes) != len(ids) {
+			return out, newFailure(KindInvariantViolation, "PM1.Q8", "relation endpoint is missing", false, "restore the current rows from a verified snapshot")
+		}
+		out.Nodes, err = attachDerivedFlags(ctx, tx, out.Nodes)
+		if err != nil {
+			return out, err
+		}
+		if err := attachLinearIssueKeys(ctx, tx, out.Nodes); err != nil {
+			return out, err
+		}
+	}
+	out.Result = &Q8ResultPayload{Edges: out.Edges, Nodes: out.Nodes}
+	return out, nil
 }
 
 // readQ8DepthEdges reads a depth-or-both query through the transitive walk,

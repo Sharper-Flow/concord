@@ -100,5 +100,7 @@ need; no such need is demonstrated.
 
 ## Verification
 
-- [`floor-readiness.md`](../../docs/floor-readiness.md) condition 1 states the reach-versus-result-set
-  distinction.
+- Review carries D1–D2's interpretation of
+  [`floor-readiness.md`](../../docs/floor-readiness.md): session authoring
+  satisfies planning, and Product reach is distinct from a cross-Product
+  result set. This is an interpretation of the floor, not a runtime assertion.

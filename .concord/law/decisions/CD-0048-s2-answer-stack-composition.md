@@ -76,12 +76,5 @@ versioned-write meaning.
 
 ## Verification
 
-- `python3 scripts/check-doc-links.py` and
-  `python3 scripts/check-public-content.py` pass; folder membership registers
-  this record exactly once.
-- `TestWorkItemsCarryNoFoldMaintainedLastActivity`
-  (`internal/store/schema_test.go`) checks that a fresh store has no
-  `work_items.last_activity_at` column.
-- `TestNonVersionedWorkEventsLeaveUpdatedAtOnTheVersionedWrite`
-  (`internal/store/operation_test.go`) proves `updated_at` keeps its
-  versioned-write meaning.
+- `internal/store.TestWorkItemsCarryNoFoldMaintainedLastActivity` checks that
+  a fresh store has no `work_items.last_activity_at` column (D1).

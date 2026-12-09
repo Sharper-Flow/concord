@@ -200,16 +200,19 @@ private prior history and host tool coupling into a public release.
 
 ## Verification
 
-- `.concord/law/decisions/CD-0063-shipped-operator-conduct-rules.md` exists and is
-  registered exactly once as the law record in `.concord/law/decisions/`.
-- A test installs, asserts the project pointer and the central agents directory,
-  uninstalls, and asserts both are reversed.
-- A test proves an upgrade leaves an existing project pointer resolving to the
-  new version without editing that project.
-- A test proves a project without the pointer receives no corpus instruction.
-- A test installs, adds user agent configuration and instructions, upgrades,
-  repairs, and uninstalls while preserving the user layer and unrelated agents.
-  An opt-in real-host probe checks the resolved model, tool setting, permissions,
-  and instruction registration before and after an upgrade adds competing defaults.
-- `python3 scripts/check-json.py`, `python3 scripts/check-doc-links.py`, and
-  `python3 scripts/check-public-content.py` pass.
+- `scripts/test-installer.py` (`InstallerTests.test_install_links_each_existing_worktree_to_the_conduct_corpus`)
+  checks the project instruction pointer, and
+  `InstallerTests.test_uninstall_preserves_jsonc_comments_in_worktree_config`
+  checks its removal while preserving user configuration (D2).
+- `scripts/test-installer.py` (`InstallerTests.test_install_places_instructions_and_agents_in_version_tree_and_manifest`
+  and `InstallerTests.test_uninstall_removes_central_agents_and_current_symlink`)
+  checks central agent placement and removal (D2).
+- `scripts/test-installer.py` (`InstallerTests.test_upgrade_switches_stable_root_without_rewriting_project`)
+  checks that an upgrade moves the stable pointer without rewriting the project (D2).
+- `scripts/test-installer.py` (`InstallerTests.test_project_never_linked_has_no_config`)
+  checks that an unlinked project receives no project configuration. The host
+  owns instruction loading and its behavior outside a linked project (D2, D5).
+- `scripts/test-installer.py` (`InstallerTests.test_user_agent_layers_survive_upgrade_repair_and_uninstall`)
+  checks user configuration, instruction bytes, and unrelated agents across
+  those operations (D6). The host owns effective agent resolution; the test's
+  optional real-host probe exercises that resolution when configured.

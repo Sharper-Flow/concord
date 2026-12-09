@@ -52,3 +52,13 @@ current work facts use item-scoped list.
 Session preparation and explicit reads supply current state to operator
 sessions; no mutable daemon, generic host hook, `agent_definitions` table, or
 second agent identity authority exists.
+
+## Verification
+
+- `internal/agent.TestSpineFreshSessionResumesCurrentState` reopens the store
+  under a fresh session and checks the current work, lifecycle, step, contract,
+  next valid intents and resume read remain the same.
+- Agent conduct carries the Decision's restrictions on summaries because a
+  model summary cannot carry authority. Architecture review carries the
+  Decision's absence of automatic per-turn context and retired continuity
+  surfaces across the agent and host boundaries.

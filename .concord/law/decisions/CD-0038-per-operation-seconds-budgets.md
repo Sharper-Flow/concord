@@ -163,10 +163,13 @@ false after a commit or an external step may have occurred.
 
 ## Verification
 
-- `AJ8-budget-refused` binds against the 30-second workflow-action ceiling and
-  proves the operation never started or silently clamped 60 to 30.
-- Every operation declares one ceiling not greater than the global maximum.
-- Admission happens before effects.
-- Accepted budgets create one propagated deadline; no hop resets the clock.
-- Read, pre-commit, post-commit, and cross-authority expiry paths return the
-  effect state they can prove.
+- `AJ8-budget-refused` checks that a 60-second workflow action is refused
+  without changing the work version and that a retry at 30 seconds with the
+  same idempotency key executes.
+- `internal/agent.TestApplyBudgetUniformCeilingCoversTheSurface` checks the
+  generated operation ceilings: 30 seconds for workflow actions and 300 for
+  the other operations.
+- `internal/agent.TestBudgetRefusalCarriesTheTypedCeiling` checks the refusal
+  kind, typed ceiling, recovery action and effect state.
+- `internal/agent.TestApplyBudgetInstallsSecondsDeadline` checks that an
+  accepted budget installs a deadline.

@@ -192,3 +192,11 @@ evidence. A passing schema without state/authority evidence is insufficient.
 CD-0005 does not supersede CD-0002/CD-0003 storage/core decisions. It defines the
 agent boundary above them. Any change to D1–D9 follows TS8/TS9 and records explicit
 operator acceptance.
+
+## Verification
+
+- `internal/agent.TestGeneratedOperationsCarryManifestOwnedBoundaries` checks
+  that every generated operation carries consequence, input-schema, and
+  result-schema metadata (D8).
+- Surface review carries D1–D2's job-based tool granularity judgment: the
+  boundary depends on intent, authority and recovery, not tool count alone.

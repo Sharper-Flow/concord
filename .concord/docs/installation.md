@@ -308,7 +308,7 @@ Keep the reported snapshot and hold until the operator releases the hold. To
 release it, stop maintenance operations and remove the exact reported hold file;
 do not remove the snapshot or its manifest. A failure before write-back closes
 the fence and changes no row. A failure after write-back starts retains the
-maintenance fence. Keep sessions stopped and recover using the held
+maintenance fence, which keeps refusing ordinary calls. Recover using the held
 snapshot through the operator-owned offline recovery route.
 
 ### Clear unprovable relation attribution
@@ -346,8 +346,8 @@ fence and exclusive admission lock as compaction.
 Keep the treatment snapshot and its hold until undo is no longer needed. Each
 valid hold keeps its snapshot from managed cleanup; release one by removing the exact hold
 file. A refusal before treatment closes a newly opened fence and writes no row. A clear
-or undo failure that may have written reports `fence retained: true`: keep
-sessions stopped and repeat the identical request with the same release and
+or undo failure that may have written reports `fence retained: true`: repeat
+the identical request with the same release and
 binary. The command adopts only its matching request fence. A committed
 operation replays its recorded result; an uncommitted one re-checks the manifest.
 After success, it closes the fence and ordinary calls resume. A different
@@ -384,7 +384,7 @@ keeps only the snapshot it names. That snapshot still counts toward eight and,
 when outside the ordinary limits, is reported as protected excess. An unreadable
 or malformed hold, or one naming a different snapshot, defers cleanup of the
 entire set. The operator releases a hold by removing the exact hold file.
-A breaking upgrade that retains its activation fence therefore reports deferred
+An upgrade that retains its maintenance fence therefore reports deferred
 cleanup rather than pruning.
 
 Upgrade reports `snapshot_retention` in its JSON result, including the

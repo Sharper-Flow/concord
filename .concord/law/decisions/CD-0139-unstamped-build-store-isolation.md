@@ -38,9 +38,8 @@ failure mode.
 
 ### D1. An unstamped build does not migrate an existing store
 
-An unstamped build applies no additive migration at `Open` and no breaking
-migration at `Upgrade` when the schema manifest already contains an applied
-migration. The refusal writes no schema state and is safe to retry.
+An unstamped build applies no migration at `Open` or `Upgrade` when the
+schema manifest already contains an applied migration. The refusal writes no schema state and is safe to retry.
 
 ### D2. An unstamped build may create a fresh store
 

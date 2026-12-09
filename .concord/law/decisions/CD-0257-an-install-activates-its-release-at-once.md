@@ -25,16 +25,20 @@ An install stages and verifies the candidate, runs the candidate core's
 `current` and removes the replaced release directory in the same install
 transaction. No release is retained for running sessions.
 
+The installer holds the shared maintenance lock (D4) from recovery through
+cleanup, and the candidate's upgrade runs under that held lock. The upgrade
+targets the managed store; an inherited database override cannot redirect it.
+
 ### D2. Upgrade alone migrates an existing store
 
 Only `concord upgrade` migrates an existing store. Store open never migrates an
 existing store and refuses with `upgrade_required` while migrations are pending.
 A fresh store migrates at open.
 
-Under the shared maintenance lock and D4's maintenance fence, upgrade takes
-and verifies a snapshot before applying any migration to an existing store,
-using the backup verb's verification rules, and reports the verified snapshot
-path. A fresh store needs no snapshot; upgrade takes none when nothing is
+Under the shared maintenance lock, after D4's fence and exclusive admission
+lock exclude ordinary calls, upgrade takes and verifies a snapshot before
+applying any migration to an existing store, using the backup verb's
+verification rules, and reports the verified snapshot path. A fresh store needs no snapshot; upgrade takes none when nothing is
 pending. A snapshot or verification failure applies no migration and names the
 cause and snapshot path; the installer leaves the prior release active.
 After a migration commits, installer recovery rolls forward to the candidate
@@ -47,8 +51,8 @@ through `PATH`. A core receiving a call envelope whose manifest digest differs
 from its own refuses before taking any lock or opening the store. The adapter
 reports `manifest_mismatch` with no effect and a message saying the session
 predates the installed release and must restart. A binary facing an applied
-migration it does not define refuses with no effect and names a session
-restart as recovery. A refused session resumes from durable records after restart.
+migration at or above the supported floor (CD-0082 D4) that it does not define
+refuses with no effect and names a session restart as recovery. A refused session resumes from durable records after restart.
 
 ### D4. Maintenance excludes in-flight calls
 
@@ -81,7 +85,7 @@ arbitrary external replacement of the root.
 The core and installer do not guess or repair an unreadable store manifest.
 The operator ends every session, stops the launcher, copies the database aside,
 and rebuilds the manifest with a release binary that defines the schema, or
-restores the copy.
+restores the copy. The refusal names this route.
 
 ## Consequences
 

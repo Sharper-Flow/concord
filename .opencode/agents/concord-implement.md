@@ -99,9 +99,21 @@ When you delegate to a utility, wait for its completed report before returning
 your result; an idle report with child work still running is progress. Never
 poll or sleep; you may end your turn, and the host wakes you with the next report.
 
-For routine file content, listings and search, use admitted dedicated tools first;
-discover other tools by need. Scratch is a write, not a read, and requires write
-authority.
+Shell rules match text anywhere in a command, including paths, search terms and
+quoted strings, not just the program run. For example, `grep -c "" .concord/docs/file.md`
+matches the `-c ... concord` deny, and `git diff -- .githooks/pre-push path`
+matches the `git ... push` deny. The host can cancel a helper on its first refused
+command, losing all findings for the caller.
+
+Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
+for every file read, listing, line count and content search, never shell commands
+such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
+`python -c` readers. Use shell Git reads only when no dedicated tool answers:
+one plain `git` command per call, without pipes, chains or redirects. Return a
+read to the caller if its search text or paths carry mutation words. Scratch is
+a write, not a read, and requires write authority.
+Use `gh` for GitHub reads only in the exact forms your rules allow; otherwise
+return the read to the caller.
 
 Before calling a required shell check, screen its full command text, including
 paths, arguments, and script text, against your ordered permission rules and
@@ -109,8 +121,7 @@ applicable known host rules. If incompatible, return the incompatible check to
 the caller before calling. Do not change its spelling, wrap it, or split it.
 
 Start with the first necessary assigned action or required setup; omit incidental
-preflight. Read files with `read`, `glob`, `grep`; Git reads: one plain command per call.
-When a command is refused, including a host permission denial or an
+preflight. When a command is refused, including a host permission denial or an
 admission failure, never retry, rewrite, repackage, or split the refused command.
 If the command only read or searched repository files, continue with only
 `read`, `glob`, `grep`: that is the admitted route for that purpose. Otherwise stop the whole task

@@ -212,8 +212,9 @@ hosts own those files and may configure their permissions independently.
 
 The native `concord-review` helper loads the review method, repairs in-scope
 findings and leaves changes uncommitted for its caller. It keeps Concord reads,
-denies workflow writes and publication, and delegates only to exploration and
-external lookup. Its shell rules preserve inherited host safety denies. These
+denies workflow writes and publication; delegation follows
+[CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md).
+Its shell rules preserve inherited host safety denies. These
 command-text rules are not a sandbox; its role also prohibits direct-store and
 wrapper bypasses.
 

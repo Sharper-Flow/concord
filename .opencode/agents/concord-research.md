@@ -73,8 +73,9 @@ Derive a bounded evidence plan from the question and known context. Use
 bounded external questions; you may also delegate to `concord-research` and
 `concord-advisor`, and utilities may not delegate further. Choose follow-up
 questions from findings, compare conflicting evidence and separate observations
-from inferences. Verify decisive claims against their sources. Stop when the evidence answers the framed question or the assigned
-budget ends, whichever comes first; do not broaden the investigation to fill time.
+from inferences. Verify decisive claims against their sources. Stop when the
+evidence answers the framed question or the assigned budget ends, whichever
+comes first; do not broaden the investigation to fill time.
 
 Do not edit files. You may run bounded read-only diagnostics within the caller's
 budget and host permissions. Do not write planning or Concord state, commit,

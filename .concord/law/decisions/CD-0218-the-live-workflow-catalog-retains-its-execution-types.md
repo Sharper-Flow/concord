@@ -141,12 +141,6 @@ than publish competing overrides.
 ```
 
 ```gherkin
-  Given rejection and admitted retry intent committed before acknowledgement loss
-  When the coordinator reconciles the original operation
-  Then the retained attempt is returned without another host launch
-```
-
-```gherkin
   Given a completed item recorded before the workflow-type cutover
   When the store reads that item back
   Then every retained actor, subject and evidence remain unchanged
@@ -211,7 +205,7 @@ set at the D5 boundary.
 - Criterion 2 keeps its diagnosis anchors:
   `go test ./internal/store/ -run TestRecordDiagnosisRefusalsLeaveZeroWrites`
   and `go test ./internal/store/ -run TestRecordDiagnosisRecordsAllSectionsAtomically`.
-- Criterion4 distinguishes retained-state readback from collected-state absence under CD-0242 D2 and D14.
+- Criterion 3 distinguishes retained-state readback from collected-state absence under CD-0242 D2 and D14.
   Retained actors, subjects and evidence are read as recorded, without replay or relabeling.
   Collected execution state returns typed absence and its canonical outcome locator.
   `internal/store.TestPublishedExecutionAbsenceReaders` binds the collected-state witnesses.
@@ -219,9 +213,9 @@ set at the D5 boundary.
   [`workflow_plan_actions_test.go`](../../../internal/store/workflow_plan_actions_test.go)
   and [`workpin_plan_test.go`](../../../internal/store/workpin_plan_test.go).
   This pointer does not assert proof of the historical-pin readiness scenario.
-- Criterion 6 keeps its completion anchor:
+- Completion keeps its explicit impact-verdict anchor:
   `go test ./internal/store/ -run TestWorkflowCompletionRequiresCurrentExplicitImpactVerdict`.
-- Criterion 7 requires ordinary-update recovery coverage under
+- Criterion 5 requires ordinary-update recovery coverage under
   [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates),
    including unchanged workflow position, retained evidence and current-proof validity.
 

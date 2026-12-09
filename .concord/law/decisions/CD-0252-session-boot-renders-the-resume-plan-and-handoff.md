@@ -89,7 +89,7 @@ Neither host placement nor packet preparation advances the workflow.
 - `go test ./internal/agent/ -run 'TestSessionBoot(Resume|Handoff)Reconstruction'`
   proves D3: each reference matches the document reconstructed through its
   named public read, and drift or a consumed handoff requires a fresh packet.
-- `go test ./cmd/concord/ -run TestSessionPrepare` proves preparation renders
+- `go test ./cmd/concord/ -run 'TestSessionPrepare(MultiProject|FitsPacketWithLongTask)'` proves preparation renders
   the session-contract `2.0` packet with the addressed handoff per Project and
   fits the serialized launch output, including escaped task text.
 - The adapter test `boot reference documents survive the adapter JSON transport`

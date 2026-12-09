@@ -177,24 +177,9 @@ class NativeTaskInstallerTests(unittest.TestCase):
         self.assertEqual(installer.plan_plugin_entry(text, entry), text)
         self.assertEqual(installer.jsonc_data(installer.remove_plugin_entry(text, entry))["plugins"], ["other"])
 
-    def test_deleted_continuity_module_is_retired_and_other_hooks_still_ship(self):
-        self.assertNotIn("continuity-hook.ts", installer.ADAPTER_FILES)
-        self.assertIn("continuity-hook.ts", installer.RETIRED_ADAPTER_FILES)
-        self.assertNotIn("claimed-worktree.ts", installer.ADAPTER_FILES)
-        self.assertIn("claimed-worktree.ts", installer.RETIRED_ADAPTER_FILES)
-        for name in ("agent-switch-hook.ts",):
-            self.assertIn(name, installer.ADAPTER_FILES)
-        self.assertNotIn("session-directory.ts", installer.ADAPTER_FILES)
-        self.assertIn("session-directory.ts", installer.RETIRED_ADAPTER_FILES)
-        for name in ("move-session.ts", "host-prompt.ts", "turn-move-boundary.ts",
-                     "work-start-continuation.ts", "workflow-status.ts"):
-            self.assertNotIn(name, installer.ADAPTER_FILES)
-            self.assertIn(name, installer.RETIRED_ADAPTER_FILES)
-
     def test_shipped_adapter_is_import_closed_without_launcher_modules(self):
         adapter = Path(installer.__file__).resolve().parents[1] / "adapter/opencode"
         self.assertEqual(installer.derive_adapter_files(adapter), installer.ADAPTER_FILES)
-        self.assertTrue(set(installer.ADAPTER_FILES).isdisjoint(installer.RETIRED_ADAPTER_FILES))
         self.assertIn("core-runtime.ts", installer.ADAPTER_FILES)
         self.assertIn("mutation-result.ts", installer.ADAPTER_FILES)
 
@@ -1218,7 +1203,7 @@ esac''',
         self.assertIn("symlink", result.stderr)
 
     def test_install_crashes_after_upgrade_recover_forward(self) -> None:
-        for phase in ("version_activated", "agents_swapped", "adapter_swapped",
+        for phase in ("version_activated", "agents_swapped",
                       "launcher_swapped", "config_swapped", "manifest_committed"):
             with self.subTest(phase=phase):
                 self.tearDown()
@@ -1231,54 +1216,6 @@ esac''',
                 recovered = self.run_installer("status")
                 self.assertEqual(recovered.returncode, 0, recovered.stderr)
                 self.assert_active_release("v1.1.0", "v1.1.0")
-
-    def assert_legacy_activation_recovery(self, phase: str, *, modified: bool = False) -> None:
-        self.install_release("v1.0.0")
-        tools = self.record_old_tools_copies()
-        environment = self.env.copy()
-        environment["CONCORD_INSTALLER_STOP_AFTER_PHASE"] = phase
-        stopped = self.install_release("v1.1.0", env=environment)
-        self.assertEqual(stopped.returncode, 97, stopped.stderr)
-        transaction = next((self.data_root / installer.TRANSACTION_PARENT).iterdir())
-        journal_file = transaction / "journal.json"
-        journal = json.loads(journal_file.read_text(encoding="utf-8"))
-        version_adapter = self.data_root / "v1.1.0" / "adapter" / "opencode"
-        records = {name: hashlib.sha256((version_adapter / name).read_bytes()).hexdigest()
-                   for name in installer.ADAPTER_FILES}
-        journal["new_adapter"] = records
-        staged_manifest = transaction / "stage" / "manifest"
-        manifest = json.loads(staged_manifest.read_text(encoding="utf-8"))
-        manifest["adapter_files"] = records
-        staged_manifest.write_text(json.dumps(manifest), encoding="utf-8")
-        journal["new_manifest"]["sha256"] = hashlib.sha256(staged_manifest.read_bytes()).hexdigest()
-        journal_file.write_text(json.dumps(journal), encoding="utf-8")
-        if phase == "adapter_swapped":
-            for name in records:
-                (tools / name).write_bytes((version_adapter / name).read_bytes())
-        if modified:
-            (tools / "concord.ts").write_text("operator change\n", encoding="utf-8")
-        recovered = self.run_installer("status", env=self.env.copy())
-        if modified:
-            self.assertNotEqual(recovered.returncode, 0)
-            self.assertIn("transaction conflict at adapter concord.ts", recovered.stderr)
-            self.assertEqual((tools / "concord.ts").read_text(encoding="utf-8"), "operator change\n")
-            self.assertEqual((tools / "operator.ts").read_text(encoding="utf-8"), "operator content\n")
-            return
-        self.assertEqual(recovered.returncode, 0, recovered.stderr)
-        self.assert_active_release("v1.1.0", "v1.1.0")
-        self.assert_old_tools_removed(tools)
-        removed = self.run_installer("uninstall")
-        self.assertEqual(removed.returncode, 0, removed.stderr)
-        self.assertEqual((tools / "operator.ts").read_text(encoding="utf-8"), "operator content\n")
-
-    def test_legacy_forward_recovery_before_adapter_swap(self) -> None:
-        self.assert_legacy_activation_recovery("agents_swapped")
-
-    def test_legacy_forward_recovery_after_adapter_swap(self) -> None:
-        self.assert_legacy_activation_recovery("adapter_swapped")
-
-    def test_legacy_forward_recovery_preserves_modified_copy(self) -> None:
-        self.assert_legacy_activation_recovery("adapter_swapped", modified=True)
 
     def test_upgrade_from_a_manifest_recording_fewer_adapter_files(self) -> None:
         """An installation predating an added adapter file upgrades cleanly.
@@ -1667,7 +1604,7 @@ esac''',
         self.make_release("v1.0.0")
         first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertEqual(first.returncode, 0, first.stderr)
-        for phase in ("staged", "version_activated", "agents_swapped", "adapter_swapped", "launcher_swapped", "config_swapped", "manifest_committed"):
+        for phase in ("staged", "version_activated", "agents_swapped", "launcher_swapped", "config_swapped", "manifest_committed"):
             with self.subTest(phase=phase):
                 self._shrink_installation_to((installer.RELEASE_CONSTANTS_FILE,))
                 died = self.run_after_phase(phase, "repair", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
@@ -1676,76 +1613,6 @@ esac''',
                 self.assertEqual(recovered.returncode, 0, recovered.stderr)
                 placed = self.root / "data" / "concord" / "v1.0.0" / "adapter" / "opencode" / installer.RELEASE_CONSTANTS_FILE
                 self.assertTrue(placed.is_file(), f"{phase}: stamped constants were not restored after recovery")
-
-    def test_fresh_install_does_not_write_tools_directory(self) -> None:
-        self.make_release("v1.0.0")
-        tools = self.root / "config" / "opencode" / "tools"
-        tools.mkdir(parents=True)
-        result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(tools.exists() and list(tools.iterdir()))
-
-    def record_old_tools_copies(self) -> Path:
-        manifest_path = self.root / "data" / "concord" / installer.MANIFEST_NAME
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        tools = self.root / "config" / "opencode" / "tools"
-        tools.mkdir(parents=True, exist_ok=True)
-        records = {}
-        for name in installer.ADAPTER_FILES:
-            content = (self.root / "data" / "concord" / "v1.0.0" / "adapter" / "opencode" / name).read_bytes()
-            (tools / name).write_bytes(content)
-            records[name] = hashlib.sha256(content).hexdigest()
-        manifest["adapter_files"] = records
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        foreign = tools / "operator.ts"
-        foreign.write_text("operator content\n", encoding="utf-8")
-        return tools
-
-    def assert_old_tools_removed(self, tools: Path) -> None:
-        self.assertEqual([p.name for p in tools.iterdir()], ["operator.ts"])
-        self.assertEqual((tools / "operator.ts").read_text(encoding="utf-8"), "operator content\n")
-
-    def test_upgrade_removes_recorded_tools_and_preserves_foreign_file(self) -> None:
-        self.make_release("v1.0.0", "old")
-        self.make_release("v1.1.0", "new")
-        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(first.returncode, 0, first.stderr)
-        tools = self.record_old_tools_copies()
-        second = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(second.returncode, 0, second.stderr)
-        self.assert_old_tools_removed(tools)
-
-    def test_repair_removes_recorded_tools_and_preserves_foreign_file(self) -> None:
-        self.assertEqual(self.install_release("v1.0.0").returncode, 0)
-        tools = self.record_old_tools_copies()
-        result = self.run_installer("repair", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_old_tools_removed(tools)
-
-    def test_same_version_install_removes_recorded_tools_and_preserves_foreign_file(self) -> None:
-        self.assertEqual(self.install_release("v1.0.0").returncode, 0)
-        tools = self.record_old_tools_copies()
-        result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_old_tools_removed(tools)
-
-    def test_adapter_removal_refuses_a_change_after_transaction_capture(self) -> None:
-        paths = installer.paths_for(self.root)
-        paths.tools_dir.mkdir(parents=True)
-        target = paths.tools_dir / "concord.ts"
-        target.write_text("recorded\n", encoding="utf-8")
-        journal = {"old_adapter": {"concord.ts": installer.file_state(target)}}
-        target.write_text("operator edit\n", encoding="utf-8")
-        with self.assertRaisesRegex(installer.InstallerError, "transaction conflict at adapter"):
-            installer.apply_adapters(self.root, journal, paths)
-        self.assertEqual(target.read_text(encoding="utf-8"), "operator edit\n")
-
-    def test_install_removes_recorded_tools_and_preserves_foreign_file(self) -> None:
-        self.install_release("v1.0.0")
-        tools = self.record_old_tools_copies()
-        result = self.install_release("v1.1.0")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_old_tools_removed(tools)
 
     def test_upgrade_from_a_pre_plugin_entry_manifest(self) -> None:
         """An installation before the plugin entry module upgrades cleanly."""
@@ -1766,123 +1633,93 @@ esac''',
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertTrue((self.root / "data" / "concord" / "v1.1.0" / "adapter" / "opencode" / added).is_file())
 
-    RETIRED_ADAPTER = "native-subtask-refusal.ts"
-
-    def _install_recording_retired_adapter(self, name: str = RETIRED_ADAPTER) -> Path:
-        """Install v1.0.0 as an installer that still shipped the retired file
-        leaves it: the file sits in the tools directory and the version tree,
-        and the manifest records it in adapter_files and version_files."""
-        self.assertNotIn(name, installer.ADAPTER_FILES)
-        self.make_release("v1.0.0", "old")
-        self.make_release("v1.1.0", "new")
-        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(first.returncode, 0, first.stderr)
-        content = f"{name}:old\n".encode()
-        digest = hashlib.sha256(content).hexdigest()
-        (self.root / "data" / "concord" / "v1.0.0" / "adapter" / "opencode" / name).write_bytes(content)
-        retired = self.root / "config" / "opencode" / "tools" / name
-        retired.parent.mkdir(parents=True, exist_ok=True)
-        retired.write_bytes(content)
-        manifest_path = self.root / "data" / "concord" / installer.MANIFEST_NAME
+    def install_historical_version_tree(self) -> Path:
+        """Shape the manifest an older installer wrote: empty adapter_files,
+        retired adapter names in version_files, and a retained release."""
+        self.assertEqual(self.install_release("v1.0.0").returncode, 0)
+        manifest_path = self.data_root / installer.MANIFEST_NAME
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["adapter_files"][name] = digest
-        manifest["version_files"][f"adapter/opencode/{name}"] = digest
+        manifest["adapter_files"] = {}
+        for name in ("host-lease.ts", "manifest-pin.ts"):
+            content = f"historical {name}\n".encode()
+            (self.data_root / "v1.0.0" / "adapter" / "opencode" / name).write_bytes(content)
+            manifest["version_files"][f"adapter/opencode/{name}"] = hashlib.sha256(content).hexdigest()
+        shutil.copytree(self.data_root / "v1.0.0", self.data_root / "v0.9.0")
+        manifest["retained_releases"] = {"v0.9.0": manifest["version_files"]}
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        return retired
+        return manifest_path
 
-    def test_upgrade_removes_a_retired_adapter_file_the_manifest_records(self) -> None:
-        retired = self._install_recording_retired_adapter()
-
-        second = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-
-        self.assertEqual(second.returncode, 0, second.stderr)
-        self.assertFalse(retired.exists(), "the upgrade left the retired adapter file in the tools directory")
-        manifest = json.loads((self.root / "data" / "concord" / installer.MANIFEST_NAME).read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "v1.1.0")
-        self.assertNotIn(self.RETIRED_ADAPTER, manifest["adapter_files"])
-        self.assertNotIn(f"adapter/opencode/{self.RETIRED_ADAPTER}", manifest["version_files"])
-        self.assertFalse((self.root / "data" / "concord" / "v1.1.0" / "adapter" / "opencode" / self.RETIRED_ADAPTER).exists())
+    def test_historical_version_tree_status_and_upgrade(self) -> None:
+        manifest_path = self.install_historical_version_tree()
         status = self.run_installer("status")
         self.assertEqual(status.returncode, 0, status.stderr)
+        self.make_release("v1.1.0")
+        upgraded = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertNotIn("adapter_files", manifest)
+        self.assertNotIn("retained_releases", manifest)
+        for name in ("host-lease.ts", "manifest-pin.ts"):
+            self.assertNotIn(f"adapter/opencode/{name}", manifest["version_files"])
+            self.assertFalse((self.data_root / "v1.1.0" / "adapter" / "opencode" / name).exists())
+        self.assertFalse((self.data_root / "v1.0.0").exists())
+        self.assertFalse((self.data_root / "v0.9.0").exists())
 
-    def test_status_and_uninstall_accept_the_retired_ci_watch_manifest(self) -> None:
-        retired = self._install_recording_retired_adapter("ci-watch.ts")
-
-        status = self.run_installer("status")
-        self.assertEqual(status.returncode, 0, status.stderr)
+    def test_historical_version_tree_uninstalls(self) -> None:
+        self.install_historical_version_tree()
         result = self.run_installer("uninstall")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(retired.exists())
+        self.assertFalse((self.data_root / "v1.0.0").exists())
+        self.assertFalse((self.data_root / "v0.9.0").exists())
 
-    def test_upgrade_rollback_restores_a_retired_adapter_file(self) -> None:
-        retired = self._install_recording_retired_adapter()
-        before = retired.read_bytes()
+    def test_install_refuses_nonempty_adapter_files_without_changes(self) -> None:
+        manifest_path = self.install_historical_version_tree()
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["adapter_files"] = {"concord.ts": "0" * 64}
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        self.make_release("v1.1.0")
+        before = _repository_snapshot(self.root)
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no longer manages (concord.ts)", result.stderr)
+        self.assertIn(str(self.root / "config" / "opencode" / "tools"), result.stderr)
+        self.assertIn(f"set adapter_files to {{}} in {manifest_path}", result.stderr)
+        self.assertEqual(_repository_snapshot(self.root), before)
 
-        env = dict(self.env, CONCORD_TEST_OUTCOME_MODE="before", CONCORD_TEST_OUTCOME_LOG=str(self.root / "upgrade-log"),
-                   CONCORD_TEST_OUTCOME_BACKUP=str(self.root / "snapshot.db"))
-        died = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
-        self.assertNotEqual(died.returncode, 0)
-        recovered = self.run_installer("status")
-
-        self.assertEqual(recovered.returncode, 0, recovered.stderr)
-        self.assertEqual(retired.read_bytes(), before, "rollback did not restore the retired adapter file")
-        manifest = json.loads((self.root / "data" / "concord" / installer.MANIFEST_NAME).read_text(encoding="utf-8"))
-        self.assertEqual(manifest["version"], "v1.0.0")
-        again = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(again.returncode, 0, again.stderr)
-        self.assertFalse(retired.exists())
-
-    def test_upgrade_refuses_to_remove_a_modified_retired_adapter_file(self) -> None:
-        retired = self._install_recording_retired_adapter()
-        retired.write_text("operator edit\n", encoding="utf-8")
-
-        second = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-
-        self.assertNotEqual(second.returncode, 0)
-        self.assertIn("modified managed adapter file", second.stderr)
-        self.assertEqual(retired.read_text(encoding="utf-8"), "operator edit\n")
-
-    def test_upgrade_leaves_an_unrecorded_retired_adapter_file_alone(self) -> None:
-        self.make_release("v1.0.0", "old")
-        self.make_release("v1.1.0", "new")
-        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(first.returncode, 0, first.stderr)
-        foreign = self.root / "config" / "opencode" / "tools" / self.RETIRED_ADAPTER
-        foreign.parent.mkdir(parents=True, exist_ok=True)
-        foreign.write_text("operator authored\n", encoding="utf-8")
-
-        second = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-
-        self.assertEqual(second.returncode, 0, second.stderr)
-        self.assertEqual(foreign.read_text(encoding="utf-8"), "operator authored\n")
-
-    def test_upgrade_still_refuses_a_recorded_adapter_file_never_shipped(self) -> None:
-        self.make_release("v1.0.0", "old")
-        self.make_release("v1.1.0", "new")
-        first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(first.returncode, 0, first.stderr)
-        never = "never-shipped.ts"
-        self.assertNotIn(never, installer.ADAPTER_FILES + installer.RETIRED_ADAPTER_FILES)
-        placed = self.root / "config" / "opencode" / "tools" / never
-        placed.parent.mkdir(parents=True, exist_ok=True)
-        placed.write_text("untouched\n", encoding="utf-8")
-        manifest_path = self.root / "data" / "concord" / installer.MANIFEST_NAME
+    def test_upgrade_refuses_unknown_or_nested_version_file_paths(self) -> None:
+        manifest_path = self.install_historical_version_tree()
+        self.make_release("v1.1.0")
         original = json.loads(manifest_path.read_text(encoding="utf-8"))
-        for field, key, refusal in (
-            ("adapter_files", never, "invalid adapter file records"),
-            ("version_files", f"adapter/opencode/{never}", "refusing unknown managed version file"),
-        ):
-            with self.subTest(field=field):
+        for key in ("adapter/opencode/x/y.ts", "unknown/file.ts"):
+            with self.subTest(key=key):
                 manifest = json.loads(json.dumps(original))
-                manifest[field][key] = hashlib.sha256(b"untouched\n").hexdigest()
+                manifest["version_files"][key] = "0" * 64
                 manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("refusing unknown managed version file", result.stderr)
+                self.assertTrue((self.data_root / "v1.0.0").exists())
 
-                second = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-
-                self.assertNotEqual(second.returncode, 0)
-                self.assertIn(refusal, second.stderr)
-                self.assertEqual(placed.read_text(encoding="utf-8"), "untouched\n")
-        manifest_path.write_text(json.dumps(original), encoding="utf-8")
+    def test_recovery_refuses_obsolete_adapter_journal_fields_and_phase(self) -> None:
+        self.assertEqual(self.install_release("v1.0.0").returncode, 0)
+        self.make_release("v1.1.0")
+        stopped = self.run_after_phase("staged", "install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(stopped.returncode, 97, stopped.stderr)
+        journal_path = next((self.data_root / installer.TRANSACTION_PARENT).iterdir()) / "journal.json"
+        original = json.loads(journal_path.read_text(encoding="utf-8"))
+        for key, value in (("old_adapter", {}), ("new_adapter", {}), ("phase", "adapter_swapped"), ("targets.adapters", [])):
+            with self.subTest(key=key):
+                journal = json.loads(json.dumps(original))
+                if key == "targets.adapters":
+                    journal["targets"]["adapters"] = value
+                else:
+                    journal[key] = value
+                journal_path.write_text(json.dumps(journal), encoding="utf-8")
+                before = _repository_snapshot(self.root)
+                result = self.run_installer("status")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("malformed", result.stderr)
+                self.assertEqual(_repository_snapshot(self.root), before)
 
     def test_upgrade_refuses_a_manifest_missing_required_fields(self) -> None:
         self.make_release("v1.0.0")
@@ -2172,32 +2009,6 @@ esac''',
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(outside.read_text(encoding="utf-8"), "untouched")
 
-    def test_manifest_unknown_adapter_key_cannot_delete_outside_file(self) -> None:
-        manifest_path = self.install_for_manifest_attack()
-        outside = self.root / "outside-adapter.txt"
-        outside.write_text("untouched", encoding="utf-8")
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["adapter_files"]["../../outside-adapter.txt"] = "0" * 64
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        result = self.run_installer("uninstall")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(outside.read_text(encoding="utf-8"), "untouched")
-
-    def test_manifest_symlinked_adapter_target_is_rejected(self) -> None:
-        manifest_path = self.install_for_manifest_attack()
-        outside = self.root / "outside-symlink.txt"
-        outside.write_text("untouched", encoding="utf-8")
-        adapter = self.root / "config" / "opencode" / "tools" / "concord.ts"
-        adapter.parent.mkdir(parents=True, exist_ok=True)
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["adapter_files"]["concord.ts"] = hashlib.sha256(b"old").hexdigest()
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        adapter.symlink_to(outside)
-        result = self.run_installer("uninstall")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(outside.read_text(encoding="utf-8"), "untouched")
-        self.assertTrue(manifest_path.exists())
-
     def test_manifest_redirected_config_cannot_edit_outside_file(self) -> None:
         manifest_path = self.install_for_manifest_attack()
         outside = self.root / "outside-config.jsonc"
@@ -2224,7 +2035,7 @@ esac''',
         self.assertIn("invalid agent file name", result.stderr)
 
     def test_install_process_death_at_every_phase_recovers(self) -> None:
-        phases = ("staged", "version_activated", "agents_swapped", "adapter_swapped", "launcher_swapped", "config_swapped", "manifest_committed", "cleanup")
+        phases = ("staged", "version_activated", "agents_swapped", "launcher_swapped", "config_swapped", "manifest_committed", "cleanup")
         for index, phase in enumerate(phases, 1):
             with self.subTest(phase=phase):
                 version = f"v2.0.{index}"
@@ -2245,7 +2056,7 @@ esac''',
                 self.assert_retained_empty_lock_root()
 
     def test_uninstall_process_death_at_every_phase_recovers(self) -> None:
-        phases = ("staged", "version_activated", "agents_swapped", "adapter_swapped", "launcher_swapped", "config_swapped", "manifest_committed", "cleanup")
+        phases = ("staged", "version_activated", "agents_swapped", "launcher_swapped", "config_swapped", "manifest_committed", "cleanup")
         for index, phase in enumerate(phases, 1):
             with self.subTest(phase=phase):
                 version = f"v3.0.{index}"
@@ -2261,10 +2072,21 @@ esac''',
                 self.reset_config()
                 self.assert_retained_empty_lock_root()
 
+    def test_recovery_refuses_post_transaction_user_change(self) -> None:
+        self.assertEqual(self.install_release("v5.0.0").returncode, 0)
+        stopped = self.run_after_phase("agents_swapped", "uninstall")
+        self.assertEqual(stopped.returncode, 97, stopped.stderr)
+        changed = '{"operator": "changed after the crash"}\n'
+        self.config.write_text(changed, encoding="utf-8")
+        recovered = self.run_installer("status")
+        self.assertNotEqual(recovered.returncode, 0)
+        self.assertIn("transaction conflict at OpenCode config; refusing rollback", recovered.stderr)
+        self.assertEqual(self.config.read_text(encoding="utf-8"), changed)
+
     def test_upgrade_process_death_at_every_phase_recovers_old_or_new_coherently(self) -> None:
         old_version = "v4.9.0"
         self.make_release(old_version, "old")
-        phases = ("staged", "version_activated", "agents_swapped", "adapter_swapped", "launcher_swapped", "config_swapped", "manifest_committed", "cleanup")
+        phases = ("staged", "version_activated", "agents_swapped", "launcher_swapped", "config_swapped", "manifest_committed", "cleanup")
         for index, phase in enumerate(phases, 1):
             with self.subTest(phase=phase):
                 new_version = f"v4.0.{index}"
@@ -2285,27 +2107,6 @@ esac''',
                 removed = self.run_installer("uninstall")
                 self.assertEqual(removed.returncode, 0, removed.stderr)
                 self.reset_config()
-
-    def test_recovery_refuses_post_transaction_user_change(self) -> None:
-        version = "v5.0.0"
-        self.make_release(version)
-        self.make_release("v4.9.0")
-        installed = self.run_installer("install", "--version", "v4.9.0", "--artifact-dir", str(self.artifacts))
-        self.assertEqual(installed.returncode, 0, installed.stderr)
-        adapter = self.root / "config" / "opencode" / "tools" / "concord.ts"
-        adapter.parent.mkdir(parents=True, exist_ok=True)
-        adapter.write_text("old adapter\n", encoding="utf-8")
-        manifest_path = self.root / "data" / "concord" / installer.MANIFEST_NAME
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["adapter_files"]["concord.ts"] = hashlib.sha256(adapter.read_bytes()).hexdigest()
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        stopped = self.run_after_phase("adapter_swapped", "install", "--version", version, "--artifact-dir", str(self.artifacts))
-        self.assertEqual(stopped.returncode, 97, stopped.stderr)
-        adapter.write_text("operator changed this after the crash\n", encoding="utf-8")
-        recovered = self.run_installer("status")
-        self.assertNotEqual(recovered.returncode, 0)
-        self.assertIn("transaction conflict at adapter concord.ts", recovered.stderr)
-        self.assertEqual(adapter.read_text(encoding="utf-8"), "operator changed this after the crash\n")
 
     def test_staging_and_backup_fsync_destination_parents(self) -> None:
         source = self.root / "copy-source"

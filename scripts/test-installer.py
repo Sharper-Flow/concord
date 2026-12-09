@@ -38,6 +38,66 @@ git_environment.scrub_inherited(fixture=True)
 import install as installer
 
 
+class JsoncEditTests(unittest.TestCase):
+    def test_tokenizer_strings_comments_and_trailing_commas(self):
+        text = r'''{"items": ["// [x]", "a\"b", /* ] */ ["x",],], // }
+ "other": 1,}'''
+        self.assertEqual(installer.jsonc_data(text), {
+            "items": ["// [x]", 'a"b', ["x"]], "other": 1,
+        })
+        with self.assertRaisesRegex(installer.InstallerError, "unterminated comment"):
+            installer.jsonc_data('{"items": [] /*')
+        with self.assertRaisesRegex(installer.InstallerError, "unterminated string"):
+            installer.jsonc_data('{"items": ["broken')
+
+    def test_add_properties_and_items(self):
+        self.assertEqual(installer.jsonc_add_property("{}", "skills", '["x"]'),
+                         '{\n  "skills": ["x"]\n}')
+        self.assertEqual(installer.jsonc_add_property('{"a": 1, /* keep */}', "skills", '["x"]'),
+                         '{"a": 1, /* keep */\n  "skills": ["x"]\n}')
+        self.assertEqual(installer.jsonc_add_property('{"a": 1 // keep\n}', "skills", '["x"]'),
+                         '{"a": 1 // keep\n,\n  "skills": ["x"]\n}')
+        self.assertEqual(installer.jsonc_add_array_item('{"skills": []}', "skills", '"x"', first=True, style="skills"),
+                         '{"skills": ["x"]}')
+        self.assertEqual(installer.jsonc_add_array_item('{"skills": [/* keep */ "y",]}', "skills", '"x"', first=True, style="skills"),
+                         '{"skills": ["x", /* keep */ "y",]}')
+        self.assertEqual(installer.jsonc_add_array_item('{"instructions": ["y", // keep\n]}', "instructions", '"x"', first=False, style="instructions"),
+                         '{"instructions": ["y", // keep\n\n  "x"\n]}')
+
+    def test_remove_first_middle_last_and_only(self):
+        text = '{"items": ["a", /* one */ "b", // two\n "c"]}'
+        examples = [
+            '{"items": [ /* one */ "b", // two\n "c"]}',
+            '{"items": ["a", /* one */  // two\n "c"]}',
+            '{"items": ["a", /* one */ "b" // two\n ]}',
+        ]
+        for index, expected in enumerate(examples):
+            with self.subTest(index=index):
+                self.assertEqual(installer.jsonc_remove_array_item(text, "items", index), expected)
+        self.assertEqual(installer.jsonc_remove_array_item('{"items": [/* keep */ "a",]}', "items", 0),
+                         '{"items": [/* keep */ ]}')
+
+    def test_remove_nested_plugin_items_and_property(self):
+        text = r'''{"plugins": [["path", {"arg": "] // ["}], {"package": "path2", "options": {"x": "[\""}}], "other": 1}'''
+        self.assertEqual(installer.jsonc_remove_array_item(text, "plugins", 0),
+                         r'''{"plugins": [ {"package": "path2", "options": {"x": "[\""}}], "other": 1}''')
+        self.assertEqual(installer.jsonc_remove_array_item(text, "plugins", 1),
+                         r'''{"plugins": [["path", {"arg": "] // ["}] ], "other": 1}''')
+        self.assertEqual(installer.jsonc_remove_property('{"instructions": [], /* keep */ "other": 1}', "instructions"),
+                         '{ /* keep */ "other": 1}')
+
+    def test_duplicate_top_level_key_refuses(self):
+        with self.assertRaisesRegex(installer.InstallerError, "duplicate skills.*manually"):
+            installer.jsonc_add_array_item('{"skills": [], "skills": []}', "skills", '"x"', first=True, style="skills")
+        with self.assertRaisesRegex(installer.InstallerError, "duplicate plugins.*manually"):
+            installer.plan_plugin_entry('{"plugins": [], "plugins": ["x"]}', "x")
+
+    def test_remove_plugin_by_array_index_not_matching_text_elsewhere(self):
+        text = '{"other": "x", "plugins": ["x", "foreign"]}'
+        self.assertEqual(installer.remove_plugin_entry(text, "x"),
+                         '{"other": "x", "plugins": [ "foreign"]}')
+
+
 class NativeTaskInstallerTests(unittest.TestCase):
     def test_plugin_registration_uses_real_stable_entry_directory(self):
         with tempfile.TemporaryDirectory() as directory:

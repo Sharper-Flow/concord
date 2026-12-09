@@ -1101,39 +1101,48 @@ def resolve_latest_version(artifact_dir: Path | None, base_url: str) -> str:
     return tag
 
 
-def jsonc_data(text: str) -> object:
-    without_comments: list[str] = []
-    index = 0
-    in_string = False
-    escaped = False
-    while index < len(text):
-        char = text[index]
-        if in_string:
-            without_comments.append(char)
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                in_string = False
-            index += 1
-            continue
-        if char == '"':
-            in_string = True
-            without_comments.append(char)
-            index += 1
-        elif text.startswith("//", index):
-            newline = text.find("\n", index)
-            index = len(text) if newline < 0 else newline
-        elif text.startswith("/*", index):
-            end = text.find("*/", index + 2)
+def jsonc_tokens(text: str):
+    """Yield significant JSONC tokens as (text, start, end)."""
+    i = 0
+    while i < len(text):
+        start = i
+        if text[i].isspace():
+            i += 1
+        elif text.startswith('//', i):
+            end = text.find('\n', i + 2)
+            i = len(text) if end < 0 else end
+        elif text.startswith('/*', i):
+            end = text.find('*/', i + 2)
             if end < 0:
-                raise InstallerError("OpenCode config contains an unterminated comment")
-            index = end + 2
+                raise InstallerError('OpenCode config contains an unterminated comment')
+            i = end + 2
+        elif text[i] == '"':
+            i += 1
+            while i < len(text):
+                if text[i] == '\\':
+                    i += 2
+                elif text[i] == '"':
+                    i += 1
+                    break
+                else:
+                    i += 1
+            else:
+                raise InstallerError('OpenCode config contains an unterminated string')
+            yield text[start:i], start, i
+        elif text[i] in '{}[]:,':
+            i += 1
+            yield text[start:i], start, i
         else:
-            without_comments.append(char)
-            index += 1
-    cleaned = re.sub(r",(\s*[}\]])", r"\1", "".join(without_comments))
+            i += 1
+            while i < len(text) and not text[i].isspace() and text[i] not in '{}[]:,"/':
+                i += 1
+            yield text[start:i], start, i
+
+
+def jsonc_data(text: str) -> object:
+    tokens = list(jsonc_tokens(text))
+    cleaned = ' '.join(token[0] for i, token in enumerate(tokens)
+                       if not (token[0] == ',' and i + 1 < len(tokens) and tokens[i + 1][0] in ('}', ']')))
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError as error:
@@ -1156,159 +1165,114 @@ def validate_project_config(project_file: Path, text: str) -> None:
         raise InstallerError(f"cannot safely write project OpenCode config {project_file}: {error}") from error
 
 
-def has_trailing_jsonc_comma(text: str) -> bool:
-    """Return whether an object has a comma before its closing brace."""
-    return bool(
-        re.search(
-            r",(?:(?:[ \t]*//[^\n]*(?:\n|$))|(?:[ \t]*/\*.*?\*/[ \t]*))*[ \t\r\n]*$",
-            text,
-            re.S,
-        )
-    )
+def jsonc_structure(text: str, key: str):
+    """Locate a top-level property using significant tokens."""
+    data = jsonc_data(text)
+    tokens = list(jsonc_tokens(text))
+    if not isinstance(data, dict):
+        raise InstallerError(f'cannot safely edit {key}; edit it manually')
 
-
-def outer_object_end(text: str) -> int:
-    start = text.find("{")
-    if start < 0:
-        raise InstallerError("OpenCode config has no JSON object to edit")
-    depth = 0
-    in_string = False
-    escaped = False
-    index = start
-    while index < len(text):
-        char = text[index]
-        if in_string:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                in_string = False
-        elif char == '"':
-            in_string = True
-        elif text.startswith("//", index):
-            newline = text.find("\n", index)
-            index = len(text) if newline < 0 else newline
-        elif text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            if end < 0:
-                raise InstallerError("OpenCode config contains an unterminated comment")
-            index = end + 1
-        elif char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return index
-        index += 1
-    raise InstallerError("OpenCode config has unbalanced braces")
-
-
-def skip_jsonc_space(text: str, index: int) -> int:
-    """Skip JSON whitespace and comments between a key and its value."""
-    while index < len(text):
-        while index < len(text) and text[index].isspace():
+    def value_end(index):
+        if tokens[index][0] not in ('[', '{'):
+            return index + 1
+        depth = 0
+        while index < len(tokens):
+            value = tokens[index][0]
+            if value in ('[', '{'):
+                depth += 1
+            elif value in (']', '}'):
+                depth -= 1
+                if depth == 0:
+                    return index + 1
             index += 1
-        if text.startswith("//", index):
-            newline = text.find("\n", index + 2)
-            index = len(text) if newline < 0 else newline + 1
-            continue
-        if text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            if end < 0:
-                raise InstallerError("OpenCode config contains an unterminated comment")
-            index = end + 2
-            continue
-        break
-    return index
+        raise InstallerError(f'cannot safely edit {key}; edit it manually')
+
+    properties = []
+    i = 1
+    while tokens[i][0] != '}':
+        start = i
+        name = json.loads(tokens[i][0])
+        i = value_end(i + 2)
+        properties.append((name, start, i))
+        if tokens[i][0] == ',':
+            i += 1
+    matches = [prop for prop in properties if prop[0] == key]
+    if len(matches) > 1:
+        raise InstallerError(f'cannot safely edit duplicate {key} property; edit it manually')
+    return tokens, properties, matches[0] if matches else None, value_end
 
 
-def jsonc_array_end(text: str, key: str) -> int | None:
-    """Return the closing bracket of a named JSON or JSONC array."""
-    quoted = json.dumps(key)
-    index = 0
-    object_depth = 0
-    array_depth = 0
-    while index < len(text):
-        char = text[index]
-        if char == '"':
-            end = index + 1
-            escaped = False
-            while end < len(text):
-                current = text[end]
-                if escaped:
-                    escaped = False
-                elif current == "\\":
-                    escaped = True
-                elif current == '"':
-                    break
-                end += 1
-            if end >= len(text):
-                return None
-            if object_depth == 1 and array_depth == 0 and text[index : end + 1] == quoted:
-                after = skip_jsonc_space(text, end + 1)
-                if after < len(text) and text[after] == ":":
-                    after = skip_jsonc_space(text, after + 1)
-                    if after < len(text) and text[after] == "[":
-                        bracket_depth = 0
-                        cursor = after
-                        string = False
-                        escaped = False
-                        while cursor < len(text):
-                            current = text[cursor]
-                            following = text[cursor + 1] if cursor + 1 < len(text) else ""
-                            if string:
-                                if escaped:
-                                    escaped = False
-                                elif current == "\\":
-                                    escaped = True
-                                elif current == '"':
-                                    string = False
-                            elif current == '"':
-                                string = True
-                            elif current == "/" and following == "/":
-                                newline = text.find("\n", cursor + 2)
-                                if newline < 0:
-                                    return None
-                                cursor = newline + 1
-                                continue
-                            elif current == "/" and following == "*":
-                                comment_end = text.find("*/", cursor + 2)
-                                if comment_end < 0:
-                                    raise InstallerError("OpenCode config contains an unterminated comment")
-                                cursor = comment_end + 2
-                                continue
-                            elif current == "[":
-                                bracket_depth += 1
-                            elif current == "]":
-                                bracket_depth -= 1
-                                if bracket_depth == 0:
-                                    return cursor
-                            cursor += 1
-            index = end + 1
-            continue
-        if text.startswith("//", index):
-            newline = text.find("\n", index + 2)
-            if newline < 0:
-                return None
-            index = newline + 1
-            continue
-        if text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            if end < 0:
-                raise InstallerError("OpenCode config contains an unterminated comment")
-            index = end + 2
-            continue
-        if char == "{":
-            object_depth += 1
-        elif char == "}":
-            object_depth -= 1
-        elif char == "[":
-            array_depth += 1
-        elif char == "]":
-            array_depth -= 1
-        index += 1
-    return None
+def jsonc_add_property(text: str, key: str, value: str) -> str:
+    tokens, properties, prop, _ = jsonc_structure(text, key)
+    if prop is not None:
+        raise InstallerError(f'cannot safely add {key}; edit it manually')
+    end = tokens[-1][1]
+    separator = '' if not properties or tokens[-2][0] == ',' else ','
+    return text[:end] + f'{separator}\n  {json.dumps(key)}: {value}\n' + text[end:]
+
+
+def jsonc_array_items(text: str, key: str):
+    tokens, _, prop, value_end = jsonc_structure(text, key)
+    if prop is None or tokens[prop[1] + 2][0] != '[':
+        raise InstallerError(f'cannot locate the {key} array; edit it manually')
+    opening = prop[1] + 2
+    closing = prop[2] - 1
+    items = []
+    i = opening + 1
+    while i < closing:
+        end = value_end(i)
+        items.append((i, end))
+        i = end
+        if i < closing and tokens[i][0] == ',':
+            i += 1
+    return tokens, opening, closing, items
+
+
+def jsonc_add_array_item(text: str, key: str, value: str, *, first: bool, style: str) -> str:
+    tokens, opening, closing, items = jsonc_array_items(text, key)
+    if first:
+        pos = tokens[opening][2]
+        if style == 'skills':
+            insertion = value + (', ' if items else '')
+        else:
+            insertion = f'\n    {value}\n  ' if not items else f'\n    {value},'
+    else:
+        pos = tokens[closing][1]
+        trailing = bool(items and tokens[closing - 1][0] == ',')
+        separator = '\n  ' if not items or trailing else '\n  ,\n  '
+        insertion = separator + value + '\n'
+    return text[:pos] + insertion + text[pos:]
+
+
+def jsonc_remove_span(text: str, tokens, start: int, end: int) -> str:
+    spans = [(tokens[start][1], tokens[end - 1][2])]
+    if end < len(tokens) and tokens[end][0] == ',':
+        spans.append((tokens[end][1], tokens[end][2]))
+    elif start and tokens[start - 1][0] == ',':
+        spans.append((tokens[start - 1][1], tokens[start - 1][2]))
+    for left, right in sorted(spans, reverse=True):
+        text = text[:left] + text[right:]
+    return text
+
+
+def jsonc_remove_array_item(text: str, key: str, index: int) -> str:
+    tokens, _, _, items = jsonc_array_items(text, key)
+    if index < 0 or index >= len(items):
+        raise InstallerError(f'cannot safely remove {key} entry; edit it manually')
+    return jsonc_remove_span(text, tokens, *items[index])
+
+
+def jsonc_remove_property(text: str, key: str) -> str:
+    tokens, _, prop, _ = jsonc_structure(text, key)
+    if prop is None:
+        raise InstallerError(f'cannot safely remove {key}; edit it manually')
+    start, end = prop[1], prop[2]
+    if start and tokens[start - 1][0] == ',' and text[tokens[start - 1][2]:tokens[start][1]].isspace():
+        left, right = tokens[start - 1][1], tokens[end - 1][2]
+        if text[:left].endswith('\n') and text[right:right + 1] == '\n':
+            right += 1
+        return text[:left] + text[right:]
+    return jsonc_remove_span(text, tokens, prop[1], prop[2])
 
 
 def registration_snippet(skill_path: str) -> str:
@@ -1331,15 +1295,11 @@ def plan_config(path: Path, skill_path: str) -> ConfigPlan:
             f"OpenCode config {path} is not an object; add {registration_snippet(skill_path)} manually"
         )
     skills = parsed.get("skills")
+    jsonc_structure(original, "skills")
     if "skills" not in parsed:
-        end = outer_object_end(original)
-        before = original[:end]
-        previous = _skip_ws_comments_left(before, len(before) - 1)
-        separator = "" if previous >= 0 and before[previous] in "{," else ","
-        addition = (
-            f'{separator}\n  "skills": [{json.dumps(skill_path)}]\n'
-        )
-        return ConfigPlan(path, original[:end] + addition + original[end:], True, addition)
+        new_text = jsonc_add_property(original, 'skills', '[' + json.dumps(skill_path) + ']')
+        end = list(jsonc_tokens(original))[-1][1]
+        return ConfigPlan(path, new_text, True, new_text[end:end + len(new_text) - len(original)])
     if not isinstance(skills, list):
         raise InstallerError(
             f"OpenCode config {path} has an incompatible skills value; "
@@ -1353,12 +1313,9 @@ def plan_config(path: Path, skill_path: str) -> ConfigPlan:
         )
     if skill_path in values:
         return ConfigPlan(path, original, False, None)
-    matches = list(re.finditer(r'"skills"\s*:\s*\[', original))
-    if len(matches) != 1:
-        raise InstallerError(f"cannot locate skills array in {path}")
-    start = matches[0].end()
     addition = json.dumps(skill_path) + (", " if values else "")
-    return ConfigPlan(path, original[:start] + addition + original[start:], True, addition)
+    new_text = jsonc_add_array_item(original, "skills", json.dumps(skill_path), first=True, style="skills")
+    return ConfigPlan(path, new_text, True, addition)
 
 
 def remove_path_from_config(path: Path, skill_path: str) -> str:
@@ -1366,58 +1323,18 @@ def remove_path_from_config(path: Path, skill_path: str) -> str:
     parsed = jsonc_data(original)
     if not isinstance(parsed, dict):
         return original
+    jsonc_structure(original, "skills")
     skills = parsed.get("skills")
     if not isinstance(skills, list) or skill_path not in skills:
         return original
-    token = json.dumps(skill_path)
-    if original.count(token) != 1:
+    if skills.count(skill_path) != 1:
         raise InstallerError(f"cannot safely remove the managed skills path from {path}")
-    return drop_string_token(original, token)
+    return jsonc_remove_array_item(original, "skills", skills.index(skill_path))
 
 
 def plugin_entry_path(paths: Paths) -> str:
     """Real directory of the installed plugin entry."""
     return str(paths.adapter_entry)
-
-
-def drop_string_token(original: str, token: str) -> str:
-    """Remove one exact JSON string token and a single adjacent comma.
-
-    Shared by the skills and plugin deregistration paths. The comma hunt
-    skips whitespace and comments, so a comment beside the token never
-    hides its separating comma. The caller guarantees the token occurs
-    exactly once in the original text.
-    """
-    start = original.index(token)
-    end = start + len(token)
-    start, end = span_without_adjacent_comma(original, start, end)
-    return original[:start] + original[end:]
-
-
-def drop_empty_instructions_property(original: str) -> str:
-    """Remove an empty instructions property without changing other text."""
-    token = json.dumps("instructions")
-    if original.count(token) != 1:
-        raise InstallerError("cannot safely remove the empty instructions property")
-    key_start = original.index(token)
-    array_end = jsonc_array_end(original, "instructions")
-    if array_end is None:
-        raise InstallerError("cannot locate the instructions array")
-    start = key_start
-    end = array_end + 1
-    before = original[:key_start]
-    previous = len(before.rstrip()) - 1
-    if previous >= 0 and before[previous] == ",":
-        start = previous
-        if original[:start].endswith("\n") and original[end:end + 1] == "\n":
-            end += 1
-    else:
-        after = end
-        while after < len(original) and original[after].isspace():
-            after += 1
-        if after < len(original) and original[after] == ",":
-            end = after + 1
-    return original[:start] + original[end:]
 
 
 def is_plugin_entry(candidate: object, entry_path: str) -> bool:
@@ -1444,6 +1361,7 @@ def plan_plugin_entry(text: str, entry_path: str) -> str:
             f"OpenCode config is not an object; add {json.dumps(entry_path)} to its plugin array manually"
         )
     native = parsed.get("plugins")
+    jsonc_structure(text, "plugins")
     if "plugins" in parsed and not isinstance(native, list):
         raise InstallerError("OpenCode config plugins value is not an array; edit it manually")
     native = native or []
@@ -1451,200 +1369,25 @@ def plan_plugin_entry(text: str, entry_path: str) -> str:
         return text
     token = json.dumps(entry_path)
     if "plugins" not in parsed:
-        end = outer_object_end(text)
-        before = text[:end]
-        previous = _skip_ws_comments_left(before, len(before) - 1)
-        separator = "" if previous >= 0 and before[previous] in "{," else ","
-        addition = f'{separator}\n  "plugins": [\n    {token}\n  ]\n'
-        return text[:end] + addition + text[end:]
-    matches = list(re.finditer(r'"plugins"\s*:\s*\[', text))
-    if len(matches) != 1:
-        raise InstallerError(
-            f"cannot locate the plugin array in the OpenCode config; add {token} to it manually"
-        )
-    insert_at = matches[0].end()
-    insertion = f"\n    {token}\n  " if len(native) == 0 else f"\n    {token},"
-    return text[:insert_at] + insertion + text[insert_at:]
-
-
-def _line_comment_start(line: str) -> int:
-    """Return the offset of the first ``//`` outside strings in line, or -1."""
-    index = 0
-    in_string = False
-    while index < len(line):
-        char = line[index]
-        if in_string:
-            if char == "\\":
-                index += 1
-            elif char == '"':
-                in_string = False
-        elif char == '"':
-            in_string = True
-        elif char == "/" and line.startswith("//", index):
-            return index
-        index += 1
-    return -1
-
-
-def _skip_ws_comments_right(text: str, pos: int) -> int:
-    """Return the first significant offset at or above pos.
-
-    Whitespace, ``//`` line comments, and ``/*`` block comments carry no
-    structure, so a comma hunt walks over them.
-    """
-    index = pos
-    length = len(text)
-    while index < length:
-        char = text[index]
-        if char.isspace():
-            index += 1
-        elif text.startswith("//", index):
-            newline = text.find("\n", index)
-            index = length if newline < 0 else newline
-        elif text.startswith("/*", index):
-            terminator = text.find("*/", index + 2)
-            index = length if terminator < 0 else terminator + 2
-        else:
-            break
-    return index
-
-
-def _skip_ws_comments_left(text: str, pos: int) -> int:
-    """Return the first significant offset at or below pos, or -1.
-
-    Walks backwards over whitespace and comments. A line that ends in a
-    ``//`` comment is skipped to the comment start, so a comma hidden under
-    it is still found; anything else significant stops the walk, including
-    strings, whose quotes the walk never crosses.
-    """
-    index = pos
-    while index >= 0:
-        char = text[index]
-        if char.isspace():
-            if char == "\n":
-                line_start = text.rfind("\n", 0, index) + 1
-                comment = _line_comment_start(text[line_start:index])
-                if comment >= 0:
-                    index = line_start + comment - 1
-                    continue
-            index -= 1
-        elif index >= 1 and char == "/" and text[index - 1] == "*":
-            opener = text.rfind("/*", 0, index)
-            if opener < 0:
-                break
-            index = opener - 1
-        elif index >= 1 and char == "/" and text[index - 1] == "/":
-            index -= 2
-        else:
-            break
-    return index
-
-
-def span_without_adjacent_comma(original: str, start: int, end: int) -> tuple[int, int]:
-    """Grow one removal span by exactly one adjacent comma, either side.
-
-    The hunt skips whitespace and comments, so a comment between the removed
-    span and its separating comma never hides that comma. When no comma is
-    adjacent the skipped text stays and the span is unchanged.
-    """
-    after = _skip_ws_comments_right(original, end)
-    if after < len(original) and original[after] == ",":
-        return start, after + 1
-    before = _skip_ws_comments_left(original, start - 1)
-    if before >= 0 and original[before] == ",":
-        return before, end
-    return start, end
-
-
-def jsonc_array_span_around(original: str, token_start: int, opening: str = "[") -> tuple[int, int]:
-    """Return the offsets of the JSON container open at token_start.
-
-    The walk parses the JSONC structure — strings, ``//`` line comments, and
-    ``/*`` block comments are skipped — so a bracket inside a comment or an
-    option string never opens or closes a span. The token must occur once and
-    outside comments; the parsed document the caller checked guarantees both.
-    The innermost array open at the token is the element span the caller
-    removes. A token position the walk never reaches, an unterminated span,
-    or a non-array element refuses instead of guessing.
-    """
-    refuse = "cannot safely remove the managed plugin entry from the OpenCode config"
-    stack: list[int] = []
-    close_at: dict[int, int] = {}
-    open_at_token = -1
-    index = 0
-    length = len(original)
-    while index < length:
-        if index == token_start and stack:
-            open_at_token = stack[-1]
-        character = original[index]
-        if character == '"':
-            index += 1
-            while index < length:
-                if original[index] == "\\":
-                    index += 2
-                    continue
-                if original[index] == '"':
-                    break
-                index += 1
-            index += 1
-            continue
-        if character == "/" and index + 1 < length and original[index + 1] == "/":
-            newline = original.find("\n", index)
-            index = length if newline < 0 else newline
-            continue
-        if character == "/" and index + 1 < length and original[index + 1] == "*":
-            terminator = original.find("*/", index + 2)
-            index = length if terminator < 0 else terminator + 2
-            continue
-        if character in "[{":
-            stack.append(index)
-        elif character in "]}":
-            if not stack:
-                raise InstallerError(refuse)
-            close_at[stack.pop()] = index
-        index += 1
-    if open_at_token < 0 or original[open_at_token] != opening or open_at_token not in close_at:
-        raise InstallerError(refuse)
-    return open_at_token, close_at[open_at_token] + 1
-
-
-def drop_json_array_span(original: str, token: str) -> str:
-    """Remove the whole JSON array that contains token, plus one adjacent comma.
-
-    The tuple form of the plugin entry carries operator options beside the
-    managed path, so deregistration removes the parsed element span — located
-    by walking the JSONC structure, so a bracket inside a comment or an option
-    string never ends the scan — rather than the path token alone, which would
-    strand an option fragment. The caller guarantees the token occurs exactly
-    once in the original text.
-    """
-    open_index, end = jsonc_array_span_around(original, original.index(token))
-    start, end = span_without_adjacent_comma(original, open_index, end)
-    return original[:start] + original[end:]
+        return jsonc_add_property(text, 'plugins', f'[\n    {token}\n  ]')
+    return jsonc_add_array_item(text, 'plugins', token, first=True, style='plugins')
 
 
 def remove_plugin_entry(text: str, entry_path: str) -> str:
-    """Remove the managed plugin entry registration. No-op when it is absent.
-
-    A tuple-form registration removes whole, options included; the bare form
-    removes as one string token.
-    """
+    """Remove the managed plugin entry registration, including its options."""
     parsed = jsonc_data(text)
     if not isinstance(parsed, dict):
         return text
-    candidates = [item for item in (parsed.get("plugins") if isinstance(parsed.get("plugins"), list) else []) if is_plugin_entry(item, entry_path)]
-    if not candidates:
+    jsonc_structure(text, "plugins")
+    plugins = parsed.get('plugins')
+    if not isinstance(plugins, list):
         return text
-    token = json.dumps(entry_path)
-    if text.count(token) != 1:
-        raise InstallerError("cannot safely remove the managed plugin entry from the OpenCode config")
-    if isinstance(candidates[0], list):
-        return drop_json_array_span(text, token)
-    if isinstance(candidates[0], dict):
-        start, end = jsonc_array_span_around(text, text.index(token), "{")
-        start, end = span_without_adjacent_comma(text, start, end)
-        return text[:start] + text[end:]
-    return drop_string_token(text, token)
+    matches = [i for i, item in enumerate(plugins) if is_plugin_entry(item, entry_path)]
+    if not matches:
+        return text
+    if len(matches) != 1:
+        raise InstallerError('cannot safely remove the managed plugin entry from the OpenCode config')
+    return jsonc_remove_array_item(text, 'plugins', matches[0])
 
 
 def safe_relative_target(root: Path, relative: str, label: str, allow_final_symlink: bool = False) -> Path:
@@ -4488,13 +4231,9 @@ def plan_project_link(project_file: Path, conduct_entry: str) -> tuple[str, bool
             f"{conduct_entry!r} to its instructions array manually"
         )
     instructions = parsed.get("instructions")
-    if instructions is None:
-        # Insert "instructions": [...] before the closing brace.
-        end = outer_object_end(original)
-        before = original[:end]
-        separator = "" if before.rstrip().endswith("{") or has_trailing_jsonc_comma(before) else ","
-        addition = f'{separator}\n  "instructions": [\n    {json.dumps(conduct_entry)}\n  ]\n'
-        new_text = original[:end] + addition + original[end:]
+    jsonc_structure(original, "instructions")
+    if "instructions" not in parsed:
+        new_text = jsonc_add_property(original, "instructions", f'[\n    {json.dumps(conduct_entry)}\n  ]')
         validate_project_config(project_file, new_text)
         return new_text, True
     if not isinstance(instructions, list) or not all(isinstance(value, str) for value in instructions):
@@ -4504,19 +4243,7 @@ def plan_project_link(project_file: Path, conduct_entry: str) -> tuple[str, bool
         )
     if conduct_entry in instructions:
         return original, False
-    # Add the value before the closing bracket. This keeps JSONC comments and
-    # unrelated formatting in place instead of round-tripping the whole file.
-    array_end = jsonc_array_end(original, "instructions")
-    if array_end is None:
-        raise InstallerError(f"cannot locate the instructions array in {project_file}")
-    before = original[:array_end]
-    trailing = before[before.rfind("[") + 1:]
-    has_trailing_comma = bool(re.search(r",(?:(?:[ \t]*//[^\n]*(?:\n|$))|(?:[ \t]*/\*.*?\*/[ \t]*))*[ \t\r\n]*$", trailing, re.S))
-    if not instructions:
-        separator = "\n  "
-    else:
-        separator = "\n  " if has_trailing_comma else "\n  ,\n  "
-    new_text = before + separator + json.dumps(conduct_entry) + "\n" + original[array_end:]
+    new_text = jsonc_add_array_item(original, "instructions", json.dumps(conduct_entry), first=False, style="instructions")
     validate_project_config(project_file, new_text)
     return new_text, True
 
@@ -4542,17 +4269,17 @@ def remove_conduct_entry(project_file: Path, conduct_entry: str) -> tuple[str, b
             f"remove {conduct_entry!r} from its instructions array manually"
         )
     instructions = parsed.get("instructions")
+    jsonc_structure(original, "instructions")
     if not isinstance(instructions, list) or conduct_entry not in instructions:
         return original, False
-    token = json.dumps(conduct_entry)
-    if original.count(token) != 1:
+    if instructions.count(conduct_entry) != 1:
         raise InstallerError(f"cannot safely remove the managed conduct path from {project_file}")
-    new_text = drop_string_token(original, token)
+    new_text = jsonc_remove_array_item(original, "instructions", instructions.index(conduct_entry))
     updated = project_config_data(project_file, new_text)
     if isinstance(updated, dict) and updated.get("instructions") == []:
         if len(updated) == 1:
             return "", True
-        new_text = drop_empty_instructions_property(new_text)
+        new_text = jsonc_remove_property(new_text, 'instructions')
     validate_project_config(project_file, new_text)
     return new_text, True
 

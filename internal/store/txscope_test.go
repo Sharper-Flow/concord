@@ -85,13 +85,14 @@ func TestTxScopePropertiesBite(t *testing.T) {
 
 func TestTxScopeLocalTransaction(t *testing.T) {
 	t.Parallel()
-	prefix := `package store; import ("database/sql"; "time"); type Store struct { db *sql.DB; path string; Clock func() time.Time }; func (s *Store) Path() string { return s.path }; `
+	prefix := `package store; import ("database/sql"; "time"); type Store struct { db *sql.DB; path string; Clock func() time.Time }; func (s *Store) Path() string { return s.path }; func (s *Store) Raw() *sql.DB { return s.db }; `
 	tests := []struct {
 		name, body, opener string
 		want               int
 	}{
 		{"pool field", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; _ = s.db }`, "beginReadTx", 1},
 		{"method", `func f(s *Store) { tx, err := beginWriteTx(nil, s.db); _, _ = tx, err; s.QueryX(nil) }`, "beginWriteTx", 1},
+		{"pool method", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; _ = s.Raw() }`, "beginReadTx", 1},
 		{"bare store", `func f(s *Store) { tx, err := beginRead(nil, s, "op"); _, _ = tx, err; helper(s) }`, "beginRead", 1},
 		{"closure", `func f(s *Store) { tx, err := s.beginDurableTx(nil); _, _ = tx, err; defer func(){ s.Other() }() }`, "beginDurableTx", 1},
 		{"database", `func f(db *sql.DB) { tx, err := beginReadTx(nil, db); _, _ = tx, err; helper(db) }`, "beginReadTx", 1},

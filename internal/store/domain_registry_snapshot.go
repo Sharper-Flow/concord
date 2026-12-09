@@ -10,8 +10,8 @@ import "context"
 // connection must never hold. Inside the transaction the consumer
 // revalidates the proof's home binding and committed content with the bounded
 // small-file checks, then reads the snapshot the proof carries. There is no
-// second proof carrier, no Store-held cache, and no SQL Domain projection
-// (law-folder-authority.md, Committed reads).
+// second proof carrier and no Store-held cache (law-folder-authority.md,
+// Committed reads).
 
 // EstablishDomainRegistryProof verifies the Product's designated knowledge
 // home and returns the context carrying the proof that the Product's

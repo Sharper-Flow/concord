@@ -415,7 +415,7 @@ func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, reco
 			}
 			for _, lawID := range relation.GoverningLawIDs {
 				if !acceptedLaws[lawID] {
-					return newFailure(KindInvalidNoteProof, validateLawRecordOp, "architecture relation governing law is not a current accepted law", false, "reference an accepted decision or spec in the committed law folder")
+					return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted law", false, "reference an accepted decision or spec in the committed law folder")
 				}
 			}
 		}

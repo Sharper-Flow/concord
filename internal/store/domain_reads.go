@@ -238,7 +238,7 @@ func queryDomainList(req DomainListRequest, snapshot *lawFolderSnapshot, committ
 }
 
 // currentSnapshotDomains lists the committed registry's current Domains in
-// registry order with the projected status default applied.
+// registry order with the status default applied.
 func currentSnapshotDomains(registry KnowledgeDomainRegistry) []DomainSummary {
 	out := make([]DomainSummary, 0, len(registry.Domains))
 	for _, domain := range registry.Domains {
@@ -377,8 +377,7 @@ func snapshotOrderedList(snapshot *lawFolderSnapshot) []KnowledgeRecord {
 }
 
 // domainExistsCurrent resolves one current Domain from the committed
-// registry. A deprecated or unknown Domain refuses typed, exactly as the
-// projected read did.
+// registry. A deprecated or unknown Domain returns a typed refusal.
 func domainExistsCurrent(registry KnowledgeDomainRegistry, domain string) (DomainSummary, error) {
 	var summary DomainSummary
 	for _, entry := range registry.Domains {

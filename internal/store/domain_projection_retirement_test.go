@@ -9,7 +9,7 @@ import (
 // The committed law folder and Domain registry are the only inputs a Domain
 // read answers from. Retired Domain Shape inputs in the same home are never
 // read, and the retired Shape projection tables stay absent.
-func TestKnowledgeIndexIgnoresRetiredDomainShapeInputs(t *testing.T) {
+func TestDomainRegistryIgnoresRetiredDomainShapeInputs(t *testing.T) {
 	ctx := context.Background()
 	const fixtureID = "CD-0001"
 	const fixtureLaw = "---\n" +

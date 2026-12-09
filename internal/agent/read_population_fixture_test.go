@@ -222,8 +222,8 @@ func (fx readPopulationFixture) seedKnowledgeHome(t *testing.T) string {
 			},
 		},
 	}
-	if err := pm1fixture.WriteKnowledgeShards(repo, registry); err != nil {
-		t.Fatalf("pm1fixture.WriteKnowledgeShards: %v", err)
+	if err := pm1fixture.WriteDomainRegistry(repo, registry); err != nil {
+		t.Fatalf("pm1fixture.WriteDomainRegistry: %v", err)
 	}
 	gitRun(t, repo, "add", "--", ".")
 	gitRun(t, repo, "commit", "--quiet", "-m", "population knowledge home")

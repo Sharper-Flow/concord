@@ -3,9 +3,9 @@ package store
 // The committed law record model: the authored metadata a law file's
 // frontmatter decodes into, the independent Domain registry it resolves
 // against, and the retained validators every committed law read applies.
-// There is no manifest document behind these types: folder membership is the
-// acceptance authority, and these validators own the record-level rules the
-// law folder read enforces (law-folder-authority.md, Committed reads).
+// Folder membership is the acceptance authority, and these validators own
+// the record-level rules the law folder read enforces
+// (law-folder-authority.md, Committed reads).
 
 import (
 	"crypto/sha256"
@@ -19,36 +19,38 @@ import (
 )
 
 const (
-	// maxManifestRecords bounds the committed law folder's file count, and the
+	validateDomainRegistryOp = "validate_domain_registry"
+	validateLawRecordOp      = "validate_law_record"
+	// maxLawRecords bounds the committed law folder's file count, and the
 	// other caps bound each authored record field the validators read.
-	maxManifestRecords = 1000
-	maxManifestArray   = 64
-	maxManifestID      = 256
-	maxManifestTitle   = 256
-	maxManifestSummary = 4096
-	maxManifestPath    = 512
-	maxManifestDomains = 64
-	// maxManifestRootHomeRationale bounds the claim to a stated reason rather
+	maxLawRecords       = 1000
+	maxKnowledgeArray   = 64
+	maxKnowledgeID      = 256
+	maxKnowledgeTitle   = 256
+	maxKnowledgeSummary = 4096
+	maxKnowledgePath    = 512
+	maxKnowledgeDomains = 64
+	// maxLawRootHomeRationale bounds the claim to a stated reason rather
 	// than an essay. A rationale that needs more room is describing law that
 	// belongs in a child Domain.
-	maxManifestRootHomeRationale = 512
-	maxManifestRelations         = 64
-	maxCriterionBindings         = 1000
-	minCriterionExemption        = 12
-	maxCriterionExemption        = 512
+	maxLawRootHomeRationale = 512
+	maxKnowledgeRelations   = 64
+	maxCriterionBindings    = 1000
+	minCriterionExemption   = 12
+	maxCriterionExemption   = 512
 )
 
-var manifestLawBearingKinds = map[string]bool{
+var lawBearingKinds = map[string]bool{
 	"constitution": true,
 	"decision":     true,
 	"spec":         true,
 }
 
-// manifestLawRelationSubjects is narrower than manifestLawBearingKinds: the
+// lawRelationSubjects is narrower than lawBearingKinds: the
 // law-relation graph and the domain registry's governing_law_ids are defined
 // over decisions and specs. A constitution is law-bearing for status purposes
 // without yet participating in that graph.
-var manifestLawRelationSubjects = map[string]bool{"decision": true, "spec": true}
+var lawRelationSubjects = map[string]bool{"decision": true, "spec": true}
 
 var lawRelationKinds = map[string]bool{
 	"refines":        true,
@@ -236,8 +238,8 @@ type knowledgeDomainGraphs struct {
 }
 
 func validateKnowledgeDomainRegistry(registry KnowledgeDomainRegistry) error {
-	if registry.SchemaVersion != "1.0" || !validProductKey(registry.ProductKey) || registry.RootDomainID != "product-root:"+registry.ProductKey || registry.Domains == nil || len(registry.Domains) > maxManifestDomains {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "domain registry root is invalid", false, "publish schema 1.0 registry metadata and a bounded domain array")
+	if registry.SchemaVersion != "1.0" || !validProductKey(registry.ProductKey) || registry.RootDomainID != "product-root:"+registry.ProductKey || registry.Domains == nil || len(registry.Domains) > maxKnowledgeDomains {
+		return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "domain registry root is invalid", false, "publish schema 1.0 registry metadata and a bounded domain array")
 	}
 	graphs := knowledgeDomainGraphs{
 		byID:     make(map[string]KnowledgeDomain, len(registry.Domains)),
@@ -252,13 +254,13 @@ func validateKnowledgeDomainRegistry(registry KnowledgeDomainRegistry) error {
 		}
 	}
 	if !graphs.rootSeen {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "domain registry root domain is not declared", false, "declare the current parentless root domain")
+		return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "domain registry root domain is not declared", false, "declare the current parentless root domain")
 	}
 	if err := validateKnowledgeDomainReferences(registry, graphs.byID); err != nil {
 		return err
 	}
 	if graphHasCycle(graphs.parent) || graphHasCycle(graphs.depends) || graphHasCycle(graphs.replaces) {
-		return newFailure(KindCycleDetected, "parse_knowledge_manifest", "domain architecture graph contains a cycle", false, "remove cycles from hierarchy, dependency, or replacement relations")
+		return newFailure(KindCycleDetected, validateDomainRegistryOp, "domain architecture graph contains a cycle", false, "remove cycles from hierarchy, dependency, or replacement relations")
 	}
 	return nil
 }
@@ -266,22 +268,22 @@ func validateKnowledgeDomainRegistry(registry KnowledgeDomainRegistry) error {
 // validateKnowledgeDomainRecord validates one domain record and records its
 // parent edge and architecture relations into the walk's graphs.
 func validateKnowledgeDomainRecord(domain KnowledgeDomain, rootDomainID string, graphs *knowledgeDomainGraphs) error {
-	if !validManifestID(domain.DomainID) || domain.Name == "" || utf8.RuneCountInString(domain.Name) > maxManifestTitle || strings.TrimSpace(domain.Name) != domain.Name || domain.Purpose == "" || utf8.RuneCountInString(domain.Purpose) > maxManifestSummary || strings.TrimSpace(domain.Purpose) != domain.Purpose || (domain.Status != "current" && domain.Status != "deprecated") || domain.ArchitectureRelations == nil || len(domain.ArchitectureRelations) > maxManifestRelations {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "domain record is invalid", false, "publish bounded domain metadata and architecture relations")
+	if !validKnowledgeID(domain.DomainID) || domain.Name == "" || utf8.RuneCountInString(domain.Name) > maxKnowledgeTitle || strings.TrimSpace(domain.Name) != domain.Name || domain.Purpose == "" || utf8.RuneCountInString(domain.Purpose) > maxKnowledgeSummary || strings.TrimSpace(domain.Purpose) != domain.Purpose || (domain.Status != "current" && domain.Status != "deprecated") || domain.ArchitectureRelations == nil || len(domain.ArchitectureRelations) > maxKnowledgeRelations {
+		return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "domain record is invalid", false, "publish bounded domain metadata and architecture relations")
 	}
 	if _, exists := graphs.byID[domain.DomainID]; exists {
-		return newFailure(KindKnowledgeAmbiguous, "parse_knowledge_manifest", "domain registry contains duplicate domain IDs", false, "declare each domain once")
+		return newFailure(KindKnowledgeAmbiguous, validateDomainRegistryOp, "domain registry contains duplicate domain IDs", false, "declare each domain once")
 	}
 	graphs.byID[domain.DomainID] = domain
 	if domain.DomainID == rootDomainID {
 		graphs.rootSeen = true
 		if domain.Status != "current" || domain.parentDomainPresent || domain.ParentDomainID != "" {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "domain registry root must be current and parentless", false, "make the product root a current parentless domain")
+			return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "domain registry root must be current and parentless", false, "make the product root a current parentless domain")
 		}
 	}
 	if domain.ParentDomainID != "" || domain.parentDomainPresent {
-		if !validManifestID(domain.ParentDomainID) || domain.ParentDomainID == domain.DomainID {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "domain parent is invalid or self-referential", false, "reference a distinct domain in the same registry")
+		if !validKnowledgeID(domain.ParentDomainID) || domain.ParentDomainID == domain.DomainID {
+			return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "domain parent is invalid or self-referential", false, "reference a distinct domain in the same registry")
 		}
 		graphs.parent[domain.DomainID] = append(graphs.parent[domain.DomainID], domain.ParentDomainID)
 	}
@@ -296,44 +298,44 @@ func validateKnowledgeDomainRecord(domain KnowledgeDomain, rootDomainID string, 
 // validateKnowledgeDomainRelation validates one architecture relation and
 // records its edge into the walk's graphs.
 func validateKnowledgeDomainRelation(domainID string, relation KnowledgeArchitectureRelation, graphs *knowledgeDomainGraphs) error {
-	if !validManifestID(relation.TargetDomainID) || relation.TargetDomainID == domainID {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "architecture relation target is invalid or self-referential", false, "reference a distinct domain in the same registry")
+	if !validKnowledgeID(relation.TargetDomainID) || relation.TargetDomainID == domainID {
+		return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation target is invalid or self-referential", false, "reference a distinct domain in the same registry")
 	}
 	if relation.Kind != "depends_on" && relation.Kind != "shares_contract_with" && relation.Kind != "replaces" {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "architecture relation kind is not closed", false, "use depends_on, shares_contract_with, or replaces")
+		return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation kind is not closed", false, "use depends_on, shares_contract_with, or replaces")
 	}
 	if relation.Kind != "replaces" && (relation.State != "" || relation.statePresent) {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "architecture relation state is only valid for replaces", false, "omit state except on replacement relations")
+		return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation state is only valid for replaces", false, "omit state except on replacement relations")
 	}
 	key := relation.Kind + "\x00" + domainID + "\x00" + relation.TargetDomainID
 	switch relation.Kind {
 	case "depends_on":
 		if len(relation.GoverningLawIDs) == 0 {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "depends_on requires non-empty governing law IDs", false, "name current accepted laws governing the dependency")
+			return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "depends_on requires non-empty governing law IDs", false, "name current accepted laws governing the dependency")
 		}
 		graphs.depends[domainID] = append(graphs.depends[domainID], relation.TargetDomainID)
 	case "shares_contract_with":
 		if relation.TargetDomainID < domainID {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "shares_contract_with must use its canonical ordered pair", false, "author the lower domain ID as the relation source")
+			return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "shares_contract_with must use its canonical ordered pair", false, "author the lower domain ID as the relation source")
 		}
 		if len(relation.GoverningLawIDs) == 0 {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "shares_contract_with requires non-empty governing law IDs", false, "name current accepted laws governing the shared contract")
+			return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "shares_contract_with requires non-empty governing law IDs", false, "name current accepted laws governing the shared contract")
 		}
 		key = relation.Kind + "\x00" + domainID + "\x00" + relation.TargetDomainID
 	case "replaces":
 		if relation.governingLawsPresent || relation.GoverningLawIDs != nil {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "replaces cannot carry governing law IDs", false, "omit governing_law_ids from replacement relations")
+			return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "replaces cannot carry governing law IDs", false, "omit governing_law_ids from replacement relations")
 		}
 		if !relation.statePresent && relation.State == "" || relation.State != "declared" && relation.State != "building" && relation.State != "coexisting" && relation.State != "cutover" && relation.State != "retired" {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "replaces requires a closed state", false, "declare the replacement lifecycle state")
+			return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "replaces requires a closed state", false, "declare the replacement lifecycle state")
 		}
 		graphs.replaces[domainID] = append(graphs.replaces[domainID], relation.TargetDomainID)
 	}
 	if graphs.relKeys[key] {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "architecture relation is duplicated, including reverse shares_contract_with", false, "declare each architecture relation once")
+		return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation is duplicated, including reverse shares_contract_with", false, "declare each architecture relation once")
 	}
 	graphs.relKeys[key] = true
-	return validateOptionalManifestIDs(relation.GoverningLawIDs, "governing_law_ids")
+	return validateOptionalKnowledgeIDs(relation.GoverningLawIDs, "governing_law_ids", validateDomainRegistryOp)
 }
 
 // validateKnowledgeDomainReferences refuses dangling parent and relation
@@ -342,16 +344,16 @@ func validateKnowledgeDomainReferences(registry KnowledgeDomainRegistry, byID ma
 	for _, domain := range registry.Domains {
 		if domain.ParentDomainID != "" || domain.parentDomainPresent {
 			if _, ok := byID[domain.ParentDomainID]; !ok {
-				return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "domain parent is dangling", false, "reference a domain declared in this registry")
+				return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "domain parent is dangling", false, "reference a domain declared in this registry")
 			}
 		}
 		for _, relation := range domain.ArchitectureRelations {
 			target, ok := byID[relation.TargetDomainID]
 			if !ok {
-				return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "architecture relation target is dangling", false, "reference a domain declared in this registry")
+				return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation target is dangling", false, "reference a domain declared in this registry")
 			}
 			if relation.Kind == "depends_on" && target.Status != "current" {
-				return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "depends_on target must be current", false, "reference a current domain in dependency relations")
+				return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "depends_on target must be current", false, "reference a current domain in dependency relations")
 			}
 		}
 	}
@@ -370,29 +372,29 @@ func validProductKey(value string) bool {
 	return true
 }
 
-func validManifestID(value string) bool {
-	return value != "" && utf8.RuneCountInString(value) <= maxManifestID && strings.TrimSpace(value) == value
+func validKnowledgeID(value string) bool {
+	return value != "" && utf8.RuneCountInString(value) <= maxKnowledgeID && strings.TrimSpace(value) == value
 }
 
-func validateManifestStringArray(values []string, field string) error {
-	if len(values) > maxManifestArray {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", field+" exceeds the bounded array size", false, "use a bounded unique ID array")
+func validateKnowledgeStringArray(values []string, field, op string) error {
+	if len(values) > maxKnowledgeArray {
+		return newFailure(KindInvalidNoteProof, op, field+" exceeds the bounded array size", false, "use a bounded unique ID array")
 	}
 	seen := map[string]bool{}
 	for _, value := range values {
-		if value == "" || utf8.RuneCountInString(value) > maxManifestID || strings.TrimSpace(value) != value || seen[value] {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", field+" contains an empty, oversized, or duplicate value", false, "use bounded unique IDs")
+		if value == "" || utf8.RuneCountInString(value) > maxKnowledgeID || strings.TrimSpace(value) != value || seen[value] {
+			return newFailure(KindInvalidNoteProof, op, field+" contains an empty, oversized, or duplicate value", false, "use bounded unique IDs")
 		}
 		seen[value] = true
 	}
 	return nil
 }
 
-func validateOptionalManifestIDs(values []string, field string) error {
+func validateOptionalKnowledgeIDs(values []string, field, op string) error {
 	if values == nil {
 		return nil
 	}
-	return validateManifestStringArray(values, field)
+	return validateKnowledgeStringArray(values, field, op)
 }
 
 func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, records []KnowledgeRecord) error {
@@ -402,7 +404,7 @@ func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, reco
 	}
 	acceptedLaws := map[string]bool{}
 	for _, record := range records {
-		if manifestLawRelationSubjects[record.Kind] && record.Status == "accepted" {
+		if lawRelationSubjects[record.Kind] && record.Status == "accepted" {
 			acceptedLaws[record.ID] = true
 		}
 	}
@@ -413,7 +415,7 @@ func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, reco
 			}
 			for _, lawID := range relation.GoverningLawIDs {
 				if !acceptedLaws[lawID] {
-					return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "architecture relation governing law is not a current accepted law", false, "reference an accepted decision or spec in the same manifest")
+					return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted law", false, "reference an accepted decision or spec in the committed law folder")
 				}
 			}
 		}
@@ -421,72 +423,72 @@ func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, reco
 	for _, record := range records {
 		for _, domainID := range record.Scopes.DomainIDs {
 			if !domainIDs[domainID] {
-				return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "knowledge scope domain is dangling", false, "reference a domain declared in the registry")
+				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "knowledge scope domain is dangling", false, "reference a domain declared in the registry")
 			}
 		}
 		for _, domainID := range record.AppliesToDomainIDs {
 			if !domainIDs[domainID] {
-				return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law applies_to domain is dangling", false, "reference a domain declared in the registry")
+				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applies_to domain is dangling", false, "reference a domain declared in the registry")
 			}
 		}
 	}
 	return nil
 }
 
-// validateManifestRootHomeClaim holds the asymmetry between the root Domain
+// validateLawRootHomeClaim holds the asymmetry between the root Domain
 // and every child. A child home has already decided, so the record needs no
 // further statement. The root has not: it is correct for
 // Product-wide law and simultaneously the only home an author reaches by
 // deciding nothing. Requiring the claim in the record is what separates the
 // two cases after the fact, which no later reader can otherwise do.
-func validateManifestRootHomeClaim(record KnowledgeRecord, hasHome bool, registry KnowledgeDomainRegistry) error {
+func validateLawRootHomeClaim(record KnowledgeRecord, hasHome bool, registry KnowledgeDomainRegistry) error {
 	rationale := strings.TrimSpace(record.ProductWideRationale)
 	rootHome := hasHome && registry.RootDomainID != "" && record.HomeDomainID == registry.RootDomainID
 	if !rootHome {
 		if record.productWideRationalePresent || record.ProductWideRationale != "" {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "only law homed to the root Domain states a product-wide rationale", false, "remove product_wide_rationale from a child-homed record")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "only law homed to the root Domain states a product-wide rationale", false, "remove product_wide_rationale from a child-homed record")
 		}
 		return nil
 	}
 	if rationale == "" {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law homed to the root Domain must state why no child Domain owns it", false, "author product_wide_rationale, or home the record to the child Domain whose behavior it governs")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law homed to the root Domain must state why no child Domain owns it", false, "author product_wide_rationale, or home the record to the child Domain whose behavior it governs")
 	}
-	if len(rationale) > maxManifestRootHomeRationale {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "product-wide rationale is too long", false, "state the reason in one or two sentences")
+	if len(rationale) > maxLawRootHomeRationale {
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "product-wide rationale is too long", false, "state the reason in one or two sentences")
 	}
 	return nil
 }
 
-func validateManifestLawHome(record KnowledgeRecord, registry KnowledgeDomainRegistry) error {
-	if !manifestLawBearingKinds[record.Kind] {
+func validateLawHome(record KnowledgeRecord, registry KnowledgeDomainRegistry) error {
+	if !lawBearingKinds[record.Kind] {
 		if record.HomeDomainID != "" || len(record.AppliesToDomainIDs) > 0 || record.homeDomainPresent || record.appliesToDomainsPresent || record.ProductWideRationale != "" || record.productWideRationalePresent {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "non-law records cannot author domain law-home fields", false, "keep domain law-home fields on law-bearing records only")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "non-law records cannot author domain law-home fields", false, "keep domain law-home fields on law-bearing records only")
 		}
 		return nil
 	}
 	hasHome := record.homeDomainPresent || record.HomeDomainID != ""
-	if err := validateManifestRootHomeClaim(record, hasHome, registry); err != nil {
+	if err := validateLawRootHomeClaim(record, hasHome, registry); err != nil {
 		return err
 	}
 	if record.Status == "accepted" && !hasHome {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "an accepted law-bearing record requires exactly one home domain", false, "author one home_domain_id")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "an accepted law-bearing record requires exactly one home domain", false, "author one home_domain_id")
 	}
-	if hasHome && !validManifestID(record.HomeDomainID) {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law home domain is invalid", false, "reference one clean domain ID")
+	if hasHome && !validKnowledgeID(record.HomeDomainID) {
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law home domain is invalid", false, "reference one clean domain ID")
 	}
 	if hasHome && !domainRegistryHas(registry, record.HomeDomainID) {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law home domain is dangling", false, "reference a domain declared in the registry")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law home domain is dangling", false, "reference a domain declared in the registry")
 	}
 	if record.AppliesToDomainIDs != nil || record.appliesToDomainsPresent {
 		if !hasHome {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law applicability requires an authored home domain", false, "author home_domain_id before applies_to_domain_ids")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applicability requires an authored home domain", false, "author home_domain_id before applies_to_domain_ids")
 		}
-		if err := validateManifestStringArray(record.AppliesToDomainIDs, "applies_to_domain_ids"); err != nil {
+		if err := validateKnowledgeStringArray(record.AppliesToDomainIDs, "applies_to_domain_ids", validateLawRecordOp); err != nil {
 			return err
 		}
 		for _, domainID := range record.AppliesToDomainIDs {
 			if domainID == record.HomeDomainID {
-				return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law applies_to domains repeat the home domain", false, "omit the home domain from applies_to_domain_ids")
+				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applies_to domains repeat the home domain", false, "omit the home domain from applies_to_domain_ids")
 			}
 		}
 	}
@@ -502,26 +504,26 @@ func domainRegistryHas(registry KnowledgeDomainRegistry, id string) bool {
 	return false
 }
 
-func validateManifestRecordRelations(record KnowledgeRecord, byID map[string]KnowledgeRecord, seen map[string]bool, graph map[string][]string) error {
+func validateLawRecordRelations(record KnowledgeRecord, byID map[string]KnowledgeRecord, seen map[string]bool, graph map[string][]string) error {
 	if len(record.LawRelations) == 0 {
 		return nil
 	}
-	if !manifestLawRelationSubjects[record.Kind] {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law_relations are only allowed on decision/spec records", false, "publish authored relations on a decision or spec")
+	if !lawRelationSubjects[record.Kind] {
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law_relations are only allowed on decision/spec records", false, "publish authored relations on a decision or spec")
 	}
 	for _, relation := range record.LawRelations {
 		if !lawRelationKinds[relation.Kind] || relation.TargetID == "" {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law relation kind or target is invalid", false, "use one closed relation kind and a distinct law ID")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law relation kind or target is invalid", false, "use one closed relation kind and a distinct law ID")
 		}
 		if relation.TargetID == record.ID {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law relation is a self-edge", false, "use one closed relation kind and a distinct law ID")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law relation is a self-edge", false, "use one closed relation kind and a distinct law ID")
 		}
 		target, ok := byID[relation.TargetID]
 		if !ok {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law relation target is not a declared decision/spec record", false, "reference a decision or spec in the same manifest")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law relation target is not a declared decision/spec record", false, "reference a decision or spec in the committed law folder")
 		}
-		if !manifestLawRelationSubjects[target.Kind] {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law relation target is not a declared decision/spec record", false, "reference a decision or spec in the same manifest")
+		if !lawRelationSubjects[target.Kind] {
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law relation target is not a declared decision/spec record", false, "reference a decision or spec in the committed law folder")
 		}
 		key := relation.Kind + "\x00" + record.ID + "\x00" + relation.TargetID
 		if relation.Kind == "conflicts_with" {
@@ -532,7 +534,7 @@ func validateManifestRecordRelations(record KnowledgeRecord, byID map[string]Kno
 			key = relation.Kind + "\x00" + left + "\x00" + right
 		}
 		if seen[key] {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "law relation is duplicated, including a reverse conflict declaration", false, "declare each typed law relation once")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law relation is duplicated, including a reverse conflict declaration", false, "declare each typed law relation once")
 		}
 		seen[key] = true
 		switch relation.Kind {
@@ -572,15 +574,15 @@ func graphHasCycle(graph map[string][]string) bool {
 
 func validateKnowledgeCriterionBindings(record KnowledgeRecord) error {
 	if len(record.CriterionBindings) > maxCriterionBindings {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "record carries too many criterion bindings", false, "supply at most one thousand criterion bindings")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "record carries too many criterion bindings", false, "supply at most one thousand criterion bindings")
 	}
 	seenCriteria := map[int]bool{}
 	for _, binding := range record.CriterionBindings {
 		if record.Kind != "spec" {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "criterion bindings are only valid on spec records", false, "move criterion bindings to a spec record")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "criterion bindings are only valid on spec records", false, "move criterion bindings to a spec record")
 		}
 		if binding.Criterion < 1 || seenCriteria[binding.Criterion] {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "criterion binding index is invalid or duplicated", false, "use one positive index for each criterion")
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "criterion binding index is invalid or duplicated", false, "use one positive index for each criterion")
 		}
 		seenCriteria[binding.Criterion] = true
 		if err := validateKnowledgeCriterionBindingForm(binding); err != nil {
@@ -599,30 +601,30 @@ func validateKnowledgeCriterionBindingForm(binding KnowledgeCriterionBinding) er
 		forms++
 	}
 	if forms != 1 {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "criterion binding must carry exactly one scenario or exemption", false, "bind the criterion to a scenario or record an exemption")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "criterion binding must carry exactly one scenario or exemption", false, "bind the criterion to a scenario or record an exemption")
 	}
-	if binding.Scenario != "" && !validManifestID(binding.Scenario) {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "criterion scenario is empty, oversized, or not clean", false, "use a bounded scenario ID")
+	if binding.Scenario != "" && !validKnowledgeID(binding.Scenario) {
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "criterion scenario is empty, oversized, or not clean", false, "use a bounded scenario ID")
 	}
 	if binding.Exemption != "" && (utf8.RuneCountInString(binding.Exemption) < minCriterionExemption || utf8.RuneCountInString(binding.Exemption) > maxCriterionExemption || strings.TrimSpace(binding.Exemption) != binding.Exemption) {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "criterion exemption is not a bounded reason", false, "use a trimmed exemption reason of twelve to five hundred twelve characters")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "criterion exemption is not a bounded reason", false, "use a trimmed exemption reason of twelve to five hundred twelve characters")
 	}
 	return nil
 }
 
 func validateKnowledgeRecordAuthority(record KnowledgeRecord) error {
 	if record.Authority.Tier != "legislated" && record.Authority.Tier != "derived" {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "record authority tier is not closed", false, "use legislated or derived")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "record authority tier is not closed", false, "use legislated or derived")
 	}
 	if record.Authority.Tier == "legislated" {
-		if len(record.Authority.LegislatedBy) > maxManifestID || !criterionWorkIDPattern.MatchString(record.Authority.LegislatedBy) || record.Authority.ContractVersion < 1 {
-			return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "legislated record authority is incomplete", false, "name the approving work with the work- id form and a positive contract version")
+		if len(record.Authority.LegislatedBy) > maxKnowledgeID || !criterionWorkIDPattern.MatchString(record.Authority.LegislatedBy) || record.Authority.ContractVersion < 1 {
+			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "legislated record authority is incomplete", false, "name the approving work with the work- id form and a positive contract version")
 		}
 		if err := validateKnowledgeAuthorityDefault(record); err != nil {
 			return err
 		}
 	} else if record.Authority.LegislatedBy != "" || record.Authority.ContractVersion != 0 {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "derived record authority carries legislative fields", false, "remove legislated_by and contract_version")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "derived record authority carries legislative fields", false, "remove legislated_by and contract_version")
 	}
 	return nil
 }

@@ -13,16 +13,16 @@ import (
 // The fixture repositories commit the Domain registry at its repository path.
 const knowledgeRegistryPath = ".concord/docs/knowledge/domain-registry.json"
 
-// WriteKnowledgeShards lays the Domain registry out at its repository path,
+// WriteDomainRegistry lays the Domain registry out at its repository path,
 // replacing any registry file already present. Test fixtures in other
 // packages seed their designated homes through it.
-func WriteKnowledgeShards(repo string, registry store.KnowledgeDomainRegistry) error {
-	shard, err := json.MarshalIndent(registry, "", "  ")
+func WriteDomainRegistry(repo string, registry store.KnowledgeDomainRegistry) error {
+	content, err := json.MarshalIndent(registry, "", "  ")
 	if err != nil {
-		return fmt.Errorf("pm1fixture: encode domain registry shard: %w", err)
+		return fmt.Errorf("pm1fixture: encode domain registry: %w", err)
 	}
-	if err := writeKnowledgeFile(repo, knowledgeRegistryPath, string(shard)+"\n"); err != nil {
-		return fmt.Errorf("pm1fixture: write domain registry shard: %w", err)
+	if err := writeKnowledgeFile(repo, knowledgeRegistryPath, string(content)+"\n"); err != nil {
+		return fmt.Errorf("pm1fixture: write domain registry: %w", err)
 	}
 	return nil
 }

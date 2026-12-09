@@ -1,8 +1,7 @@
 package store
 
 // Declared legislative references use the same work-ID grammar as predicates.
-// The grammar is one retained validator applied to the frontmatter a law file
-// authors; the retired manifest parse applied the same rules.
+// The validator applies this grammar to law file frontmatter.
 
 import (
 	"encoding/json"

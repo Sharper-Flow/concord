@@ -10,7 +10,7 @@ import (
 	"github.com/sharper-flow/concord/internal/payloadschema"
 )
 
-func TestDomainDetailReadAdmitsManifestLawIDs(t *testing.T) {
+func TestDomainDetailReadAdmitsLawIDs(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, lawID string }{
 		{"129_characters", strings.Repeat("x", 129)},
@@ -27,17 +27,17 @@ func TestDomainDetailReadAdmitsManifestLawIDs(t *testing.T) {
 				t.Fatal(err)
 			}
 			if len(detail.CurrentLaw) != 1 || detail.CurrentLaw[0].LawID != tc.lawID {
-				t.Fatalf("current law did not preserve manifest ID: %#v", detail.CurrentLaw)
+				t.Fatalf("current law did not preserve law ID: %#v", detail.CurrentLaw)
 			}
 			if len(detail.Relations) != 1 || len(detail.Relations[0].GoverningLaws) != 1 || detail.Relations[0].GoverningLaws[0] != tc.lawID {
-				t.Fatalf("relation did not preserve manifest law ID: %#v", detail.Relations)
+				t.Fatalf("relation did not preserve law ID: %#v", detail.Relations)
 			}
 			raw, err := json.Marshal(NewDomainDetailPayload(detail))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err := payloadschema.Validate("domain_detail_result", raw); err != nil {
-				t.Fatalf("domain detail schema rejected manifest-valid law ID: %v", err)
+				t.Fatalf("domain detail schema rejected valid law ID: %v", err)
 			}
 		})
 	}
@@ -62,7 +62,7 @@ func TestDomainDetailGoverningLawIdentityAndOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := payloadschema.Validate("domain_detail_result", raw); err != nil {
-			t.Fatalf("%s domain detail schema rejected manifest-valid law IDs: %v", domain, err)
+			t.Fatalf("%s domain detail schema rejected valid law IDs: %v", domain, err)
 		}
 	}
 }

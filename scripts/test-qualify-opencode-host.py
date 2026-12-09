@@ -164,6 +164,7 @@ class QualificationTests(unittest.TestCase):
         self.assertFalse(inner.release_pair_passed(adapter, [call], [call], "old"))
         self.assertFalse(inner.release_pair_passed(adapter, [], [{**call, "ppid": 102}], "old"))
         self.assertFalse(inner.release_pair_passed(adapter, [], [{**call, "release": "new"}], "old"))
+        self.assertTrue(inner.release_pair_passed(adapter, [], [{**call, "release": "new"}], "old", "new"))
         self.assertFalse(inner.release_pair_passed(adapter, [], [{**call, "argv": ["invoke"]}], "old"))
 
     def test_standalone_barrier_requires_tool_turn(self):
@@ -373,12 +374,7 @@ import sys
 
 data = sys.stdin.buffer.read()
 argv = sys.argv[1:]
-if argv == ["host-lease"]:
-    print(json.dumps({"note": "lease preamble"}))
-    print(json.dumps({"pid": 1, "pid_start": 2, "release_root": "/release",
-                      "core_binary": "/release/bin/concord", "schema_version": 1,
-                      "manifest_digest": "sha256:stub"}))
-elif argv == ["invoke"]:
+if argv == ["invoke"]:
     print(json.dumps({"schema_version": "1.0", "manifest_digest": "sha256:stub", "origin": "core",
                       "tool": "concord_product_view", "operation": "resolve", "outcome": "error",
                       "next_cursor": None, "omissions": [], "warnings": [],
@@ -399,10 +395,10 @@ class CoreShimTests(unittest.TestCase):
         root = Path(self.directory.name)
         self.shim_dir = root / "shim"
         self.shim_dir.mkdir()
-        self.shim = root / "release/bin/concord-shim"
+        self.shim = root / "release/bin/concord"
         self.shim.parent.mkdir(parents=True)
         shutil.copy(Path(__file__).parent / "testdata/qualify-opencode-host/core-shim.py", self.shim)
-        self.real = self.shim.with_name("concord")
+        self.real = self.shim.with_name("concord-real")
         self.real.write_text(STUB_CORE)
         self.real.chmod(0o755)
         self.mode = self.shim_dir / "mode"
@@ -412,19 +408,6 @@ class CoreShimTests(unittest.TestCase):
     def run_shim(self, *argv, stdin="{}"):
         return self.subprocess.run([sys.executable, str(self.shim), *argv], input=stdin,
                                    capture_output=True, text=True, timeout=20, env=self.env, check=False)
-
-    def test_host_lease_rewrites_only_core_binary(self):
-        result = self.run_shim("host-lease", stdin='{"pid": 123, "directory": "", "worktree": ""}')
-        self.assertEqual(0, result.returncode, result.stderr)
-        lines = result.stdout.splitlines()
-        self.assertEqual(["lease preamble"], [json.loads(line)["note"] for line in lines[:-1]])
-        lease = json.loads(lines[-1])
-        self.assertEqual(str(self.shim), lease["core_binary"])
-        self.assertEqual("/release", lease["release_root"])
-        self.assertEqual("sha256:stub", lease["manifest_digest"])
-        self.assertEqual(1, lease["pid"])
-        calls = [json.loads(line) for line in (self.shim_dir / "calls.jsonl").read_text().splitlines()]
-        self.assertEqual([["host-lease"]], [call["argv"] for call in calls])
 
     def test_record_mode_execs_the_real_core(self):
         result = self.run_shim("project-resolve", stdin="payload")

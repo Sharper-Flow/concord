@@ -17,18 +17,7 @@ def main():
         log.write(json.dumps({"cwd": os.getcwd(), "argv": argv, "pid": os.getpid(), "ppid": os.getppid(),
                               "release": str(Path(sys.argv[0]).resolve().parents[1]),
                               "stdin": data.decode("utf-8")}) + "\n")
-    real = str(Path(sys.argv[0]).with_name("concord"))
-    if argv == ["host-lease"]:
-        result = subprocess.run([real, *argv], input=data, capture_output=True)
-        if result.returncode:
-            sys.stdout.buffer.write(result.stdout)
-            sys.stderr.buffer.write(result.stderr)
-            return result.returncode
-        lines = result.stdout.decode().splitlines()
-        lease = json.loads(lines[-1])
-        lease["core_binary"] = os.path.abspath(sys.argv[0])
-        sys.stdout.write("\n".join(lines[:-1] + [json.dumps(lease)]) + "\n")
-        return 0
+    real = str(Path(sys.argv[0]).with_name("concord-real"))
     mode = (directory / "mode").read_text().strip()
     if mode == "sleep":
         (directory / "sleeping").write_text(str(os.getpid()))

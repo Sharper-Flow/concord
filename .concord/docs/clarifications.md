@@ -54,11 +54,12 @@ re-litigate them silently.
 
 ### R0. Typed law relation authority
 
-- **Decision (2026-08-11):** accepted by CD-0015. Git knowledge
-  manifests remain the sole law authority. Decision/spec records may carry the
+- **Decision (2026-08-11):** accepted by CD-0015. The
+  [committed law folder](../law/constitution/law-folder-authority.md) is law.
+  Decision/spec records may carry the
   closed `supersedes`, `refines`, `subordinate_to`, and `conflicts_with`
-  relations in compatible manifest schema `1.1`; SQLite stores only their
-  transactional derived projection. `conflicts_with` never grants precedence.
+  relations as in-file metadata; SQLite holds no law projection.
+  `conflicts_with` never grants precedence.
 - **Workflow boundary:** `spec_mandate` remains the referenced law set and
   `law_modifies` is a bounded subset that explicitly enters the operator-approved
   amendment path. Unknown laws and unresolved explicit conflicts block planning

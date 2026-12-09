@@ -87,13 +87,14 @@ Tree copies fsync every file and directory plus the destination parent;
 cross-directory renames fsync both source and destination parents, while
 same-directory replacements fsync their containing directory.
 
-The recovery policy is deterministic: before `manifest_committed`, restore the
-old coherent installation; after `manifest_committed`, verify the new coherent
-installation and finish cleanup. If a managed file changed after the journal
-was written, recovery refuses with a conflict instead of overwriting it. A
-crash can leave the journal and backups temporarily; a subsequent invocation
-removes them after successful recovery. Cross-file replacement is therefore
-recoverable rather than one filesystem-wide atomic rename.
+The recovery policy is deterministic: before a migration commits, recovery
+restores the old coherent installation; after a migration commits, recovery
+rolls forward to the candidate and never reactivates the older release against
+the migrated store. If a managed file changed after the journal was written,
+recovery refuses with a conflict instead of overwriting it. A crash can leave
+the journal and backups temporarily; a subsequent invocation removes them
+after successful recovery. Cross-file replacement is recoverable rather than
+one filesystem-wide atomic rename.
 
 To explicitly trigger recovery and inspect the resulting state without
 installing or uninstalling, run:
@@ -102,17 +103,17 @@ installing or uninstalling, run:
 python3 concord-installer.py status
 ```
 
-After a first install, start a fresh OpenCode host process to load Concord.
-After a compatible upgrade, running OpenCode host processes can continue with
-their pinned adapter and core. A fresh host process loads the active adapter and
-core and reads the registered stable `skills` array entry and plugin directory
-at startup. A new pane may reuse an existing host process and is not
-necessarily a fresh host. The
-installer also registers project-scoped conduct when linking a project; it does
-not modify unrelated configuration keys.
-
 For helper-to-helper-to-utility delegation, set `experimental.subagent_depth` to `3` in
 the host configuration. Concord does not set this host-owned value.
+
+After every install, restart open sessions in a fresh OpenCode host process.
+The adapter calls the installation's current core through its stamped path,
+not `PATH`. A digest mismatch refuses without effect and tells the session to
+restart; resume work from durable records. A session started before the first
+release with this rule may instead fail with a spawn error because its pinned
+core path was removed. A new pane may reuse an existing host process and is not
+necessarily a fresh host. The installer also registers project-scoped conduct
+when linking a project; it does not modify unrelated configuration keys.
 
 ### Shared requirements and Product knowledge
 
@@ -226,119 +227,35 @@ uses `--pure`, and makes no provider request. It checks resolved model and
 permissions, tool visibility, and instruction registration against an upgraded
 definition with conflicting defaults, not a captured model request.
 
-## Prepare, migrate, activate
+## Upgrade and maintenance admission
 
-This release supports existing stores at schema version 199 or later. For an
-older store, first upgrade the store with bridge release v67.0.0 before using
-this release.
+Existing stores must be at schema version 199 or later. Upgrade an older store
+with [bridge release v67.0.0](https://github.com/Sharper-Flow/concord/releases/tag/v67.0.0) first.
 
-Every install consults the candidate release's own core before activating it.
-The core inspects the store by reading only and reports whether activation may
-proceed. A compatible release activates immediately, and an install keeps every
-release a live session holds. The installer also asks the staged core, through
-the side-effect-free `--version --json` descriptor, which maintenance-fence
-protocol it speaks, and marks the staged tree with only the number the core
-reported. A core that cannot run or does not identify as the staged release
-refuses staging. A core whose descriptor is absent or names an unsupported
-protocol installs unmarked. An incompatible migration names every unmarked tree and
-proceeds only when the operator confirms that no session runs on one:
-`echo '{"confirm_sessions_stopped":true}' | concord upgrade`.
+The installer stages and verifies the candidate, runs its `concord upgrade`
+against the managed store, then activates the candidate and removes the replaced
+release in the install transaction. The candidate's upgrade uses the managed
+store rather than an inherited database override. An existing store with pending
+migrations requires a verified snapshot before migration, using the backup
+command's verification rules. Upgrade reports the snapshot path. Snapshot or
+verification failure names the cause and path, applies no migration, and leaves
+the prior release active. No snapshot is needed for a fresh store or when no
+migration is pending. Store open migrates a fresh store, but refuses an existing
+store with pending migrations with `upgrade_required`. A binary that does not
+define an applied migration refuses and tells the session to restart.
 
-When a pending breaking store migration blocks activation, or the store's
-readiness cannot be established by reading, the installer prepares the candidate
-instead of activating it. The candidate tree lands under the data root, and the
-active launcher, the `current` root, the tools, and the agents keep the release
-the running sessions hold. A prepared record,
-`${XDG_DATA_HOME:-$HOME/.local/share}/concord/prepared-release.json`, carries
-the blockers and the exact operator commands. The install prints them and
-`status` repeats them.
+Upgrade, compact and relation-attribution write a maintenance fence, then take
+an exclusive admission lock with a bounded wait for in-flight calls. Ordinary
+commands hold a shared admission lock while using the installed store, and refuse
+with `resource_busy` and safe retry while fenced or exclusively locked. If calls
+outlast the bound, maintenance refuses and removes its fence. A fence retained
+after a partial write blocks ordinary calls until operator recovery removes it.
+The installer and maintenance commands also share a non-blocking data-root
+maintenance lock, so only one maintenance command runs at a time.
 
-From an ordinary shell, the operator runs the recorded prepared-cutover command
-when the maintenance window opens:
-
-```sh
-python3 concord-installer.py cutover --version v0.2.0
-```
-
-It refuses while **any** live session remains, naming the holders before recovery,
-snapshot or migration. An unknown session observation also refuses. Otherwise it
-sends explicit JSON to the candidate's upgrade command, verifies that no migration
-remains pending, activates the prepared tree, and checks `current`, the active
-manifest and schema. It uses the recorded candidate, without downloading a release.
-An inherited `CONCORD_DB_PATH` cannot redirect the upgrade to another store.
-This command requires the candidate's own `--version --json` descriptor to
-declare prepared-cutover protocol 1. An older or unknown candidate is retained
-and refuses before session observation or recovery. Retain the candidate and any
-recovery journal, and follow that release's separate migration, activation and
-recovery instructions. After recovery, prepare a newer release that declares the
-protocol if needed. The installer does not infer support from the release version
-or send the new inputs to an older core.
-
-The command never confirms on the operator's behalf. If an installed
-tree cannot honor the fence, inspect the named trees and use
-`--confirm-sessions-stopped` only after confirming none runs a session.
-Without that confirmation, the session fence remains in force.
-
-Only one maintenance command runs at a time: the migration command and every
-installer command share one lock. A second command refuses with `another
-maintenance command is in progress`; re-run it after the first ends.
-Cutover holds that lock for the whole command. Its upgrade child inherits the
-same open directory descriptor and validates it through the native lock owner.
-The child closes only its duplicate, without unlocking the parent's descriptor.
-Each upgrade child also holds the retained `native-upgrade.lock` through a
-separate open descriptor, so two children sharing a parent cannot migrate together.
-Every recovery, migration, activation and verification stays inside this one
-exclusion; another install cannot substitute a different prepared release.
-While the boundary is open, an install whose own activation is blocked or unknown
-refuses and keeps the prepared record. Re-run the recorded cutover command to
-complete it.
-
-The separate migration and `activate` routes remain available for diagnosis.
-`concord upgrade` refuses terminal stdin immediately with the required input;
-it does not wait for terminal EOF. Pipe `{}` for defaults or `{"plan":true}`
-for a read-only plan.
-
-When breaking migrations are pending, the migration command takes and verifies
-a database snapshot after session admission closes and the final session checks
-pass, before applying any migration. The snapshot uses the backup command's
-Online Backup API and verification rules and remains in the data root's
-backups directory. Success reports its path as `backup` in the upgrade JSON
-report. A snapshot or verification failure names the cause and path, applies no
-migration, and closes only the boundary that this run opened. An adopted boundary
-stays unchanged. A read-only upgrade plan reports `snapshot_required` without
-creating a snapshot or directory. A fresh store with no database file needs no
-snapshot. An existing empty file is not exempt. A later migration or finish-open
-failure names the retained verified snapshot on stderr.
-
-The migration command opens the maintenance boundary: new session admission is
-excluded before its final lease check, and the exclusion is held through the
-migration and the activation. A session that starts inside the boundary fails
-closed and names the recorded activation command. The activation verifies the
-migration completed by reading, holds the same exclusion through the swap and
-the release cleanup, and then reopens admission and discharges the record. The
-boundary the migration opens is attributed to the prepared candidate's release
-root, and that attribution is the ownership proof: the discharge closes only
-the boundary its recorded identity owns. A fence that belongs to another
-operation, one that carries no release attribution, or one no record owns,
-stays open for the operator — an adoption or closure is never justified by a
-prepared record merely existing. An orphaned boundary is closed through the
-offline bootstrap below, never by the installer guessing at ownership.
-
-Release cleanup follows the same admission-exclusion rule, not an observation
-count: no re-read closes the window behind it, so the cleanup first proves that
-every installed release tree honors the shared exclusion — the same
-fence-protocol marker the staging probe records. While any runnable tree
-without a recognized marker stays installed, cleanup retains every candidate
-release and names the tree; remove or reinstall that tree through the offline
-bootstrap, and the next install retries the removal.
-
-Recovery follows the boundary. Before the migration commits, a failed or
-interrupted command leaves the active release usable and the store unchanged,
-and the operator re-runs cutover. After the migration commits, the
-older release cannot open the store, so a crashed activation recovers forward
-to the prepared candidate; repair and uninstall refuse until it completes.
-Re-running cutover after migration or activation completes verifies the same
-release without repeating a completed migration or taking another snapshot.
+If the store manifest cannot be read, the installer and core do not guess it.
+End every session, stop the launcher, copy the database aside, and rebuild the
+manifest with a release binary that defines the schema, or restore the copy.
 
 ## Repair
 
@@ -375,20 +292,17 @@ it matches neither the installed manifest nor the release. The refusal names
 the offending artifact or path. The work database, worktrees, credentials, and
 unrelated configuration are outside the managed paths and are never touched.
 
-### Compact a stopped store
+### Compact a store
 
-Stop all Concord sessions and standalone Concord commands, then run
-`printf '{}\n' | concord compact`. The admission fence blocks new leased sessions;
-standalone commands do not claim a host lease and must remain stopped for the
-whole maintenance window. The command
-takes the maintenance lock and admission fence, refuses live leases and release
-trees that cannot honor the fence, and takes a verified compact snapshot. It
-proves a scratch restore, then takes SQLite's exclusive lock on the store and
-refuses while any other process has the store open. Under that lock it compares
-all source rows, including implicit rowids, writes the snapshot back in one
-SQLite backup transaction, checkpoints, and verifies the result. The report
-names the snapshot and its hold, page counts, sizes, available and required
-disk space, and timings. A store with no free pages needs no write-back.
+Run `printf '{}\n' | concord compact`. The command takes the maintenance lock,
+writes the fence and takes the exclusive admission lock after in-flight calls
+finish. It takes a verified compact snapshot, proves a scratch restore, then
+takes SQLite's exclusive lock on the store and refuses while another process has
+the store open. Under that lock it compares all source rows, including implicit
+rowids, writes the snapshot back in one SQLite backup transaction, checkpoints,
+and verifies the result. The report names the snapshot and its hold, page counts,
+sizes, available and required disk space, and timings. A store with no free pages
+needs no write-back.
 
 Keep the reported snapshot and hold until the operator releases the hold. To
 release it, stop maintenance operations and remove the exact reported hold file;
@@ -403,9 +317,8 @@ snapshot through the operator-owned offline recovery route.
 history-displayed relations created before a cutoff, so history stops
 displaying attribution the store cannot prove. It never changes the relation graph or effect receipts. Run it with a released
 binary on a store at that binary's schema; it refuses an uninitialized store
-or one with pending migrations. Stop sessions and standalone commands exactly
-as for compaction; the command takes the same lock and fence and refuses live
-leases.
+or one with pending migrations. The command uses the same maintenance lock,
+fence and exclusive admission lock as compaction.
 
 1. Inspect: pipe `{"action":"inspect","cutoff":"<RFC 3339 time>"}`. The
    command takes a verified snapshot with a `.compact-hold.json` hold and
@@ -437,10 +350,9 @@ or undo failure that may have written reports `fence retained: true`: keep
 sessions stopped and repeat the identical request with the same release and
 binary. The command adopts only its matching request fence. A committed
 operation replays its recorded result; an uncommitted one re-checks the manifest.
-After success, it closes the fence and session admission reopens. A different
+After success, it closes the fence and ordinary calls resume. A different
 request, operation, release, binary or schema, or a fence without a request
-digest, refuses and leaves the fence unchanged. A live session also refuses
-without closing an adopted fence. A further uncertain failure retains the fence.
+digest, refuses and leaves the fence unchanged. A further uncertain failure retains the fence.
 A crash can leave a hidden
 `.concord-attribution-*` copy of a snapshot, with SQLite sidecars, beside it.
 The copy holds store data; delete it while no attribution command runs.
@@ -464,8 +376,7 @@ managed namespace are not subject to cleanup.
 The maintenance lock serializes cleanup with upgrade and installer operations.
 Restore from a managed snapshot holds its source data root's maintenance lock
 even when its destination is elsewhere; it never starts cleanup.
-Any maintenance fence (`maintenance.json`), prepared activation
-(`prepared-release.json`), entry in `.concord-transactions`, or
+Any maintenance fence (`maintenance.json`), entry in `.concord-transactions`, or
 `.concord-restore-*` staging in the data root or its backups directory excludes
 the entire snapshot set from cleanup. Malformed records also exclude cleanup;
 their age never proves recovery finished. A valid `.compact-hold.json` file
@@ -521,7 +432,6 @@ before using adapter tools.
 One Concord semantic version covers the core, adapter, contracts, workflows,
 and shipped skills. Conventional commits determine the next release. A release
 is immutable: install or upgrade to a published version rather than changing
-files inside its version directory. Concord does not perform implicit database
-migrations during installation. A future schema change must ship an explicit,
-versioned migration plan and preserve the database authority and recovery
+files inside its version directory. Installation runs the candidate's explicit
+upgrade before activation; migration preserves the database authority and recovery
 contract.

@@ -3,16 +3,14 @@
   "id": "CD-0139",
   "title": "Unstamped builds isolate store migration",
   "authority": {
-    "tier": "legislated",
-    "legislated_by": "work-8d7bd788b2890355460bb5b7",
-    "contract_version": 1
+    "tier": "derived"
   },
   "home_domain_id": "durable-authority",
   "applies_to_domain_ids": [],
   "law_relations": [
     {
       "kind": "refines",
-      "target_id": "CD-0111"
+      "target_id": "CD-0257"
     }
   ]
 }
@@ -23,7 +21,7 @@
 - **Date:** 2026-09-12
 - **Scope:** Schema migration behavior for an unstamped development build
 - **Approval:** The operator approved this decision for the development-store isolation fix.
-- **Related:** CD-0002, CD-0082, CD-0111
+- **Related:** CD-0002, CD-0082, CD-0257
 - **Preserves:** Stamped release migration behavior and the existing repository-path refusal
 
 ## Context
@@ -63,14 +61,13 @@ repository-path refusal itself remains unchanged.
 
 ### D5. Stamped releases retain current behavior
 
-A stamped release keeps the migration behavior defined by CD-0111 D3. It
-continues to apply additive migrations at open and breaking migrations through
-`concord upgrade`. On a store in a data root the installer manages, it does so
-only as a core the installer placed there (CD-0240 D1).
+A stamped release follows CD-0257 D2 for migration. On a store in a data root
+the installer manages, it does so only as a core the installer placed there
+(CD-0240 D1).
 
 ## Verification
 
 - Store tests prove an unstamped open refuses an existing store without changing its manifest.
 - Store tests prove an unstamped upgrade refuses an existing store without changing its manifest.
 - Store tests prove an unstamped build migrates a fresh store and admits an up-to-date store.
-- Store tests prove stamped open and upgrade behavior remains unchanged.
+- Store tests prove stamped open and upgrade behavior follows CD-0257 D2.

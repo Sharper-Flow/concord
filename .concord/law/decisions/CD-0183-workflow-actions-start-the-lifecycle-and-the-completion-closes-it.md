@@ -100,5 +100,3 @@ items completable (CD-0094 D2). A `cancelled` target is unchanged. Recorded rows
   keeps its completed record.
 - `TestTerminalLifecycleRefusesCompletedWhileWorkflowLive` proves the D4
   refusal and its remedy.
-- `python3 scripts/check-migration-compatibility.py` checks retained migrations
-  against the baseline-seeded schema.

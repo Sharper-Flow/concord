@@ -31,7 +31,7 @@
   The operator approved replacement of the numbered-example guidance with the
   current profile as exact text on 2026-10-20 for
   [Concord (CON) issue 1274](https://linear.app/sharper-flow/issue/CON-1274).
-- **Related:** CD-0088, CD-0092, CD-0111, CD-0152,
+- **Related:** CD-0088, CD-0092, CD-0152,
   CD-0154, CD-0176, CD-0213
 - **P12:** Serious: the named primary agent and its permission boundary change.
 - **Preserves:** CD-0104 D1, D2, D4, and D5

@@ -168,7 +168,7 @@ fail-closed authority.
   When a call arrives
   Then the core fails closed with the typed `manifest_mismatch` before any
   domain call, and recovery is `contact_operator` with both digests, never
-  parsing unknown variants and never a session restart (CD-0111).
+  parsing unknown variants. The message tells the session to restart (CD-0257 D3).
 
 - Given a domain-overlap resolution request through an ordinary relation
   When the agent attempts it

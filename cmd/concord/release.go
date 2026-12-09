@@ -50,6 +50,8 @@ func (boundary upgradeFence) close(errOut io.Writer) {
 	}
 }
 
+// failureDiagnostic closes an owned fence unless the migration may have
+// committed, and appends the recovery to diagnostic whenever the fence stays.
 func (boundary upgradeFence) failureDiagnostic(errOut io.Writer, diagnostic string, committed bool) string {
 	if !committed {
 		boundary.close(errOut)

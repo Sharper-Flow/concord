@@ -237,7 +237,7 @@ func TestUpgradePreCommitFailureClosesFenceWithoutClaimingCommit(t *testing.T) {
 			if code != 1 || json.Unmarshal([]byte(out), &outcome) != nil || outcome.Committed == nil || *outcome.Committed {
 				t.Fatalf("pre-commit failure = %d, %s, %s", code, out, errOut)
 			}
-			if strings.Contains(errOut, "may have committed") || strings.Contains(errOut, "fence retained") {
+			if strings.Contains(errOut, "may have committed") || strings.Contains(errOut, "ordinary calls refuse with resource_busy until a successful concord upgrade removes it") {
 				t.Fatalf("a pre-commit failure must not claim a commit: %s", errOut)
 			}
 			if fence, err := hostlease.ReadFence(root); err != nil || fence != nil {

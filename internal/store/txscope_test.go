@@ -29,6 +29,7 @@ type txScopeParam struct {
 	name  string
 	kind  string
 	ident *ast.Ident
+	db    bool
 }
 
 const (
@@ -77,6 +78,40 @@ func TestTxScopePropertiesBite(t *testing.T) {
 			findings := scanTxScopeFile(tt.name+".go", file, fset)
 			if len(findings) != 1 || findings[0].Property != tt.property {
 				t.Fatalf("property %d self-test found %d findings: %v", tt.property, len(findings), findings)
+			}
+		})
+	}
+}
+
+func TestTxScopeLocalTransaction(t *testing.T) {
+	prefix := `package store; import ("database/sql"; "time"); type Store struct { db *sql.DB; path string; Clock func() time.Time }; func (s *Store) Path() string { return s.path }; `
+	tests := []struct {
+		name, body, opener string
+		want               int
+	}{
+		{"pool field", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; _ = s.db }`, "beginReadTx", 1},
+		{"method", `func f(s *Store) { tx, err := beginWriteTx(nil, s.db); _, _ = tx, err; s.QueryX(nil) }`, "beginWriteTx", 1},
+		{"bare store", `func f(s *Store) { tx, err := beginRead(nil, s, "op"); _, _ = tx, err; helper(s) }`, "beginRead", 1},
+		{"closure", `func f(s *Store) { tx, err := s.beginDurableTx(nil); _, _ = tx, err; defer func(){ s.Other() }() }`, "beginDurableTx", 1},
+		{"database", `func f(db *sql.DB) { tx, err := beginReadTx(nil, db); _, _ = tx, err; helper(db) }`, "beginReadTx", 1},
+		{"write receiver", `func f(s *Store) { var tx any; var err error; tx, err = s.beginStoreWriteTx(nil); _, _ = tx, err; s.Other() }`, "beginStoreWriteTx", 1},
+		{"inherited store", `func f(s *Store) { func() { tx, err := beginRead(nil, s, "op"); _, _ = tx, err; helper(s) }() }`, "beginRead", 1},
+		{"accessors", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; _ = s.Clock; _ = s.Path() }`, "", 0},
+		{"function field", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; s.Clock() }`, "", 0},
+		{"nil comparison", `func f(s *Store) { tx, err := beginReadTx(nil, s.db); _, _ = tx, err; if s == nil {} }`, "", 0},
+		{"before opener", `func f(s *Store) { helper(s); tx, err := beginReadTx(nil, s.db); _, _ = tx, err }`, "", 0},
+		{"returned opener", `func f(s *Store, b bool) { if b { return beginWriteTx(nil, s.db, nil, 0) }; helper(s) }`, "", 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, "fixture.go", prefix+tt.body, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			findings := scanTxScopeFile("fixture.go", file, fset)
+			if len(findings) != tt.want || tt.want == 1 && (findings[0].Property != 1 || !strings.Contains(findings[0].Message, tt.opener)) {
+				t.Fatalf("want %d property-1 findings naming %q, got %v", tt.want, tt.opener, findings)
 			}
 		})
 	}
@@ -204,6 +239,13 @@ func scanTxScope(root string) ([]txScopeFinding, int) {
 	}
 	sort.Strings(paths)
 
+	var parsed []*ast.File
+	type parsedFile struct {
+		path string
+		file *ast.File
+		fset *token.FileSet
+	}
+	var files []parsedFile
 	for _, path := range paths {
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
@@ -216,7 +258,12 @@ func scanTxScope(root string) ([]txScopeFinding, int) {
 			findings = append(findings, txScopeFinding{Path: rel, Line: 1, Identifier: filepath.Base(path), Property: 0, Message: "cannot parse: " + err.Error()})
 			continue
 		}
-		findings = append(findings, scanTxScopeFile(rel, file, fset)...)
+		parsed = append(parsed, file)
+		files = append(files, parsedFile{rel, file, fset})
+	}
+	context := txScopeContextForFiles(parsed)
+	for _, file := range files {
+		findings = append(findings, scanTxScopeFileWithContext(file.path, file.file, file.fset, context)...)
 	}
 	sort.Slice(findings, func(i, j int) bool {
 		if findings[i].Path != findings[j].Path {
@@ -231,10 +278,14 @@ func scanTxScope(root string) ([]txScopeFinding, int) {
 }
 
 func scanTxScopeFile(path string, file *ast.File, fset *token.FileSet) []txScopeFinding {
+	return scanTxScopeFileWithContext(path, file, fset, txScopeContextForFiles([]*ast.File{file}))
+}
+
+func scanTxScopeFileWithContext(path string, file *ast.File, fset *token.FileSet, context txScopeContext) []txScopeFinding {
 	var findings []txScopeFinding
 	aliases := txSubprocessImportAliases(file)
-	var inspect func(ast.Node, []string)
-	inspect = func(node ast.Node, enclosingStores []string) {
+	var inspect func(ast.Node, []txScopeParam)
+	inspect = func(node ast.Node, enclosingStores []txScopeParam) {
 		if node == nil {
 			return
 		}
@@ -242,7 +293,8 @@ func scanTxScopeFile(path string, file *ast.File, fset *token.FileSet) []txScope
 		case *ast.FuncDecl:
 			params := txScopeParams(n.Recv, n.Type.Params, aliases)
 			findings = append(findings, scanTxScopeFunction(path, n.Body, params, fset)...)
-			stores := txScopeStoreNames(params)
+			findings = append(findings, scanTxScopeLocalTransactions(path, n.Body, params, context, fset)...)
+			stores := txScopeStoreParams(params)
 			if n.Body != nil {
 				for _, decl := range n.Body.List {
 					inspect(decl, stores)
@@ -252,7 +304,8 @@ func scanTxScopeFile(path string, file *ast.File, fset *token.FileSet) []txScope
 		case *ast.FuncLit:
 			params := txScopeParams(nil, n.Type.Params, aliases)
 			findings = append(findings, scanTxScopeFunction(path, n.Body, params, fset)...)
-			stores := append(append([]string(nil), enclosingStores...), txScopeStoreNames(params)...)
+			stores := append(append([]txScopeParam(nil), enclosingStores...), txScopeStoreParams(params)...)
+			findings = append(findings, scanTxScopeLocalTransactions(path, n.Body, stores, context, fset)...)
 			for _, decl := range n.Body.List {
 				inspect(decl, stores)
 			}
@@ -261,7 +314,7 @@ func scanTxScopeFile(path string, file *ast.File, fset *token.FileSet) []txScope
 			if txScopeIsTransactCall(n) {
 				for _, arg := range n.Args {
 					if lit, ok := arg.(*ast.FuncLit); ok {
-						findings = append(findings, scanTxScopeClosure(path, lit, enclosingStores, fset)...)
+						findings = append(findings, scanTxScopeClosure(path, lit, txScopeStoreNames(enclosingStores), fset)...)
 					}
 				}
 			}
@@ -278,6 +331,221 @@ func scanTxScopeFile(path string, file *ast.File, fset *token.FileSet) []txScope
 		inspect(decl, nil)
 	}
 	return findings
+}
+
+type txScopeContext struct {
+	fields    map[string]bool
+	pool      map[string]bool
+	accessors map[string]bool
+}
+
+func txScopeContextForFiles(files []*ast.File) txScopeContext {
+	c := txScopeContext{fields: map[string]bool{}, pool: map[string]bool{}, accessors: map[string]bool{}}
+	for _, file := range files {
+		aliases := txSubprocessImportAliases(file)
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				typ, ok := spec.(*ast.TypeSpec)
+				if !ok || typ.Name.Name != "Store" {
+					continue
+				}
+				st, ok := typ.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				for _, field := range st.Fields.List {
+					for _, name := range field.Names {
+						c.fields[name.Name] = true
+						if txScopeIsDB(field.Type, aliases) {
+							c.pool[name.Name] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil || fn.Recv == nil || len(fn.Recv.List) != 1 {
+				continue
+			}
+			recv := fn.Recv.List[0]
+			star, ok := recv.Type.(*ast.StarExpr)
+			if !ok || len(recv.Names) != 1 {
+				continue
+			}
+			typ, ok := star.X.(*ast.Ident)
+			if !ok || typ.Name != "Store" {
+				continue
+			}
+			safe := true
+			txScopeInspectUses(fn.Body, func(id *ast.Ident, parent ast.Node) {
+				if id.Name != recv.Names[0].Name {
+					return
+				}
+				if sel, ok := parent.(*ast.SelectorExpr); ok && sel.X == id && c.fields[sel.Sel.Name] && !c.pool[sel.Sel.Name] {
+					return
+				}
+				if txScopeNilComparison(id, parent) {
+					return
+				}
+				safe = false
+			})
+			c.accessors[fn.Name.Name] = safe
+		}
+	}
+	return c
+}
+
+func txScopeInspectUses(node ast.Node, visit func(*ast.Ident, ast.Node)) {
+	var stack []ast.Node
+	ast.Inspect(node, func(n ast.Node) bool {
+		if n == nil {
+			stack = stack[:len(stack)-1]
+			return false
+		}
+		if id, ok := n.(*ast.Ident); ok && len(stack) != 0 {
+			visit(id, stack[len(stack)-1])
+		}
+		stack = append(stack, n)
+		return true
+	})
+}
+
+func txScopeNilComparison(id *ast.Ident, parent ast.Node) bool {
+	binary, ok := parent.(*ast.BinaryExpr)
+	if !ok || (binary.Op != token.EQL && binary.Op != token.NEQ) {
+		return false
+	}
+	other := binary.X
+	if other == id {
+		other = binary.Y
+	} else if binary.Y != id {
+		return false
+	}
+	nilID, ok := other.(*ast.Ident)
+	return ok && nilID.Name == "nil"
+}
+
+func scanTxScopeLocalTransactions(path string, body *ast.BlockStmt, params []txScopeParam, c txScopeContext, fset *token.FileSet) []txScopeFinding {
+	if body == nil {
+		return nil
+	}
+	stores := map[string]txScopeParam{}
+	for _, param := range params {
+		if param.kind == txScopeStore {
+			stores[param.name] = param
+		}
+	}
+	type opening struct {
+		end  token.Pos
+		name string
+	}
+	var openings []opening
+	ast.Inspect(body, func(node ast.Node) bool {
+		if _, ok := node.(*ast.FuncLit); ok {
+			return false
+		}
+		assign, ok := node.(*ast.AssignStmt)
+		if !ok {
+			return true
+		}
+		hasLocal := false
+		for _, lhs := range assign.Lhs {
+			if id, ok := lhs.(*ast.Ident); ok && id.Name != "_" {
+				hasLocal = true
+			}
+		}
+		if !hasLocal {
+			return true
+		}
+		for _, rhs := range assign.Rhs {
+			call, ok := rhs.(*ast.CallExpr)
+			if !ok {
+				continue
+			}
+			name := ""
+			switch fun := call.Fun.(type) {
+			case *ast.Ident:
+				switch fun.Name {
+				case "beginReadTx", "beginWriteTx":
+					name = fun.Name
+				case "beginRead":
+					for _, arg := range call.Args {
+						ast.Inspect(arg, func(n ast.Node) bool {
+							if id, ok := n.(*ast.Ident); ok && stores[id.Name].kind == txScopeStore {
+								name = fun.Name
+							}
+							return true
+						})
+					}
+				}
+			case *ast.SelectorExpr:
+				if id, ok := fun.X.(*ast.Ident); ok && stores[id.Name].kind == txScopeStore && !stores[id.Name].db && (fun.Sel.Name == "beginStoreWriteTx" || fun.Sel.Name == "beginDurableTx") {
+					name = fun.Sel.Name
+				}
+			}
+			if name != "" {
+				openings = append(openings, opening{assign.End(), name})
+			}
+		}
+		return true
+	})
+	var findings []txScopeFinding
+	txScopeInspectUses(body, func(id *ast.Ident, parent ast.Node) {
+		store, ok := stores[id.Name]
+		if !ok {
+			return
+		}
+		opener := ""
+		for _, opening := range openings {
+			if id.Pos() > opening.end {
+				opener = opening.name
+				break
+			}
+		}
+		if opener == "" {
+			return
+		}
+		if !store.db {
+			if txScopeNilComparison(id, parent) {
+				return
+			}
+			if sel, ok := parent.(*ast.SelectorExpr); ok && sel.X == id && !c.pool[sel.Sel.Name] && (c.fields[sel.Sel.Name] || c.accessors[sel.Sel.Name]) {
+				return
+			}
+		}
+		findings = append(findings, txScopeFinding{path, fset.Position(id.Pos()).Line, id.Name, 1, "store or pool referenced after " + opener + "; use the live transaction handle"})
+	})
+	return findings
+}
+
+func txScopeIsDB(expr ast.Expr, aliases map[string]string) bool {
+	star, ok := expr.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := star.X.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "DB" {
+		return false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	return ok && (aliases[id.Name] == "database/sql" || id.Name == "sql")
+}
+
+func txScopeStoreParams(params []txScopeParam) []txScopeParam {
+	var stores []txScopeParam
+	for _, param := range params {
+		if param.kind == txScopeStore {
+			stores = append(stores, param)
+		}
+	}
+	return stores
 }
 
 func scanTxScopeFunction(path string, body *ast.BlockStmt, params []txScopeParam, fset *token.FileSet) []txScopeFinding {
@@ -519,7 +787,7 @@ func txScopeParams(recv *ast.FieldList, params *ast.FieldList, aliases map[strin
 		for _, field := range fields.List {
 			kind := txScopeTypeKind(field.Type, aliases)
 			for _, name := range field.Names {
-				result = append(result, txScopeParam{name: name.Name, kind: kind, ident: name})
+				result = append(result, txScopeParam{name: name.Name, kind: kind, ident: name, db: txScopeIsDB(field.Type, aliases)})
 			}
 		}
 	}

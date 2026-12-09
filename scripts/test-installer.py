@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import fnmatch
 import gc
@@ -10,7 +11,6 @@ import hashlib
 import io
 import json
 import os
-import select
 import shlex
 import shutil
 import signal
@@ -374,21 +374,12 @@ class InstallerTests(unittest.TestCase):
                 content = agent_contents[name]
             (source / "agents" / name).write_text(content, encoding="utf-8")
         binary = (source / "bin" / "concord")
-        # The staged core is a shell script so the installer can ask it which
-        # releases live sessions hold (CD-0111 D2), whether activation is
-        # ready, and which capability it carries (descriptor
-        # probe). A test controls the answers through CONCORD_TEST_HOST_LEASES
-        # (a file holding the JSON report) or CONCORD_TEST_HOST_LEASES_FAIL (a
-        # failed observation), through CONCORD_TEST_UPGRADE_PLAN or
-        # CONCORD_TEST_UPGRADE_PLAN_FAIL (the readiness plan), and through the
-        # descriptor knobs: CONCORD_TEST_CORE_IDENTITY_FAIL (an unknown core
-        # that answers nothing), CONCORD_TEST_CORE_IDENTITY (a file the core
-        # prints instead of its version), CONCORD_TEST_CORE_DESCRIPTOR_FAIL (a
-        # known legacy core without the descriptor route), and
-        # CONCORD_TEST_CORE_DESCRIPTOR (a file the core prints instead of its
-        # descriptor). The default descriptor is truthful identity, not a
-        # silent default: the core names the tree it actually sits in and the
-        # digest the staged adapter actually pins.
+        # The staged core is a shell script that answers the installer's
+        # `upgrade`. By default it reports success. CONCORD_TEST_ENV_LOG records
+        # the store environment it saw; CONCORD_TEST_OUTCOME_MODE selects a
+        # scripted outcome: "before" (nothing committed), "after" (committed,
+        # then success on the rerun), "always_after" (committed every time) or
+        # "after_then_before" (committed, then a rerun that commits nothing).
         synthetic_digest = self.synthetic_pair_digest(version)
         outcome_upgrade = '''import json, os, pathlib, sys
 request = json.load(sys.stdin)
@@ -397,12 +388,14 @@ with log.open("a", encoding="utf-8") as output:
     output.write(json.dumps(request) + "\\n")
 mode = os.environ["CONCORD_TEST_OUTCOME_MODE"]
 backup = os.environ["CONCORD_TEST_OUTCOME_BACKUP"]
-if mode == "before":
+marker = os.environ.get("CONCORD_TEST_OUTCOME_MARKER")
+committed = marker is not None and pathlib.Path(marker).exists()
+if mode == "before" or (mode == "after_then_before" and committed):
     print(json.dumps({"migration_committed": False, "backup": backup}))
     print("synthetic snapshot failure", file=sys.stderr)
     sys.exit(1)
-if mode == "always_after" or (mode == "after" and not pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_MARKER"]).exists()):
-    pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_MARKER"]).write_text("committed")
+if mode == "always_after" or (mode in ("after", "after_then_before") and not committed):
+    pathlib.Path(marker).write_text("committed")
     if os.environ.get("CONCORD_TEST_OUTCOME_FENCE"):
         pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_FENCE"]).write_text(json.dumps({"fence_id": "synthetic"}))
     print(json.dumps({"migration_committed": True, "backup": backup}))
@@ -410,53 +403,14 @@ if mode == "always_after" or (mode == "after" and not pathlib.Path(os.environ["C
     sys.exit(1)
 print(json.dumps({"schema_version": 111, "applied": [111], "backup": backup}))
 '''
-        cutover_upgrade = '''import json, os, pathlib, sys
-request = json.load(sys.stdin)
-log = pathlib.Path(os.environ["CONCORD_TEST_CUTOVER_LOG"])
-with log.open("a", encoding="utf-8") as output:
-    output.write(json.dumps(request) + "\\n")
-plan = pathlib.Path(os.environ["CONCORD_TEST_UPGRADE_PLAN"])
-marker = pathlib.Path(os.environ["CONCORD_TEST_CUTOVER_MARKER"])
-mode = os.environ.get("CONCORD_TEST_CUTOVER_MODE", "success")
-if request.get("plan") is True:
-    if marker.exists() and mode == "unknown":
-        print("synthetic post-migration readiness failure", file=sys.stderr)
-        sys.exit(1)
-    print(plan.read_text(encoding="utf-8"))
-else:
-    if mode == "fail":
-        print("synthetic migration failure", file=sys.stderr)
-        sys.exit(1)
-    marker.write_text("migrated", encoding="utf-8")
-    if mode == "success":
-        plan.write_text(pathlib.Path(os.environ["CONCORD_TEST_CUTOVER_READY"]).read_text(encoding="utf-8"), encoding="utf-8")
-'''
         binary.write_text(
             "#!/bin/sh\n"
             f"# marker:{marker or version}\n"
             'case "$1" in\n'
-            "  --version)\n"
-            '    case "$2" in\n'
-            "      --json)\n"
-            '        if [ -n "$CONCORD_TEST_CORE_DESCRIPTOR_FAIL" ]; then exit 2; fi\n'
-            '        if [ -n "$CONCORD_TEST_CORE_DESCRIPTOR" ] && [ -f "$CONCORD_TEST_CORE_DESCRIPTOR" ]; then cat "$CONCORD_TEST_CORE_DESCRIPTOR"; else pair_root="$(cd "$(dirname "$0")/.." && pwd)"; pair_bin="$0"; printf \'{"version":"'
-            + version
-            + f'","schema_version":111,"fence_protocol":1,"prepared_cutover_protocol":1,"manifest_digest":"{synthetic_digest}","release_root":"%s","core_binary":"%s"}}\\n\' "$pair_root" "$pair_bin"; fi ;;\n'
-            "      *)\n"
-            '        if [ -n "$CONCORD_TEST_CORE_IDENTITY_FAIL" ]; then exit 2; fi\n'
-            '        if [ -n "$CONCORD_TEST_CORE_IDENTITY" ] && [ -f "$CONCORD_TEST_CORE_IDENTITY" ]; then cat "$CONCORD_TEST_CORE_IDENTITY"; else printf \''
-            + version
-            + '\\n\'; fi ;;\n'
-            "    esac ;;\n"
-            "  host-leases)\n"
-            '    if [ -n "$CONCORD_TEST_HOST_LEASES_FAIL" ]; then echo "leases unavailable" >&2; exit 1; fi\n'
-            '    if [ -n "$CONCORD_TEST_HOST_LEASES" ] && [ -f "$CONCORD_TEST_HOST_LEASES" ]; then cat "$CONCORD_TEST_HOST_LEASES"; else printf \'{"leases":[]}\\n\'; fi ;;\n'
             "  upgrade)\n"
             '    if [ -n "$CONCORD_TEST_ENV_LOG" ]; then printf "%s|%s" "${CONCORD_DB_PATH-unset}" "$XDG_DATA_HOME" > "$CONCORD_TEST_ENV_LOG"; fi\n'
             f'    if [ -n "$CONCORD_TEST_OUTCOME_MODE" ]; then exec python3 -c {shlex.quote(outcome_upgrade)}; fi\n'
-            f'    if [ -n "$CONCORD_TEST_CUTOVER_LOG" ]; then exec python3 -c {shlex.quote(cutover_upgrade)}; fi\n'
-            '    if [ -n "$CONCORD_TEST_UPGRADE_PLAN_FAIL" ]; then echo "concord upgrade: readiness_unknown: the store cannot be read" >&2; exit 1; fi\n'
-            '    if [ -n "$CONCORD_TEST_UPGRADE_PLAN" ] && [ -f "$CONCORD_TEST_UPGRADE_PLAN" ]; then cat "$CONCORD_TEST_UPGRADE_PLAN"; else printf \'{"store_present":false,"fresh_store":true,"applied_versions":[],"schema_version":0,"pending":[],"pending_breaking":[],"activation_blocked":false,"compatibility_floor":0,"migration_command":"concord upgrade","activation_command":"","maintenance_fence":null}\\n\'; fi ;;\n'
+            '    printf \'{"schema_version":111,"applied":[],"backup":""}\\n\' ;;\n'
             "  *) exit 2 ;;\n"
             "esac\n",
             encoding="utf-8",
@@ -568,9 +522,12 @@ else:
     def test_upgrade_started_recovery_activates_on_success(self) -> None:
         self.assert_upgrade_started_recovery("success", "v1.1.0", True)
 
-    def test_upgrade_started_recovery_rolls_back_on_uncommitted_failure(self) -> None:
-        result = self.assert_upgrade_started_recovery("before", "v1.0.0", False)
+    def test_upgrade_started_recovery_activates_when_the_rerun_commits_nothing(self) -> None:
+        """The interrupted attempt may have committed, so a rerun that commits
+        nothing cannot prove the prior release still opens the store."""
+        result = self.assert_upgrade_started_recovery("before", "v1.1.0", False)
         self.assertIn("synthetic snapshot failure", result.stderr)
+        self.assertFalse((self.data_root / "v1.0.0").exists())
 
     def test_upgrade_started_recovery_activates_on_committed_failure(self) -> None:
         result = self.assert_upgrade_started_recovery("always_after", "v1.1.0", False)
@@ -837,39 +794,6 @@ esac''',
         release's adapter contracts and truthful core descriptor."""
         return "sha256:" + hashlib.sha256(f"concord-pinned-pair:{version}".encode("utf-8")).hexdigest()
 
-    def readiness_plan(self, blocked: bool, blockers: list[str] | None = None) -> Path:
-        path = self.root / "upgrade-plan.json"
-        plan: dict[str, object] = {
-            "store_present": True,
-            "fresh_store": False,
-            "applied_versions": [111],
-            "schema_version": 111,
-            "pending": [],
-            "pending_breaking": [],
-            "activation_blocked": blocked,
-            "compatibility_floor": 111,
-            "migration_command": "concord upgrade",
-            "activation_command": "",
-            "maintenance_fence": None,
-        }
-        if blocked:
-            plan["pending_breaking"] = [{"version": 112, "name": "example_breaking", "breaking": True}]
-            plan["blockers"] = blockers or [
-                "migration 112 (example_breaking) is pending"
-            ]
-        path.write_text(json.dumps(plan) + "\n", encoding="utf-8")
-        return path
-
-    def plan_env(self, blocked: bool | None = None, *, fail: bool = False) -> dict[str, str]:
-        environment = self.env.copy()
-        environment.pop("CONCORD_TEST_UPGRADE_PLAN", None)
-        environment.pop("CONCORD_TEST_UPGRADE_PLAN_FAIL", None)
-        if fail:
-            environment["CONCORD_TEST_UPGRADE_PLAN_FAIL"] = "1"
-        elif blocked is not None:
-            environment["CONCORD_TEST_UPGRADE_PLAN"] = str(self.readiness_plan(blocked))
-        return environment
-
     def install_release(self, version: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         self.make_release(version)
         return self.run_installer("install", "--version", version, "--artifact-dir", str(self.artifacts), env=env)
@@ -909,7 +833,7 @@ esac''',
                 ("uninstall",),
             ):
                 with self.subTest(command=arguments[0]):
-                    result = self.run_installer(*arguments, env=self.plan_env(blocked=False))
+                    result = self.run_installer(*arguments, env=self.env.copy())
                     self.assertEqual(result.returncode, 1, result.stdout)
                     self.assertIn("another maintenance command is in progress", result.stderr)
         finally:
@@ -1133,7 +1057,7 @@ esac''',
         marker.write_bytes(marker.read_bytes() + b"tampered")
         self.make_release("v1.1.0")
         result = self.run_installer(
-            "install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=self.plan_env(blocked=False)
+            "install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=self.env.copy()
         )
         self.assertNotEqual(result.returncode, 0, "a tampered installed tree let an install proceed")
         self.assert_active_release("v1.0.0", "v1.0.0")
@@ -1311,7 +1235,7 @@ esac''',
     def assert_legacy_activation_recovery(self, phase: str, *, modified: bool = False) -> None:
         self.install_release("v1.0.0")
         tools = self.record_old_tools_copies()
-        environment = self.plan_env(blocked=False)
+        environment = self.env.copy()
         environment["CONCORD_INSTALLER_STOP_AFTER_PHASE"] = phase
         stopped = self.install_release("v1.1.0", env=environment)
         self.assertEqual(stopped.returncode, 97, stopped.stderr)
@@ -1333,7 +1257,7 @@ esac''',
                 (tools / name).write_bytes((version_adapter / name).read_bytes())
         if modified:
             (tools / "concord.ts").write_text("operator change\n", encoding="utf-8")
-        recovered = self.run_installer("status", env=self.plan_env(blocked=False))
+        recovered = self.run_installer("status", env=self.env.copy())
         if modified:
             self.assertNotEqual(recovered.returncode, 0)
             self.assertIn("transaction conflict at adapter concord.ts", recovered.stderr)
@@ -3764,16 +3688,16 @@ esac''',
             original(*args)
             raise RuntimeError("synthetic crash after version placement before journal advance")
 
-        with mock.patch.dict(os.environ, self.plan_env(blocked=False), clear=True):
+        with mock.patch.dict(os.environ, self.env.copy(), clear=True):
             with mock.patch.object(installer, "apply_stable_root", side_effect=crash):
                 with self.assertRaises(RuntimeError):
                     installer.install(SimpleNamespace(root=self.root, version="v1.1.0",
                                                       artifact_dir=str(self.artifacts), base_url="unused"))
-        recovered = self.run_installer("status", env=self.plan_env(blocked=False))
+        recovered = self.run_installer("status", env=self.env.copy())
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
         self.assert_active_release("v1.1.0", "v1.1.0")
 
-    def test_the_recorded_migration_command_ignores_the_operator_shell_store(self) -> None:
+    def test_the_candidate_upgrade_ignores_the_operator_shell_store(self) -> None:
         self.make_release("v1.0.0")
         log = self.root / "candidate-env"
         environment = {**self.env, "CONCORD_DB_PATH": str(self.root / "other" / "concord.db"),
@@ -3783,32 +3707,58 @@ esac''',
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(log.read_text(), f"unset|{installer.paths_for(self.root).data_home}")
 
-    def test_the_fence_serializes_with_session_admission(self) -> None:
-        paths = installer.paths_for(self.root)
-        paths.data_root.mkdir(parents=True, exist_ok=True)
-        self.fence_path.write_text(json.dumps({"fence_id": "synthetic"}))
-        with (paths.data_root / "admission.lock").open("a+b") as lock:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-            read_fd, write_fd = os.pipe()
-            pid = os.fork()
-            if pid == 0:
-                os.close(read_fd)
-                lock.close()
-                try:
-                    installer.remove_maintenance_fence(paths, "synthetic")
-                    os.write(write_fd, b"done")
-                finally:
-                    os._exit(0)
-            os.close(write_fd)
-            readable, _, _ = select.select([read_fd], [], [], 2)
-            bypassed = bool(readable)
-            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
-            os.waitpid(pid, 0)
-            os.close(read_fd)
-        self.assertFalse(bypassed, "fence removal bypassed a held admission lock")
-        self.assertFalse(self.fence_path.exists())
+    def test_a_rerun_that_commits_nothing_still_activates_after_a_commit(self) -> None:
+        env, log, _ = self.outcome_fixture("after_then_before")
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(2, len(log.read_text().splitlines()))
+        self.assertIn("synthetic post-commit failure", result.stderr)
+        self.assertIn("synthetic snapshot failure", result.stderr)
+        self.assert_active_release("v1.1.0", "v1.1.0")
+        self.assertFalse((self.data_root / "v1.0.0").exists())
 
-    def test_a_same_version_reinstall_never_deletes_an_admitted_release(self) -> None:
+    def test_a_candidate_core_that_cannot_start_keeps_the_prior_release(self) -> None:
+        self.install_release("v1.0.0")
+        self.make_release("v1.1.0")
+        original = installer.subprocess.run
+
+        def refuse_upgrade(command: list[str], *args: object, **kwargs: object) -> object:
+            if command[-1:] == ["upgrade"]:
+                raise OSError(errno.ENOEXEC, "Exec format error", command[0])
+            return original(command, *args, **kwargs)
+
+        args = SimpleNamespace(root=self.root, version="v1.1.0", artifact_dir=str(self.artifacts), base_url="unused")
+        with mock.patch.dict(os.environ, self.env, clear=True), \
+                mock.patch.object(installer.subprocess, "run", side_effect=refuse_upgrade), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(installer.InstallerError, "cannot start the candidate core"):
+                installer.install(args)
+        self.assert_active_release("v1.0.0", "v1.0.0")
+        self.assertFalse((self.data_root / "v1.1.0").exists())
+        self.assertFalse((self.data_root / installer.TRANSACTION_PARENT).exists())
+
+    def test_releases_an_older_installer_retained_are_removed(self) -> None:
+        for command in ("install", "uninstall"):
+            with self.subTest(command=command):
+                self.tearDown()
+                self.setUp()
+                self.install_release("v1.0.0")
+                manifest_path = self.data_root / installer.MANIFEST_NAME
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                shutil.copytree(self.data_root / "v1.0.0", self.data_root / "v0.9.0")
+                manifest["retained_releases"] = {"v0.9.0": manifest["version_files"]}
+                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                if command == "install":
+                    result = self.install_release("v1.1.0")
+                else:
+                    result = self.run_installer("uninstall")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse((self.data_root / "v0.9.0").exists(), "a retained release survived")
+                self.assertFalse((self.data_root / "v1.0.0").exists())
+                if command == "install":
+                    self.assertNotIn("retained_releases", json.loads(manifest_path.read_text(encoding="utf-8")))
+
+    def test_a_same_version_reinstall_keeps_the_active_release(self) -> None:
         self.install_release("v1.0.0")
         result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -3823,35 +3773,30 @@ esac''',
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
         self.assertEqual(json.loads(self.fence_path.read_text()), foreign)
 
-    def test_a_compatible_install_retains_an_unowned_open_fence(self) -> None:
-        """CON-807: an open maintenance boundary with no prepared release
-        owning its upgrade path belongs to another operation or is an
-        orphan. A compatible install must neither adopt it nor close it:
-        the install refuses, the boundary survives byte-for-byte, and an
-        orphan closes only through the operator-owned offline bootstrap."""
+    def test_an_install_refuses_and_retains_an_open_fence(self) -> None:
+        """An open maintenance fence belongs to another operation or awaits
+        operator recovery (CD-0257 D4). Install neither adopts nor closes it:
+        it refuses, and the fence survives byte-for-byte."""
         self.install_release("v1.0.0")
         foreign = {"fence_id": "foreign-in-progress", "notice": "another operation holds this boundary"}
         self.fence_path.write_text(json.dumps(foreign))
-        result = self.install_release("v1.1.0", env=self.plan_env(blocked=False))
-        self.assertNotEqual(result.returncode, 0, "a compatible install ran over an unowned boundary")
+        result = self.install_release("v1.1.0", env=self.env.copy())
+        self.assertNotEqual(result.returncode, 0, "an install ran over an open fence")
         self.assertTrue(self.fence_path.exists(), "the install closed another operation's boundary")
         self.assertEqual(json.loads(self.fence_path.read_text(encoding="utf-8"))["fence_id"], foreign["fence_id"])
         self.assert_active_release("v1.0.0", "v1.0.0")
 
-    def test_a_refused_foreign_boundary_cannot_activate_on_status(self) -> None:
-        """CON-807 promoted probe: a refused install leaves only a staged
-        journal. Status recovery may activate forward from a durable
-        authorized activation phase the operation itself wrote — never from
-        a boundary merely observed in place — so the refused install's
-        staging rolls back and the active release is unchanged."""
+    def test_a_refused_foreign_fence_cannot_activate_on_status(self) -> None:
+        """An install refused by an open fence changes nothing, and a later
+        status leaves the active release and the fence in place."""
         self.install_release("v1.0.0")
         self.make_release("v1.1.0")
         self.fence_path.write_text(json.dumps({"fence_id": "foreign-operation"}), encoding="utf-8")
         refused = self.run_installer(
-            "install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=self.plan_env(blocked=False)
+            "install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=self.env.copy()
         )
         self.assertNotEqual(refused.returncode, 0, refused.stdout + refused.stderr)
-        status = self.run_installer("status", env=self.plan_env(blocked=False))
+        status = self.run_installer("status", env=self.env.copy())
         manifest = installer.load_manifest(installer.paths_for(self.root))
         self.assertEqual(
             manifest["version"], "v1.0.0",

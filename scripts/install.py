@@ -132,8 +132,8 @@ ADAPTER_FILES = (
 )
 # Adapter files an earlier release shipped and this installer no longer does.
 # A manifest an older installer wrote may still record them. A transaction
-# over such a manifest removes a recorded one from the tools directory; a release tree
-# that still holds one is left to the lease-aware release cleanup. Naming
+# over such a manifest removes a recorded one from the tools directory, and the
+# install transaction removes the replaced release tree that holds one. Naming
 # them here keeps every other recorded name refused, so an unknown or
 # traversing key still cannot reach a delete. Append on retirement; never
 # remove an entry while an installation that records it may still exist.
@@ -268,29 +268,6 @@ def stamp_release_constants(adapter_dir: Path, core: Path) -> None:
     if not target.is_file():
         raise InstallerError(f"release archive omits {RELEASE_CONSTANTS_FILE}; the adapter cannot bind to its release")
     target.write_text(release_constants_source(core), encoding="utf-8")
-
-
-@contextmanager
-def admission_lock(paths: Paths):
-    """Hold the data root's shared admission lock (CON-807).
-
-    The core's hostlease package serializes session admission against
-    maintenance-boundary changes through flock on this same lock file, so the
-    installer takes it too: a fence the installer opens or removes while a
-    session is mid-admission would let that session land on the wrong side of
-    the boundary. Blocking here is correct — the installer waits for the
-    admission to finish, then changes the boundary under the lock.
-    """
-    ensure_directory(paths.data_root, mode=0o700)
-    handle = (paths.data_root / "admission.lock").open("a+b")
-    try:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-        try:
-            yield handle
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-    finally:
-        handle.close()
 
 
 # The acquisition retries only this many times when the data root is removed
@@ -457,10 +434,10 @@ def maintenance_lock(paths: Paths):
 
     The core's migration command (internal/hostlease.AcquireMaintenance)
     takes the same lock, so one maintenance command runs at a time. Every
-    installer command recovers transactions and may open or close the
-    boundary, so each one holds the lock: a concurrent command would
-    otherwise recover a live transaction or close a boundary a running
-    migration still needs. The lock does not wait; a second command refuses.
+    installer command recovers transactions, and install runs the candidate's
+    upgrade under the held lock, so each one holds it: a concurrent command
+    would otherwise recover a live transaction or race a running migration.
+    The lock does not wait; a second command refuses.
 
     The lock is a flock on the data root directory itself, so it leaves no
     file behind. A first-install bootstrap creates the root to lock it, and
@@ -505,29 +482,6 @@ def read_maintenance_fence(paths: Paths) -> dict[str, object] | None:
     if not isinstance(fence, dict) or not isinstance(fence.get("fence_id"), str) or not fence.get("fence_id"):
         raise InstallerError(f"refusing malformed maintenance fence {path}")
     return fence
-
-
-def remove_maintenance_fence(paths: Paths, fence_id: str) -> None:
-    """Close the maintenance boundary only by owned identity (CON-807).
-
-    Positional removal — unlink whatever sits at the fence path — would let
-    an operation that observed no fence on entry delete a boundary a
-    concurrent operation opened in between, so every closer must name the
-    fence_id it owns. A fence carrying a different identity belongs to
-    another operation and is left in place untouched.
-    """
-    path = maintenance_fence_path(paths)
-    with admission_lock(paths):
-        if path.exists():
-            try:
-                current = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as error:
-                raise InstallerError(f"cannot read maintenance fence {path}: {error}") from error
-            if isinstance(current, dict) and current.get("fence_id") != fence_id:
-                return  # the boundary in effect is not this caller's to close
-        if path.exists() or path.is_symlink():
-            path.unlink()
-            fsync_directory(paths.data_root)
 
 
 def parse_version(value: str) -> str:
@@ -1317,6 +1271,28 @@ def managed_agent_records(manifest: dict[str, object] | None) -> dict[str, str]:
     return value  # type: ignore[return-value]
 
 
+def valid_release_records(value: object) -> bool:
+    return isinstance(value, dict) and len(value) <= MAX_TRANSACTION_FILES and all(
+        isinstance(version, str) and VERSION_RE.fullmatch(version)
+        and isinstance(records, dict) and len(records) <= MAX_TRANSACTION_FILES
+        and all(isinstance(path, str) and isinstance(digest, str) and SHA256_RE.fullmatch(digest)
+                for path, digest in records.items())
+        for version, records in value.items()
+    )
+
+
+def retained_release_records(manifest: dict[str, object] | None) -> dict[str, dict[str, str]]:
+    """Release trees an older installer kept for running sessions.
+
+    No release is retained (CD-0257 D1), so the next committed transaction
+    removes every tree such a manifest still records.
+    """
+    value = manifest.get("retained_releases", {}) if manifest else {}
+    if not valid_release_records(value):
+        raise InstallerError("existing installer manifest has invalid retained release records")
+    return value  # type: ignore[return-value]
+
+
 TRANSACTION_PARENT = ".concord-transactions"
 MAX_TRANSACTION_JOURNAL_BYTES = 1024 * 1024
 MAX_TRANSACTION_FILES = 4096
@@ -1511,6 +1487,15 @@ def validate_transaction(journal: dict[str, object], transaction_root: Path, pat
             if not isinstance(relative, str) or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
                 raise InstallerError(f"refusing malformed transaction file record {journal_path(transaction_root)}")
             safe_relative_target(record_root, relative, "transaction file")
+    candidates = journal.get("cleanup_candidates")
+    if candidates is not None:
+        if not valid_release_records(candidates) or set(candidates) & {
+            journal.get("new_version"), journal.get("activation_version")
+        }:
+            raise InstallerError(f"refusing malformed transaction cleanup candidates {journal_path(transaction_root)}")
+        for version, records in candidates.items():
+            for relative in records:
+                safe_relative_target(paths.data_root / version, relative, "transaction file")
     old_adapter = journal.get("old_adapter")
     if not isinstance(old_adapter, dict) or not set(old_adapter) <= set(ADAPTER_FILES + RETIRED_ADAPTER_FILES):
         raise InstallerError(f"refusing malformed transaction adapter records {journal_path(transaction_root)}")
@@ -1637,6 +1622,13 @@ def make_transaction(
         durable_copy_tree(activation_root, version_backup)
     elif operation == "uninstall":
         raise InstallerError("cannot uninstall without a managed version directory")
+    cleanup_candidates = {
+        version: records
+        for version, records in retained_release_records(old_manifest).items()
+        if version not in (old_version, new_version)
+    }
+    for version, records in cleanup_candidates.items():
+        validate_owned_tree(paths.data_root / version, records, allow_missing=True)
     adapter_records = managed_adapter_records(old_manifest)
     adapter_slots = sorted(adapter_records)
     old_adapter: dict[str, object] = {}
@@ -1731,6 +1723,8 @@ def make_transaction(
             "stable_root": str(paths.stable_root),
         },
     }
+    if cleanup_candidates:
+        journal["cleanup_candidates"] = cleanup_candidates
     write_journal(transaction_root, journal)
     fsync_directory(parent)
     if os.environ.get("CONCORD_INSTALLER_STOP_AFTER_PHASE") == "staged":
@@ -2180,15 +2174,18 @@ def ensure_rollback_safe(journal: dict[str, object], paths: Paths) -> None:
 def cleanup_transaction(transaction_root: Path, journal: dict[str, object], paths: Paths, remove_old_version: bool = True) -> None:
     # The data root is the maintenance lock's root and is never removed.
     if remove_old_version:
-        if journal.get("operation") == "install" and journal.get("candidate_upgrade_complete") is True:
-            version = journal.get("cleanup_version")
-            records = journal.get("cleanup_records")
-            if isinstance(version, str) and isinstance(records, dict):
-                root = paths.data_root / version
-                if root.exists() or root.is_symlink():
-                    validate_owned_tree(root, records, allow_missing=True)
-                    shutil.rmtree(root)
-                    fsync_directory(paths.data_root)
+        upgraded = journal.get("operation") == "install" and journal.get("candidate_upgrade_complete") is True
+        removals: dict[str, object] = {}
+        if upgraded or journal.get("operation") in ("repair", "uninstall"):
+            removals.update(journal.get("cleanup_candidates") or {})
+        if upgraded and isinstance(journal.get("cleanup_version"), str):
+            removals[str(journal["cleanup_version"])] = journal.get("cleanup_records")
+        for version, records in sorted(removals.items()):
+            root = paths.data_root / version
+            if isinstance(records, dict) and (root.exists() or root.is_symlink()):
+                validate_owned_tree(root, records, allow_missing=True)
+                shutil.rmtree(root)
+                fsync_directory(paths.data_root)
         if journal.get("operation") == "uninstall":
             unlink_worktrees_root(paths)
             if journal.get("phase") in {"manifest_committed", "cleanup"}:
@@ -2296,7 +2293,8 @@ def run_candidate_upgrade(transaction_root: Path, journal: dict[str, object], pa
             check=False,
         )
     except OSError as error:
-        return False, True, str(error)
+        # The candidate never started, so it committed nothing.
+        return False, False, f"cannot start the candidate core {binary}: {error}"
     stdout = result.stdout.decode("utf-8", "replace").strip()
     stderr = result.stderr.decode("utf-8", "replace").strip()
     if result.returncode == 0:
@@ -2320,7 +2318,8 @@ def run_candidate_upgrade(transaction_root: Path, journal: dict[str, object], pa
 
 
 def candidate_upgrade_failure(paths: Paths, detail: str) -> str:
-    if read_maintenance_fence(paths) is not None:
+    fence = maintenance_fence_path(paths)
+    if fence.exists() or fence.is_symlink():
         state = f"the maintenance fence at {maintenance_fence_path(paths)} refuses calls until the operator removes it"
     else:
         state = "the candidate stopped before or after its fence; no maintenance fence remains"
@@ -2341,11 +2340,10 @@ def recover_transaction(transaction_root: Path, paths: Paths) -> None:
     new_manifest = journal["new_manifest"]
     current_manifest_state(paths)
     if phase == "candidate_upgrade_started":
-        success, committed, detail = run_candidate_upgrade(transaction_root, journal, paths)
-        if not success and not committed:
-            advance_phase(transaction_root, journal, "staged")
-            recover_transaction(transaction_root, paths)
-            raise InstallerError(f"candidate upgrade failed: {detail}")
+        # The interrupted attempt's outcome is unknown, which counts as
+        # committed: rerun once to finish it, then roll forward whatever the
+        # rerun reports (CD-0257 D2).
+        success, _, detail = run_candidate_upgrade(transaction_root, journal, paths)
         journal["candidate_upgrade_complete"] = True
         write_journal(transaction_root, journal)
         resume_forward(transaction_root, journal, paths)
@@ -2538,12 +2536,10 @@ def install(args: argparse.Namespace) -> int:
             recover_transaction(transaction_root, paths)
             raise InstallerError(f"candidate upgrade failed: {detail}")
         if not success:
+            # The first attempt may have committed, so the candidate activates
+            # whatever the rerun reports (CD-0257 D2).
             first_detail = detail
-            success, committed, detail = run_candidate_upgrade(transaction_root, journal, paths)
-            if not success and not committed:
-                advance_phase(transaction_root, journal, "staged")
-                recover_transaction(transaction_root, paths)
-                raise InstallerError(f"candidate upgrade failed: {first_detail}; retry: {detail}")
+            success, _, detail = run_candidate_upgrade(transaction_root, journal, paths)
             if not success:
                 detail = f"{first_detail}; retry: {detail}"
         journal["candidate_upgrade_complete"] = True

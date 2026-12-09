@@ -167,5 +167,5 @@ excuse new dead material.
   unique non-deferred scenario identity, validator invocation and nesting,
   and Go projection failure handling.
 - `scripts/test-project-tooling.py` checks a generated symbol's binding to an
-  artifact reader and scenario-to-consumer bindings. Review judges whether
+  artifact reader and scenario-to-consumer bindings (D3). Review judges whether
   the cited assertions prove the obligation.

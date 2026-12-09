@@ -292,4 +292,4 @@ tradeoffs; SQLite's official documentation remains authoritative for behavior.
 - Criterion 2: `internal/store.TestOpenAppliesRequiredPragmas` reads the
   required pragmas from the open connection.
 - Criterion 3: `cmd/concord.TestBackupAndRestoreRoundTripViaCLI` checks the
-   snapshot and restored database inventories.
+  snapshot and restored database inventories.

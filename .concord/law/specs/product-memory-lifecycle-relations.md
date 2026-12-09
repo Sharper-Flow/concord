@@ -321,8 +321,8 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
   `internal/store.TestBrowseLivenessParity` checks derived flags for those
   states and a blocker.
 - Criterion 2: `internal/store.TestRelationKindsEnforceTheirOwnGraphRules`
-  checks that parent and blocks cycles are refused without an extra relation.
-  The test asserts `cycle_detected`.
+  checks that parent and blocks cycles are refused with a typed
+  `cycle_detected` store failure and no added relation.
 - Criterion 3: `internal/store.TestLifecycleTransitionsAreClosedAndTyped`
   checks reopening completed and cancelled items to needed.
 - Criterion 4: `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks

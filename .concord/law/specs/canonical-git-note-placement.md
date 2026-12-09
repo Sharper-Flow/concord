@@ -156,6 +156,6 @@ backup to resolve the recorded commit and verify the hash.
   `content_hash`, `lesson_tags` and retained Product and Project scope rows
   across upgrade (criterion 2).
 - `internal/agent.TestPublishedExecutionAbsenceAuthorizationAndWire` checks
-  the home IDs and note path in an authorized execution-absence response.
-  `internal/agent.TestPublishedExecutionAbsenceUnresolvedLocatorWire` checks
+  the home IDs and note path in an authorized execution-absence response
+  (criterion 2). `internal/agent.TestPublishedExecutionAbsenceUnresolvedLocatorWire` checks
   an `ambiguous_scope` response for conflicting retained locators (criterion 3).

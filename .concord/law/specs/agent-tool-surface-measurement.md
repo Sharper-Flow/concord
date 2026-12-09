@@ -22,7 +22,7 @@
     },
     {
       "criterion": 4,
-      "exemption": "Section 2 defines the operational evidence plane's retention boundary."
+      "exemption": "Review checks that each operational-plane record retains only section 2's bounded structural facts."
     }
   ]
 }
@@ -158,4 +158,5 @@ authority, and operator acceptance for Product consequences.
 - Review of each release decision checks criterion 2.
 - Review checks the operator acceptance and evidence recorded for each change
   subject to criterion 3.
-- Section 2 defines the operational evidence plane's retention boundary.
+- Review checks that each operational-plane record retains only section 2's
+  bounded structural facts (criterion 4).

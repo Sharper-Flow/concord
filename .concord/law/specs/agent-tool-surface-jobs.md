@@ -18,7 +18,7 @@
     },
     {
       "criterion": 3,
-      "exemption": "AJ3-capture-work checks a successful capture and an idempotent replay against durable work state."
+      "exemption": "Independent review applies CD-0230's conflict rules to a capture's scope because no executable check decides whether scope contradicts law."
     },
     {
       "criterion": 4,
@@ -385,8 +385,9 @@ product-memory corpus pass unchanged.
 - Criterion 2: scenario `AJ2-blocker-explanation` checks the returned blocker,
   probes the absence of a stored `blocked` column, and queries an active relation
   and its blocker's lifecycle.
-- Criterion 3: `AJ3-capture-work` checks a successful capture and replay against
-  durable work state.
+- Criterion 3: independent review applies CD-0230's conflict rules to a
+  capture's scope, because no executable check decides whether scope
+  contradicts law.
 - Criterion 4: scenario `AJ4-stale-version` checks a version-conflict refusal
   with unchanged lifecycle and version and zero transition receipts. Scenario
   `AJ4-complete-valid-work` checks that completion increments the observed

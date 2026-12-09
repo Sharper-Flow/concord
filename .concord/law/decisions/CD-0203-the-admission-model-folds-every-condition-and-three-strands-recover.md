@@ -93,4 +93,4 @@ strands any workflow type fails the widened checks with a witness.
 
 `internal/agent.TestResearchFramingRequiresContractApprovalBeforeInvestigate`
 checks that framing holds the research step, investigation refuses before
-approval, and completion after approval reaches investigation.
+approval, and completion after approval reaches investigation (D1).

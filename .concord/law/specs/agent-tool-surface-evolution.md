@@ -180,16 +180,15 @@ fail-closed authority.
 
 - `cmd/concord.TestManifestMismatchDoesNotCreateStore` checks that a
   mismatched invocation returns an unauthorized error and does not create the
-  store.
+  store (criteria 1 and 3).
 - `scripts/check-json.py` runs the generated-artifact drift check. Review
-  decides whether hand-maintained copies claim authority.
-- The core returns `unauthorized` for the mismatched invocation, while
-  criterion 3 names `manifest_mismatch`. For a different returned digest, the
-  adapter reports `transport_failure` with reason `manifest_mismatch`:
-  `adapter/opencode/concord.test.ts#a read answered by a newer core contract is typed as version skew`
-  checks the error, no-effect state, recovery, restart message and both digests
-  for a read.
+  decides whether hand-maintained copies claim authority (criterion 2).
+- `adapter/opencode/concord.test.ts#a read answered by a newer core contract is typed as version skew`
+  checks that a read answered with a different digest reports
+  `transport_failure` with reason `manifest_mismatch`, no effect,
+  `contact_operator` recovery, a restart message and both digests
+  (criterion 3).
 - Scenario `AJ5-resolve-domain-overlap` checks that an ordinary relation is
   refused without writes and that an unsigned sequencing resolution records
   the directed relation and contract versions. Conversational consent follows
-  CD-0243 D2 as conduct.
+  CD-0243 D2 as conduct (criterion 4).

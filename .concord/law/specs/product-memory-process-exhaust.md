@@ -12,7 +12,7 @@
     },
     {
       "criterion": 2,
-      "exemption": "internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore checks BLOB columns against an allow-list and screens receipt shapes."
+      "exemption": "Review checks that an answer about dropped raw output reports it unavailable without claiming verified deletion or an integrity failure."
     }
   ]
 }
@@ -81,5 +81,6 @@ destroyed by Concord.
 
 - `internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore` screens table
   and event-kind names for receipt shapes and checks effect receipt columns
-  (criterion 1). It checks declared BLOB columns against an allow-list
-  (criterion 2).
+  (criterion 1).
+- Review checks that an answer about dropped raw output reports it unavailable
+  without claiming verified deletion or an integrity failure (criterion 2).

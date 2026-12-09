@@ -14,7 +14,7 @@
     },
     {
       "criterion": 2,
-      "exemption": "See Verification: a Q3 list includes a terminal holder alongside its live recapture."
+      "exemption": "See Verification: a Q3 list includes a terminal holder alongside its live recapture, and an unavailable store refuses as unreachable without rows."
     }
   ]
 }
@@ -113,4 +113,7 @@ locator, `content_hash`, `lesson_tags` and retained Product and Project scope
 rows across upgrade (criterion 1).
 
 `internal/agent.TestWorkListLinearKeyMatchesTerminalHolder` checks that a Q3
-list includes a terminal holder alongside its live recapture (criterion 2).
+list includes a terminal holder alongside its live recapture, and
+`internal/agent.TestUnavailableStoreRefusalMarshalsAsUnreachable` checks that
+an unavailable-store failure becomes an `unreachable` refusal carrying no rows
+(criterion 2).

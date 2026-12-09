@@ -333,7 +333,8 @@ context, operation-bound authorization, same-key retries, and native-system owne
   unknown field's value is absent from stdout and stderr (criterion 2).
 - `adapter/opencode/concord.test.ts#I/O, malformed, timeout, and cancellation outcomes remain schema-valid`
   checks malformed read responses, including multiple JSON values, produce
-  schema-valid error envelopes (criterion 3).
+  schema-valid error envelopes (criterion 3), and that I/O and malformed-response
+  failures report no effect and direct `retry_same_request` (criterion 4).
 - `internal/agent.TestDispatchIdempotentReplaySurvivesAmbientScopeDrift`
   checks core replay of the same request after scope drift returns the original
   result without another effect and rejects changed input under the same key

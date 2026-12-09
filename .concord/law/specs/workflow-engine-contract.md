@@ -835,7 +835,8 @@ workflow actions and reading prepared state for capture.
   checks validator refusals for out-of-order completion, alteration of a
   completed attempt, a changed `after` edge and removal of a required step.
   `internal/store.TestWorkflowReviewFrontierAdmission` checks that
-  `record_review` admission refuses a non-frontier incomplete step.
+  `record_review` admission refuses a non-frontier incomplete step
+  (criterion 1).
 - `WF37-action-availability-before-register` checks that `confirm_premise`
   before type pick returns `invalid_transition` and leaves state unchanged.
 - `WF19-completion-one-transaction` injects a completion append conflict and

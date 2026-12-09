@@ -18,7 +18,7 @@
     },
     {
       "criterion": 3,
-      "exemption": "Read-only behavior is a cross-operation invariant below scenario grain."
+      "exemption": "Independent review carries read-only behavior because no check covers every read operation; see Verification for the probe guard."
     }
   ]
 }
@@ -229,3 +229,7 @@ An existing table, CLI command, or API endpoint is not sufficient evidence.
 - `internal/agent.TestAuthenticatedCursorBindsOperationAndRejectsTampering`
   checks store cursor decoding rejects a different tool and operation and a
   tampered token (criterion 2).
+- Independent review checks that read operations write nothing, because no
+  check covers every read operation. `internal/agent.TestEvaluateAbsentRequiresProbe`
+  checks that the corpus runner rejects an absent-effect assertion without a
+  recorded probe (criterion 3).

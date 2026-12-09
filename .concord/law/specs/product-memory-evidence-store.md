@@ -14,7 +14,7 @@
     },
     {
       "criterion": 2,
-      "exemption": "internal/store.TestFailureCarriesTypedClassification checks a typed failure's classification and recovery action."
+      "exemption": "Review checks that a recorded task failure carries only its bounded classification, not raw output."
     },
     {
       "criterion": 3,
@@ -237,5 +237,6 @@ direction control this decision.
 - `internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore` checks
   declared BLOB columns against an allow-list and screens table and event-kind
   names for receipt shapes (criteria 1 and 3).
-- `internal/store.TestFailureCarriesTypedClassification` checks the
-  classification and recovery action of a typed failure (criterion 2).
+- Review checks that a recorded task failure carries only its bounded
+  classification, not raw output (criterion 2). The same absence test checks
+  that effect receipts hold only idempotency identity columns.

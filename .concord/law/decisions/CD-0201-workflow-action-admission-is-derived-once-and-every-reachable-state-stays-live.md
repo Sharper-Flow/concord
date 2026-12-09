@@ -147,6 +147,8 @@ grows the same derivation and the same pure function
 
 ## Verification
 
-D1: `internal/store.TestWorkflowPlanAdmissionReviewAndMandate` checks that a
-review action passes both preflight and dispatch and records its reviewer and
-result.
+- Review checks that preflight, the guard table, work pin intents and mutation
+  execution call D1's one loader and admission function.
+- `internal/store.TestWorkflowPlanAdmissionReviewAndMandate` checks that one
+  review action passes both preflight and dispatch and records its reviewer
+  and result (D1).

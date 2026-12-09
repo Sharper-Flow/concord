@@ -55,21 +55,26 @@ and keep `TestTxScope` as the structural guard over the one-connection rule.
   not inspect a function that holds `*Store` and opens its own read
   transaction with `beginReadTx`, which is how all five entry points above
   work. At the subject commit, none of them uses `s` or `s.db` after its
-  transaction opens, so none makes a nested pool call. Design B would not close this gap: those
-  entry points need both the pool and the transaction, so they would stay in
-  the composing store layer.
+  transaction opens, so none makes a nested pool call. Design B would not
+  close this gap: those entry points need both the pool and the transaction,
+  so they would stay in the composing store layer.
 
 ### The Store/Tx duplication sits mostly outside the workflow engine
 
 - The package has 73 `*Store` methods, about 150 functions ending in `Tx` and
   8 ending in `Q`.
-- 27 `Tx` functions have a twin without the suffix, and one `Q` function has a
-  twin. Three of those pairs are in W: `ReadWorkPin`, `readWorkflowResume` and
-  `workflowPlanStepAttemptAdmission`. Most others serve trusted clients, Project
-  locators, relation attribution and membership.
-- The twins are the shape that `internal/store/doc.go` prescribes: a `*Store`
-  entry point opens the transaction and calls a transaction-scoped core. Moving
-  the workflow engine to another package removes none of them by itself.
+- 27 `Tx` functions have a twin whose name differs only by the suffix and
+  letter case, and one `Q` function has a twin. Four of those pairs are in W:
+  `ReadWorkPin`, `ReadWorkflowResume`, `architectureBindingProductID` and
+  `workflowPlanStepAttemptAdmission`. Most others serve trusted clients,
+  Project locators, relation attribution and membership.
+- 23 of the 28 pairs join a `*Store` entry point to a transaction-scoped
+  core, the shape that `internal/store/doc.go` prescribes. The other five,
+  including the last two W pairs, are two transaction openers that share a
+  stem (`beginRead`, `beginWrite`), one `*sql.DB` entry point
+  (`validateMembershipInvariants`), an adapter between transaction handles and
+  a wrapper around a pure check. Moving the workflow engine to another package
+  removes none of the pairs by itself.
 
 ### Workflow code needs much of the rest of the store
 

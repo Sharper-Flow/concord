@@ -68,8 +68,9 @@ through which law and work are organized.
   ([CD-0222 D2](../law/decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md#d2-domain-is-the-canonical-product-internal-architectural-identity)).
 - Every Domain belongs to exactly one Product.
 - Domain identity, hierarchy, and architecture relations are declared in the
-  Product's Git knowledge manifest. SQLite projects that law. Neither side
-  infers identity from paths, tags, repository names, or planning groups.
+  Product's committed Domain registry; each read uses that registry and SQLite
+  holds no copy. No reader infers identity from paths, tags, repository names,
+  or planning groups.
 - A Domain may have zero or one parent Domain. The `subdomain_of` hierarchy is
   acyclic; additional architecture relations follow CD-0222's endpoint-specific
   grammar.

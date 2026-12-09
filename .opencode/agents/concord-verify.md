@@ -128,14 +128,13 @@ Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
 for every file read, listing, line count and content search, never shell commands
 such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
 `python -c` readers. Use shell Git reads only when no dedicated tool answers:
-one plain `git` command per call, without pipes, chains or redirects. A word
-your rules deny after `git` or `gh`, such as `merge`, `push`, `tag` or `pr`,
-anywhere later in the command, including a search term or path, refuses it
-unless a later allow rule names that form: use a dedicated tool for that read
-or return it to the caller. Scratch is
-a write, not a read, and requires write authority.
-Use `gh` for GitHub reads only in the exact forms your rules allow; otherwise
-return the read to the caller.
+one plain `git` command per call, without pipes, chains or redirects. Text your
+rules deny after `git` or `gh`, such as `merge`, `push`, `tag`, `am` or `pr`,
+anywhere later in the command, even inside a longer word, search term or path
+such as `pre-push` or `stream`, refuses it unless a later allow rule names that
+form: use a dedicated tool for that read or return it to the caller. Use `gh`
+for GitHub reads only in the exact forms your rules allow; otherwise return the
+read to the caller. Scratch is a write, not a read, and requires write authority.
 
 Before calling a required shell check, screen its full command text, including
 paths, arguments, and script text, against your ordered permission rules and

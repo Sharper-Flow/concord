@@ -50,6 +50,16 @@ func (boundary upgradeFence) close(errOut io.Writer) {
 	}
 }
 
+func (boundary upgradeFence) failureDiagnostic(errOut io.Writer, diagnostic string, committed bool) string {
+	if !committed {
+		boundary.close(errOut)
+	}
+	if committed || !boundary.owned {
+		diagnostic += "\nmaintenance fence " + hostlease.FencePath(boundary.dataRoot) + " retained; ordinary calls refuse with resource_busy until a successful concord upgrade removes it"
+	}
+	return diagnostic
+}
+
 func enterUpgradeMaintenance(dataRoot string) (upgradeFence, error) {
 	id, err := hostlease.NewFenceID()
 	if err != nil {
@@ -106,15 +116,13 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) (exit
 	}
 	releaseAdmission, err := hostlease.AcquireAdmissionExclusive(dataRoot, admissionWait)
 	if err != nil {
-		boundary.close(errOut)
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
+		writeOperatorDiagnostic(errOut, "upgrade", boundary.failureDiagnostic(errOut, diagnosticText(err), false))
 		return 1
 	}
 	defer releaseAdmission()
 	fresh, pending, snapshotPath, err := prepareUpgrade(path, dataRoot)
 	if err != nil {
-		boundary.close(errOut)
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
+		writeOperatorDiagnostic(errOut, "upgrade", boundary.failureDiagnostic(errOut, diagnosticText(err), false))
 		return 1
 	}
 	verifiedSnapshot = snapshotPath
@@ -126,11 +134,9 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) (exit
 		}
 		committed = upgradeMayHaveCommitted(path, fresh, pending)
 		if committed {
-			diagnostic += "\nmigration may have committed; maintenance fence retained"
-		} else {
-			boundary.close(errOut)
+			diagnostic += "\nmigration may have committed"
 		}
-		writeOperatorDiagnostic(errOut, "upgrade", diagnostic)
+		writeOperatorDiagnostic(errOut, "upgrade", boundary.failureDiagnostic(errOut, diagnostic, committed))
 		return 1
 	}
 	committed = pending || fresh

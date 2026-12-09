@@ -125,6 +125,9 @@ func TestUpgradeFailureClosesItsOwnFenceAndCommitsNothing(t *testing.T) {
 	if err != nil || fence != nil {
 		t.Fatalf("a failed upgrade must close the fence it opened: %+v %v", fence, err)
 	}
+	if strings.Contains(errOut, "ordinary calls refuse with resource_busy until a successful concord upgrade removes it") {
+		t.Errorf("removed fence reported retained: %s", errOut)
+	}
 	pending, err := store.PendingMigrations(context.Background(), path)
 	if err != nil || !pending {
 		t.Fatalf("the failed upgrade changed the pending tail: %v %v", pending, err)
@@ -166,7 +169,7 @@ func TestUpgradeKeepsTheFenceWhenFinishOpenFailsAfterACommit(t *testing.T) {
 	if err != nil || fence == nil {
 		t.Fatalf("a post-commit error must retain the fence: %+v %v", fence, err)
 	}
-	if !strings.Contains(errOut, "fence retained") {
+	if !strings.Contains(errOut, "migration may have committed") || !strings.Contains(errOut, "maintenance fence "+hostlease.FencePath(root)+" retained; ordinary calls refuse with resource_busy until a successful concord upgrade removes it") {
 		t.Fatalf("the refusal must name the retained fence: %s", errOut)
 	}
 	snapshots, _ := preUpgradeArtifacts(t, root)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/sharper-flow/concord/internal/hostlease"
@@ -48,6 +49,9 @@ func TestUpgradeRetainsAdoptedFenceOnSnapshotFailure(t *testing.T) {
 	}
 	if fence, err := hostlease.ReadFence(root); err != nil || fence == nil || fence.FenceID != "retained" {
 		t.Fatalf("retained fence = %+v, %v", fence, err)
+	}
+	if !strings.Contains(diagnostic, "maintenance fence "+hostlease.FencePath(root)+" retained; ordinary calls refuse with resource_busy until a successful concord upgrade removes it") {
+		t.Errorf("missing retained fence recovery: %s", diagnostic)
 	}
 }
 

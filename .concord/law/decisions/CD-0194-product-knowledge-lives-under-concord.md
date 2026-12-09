@@ -131,8 +131,6 @@ Concord's own law carries no override.
 
 ## Verification
 
-- Committed law-folder snapshot validation proves record integrity at the
-  designated home.
 - `python3 scripts/test-renumber-cd.py` proves the lineage guards treat records
   the comparison ref gained after the merge base as upstream additions, and
   records the merge base carried as durable law.

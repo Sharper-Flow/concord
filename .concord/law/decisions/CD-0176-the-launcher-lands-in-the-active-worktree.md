@@ -48,4 +48,3 @@ fallback directory nor an inferred work identity.
   directory check, `cmd/concord.TestSessionPrepareRunsIdentityBeforeBoot` proves
   the identity check, and `cmd/concord.TestSessionPrepareProbesTheCallingHostOnce`
   proves the registry check under CD-0093.
-- Committed law-folder snapshot validation passes.

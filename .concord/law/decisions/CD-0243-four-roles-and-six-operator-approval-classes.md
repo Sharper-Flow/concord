@@ -270,8 +270,6 @@ this law; this record does not claim those mechanisms are implemented.
 
 ## Verification
 
-- Committed law-folder snapshot validation checks the law record and its
-  relations.
 - `python3 scripts/check-primary-prompts.py` checks the generated role sources.
 - `python3 scripts/generate-agent-profiles.py --check` checks their projection.
 - `bun test adapter/opencode/` checks the shipped asking instructions.

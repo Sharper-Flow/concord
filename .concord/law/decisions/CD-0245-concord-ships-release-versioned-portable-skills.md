@@ -91,8 +91,3 @@ not record evidence, approval, or law on its own authority.
   tool outside the release and the Product's declared tooling.
 - An install test proves the skill installs under the versioned data root and
   is discoverable through the registered skills path.
-
-## Verification
-
-- Committed law-folder snapshot validation checks the record's identity, and
-  the folder derives its content digest from the committed bytes.

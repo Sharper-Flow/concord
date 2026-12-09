@@ -69,5 +69,3 @@ No worker-failure record, combined worker acceptance or retry launcher exists.
 
 - `go test ./internal/store ./internal/agent` checks diagnosis completeness and
   fenced `start_execution` starts.
-- Committed law-folder snapshot validation checks the record's identity and
-  content digest.

@@ -130,7 +130,6 @@ Scenario: intents stay honest
   read, and every intent names an admitted action.
 - The generated payload schemas, the agent result envelope contract, and the adapter are
   regenerated; the manifest digest changes once, in the same change.
-- Committed law-folder snapshot validation passes.
 
 ## Out of scope
 

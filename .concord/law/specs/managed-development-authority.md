@@ -43,7 +43,7 @@
     },
     {
       "criterion": 4,
-      "exemption": "Policy-only requirement for explicit law amendment. Committed law-folder snapshot validation refuses an invalid declared record graph."
+      "exemption": "Policy-only requirement for explicit law amendment."
     },
     {
       "criterion": 5,
@@ -202,9 +202,11 @@ The other boundaries retain their stated scope.
 
 ## Verification
 
-- Criterion 1: CD-0213 D1 owns the rule, and
-  committed law-folder snapshot validation refuses an invalid supersession
-  graph. The deletion slices remove every Concord planning write route.
+- Criterion 1: CD-0213 D1 owns the rule. `internal/store.TestRetiredEventKindsUseUnknownBoundary`
+  checks that retired event kinds, including the sizing, planning-mode and
+  initiative-entry kinds, are refused without changing work version or effect
+  receipts. It does not prove that Concord has no other planning write route
+  or planning copy.
 - Criterion 2: main-branch merge claims require the public pull request and
   required checks. Eligible phase-local integration claims use CD-0241's local
   merge evidence and do not establish release publication or installation.
@@ -212,8 +214,9 @@ The other boundaries retain their stated scope.
   not prove a merge or workflow admission.
 - Criterion 3: review host-owned branch and worktree isolation under CD-0088 D1;
   Concord's ownership service is not its enforcement surface.
-- Criterion 4: committed law-folder snapshot validation refuses an invalid
-  declared law graph.
+- Criterion 4: independent review applies CD-0230's conflict rules to detect
+  contradictions and require explicit amendment; no executable check decides
+  whether a change contradicts law.
 - Criterion 5: `python3 scripts/check-pr-linear-link.py` enforces the
   non-closing reference on each pull request.
 - Criterion 6: `python3 scripts/check-agent-contracts.py` validates the
@@ -224,10 +227,8 @@ The other boundaries retain their stated scope.
   independence and operational-coverage witnesses, their tests, and their
   history-only runbooks are retired; they are not current readiness gates.
 - Criterion 8: CD-0213 D6 owns the foreign-Product route, and Concord has no
-  write path for it. Committed law-folder snapshot validation covers the
-  record that owns the route.
-- Criterion 9: review against CD-0122 D1. Committed law-folder snapshot
-  validation covers the cited record.
+  write path for it.
+- Criterion 9: review against CD-0122 D1.
 - Criterion 10: review against CD-0122 D2 and host isolation under CD-0088 D1.
 - Criterion 11: the store refuses an in-repository database path in
   `cmd/concord.TestDatabaseOverrideRefusesRepositoryLocalPath`.

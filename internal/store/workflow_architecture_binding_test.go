@@ -474,8 +474,7 @@ func TestArchitectureBindingRelationTupleMembership(t *testing.T) {
 		// different registry revision hash, cannot leak: the binding validates
 		// against the one committed registry the Product's verified home
 		// carries, and the proof binds that registry's content identity
-		// (law-folder-authority.md, Committed reads; the SQL
-		// domain_architecture_relations projection rows are retired).
+		// (law-folder-authority.md, Committed reads).
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

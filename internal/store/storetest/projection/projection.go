@@ -1,5 +1,5 @@
 // Package projection is leaf test support: a canonical digest of the workflow
-// and derived-law projection tables, read row by row from the authority
+// projection tables, read row by row from the authority
 // database, so rebuild checks compare the complete persisted projection before
 // and after replay. The layout is discovered from the store, so every current
 // column of every hashed table is covered.

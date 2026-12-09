@@ -28,9 +28,11 @@ toolchain in this repository parses:
                              inside a fenced block is read by its bare
                              identifiers, so a regex selector there fails
                              unless one identifier is an exact test name.
-  structural end-state       Law cites Go tests only as typed go_test anchors
-                             that evidence_anchors resolves, so no prose
-                             extraction remains.
+  structural end-state       Law carries its go_test anchors in a typed
+                             record field that evidence_anchors resolves, so
+                             no Markdown is read. CD-0249 D1 places citations
+                             in the Verification section, so this needs its
+                             amendment.
 """
 from __future__ import annotations
 

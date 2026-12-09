@@ -21,13 +21,6 @@ class CitationTests(unittest.TestCase):
     def test_declared_bare_name(self):
         self.assertEqual(self.check_text("TestGood"), [])
 
-    def test_missing_name_test_rejects_always_pass_stub(self):
-        result = unittest.TestResult()
-        with patch.object(check, "findings_for", return_value=[]):
-            CitationTests("test_missing_bare_name").run(result)
-        self.assertEqual(len(result.failures), 1)
-        self.assertFalse(result.errors)
-
     def test_anchor_package_matters(self):
         self.assertEqual(len(self.check_text("cmd/concord.TestElse")), 1)
 

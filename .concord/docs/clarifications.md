@@ -71,7 +71,7 @@ re-litigate them silently.
   precedence inference. No per-rule obligation field or heuristic persistence is
   introduced.
 
-### R1. Primary operator surface and ZLauncher role
+### R1. Primary operator surface
 - **Direction:** The primary operator surface follows the operating envelope
   in [`../law/constitution/priorities.md`](../law/constitution/priorities.md). A lightweight grid/table admin panel
   and a web UI remain optional projections.

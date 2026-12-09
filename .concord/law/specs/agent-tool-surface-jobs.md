@@ -194,8 +194,7 @@ surface expansion or pruning. No universal numeric tool ceiling is assumed.
 - Existing tool identities from any prior system, CRUD verbs, table operations, CLI subcommands,
   generic repair commands, and orchestration internals do not become jobs merely
   because they exist.
-- Launcher navigation and optional web/admin projections are human surfaces, not
-  separate agent jobs.
+- Optional web/admin projections are human surfaces, not separate agent jobs.
 - Free-form SQL, arbitrary JSON paths, unbounded full-text search, and "show all"
   remain structurally rejected by product-memory-query.
 - Staleness checks, budgets, authority labels, idempotency, pagination, and recovery

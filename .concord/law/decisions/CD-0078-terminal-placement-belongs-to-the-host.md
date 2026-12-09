@@ -18,13 +18,11 @@
 - **Approval:** Operator raised the question on 2026-08-26 while deciding how much
   the launcher serves one operator's setup against general use, and selected this
   record as the next launcher move. The pull request is the public record.
-- **Related:** C18 (§§5, 6, 7), CD-0014, CD-0021, CD-0252, CD-0008 (D1), CD-0219
+- **Related:** CD-0014, CD-0021, CD-0252, CD-0008 (D1), CD-0219
 - **Approval:** Host-owned session start and resume: Concord (CON) issue
   CON-910 (2026-10-13), under the Snowball coordinator's operator-delegated
   approval.
-- **Preserves:** C18 §6's exclusion of external-system execution, C18 §7's
-  per-instance ambient Product, CD-0014's no-renderer rule, CD-0252's
-  core-derived session boot
+- **Preserves:** CD-0014's no-renderer rule, CD-0252's core-derived session boot
 
 ## Context
 
@@ -49,10 +47,6 @@ says it.
 No Concord component creates, names, splits, focuses, or destroys a tab,
 pane, window, or session in a terminal multiplexer or terminal emulator. Each
 Concord process occupies the terminal it is given and returns it unchanged.
-
-C18 §6 already excludes "any git, build, deploy, or external-system execution"
-from every screen. Creating a tab is external-system execution. This decision
-states the consequence directly so the question does not recur.
 
 The host keeps what the host already does well: filesystem discovery, pins,
 recency, tab titles, placement, and session start and resume. Concord keeps
@@ -96,8 +90,7 @@ shape CD-0002 I1 removes.
 ## Rejected alternatives
 
 **Concord creates multiplexer tabs.** Rejected because it binds a released
-product to one operator's multiplexer, and because C18 §6 excludes
-external-system execution from every screen.
+product to one operator's multiplexer.
 
 **A pluggable terminal-placement strategy.** Rejected because it is an
 abstraction with one real implementation on one machine. The host boundary
@@ -112,9 +105,8 @@ workflow position.
 host owns session start and resume, and a second launch entry keeps that
 responsibility in two owners.
 
-**Leave the boundary implied.** Rejected because C18 and CD-0014 each exclude
-the behavior for their own reasons, and neither states the rule an integrator
-needs. The question reached the operator as an open design choice, which is
+**Leave the boundary implied.** Rejected because no record stated the rule an
+integrator needs. The question reached the operator as an open design choice, which is
 evidence that the implication was not enough.
 
 ## Verification
@@ -124,7 +116,7 @@ evidence that the implication was not enough.
   authority storage and no advertised entry in usage.
   `cmd/concord.TestRemovedLaunchArgvZeroDoesNotForward` checks the argv[0]
   route refuses without opening authority storage.
-- `cmd/concord.TestLauncherAndCommandCarryNoMultiplexerKnowledge` scans the
+- `cmd/concord.TestCommandCarriesNoMultiplexerKnowledge` scans the
   command package for a finite set of multiplexer names. Review checks D1's
   broader placement boundary across Concord components.
 - Review checks D2's host-owned session start and D3's canonical-state

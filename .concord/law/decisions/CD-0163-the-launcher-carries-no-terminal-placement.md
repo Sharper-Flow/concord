@@ -29,7 +29,7 @@
   the conflict and this correcting record. The Snowball coordinator approved
   session entry route removal for Concord (CON) issue CON-910 on 2026-10-13
   under the operator's delegation.
-- **Related:** CD-0078, CD-0108, CD-0014, CD-0219, C18
+- **Related:** CD-0078, CD-0108, CD-0014, CD-0219
 - **Preserves:** The CD-0078 D1 placement boundary and the store-write-free
   managed-entry boundary of CD-0108 D4
 
@@ -66,7 +66,7 @@ current Concord reads (CD-0016), never a terminal session identifier.
 
 ## Verification
 
-- `cmd/concord.TestLauncherAndCommandCarryNoMultiplexerKnowledge` scans the
+- `cmd/concord.TestCommandCarriesNoMultiplexerKnowledge` scans the
   command package for a finite set of multiplexer names. Review checks D1's
   broader placement boundary across Concord components and D2's canonical
   resume and handoff sources.

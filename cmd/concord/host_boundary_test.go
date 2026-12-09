@@ -64,7 +64,7 @@ var multiplexerNeedles = []string{
 	"multi" + "plexer",
 }
 
-func TestLauncherAndCommandCarryNoMultiplexerKnowledge(t *testing.T) {
+func TestCommandCarriesNoMultiplexerKnowledge(t *testing.T) {
 	packages := listPackages(t, "./cmd/concord")
 	if len(packages) == 0 {
 		t.Fatal("go list returned no command packages")

@@ -91,8 +91,8 @@ def inspect_background(messages, session):
     descendants = []
     for agent in ("concord-implement", "concord-implement", "concord-explore"):
         tools = [part for sid, _, data in messages if sid == current for part in data.get("content", [])
-                 if part.get("name") == "subagent" and part.get("state", {}).get("input", {}).get("agent") == agent]
-        if len(tools) != 1:
+                 if part.get("name") == "subagent"]
+        if len(tools) != 1 or tools[0].get("state", {}).get("input", {}).get("agent") != agent:
             return None
         state = tools[0].get("state", {})
         metadata = state.get("metadata", {})

@@ -335,6 +335,11 @@ class QualificationTests(unittest.TestCase):
             state["metadata"]["sessionID"] = "invalid"
             self.assertIsNone(inner.inspect_background(messages, "ses_parent"))
             state["metadata"]["sessionID"] = ("ses_child", "ses_nested", "ses_utility")[index]
+            content = messages[index][2]["content"]
+            content.append(task("concord-implement", "ses_extra"))
+            self.assertIsNone(inner.inspect_background(messages, "ses_parent"))
+            content.pop()
+        self.assertEqual("pass", inner.inspect_background(messages, "ses_parent")["status"])
         self.assertIsNone(inner.inspect_background(messages[:-1], "ses_parent"))
         messages[-1] = ("ses_parent", "user", {"text": '<background-result kind="subagent" sessionID="ses_child" state="running">Background work still running:</background-result>'})
         self.assertIsNone(inner.inspect_background(messages, "ses_parent"))

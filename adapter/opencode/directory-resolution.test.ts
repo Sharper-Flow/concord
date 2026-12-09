@@ -11,12 +11,8 @@ afterEach(() => {
   configureCoreBinary(null)
 })
 
-function configureLease() {
-  configureCoreBinary("concord")
-}
-
 test("ordinary tool entries resolve the live directory on every call", async () => {
-  configureLease()
+  configureCoreBinary("concord")
   let directory = "/host/first"
   const reads: unknown[] = []
   const abort = new AbortController().signal
@@ -65,7 +61,7 @@ for (const [name, get, message] of [
   ["transport exception", async () => { throw new Error("host disconnected") }, "host disconnected"],
 ] as Array<[string, () => Promise<any>, string]>) {
   test(`ordinary directory read fails closed with useful diagnostics: ${name}`, async () => {
-    configureLease()
+    configureCoreBinary("concord")
     const host = fakeV2Context(get)
     await ConcordAdapterPlugin.setup(host.context)
     let calls = 0

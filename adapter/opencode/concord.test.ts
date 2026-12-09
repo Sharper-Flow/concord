@@ -585,8 +585,7 @@ test("mutation runner failures after the invoke started report a possible effect
 
 // ENOENT is the spawn's own failure: the binary never resolved and no child
 // started, so the refusal keeps effect none whatever the abort signal's
-// state. A healed skew retry keeps the possible effect: its first invoke's
-// child already ran, so the retry's ENOENT proves nothing about the commit.
+// state.
 test("an aborted signal does not mask a missing binary on a mutation", async () => {
   const controller = new AbortController()
   controller.abort()

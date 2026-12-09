@@ -125,7 +125,7 @@ evidence that the implication was not enough.
   `cmd/concord.TestRemovedLaunchArgvZeroDoesNotForward` checks the argv[0]
   route refuses without opening authority storage.
 - `cmd/concord.TestLauncherAndCommandCarryNoMultiplexerKnowledge` scans the
-  command package for a finite set of multiplexer names. Review of all Concord
-  components is needed for D1's broader placement boundary.
+  command package for a finite set of multiplexer names. Review checks D1's
+  broader placement boundary across Concord components.
 - Review checks D2's host-owned session start and D3's canonical-state
   continuity against the current implementation.

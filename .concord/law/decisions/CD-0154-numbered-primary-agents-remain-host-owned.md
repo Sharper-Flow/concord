@@ -251,8 +251,12 @@ Utility results never become managed review or verification evidence.
 - `adapter/opencode/primary-role.test.ts#Concord-Planner is refused every work-state writer and keeps the reads`
   checks Planner's adapter guard refuses each work-state writer before the
   guarded call and permits the read tools (D2).
-- `adapter/opencode/session-scope.test.ts#native Task preserves arguments without reading or changing Concord participation`
-  checks plugin setup makes no participation read and registers no worker tool
-  (D2). It does not exercise Task arguments or Task execution.
-- Host installation and release review checks numbered-file preservation and
-  named-profile packaging (D1–D2).
+- `scripts/test-installer.py`, in
+  `InstallerTests.test_numbered_primary_agents_survive_install_upgrade_repair_and_uninstall`,
+  checks that numbered primary-agent bytes survive install, upgrade, repair and
+  uninstall and stay outside the installer manifest's managed agent files (D1).
+- `scripts/test-generate-agent-profiles.py` checks the generated reviewer,
+  verifier, implementer, researcher and designer profiles' mode, tool and
+  Concord-writer denials, shell rules that keep inherited host denies, and
+  Task allowlists (D2).
+- Release review checks named-profile packaging (D1–D2).

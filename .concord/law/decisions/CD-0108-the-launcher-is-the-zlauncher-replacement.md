@@ -91,7 +91,7 @@ write authority beside the typed mutation surface.
   removed entry arguments refuse without reading stdin or opening authority
   storage, and selected names do not appear in usage.
   `cmd/concord.TestRemovedLaunchArgvZeroDoesNotForward` checks the argv[0]
-  route refuses without opening authority storage.
+  route refuses without opening authority storage (D1, D3).
 - `cmd/concord.TestSessionPrepareMultiProject` checks unchanged receipt and
-  revision counts during boot preparation. Review checks the broader D1–D4
+  revision counts during boot preparation (D4). Review checks the broader D1–D4
   placement, continuity, dispatch and write boundaries.

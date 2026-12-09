@@ -240,6 +240,16 @@ this correction. Promotion still requires D2. The D5 cohort stays closed.
 - `internal/store.TestLawEstablishmentRefusesUnapprovedExactVersion` checks
   the exact approved version; `internal/store.TestLawEstablishmentKeepsDerivedLawAndTheMissingAuthorityLegacyRule`
   checks that an unknown work does not refuse establishment (D6).
+- `internal/store.TestAuthorityGrammarRefusesNonWorkLegislatedBy`,
+  `internal/store.TestAuthorityGrammarRefusesMalformedWorkSuffix` and
+  `internal/store.TestAuthorityGrammarRefusesNonPositiveOrBooleanVersion`
+  check the work-ID and positive-version grammar;
+  `internal/store.TestAuthorityGrammarKeepsTheDerivedRule` checks that a
+  `derived` record carrying legislative fields refuses (D3, D6).
+- `internal/store.TestTierAdmittedConflictRecordsTheContractRevisionLine`
+  checks that revising the `derived` declaring end records the revision line
+  in the approved contract, an unrevised conflict refuses, and a `legislated`
+  declarer refuses the derived revision at approval (D4).
 - `internal/store.TestValidateKnowledgeAuthorityDefaultEnforcesTheFrozenClaim`
   checks member, version, and non-member vehicle claims (D5).
 - Independent review checks the closed cohort against the committed law folder

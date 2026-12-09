@@ -56,10 +56,8 @@ This record adds no approval gate for architecture.
   that the advertised confirmation intent requires no fields, and
   `internal/store.TestConfirmPremisePayloadValidation` checks that the
   action payload refuses choice and digest fields (D1).
-- `adapter/opencode/concord.test.ts#confirm_premise refusals come from the core, not the adapter`
-  checks that the adapter passes through a simulated core refusal (D1); it
-  does not establish that the core enforces an acceptance-deliverable gate.
-- `internal/store.TestWorkflowArchitectureBindingStrictShape` checks the
-  binding shape, including missing and null fields (D4); it does not establish
-  approval refusal when the complete binding is absent.
+- `internal/store.TestWorkflowContractProductGuardRequiresBinding` checks that
+  a Product-changing approval or successor contract without an architecture
+  binding refuses (D4). `internal/store.TestWorkflowArchitectureBindingStrictShape`
+  checks that a binding missing or nulling any field refuses (D4).
 - Operator decisions in conversation are checked by conduct review (D1).

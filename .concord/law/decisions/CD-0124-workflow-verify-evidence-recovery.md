@@ -88,5 +88,6 @@ deployment or stranded-work recovery.
   `internal/store.TestTerminalWorkflowRefusesEvidenceBindingWithoutEffects`
   refuses with work version, plan, effect receipts and durable operations
   unchanged.
-- D5 is delivery conduct: review the source, deployment and recovery evidence
-  separately; source and test results do not establish deployment or recovery.
+- Delivery review carries D5: it checks source, deployment and recovery
+  evidence separately, because source and test results do not establish
+  deployment or recovery.

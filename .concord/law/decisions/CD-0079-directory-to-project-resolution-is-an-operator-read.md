@@ -147,8 +147,8 @@ because it produces a durable grant record as a side effect of asking.
   and a canonical-path locator. `cmd/concord.TestProjectResolveVersionedRemoteAndPathOnlyOrigins`
   checks normalized remote and locator kind for remote and path-only origins.
 - `cmd/concord.TestProjectResolveRefusesUnregisteredRepository` checks a
-  nonzero exit, unknown-locator diagnostic and empty output; it does not assert
-  the failure kind. `cmd/concord.TestProjectResolveRequiresDirectory` checks
+  nonzero exit, unknown-locator diagnostic and empty output.
+  `cmd/concord.TestProjectResolveRequiresDirectory` checks
   absent and empty directory refusals.
 - `cmd/concord.TestProjectResolveWritesNothing` compares durable store counts
   on a successful read. Review checks D2's unauthenticated operator boundary

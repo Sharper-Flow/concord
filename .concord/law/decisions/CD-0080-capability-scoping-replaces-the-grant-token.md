@@ -115,7 +115,7 @@ only caller expiry would bound.
 ## Verification
 
 - **D1:** `go_test` anchor `internal/agent.TestAuthorizeRefusesMutationOnMainWorktree`
-  checks the linked-worktree refusal for three capabilities.
+  checks the main-checkout refusal for three mutating capabilities.
   `internal/agent.TestWorkflowActionCrossProductRequiresCapability` checks
   cross-Product action admission and typed refusal with and without
   `cross_scope`. `cmd/concord.TestManifestMismatchDoesNotCreateStore` checks

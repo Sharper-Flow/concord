@@ -50,6 +50,13 @@ class JsoncEditTests(unittest.TestCase):
         with self.assertRaisesRegex(installer.InstallerError, "unterminated string"):
             installer.jsonc_data('{"items": ["broken')
 
+    def test_invalid_config_refuses_at_its_line_and_column(self):
+        with self.assertRaisesRegex(installer.InstallerError, r"OpenCode config 4:8; the installer will not guess"):
+            installer.jsonc_data('{\n  // note\n  "a": 1,\n  "b": tru\n}')
+        for text in ('{,}', '{"skills": [,]}'):
+            with self.subTest(text=text), self.assertRaisesRegex(installer.InstallerError, "will not guess"):
+                installer.jsonc_data(text)
+
     def test_add_properties_and_items(self):
         self.assertEqual(installer.jsonc_add_property("{}", "skills", '["x"]'),
                          '{\n  "skills": ["x"]\n}')

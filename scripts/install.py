@@ -1141,13 +1141,24 @@ def jsonc_tokens(text: str):
 
 def jsonc_data(text: str) -> object:
     tokens = list(jsonc_tokens(text))
-    cleaned = ' '.join(token[0] for i, token in enumerate(tokens)
-                       if not (token[0] == ',' and i + 1 < len(tokens) and tokens[i + 1][0] in ('}', ']')))
+    kept = [token for i, token in enumerate(tokens)
+            if not (token[0] == ',' and 0 < i < len(tokens) - 1
+                    and tokens[i - 1][0] not in ('[', '{') and tokens[i + 1][0] in ('}', ']'))]
+    cleaned = ' '.join(token[0] for token in kept)
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError as error:
+        # Report the failure at its offset in the operator's text, not the joined tokens.
+        position, cursor = 0, 0
+        for token, start, _ in kept:
+            if cursor > error.pos:
+                break
+            position = start + min(error.pos - cursor, len(token))
+            cursor += len(token) + 1
+        line = text.count("\n", 0, position) + 1
+        column = position - text.rfind("\n", 0, position)
         raise InstallerError(
-            f"cannot safely edit OpenCode config {error.lineno}:{error.colno}; "
+            f"cannot safely edit OpenCode config {line}:{column}; "
             "the installer will not guess or rewrite it"
         ) from error
 

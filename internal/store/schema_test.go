@@ -405,9 +405,7 @@ func TestMigrationsAreOrderedAndUnique(t *testing.T) {
 	}
 }
 
-// work_items carries no last_activity_at column. A fold-advanced stamp drifts
-// behind the log under a rolling upgrade with no convergence (CD-0111), so the
-// fresh baseline must not reintroduce one.
+// work_items carries no fold-maintained last_activity_at column.
 func TestWorkItemsCarryNoFoldMaintainedLastActivity(t *testing.T) {
 	t.Parallel()
 	s := openTemp(t)

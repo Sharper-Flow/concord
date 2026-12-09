@@ -108,17 +108,12 @@ func runCompactCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		return 1
 	}
 	defer release()
-	root, binary, err := selfRelease()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "compact", diagnosticText(err))
-		return 1
-	}
 	id, err := hostlease.NewFenceID()
 	if err != nil {
 		writeOperatorDiagnostic(errOut, "compact", diagnosticText(err))
 		return 1
 	}
-	fence, err := hostlease.EnsureFence(dataRoot, hostlease.Fence{FenceID: id, Operation: hostlease.FenceOperationCompact, ReleaseRoot: root, CoreBinary: binary, SchemaVersion: store.CurrentSchemaVersion(), Notice: "store compaction excludes session admission; retain the verified snapshot until operator release"})
+	fence, err := hostlease.EnsureFence(dataRoot, hostlease.Fence{FenceID: id, Operation: hostlease.FenceOperationCompact, Notice: "store compaction excludes session admission; retain the verified snapshot until operator release"})
 	if err != nil {
 		writeOperatorDiagnostic(errOut, "compact", diagnosticText(err))
 		return 1
@@ -128,13 +123,6 @@ func runCompactCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		return 1
 	}
 	boundary := upgradeFence{dataRoot: dataRoot, id: id, owned: true, strictCompact: true}
-	held, code := boundary.observeSessions(true, false, true, errOut)
-	if code != 0 {
-		return code
-	}
-	if code := boundary.refuseLiveSessions(true, held, errOut); code != 0 {
-		return code
-	}
 	snapshot, present, err := snapshotBeforeMutation(path, dataRoot, "repair", version.Value)
 	if err == nil && !present {
 		err = fmt.Errorf("source database %s disappeared before the snapshot", path)

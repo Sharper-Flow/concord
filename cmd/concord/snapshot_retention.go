@@ -216,7 +216,7 @@ func realSnapshotDirectory(path string) bool {
 }
 
 func snapshotRecoveryExclusion(dataRoot string) (string, error) {
-	for _, path := range []string{hostlease.FencePath(dataRoot), preparedReleasePath(dataRoot)} {
+	for _, path := range []string{hostlease.FencePath(dataRoot), filepath.Join(dataRoot, "prepared-release.json")} {
 		if _, err := os.Lstat(path); err == nil {
 			return "unfinished recovery record: " + path, nil
 		} else if !os.IsNotExist(err) {

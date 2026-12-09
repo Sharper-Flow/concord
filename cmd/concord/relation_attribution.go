@@ -140,11 +140,6 @@ func runRelationAttribution(args []string, in io.Reader, out, errOut io.Writer) 
 		return 1
 	}
 	defer release()
-	releaseRoot, binary, err := selfRelease()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, command, diagnosticText(err))
-		return 1
-	}
 	id, err := hostlease.NewFenceID()
 	if err != nil {
 		writeOperatorDiagnostic(errOut, command, diagnosticText(err))
@@ -156,24 +151,17 @@ func runRelationAttribution(args []string, in io.Reader, out, errOut io.Writer) 
 		return 1
 	}
 	digest := fmt.Sprintf("sha256:%x", sha256.Sum256(encoded))
-	fence, err := hostlease.EnsureFence(root, hostlease.Fence{FenceID: id, Operation: hostlease.FenceOperationRelationAttribution, ReleaseRoot: releaseRoot, CoreBinary: binary, SchemaVersion: store.CurrentSchemaVersion(), RequestDigest: digest, Notice: "relation attribution maintenance excludes session admission"})
+	fence, err := hostlease.EnsureFence(root, hostlease.Fence{FenceID: id, Operation: hostlease.FenceOperationRelationAttribution, RequestDigest: digest, Notice: "relation attribution maintenance excludes session admission"})
 	if err != nil {
 		writeOperatorDiagnostic(errOut, command, diagnosticText(err))
 		return 1
 	}
 	owned := fence.FenceID == id
-	if !owned && (fence.Operation != hostlease.FenceOperationRelationAttribution || fence.ReleaseRoot != releaseRoot || fence.CoreBinary != binary || fence.SchemaVersion != store.CurrentSchemaVersion() || fence.RequestDigest == "" || fence.RequestDigest != digest) {
+	if !owned && (fence.Operation != hostlease.FenceOperationRelationAttribution || fence.RequestDigest == "" || fence.RequestDigest != digest) {
 		writeOperatorDiagnostic(errOut, command, "existing maintenance fence is retained; refusing to adopt it")
 		return 1
 	}
 	boundary := upgradeFence{dataRoot: root, id: fence.FenceID, owned: owned, strictCompact: true, commandName: command}
-	held, code := boundary.observeSessions(true, false, true, errOut)
-	if code != 0 {
-		return code
-	}
-	if code := boundary.refuseLiveSessions(true, held, errOut); code != 0 {
-		return code
-	}
 	return runFencedAttribution(ctx, input, path, root, boundary, out, errOut)
 }
 

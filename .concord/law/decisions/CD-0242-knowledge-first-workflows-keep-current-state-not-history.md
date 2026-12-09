@@ -514,16 +514,15 @@ active code progress, coordination, or fresh-session resumption is accepted.
   invalid-kind overlap refusal's recovery text. These do not prove that every
   refusal carries an admitted, state-valid recovery action or that the
   vocabulary stays unchanged across every boundary.
-- **D13:** `cmd/concord.TestUpgradeSnapshotPrecedesBreakingMigration` checks
-  a verified pre-upgrade schema snapshot is taken after admission exclusion and
-  before the breaking migration, which then completes.
+- **D13:** `cmd/concord.TestUpgradeSnapshotPrecedesMigration` checks
+  a pre-upgrade snapshot is taken with a fence present and before migration,
+  then verifies the snapshot and that the migration completes.
   `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
   checks snapshot destination and verification failures leave applied versions
   unchanged and close the owned fence.
   `internal/store.TestSchemaFloorUpgradeRollbackAndRecovery` checks an injected
   migration failure rolls back specified tables and manifest, then succeeds
   after removing the fault.
-  `cmd/concord.TestPreparedCutoverMigratesSnapshotsActivatesAndRecovers` checks
-  the fixture resumes a staged interruption, activates the release and retains
-  one verified pre-upgrade snapshot. Host-owned preservation of worktrees and
-  uncommitted files is not proved by a Concord test.
+  Recovery from an interrupted cutover is not proved by these tests.
+  Host-owned preservation of worktrees and uncommitted files is not proved by a
+  Concord test.

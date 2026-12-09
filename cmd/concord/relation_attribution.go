@@ -162,6 +162,13 @@ func runRelationAttribution(args []string, in io.Reader, out, errOut io.Writer) 
 		return 1
 	}
 	boundary := upgradeFence{dataRoot: root, id: fence.FenceID, owned: owned, strictCompact: true, commandName: command}
+	releaseAdmission, err := hostlease.AcquireAdmissionExclusive(root, admissionWait)
+	if err != nil {
+		boundary.close(errOut)
+		writeOperatorDiagnostic(errOut, command, diagnosticText(err))
+		return 1
+	}
+	defer releaseAdmission()
 	return runFencedAttribution(ctx, input, path, root, boundary, out, errOut)
 }
 

@@ -25,10 +25,13 @@ type upgradeInput struct {
 	MaintenanceFD *int `json:"maintenance_fd"`
 }
 
+var admissionWait = hostlease.AdmissionWait
+
 type upgradeFence struct {
 	dataRoot      string
 	id            string
 	owned         bool
+	newlyOpened   bool
 	strictCompact bool
 	commandName   string
 }
@@ -60,17 +63,24 @@ func enterUpgradeMaintenance(dataRoot string) (upgradeFence, error) {
 	if err != nil {
 		return upgradeFence{}, err
 	}
-	if fence.FenceID != id {
+	if fence.FenceID != id && fence.Operation != hostlease.FenceOperationUpgrade {
 		return upgradeFence{}, fmt.Errorf("an existing maintenance fence at %s is retained; upgrade will not adopt it", hostlease.FencePath(dataRoot))
 	}
-	return upgradeFence{dataRoot: dataRoot, id: id, owned: true}, nil
+	return upgradeFence{dataRoot: dataRoot, id: fence.FenceID, owned: true, newlyOpened: fence.FenceID == id}, nil
 }
 
 func leaveUpgradeMaintenance(boundary upgradeFence) error {
 	return hostlease.RemoveFenceOwned(boundary.dataRoot, boundary.id)
 }
 
-func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
+func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) (exitCode int) {
+	committed := false
+	verifiedSnapshot := ""
+	defer func() {
+		if exitCode != 0 {
+			_ = writeJSON(out, map[string]any{"migration_committed": committed, "backup": verifiedSnapshot}, errOut)
+		}
+	}()
 	var request upgradeInput
 	if code := decodeReleaseInput(args, in, errOut, "upgrade", &request); code != 0 {
 		return code
@@ -97,6 +107,15 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
 		return 1
 	}
+	releaseAdmission, err := hostlease.AcquireAdmissionExclusive(dataRoot, admissionWait)
+	if err != nil {
+		if boundary.newlyOpened {
+			boundary.close(errOut)
+		}
+		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
+		return 1
+	}
+	defer releaseAdmission()
 	info, statErr := os.Stat(path)
 	if statErr != nil && !os.IsNotExist(statErr) {
 		boundary.close(errOut)
@@ -126,6 +145,7 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 			writeOperatorDiagnostic(errOut, "upgrade", fmt.Sprintf("snapshot %s failed; no migration was applied: %s", snapshotPath, diagnosticText(err)))
 			return 1
 		}
+		verifiedSnapshot = snapshotPath
 	}
 	var report store.UpgradeReport
 	if os.IsNotExist(statErr) {
@@ -145,7 +165,8 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		}
 		stillPending, inspectErr := store.PendingMigrations(context.Background(), path)
 		_, afterStatErr := os.Stat(path)
-		if (pending && (inspectErr != nil || !stillPending)) || (os.IsNotExist(statErr) && afterStatErr == nil) {
+		committed = inspectErr != nil || (pending && !stillPending) || (os.IsNotExist(statErr) && afterStatErr == nil)
+		if committed {
 			diagnostic += "\nmigration may have committed; maintenance fence retained"
 		} else {
 			boundary.close(errOut)
@@ -153,6 +174,7 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		writeOperatorDiagnostic(errOut, "upgrade", diagnostic)
 		return 1
 	}
+	committed = pending || os.IsNotExist(statErr)
 	if err := leaveUpgradeMaintenance(boundary); err != nil {
 		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
 		return 1

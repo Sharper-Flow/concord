@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"path/filepath"
 
+	"github.com/sharper-flow/concord/internal/hostlease"
 	"github.com/sharper-flow/concord/internal/sessionboot"
 	"github.com/sharper-flow/concord/internal/store"
 )
@@ -31,6 +34,18 @@ func hostOrchestratorIdentity(_ context.Context, dir string, host hostCommandRes
 // DeriveSessionBoot reads the stored resume plan and handoff frontier and renders the
 // deterministic session boot packet shared by session transports.
 func DeriveSessionBoot(ctx context.Context, database, productID, workID, projectID string, fits func([]byte) (bool, error)) (packet []byte, errResult error) {
+	release, err := hostlease.AcquireAdmissionShared(filepath.Dir(database))
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	fence, err := hostlease.ReadFence(filepath.Dir(database))
+	if err != nil {
+		return nil, err
+	}
+	if fence != nil {
+		return nil, fmt.Errorf("resource_busy: %s in progress; retry after it finishes", fence.Operation)
+	}
 	s, err := openStoreForCommand(ctx, database)
 	if err != nil {
 		return nil, err

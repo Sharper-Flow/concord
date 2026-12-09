@@ -157,7 +157,7 @@
       "domain_id": "product-memory",
       "name": "Product memory and law",
       "parent_domain_id": "product-root:concord",
-      "purpose": "Owns Product knowledge: the designated Git knowledge home and its records, the Domain registry as law, conformance records, lessons and research notes, and compaction and retention policy.",
+      "purpose": "Owns Product knowledge: the designated Git knowledge home and its records, the independent Domain registry, lessons and research notes, and historical work retention.",
       "status": "current"
     },
     {
@@ -189,7 +189,7 @@
       "domain_id": "operator-surface",
       "name": "Operator surface",
       "parent_domain_id": "product-root:concord",
-      "purpose": "Owns the human-facing plane: the terminal launcher, the CLI verb surface and its operator diagnostics, installation and release packaging, and the navigation path an operator uses to reach Product state.",
+      "purpose": "Owns the human-facing plane: the CLI verb surface and its operator diagnostics, and installation and release packaging.",
       "status": "current"
     },
     {
@@ -205,7 +205,7 @@
       "domain_id": "repository-verification",
       "name": "Repository verification",
       "parent_domain_id": "product-root:concord",
-      "purpose": "Owns the authority a repository check may hold: what a validator may assert, what it may block, how required checks bind to declared coverage, and the boundary between a check's finding and accepted Product law.",
+      "purpose": "Owns the authority a repository check may hold: what a validator may assert, what it may block, how typed evidence anchors and declared reachability exceptions resolve into required checks, and the boundary between a check's finding and accepted Product law.",
       "status": "current"
     }
   ],

@@ -93,5 +93,3 @@ identity. Neither outcome asserts measured host isolation.
   checks the accepted-population zero-escaped-busy policy (D3).
 - Review of `.github/workflows/ci.yml` checks that the acceptance-conformance
   step sets `CONCORD_ACCEPTANCE_RUNNER: "1"` (D1).
-- `python3 scripts/check-doc-links.py` and
-  `python3 scripts/check-public-content.py` pass.

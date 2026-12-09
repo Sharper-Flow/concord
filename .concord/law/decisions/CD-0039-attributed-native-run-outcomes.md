@@ -24,18 +24,12 @@
 
 ## Context
 
-The built-in ops runbook then declared `start_run`, `checkpoint_run`, `record_health`,
-`rollback_run`, and `cleanup_run`. `start_run` and `rollback_run` are external-
-effect actions; `record_health` crosses authority. The workflow engine fences the actions and
-records generic completion, but it discards the native result. Concord can say
-that an action call completed and cannot say what the reporting authority
-observed, whether rollback succeeded, or which native run the report concerns.
-
-TS1 `AJ8-health-failure-rollback` requires a failed health observation, a
-rollback result, durable `rolled_back` state, and a `partial` outcome. This is
-not permission to build a provider executor. TS4 remains controlling: the native
-authority performs the operation; Concord records intent, authority, and
-evidence.
+The archived ops-runbook family's native-run actions (`start_run`,
+`record_health`, `rollback_run`, `cleanup_run`) are retired from the live
+catalog under CD-0218 D1, and its instances refuse them. Stores keep the
+native-run reports those actions recorded. A report states the status a reporting
+authority claimed for one native run, with its evidence. TS4 remains controlling: the native authority performs the
+operation; Concord records intent, authority, and evidence.
 
 ## Decision
 
@@ -92,9 +86,10 @@ actor_ref
 ```
 
 `recorded_at` is the core record time. `asserted_at` is the report's own
-time, is RFC3339, and may not be more than two minutes after `recorded_at`.
-The named two-minute native-report skew uses the existing authority clock-skew
-bound; a different value requires contract evidence. Reports are retained as
+RFC3339 time. If a reporting surface is implemented, it refuses an
+`asserted_at` more than two minutes after `recorded_at`; that skew uses the
+existing authority clock-skew bound, and a different value requires contract
+evidence. Reports are retained as
 current rows, not rebuilt from an event log ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
 
 Phase controls the status vocabulary:
@@ -117,10 +112,6 @@ subject, authority, or content fail structurally.
 `workflow_native_runs` keeps reports as current rows. Each stores the report identity,
 reporting authority, actor, subject, evidence, and both times alongside status.
 
-`native_change.status=rolled_back` in TS1 is a read projection over that row. The
-binding must also prove the corresponding reporting authority and evidence are
-present, even though the scenario asserts only status.
-
 No second generic evidence authority is created. `workflow.evidence_bound`
 keeps its existing completed-operation backing rule. A native-run report may be
 used as completion evidence only through the existing explicit evidence-binding
@@ -140,7 +131,7 @@ authority; it does not establish that Concord performed the operation.
 
 ## Rejected alternatives
 
-**Reference only.** Concord could not answer the accepted status assertion
+**Reference only.** A reference alone could not state the reported status
 without an unbuilt resolver. A typed attributed report states no more than the
 reporter claimed and is useful without live provider access.
 
@@ -152,9 +143,6 @@ record shape leaves room to bind a signature later.
 **Caller-supplied `native_authority`.** A string in agent input cannot confer
 authority.
 
-**Return `ok` and let workflow state explain recovery.** This would hide an
-incomplete logical operation and contradict the accepted TS1 outcome.
-
 **Core-owned composite executor.** This would make Concord perform apply, health,
 and rollback, violating TS4 and the native-authority boundary.
 
@@ -163,10 +151,16 @@ and carries no phase/status invariants.
 
 ## Verification
 
-- **D1, D4:** `internal/store.TestQ3ItemScopedFullCarriesNativeRuns` checks that
+- **D1:** scenario `AJ8-health-failure-rollback` checks that an archived-family
+  instance refuses `start_run`, `record_health` and `rollback_run` with zero
+  effects. `internal/store.TestQ3ItemScopedFullCarriesNativeRuns` checks that
   an item-scoped full read includes native runs, while summary and broad full
-  reads do not. Review carries the absence of a live report-writing workflow action
-  and the attribution and execution-boundary obligations.
+  reads do not. Review carries the attribution and execution-boundary
+  obligations (D1, D2, D9).
+- **D3:** `internal/store.TestNativeRunStatusVocabularyCoversEveryDeclaredPair`
+  checks every declared phase and status pair builds a valid report, and
+  `internal/store.TestNativeRunStatusVocabularyRejectsWrongPhaseAndUnknownStatus`
+  checks a status from another phase and an unknown status are refused.
 - **D4:** `internal/store.TestNativeRunVerificationParticipationAndEvidenceGate`
   checks that an unverified native-run observation cannot bind as completion
   evidence, and that binding succeeds after verification.

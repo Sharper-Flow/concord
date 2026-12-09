@@ -326,3 +326,7 @@ SSRF, and provider-semantics authority without a concrete accepted need.
   unknown totals, and omissions;
   `internal/store.TestObservedUniverseAcceptsEarnedCompleteness`
   accepts a witnessed, anchored collection and partial coverage (D4).
+- `internal/store.TestNativeRunVerificationParticipationAndEvidenceGate`
+  checks that a native-run report reads unverified, refuses binding as
+  completion evidence with `stale_requires_review`, and binds after
+  verification (D9, D11).

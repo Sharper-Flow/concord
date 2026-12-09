@@ -236,8 +236,9 @@ actor distinctness beyond these rules, is required.
 The host owns native Task execution. Concord neither authorizes, packages,
 starts, reads back, reconciles, nor recovers subagent runs. It retains no lane
 registry, dispatch window, packet, worker report envelope, worker job, or
-producer-identity attestation. Native-run reports retained under CD-0039 are attributed current-state records, not subagent execution state, worker jobs, or producer-identity attestations.
-No compatibility launcher replaces these owners.
+producer-identity attestation. Native-run reports retained under CD-0039 are
+attributed current-state records, not subagent execution state, worker jobs, or
+producer-identity attestations. No compatibility launcher replaces these owners.
 Workflow stages own subject-bound results, not subagent execution.
 
 Main obtains independent review and records its actual outcome. A partial

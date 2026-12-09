@@ -101,5 +101,3 @@ timing verdict. Correctness remains a required check.
   checks the accepted-population busy rule, and
   `internal/store.TestConformanceCorrectnessGateKeepsAbsoluteTermsUnconditional`
   checks lost writes and invariant violations for both populations (D2).
-- `python3 scripts/check-json.py`, `python3 scripts/check-doc-links.py`, and
-  `python3 scripts/check-public-content.py` pass.

@@ -348,4 +348,5 @@ library-in-process), and durable-knowledge storage (§2c — git, one-way, non-a
   restore (§2b).
 - Architecture review carries §1 I1's single-authority judgment and §2c's
   knowledge placement: the judgment spans authority boundaries rather than one
-  store operation. Host tools carry worktree isolation under CD-0088 D1.
+  store operation. Host tools carry §2c's worktree ownership of code progress
+  under CD-0088 D1.

@@ -246,7 +246,7 @@
     {
       "id": "concord-implement",
       "mode": "subagent",
-      "description": "Implement one bounded Change, Fix or Removal in the caller's worktree. Return uncommitted changes and check results, or needs-decision when the assignment or scope is insufficient.",
+      "description": "Implement one bounded Change, Fix or Removal in the worktree the caller names. Return uncommitted changes and check results, or needs-decision when the assignment or scope is insufficient.",
       "role_source": ".concord/roles/implement.md",
       "tools": {
         "edit": "allow",
@@ -308,7 +308,7 @@
     {
       "id": "concord-design",
       "mode": "subagent",
-      "description": "Make one bounded visual UI or UX change in assigned files in the caller's worktree, or produce a planning wireframe or mock the caller assigns. Return uncommitted changes, checks, screenshots with exact locations and an inspectable versioned preview URL whenever reachable for operator-owned UI/UX approval; use Product browser tooling when exposed.",
+      "description": "Make one bounded visual UI or UX change in assigned files in the worktree the caller names, or produce a planning wireframe or mock the caller assigns. Return uncommitted changes, checks, screenshots with exact locations and an inspectable versioned preview URL whenever reachable for operator-owned UI/UX approval; use Product browser tooling when exposed.",
       "role_source": ".concord/roles/design.md",
       "tools": {
         "edit": "allow",

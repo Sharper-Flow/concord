@@ -427,9 +427,9 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(action(verifier, "bash", command), "deny", command)
             for command in ("bin/oc-test targeted -- python3 scripts/test-generate-agent-profiles.py", "gh run view 1 --log-failed"):
                 self.assertEqual(action(verifier, "bash", command), "allow", command)
-            for agent in ("concord-explore", "concord-lookup", "concord-verify", "concord-implement", "concord-design"):
+            for agent in ("concord-explore", "concord-lookup"):
                 self.assertEqual(action(verifier, "task", agent), "allow", agent)
-            for agent in ("general", "concord-review", "concord-verify", "concord-advisor"):
+            for agent in ("general", "concord-review", "concord-verify", "concord-implement", "concord-design", "concord-advisor"):
                 self.assertEqual(action(verifier, "task", agent), "deny", agent)
             implementer = resolve("concord-implement")
             self.assertEqual(implementer["mode"], "subagent")
@@ -494,14 +494,23 @@ class ProfileTests(unittest.TestCase):
                     self.assertEqual(checks.evaluate(rules, target), expected)
 
     def test_helper_refuses_non_allowlisted_task(self):
-        profiles = copy.deepcopy(self.profiles)
-        reviewer = next(profile for profile in profiles["profiles"] if profile["id"] == "concord-review")
-        reviewer["task"].append({"pattern": "concord-implement", "action": "allow"})
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "profiles.json"
-            path.write_text(json.dumps(profiles))
-            with self.assertRaises(ValueError):
-                generator.load_primary_profiles(self.manifest, path)
+        cases = {
+            "utility outside the list": ("concord-review", lambda task: task.append({"pattern": "concord-advisor", "action": "allow"})),
+            "helper outside the list": ("concord-review", lambda task: task.append({"pattern": "concord-implement", "action": "allow"})),
+            "wildcard grant": ("concord-implement", lambda task: task.append({"pattern": "concord-*", "action": "allow"})),
+            "missing allowlisted helper": ("concord-review", lambda task: task.remove({"pattern": "concord-review", "action": "allow"})),
+            "deny not first": ("concord-verify", lambda task: task.append(task.pop(0))),
+            "extra deny rule": ("concord-research", lambda task: task.append({"pattern": "concord-advisor", "action": "deny"})),
+        }
+        for name, (helper, mutate) in cases.items():
+            with self.subTest(name):
+                profiles = copy.deepcopy(self.profiles)
+                mutate(next(profile for profile in profiles["profiles"] if profile["id"] == helper)["task"])
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "profiles.json"
+                    path.write_text(json.dumps(profiles))
+                    with self.assertRaisesRegex(ValueError, f"step helper {helper} "):
+                        generator.load_primary_profiles(self.manifest, path)
 
 
 if __name__ == "__main__":

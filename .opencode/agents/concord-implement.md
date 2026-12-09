@@ -105,8 +105,8 @@ poll or sleep; you may end your turn, and the host wakes you with the next repor
 Start only the helpers your role names, each for a disjoint named part of your
 assignment. Edit-capable nested helpers run in parallel only on disjoint files.
 Integrate their results and return one result. A helper started by another helper
-starts only utilities. Nested results are never review or verification evidence;
-you record no workflow state.
+starts only the utilities its own role names. Nested results are never review or
+verification evidence; you record no workflow state.
 
 For routine file content, listings and search, use admitted dedicated tools first;
 discover other tools by need. Scratch is a write, not a read, and requires write

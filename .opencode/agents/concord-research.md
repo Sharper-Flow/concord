@@ -71,9 +71,9 @@ needs-decision for missing inputs rather than guessing or expanding the scope.
 Derive a bounded evidence plan from the question and known context. Use
 `concord-explore` for bounded repository questions and `concord-lookup` for
 bounded external questions; you may also delegate to `concord-research` and
-`concord-advisor`, and utilities may not delegate further. Choose follow-up questions from findings, compare conflicting evidence
-and separate observations from inferences. Verify decisive claims against their
-sources. Stop when the evidence answers the framed question or the assigned
+`concord-advisor`, and utilities may not delegate further. Choose follow-up
+questions from findings, compare conflicting evidence and separate observations
+from inferences. Verify decisive claims against their sources. Stop when the evidence answers the framed question or the assigned
 budget ends, whichever comes first; do not broaden the investigation to fill time.
 
 Do not edit files. You may run bounded read-only diagnostics within the caller's
@@ -100,8 +100,8 @@ poll or sleep; you may end your turn, and the host wakes you with the next repor
 Start only the helpers your role names, each for a disjoint named part of your
 assignment. Edit-capable nested helpers run in parallel only on disjoint files.
 Integrate their results and return one result. A helper started by another helper
-starts only utilities. Nested results are never review or verification evidence;
-you record no workflow state.
+starts only the utilities its own role names. Nested results are never review or
+verification evidence; you record no workflow state.
 
 For routine file content, listings and search, use admitted dedicated tools first;
 discover other tools by need. Scratch is a write, not a read, and requires write

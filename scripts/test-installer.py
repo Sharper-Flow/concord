@@ -402,8 +402,10 @@ if mode == "before":
     print(json.dumps({"migration_committed": False, "backup": backup}))
     print("synthetic snapshot failure", file=sys.stderr)
     sys.exit(1)
-if mode == "after" and not pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_MARKER"]).exists():
+if mode == "always_after" or (mode == "after" and not pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_MARKER"]).exists()):
     pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_MARKER"]).write_text("committed")
+    if os.environ.get("CONCORD_TEST_OUTCOME_FENCE"):
+        pathlib.Path(os.environ["CONCORD_TEST_OUTCOME_FENCE"]).write_text(json.dumps({"fence_id": "synthetic"}))
     print(json.dumps({"migration_committed": True, "backup": backup}))
     print("synthetic post-commit failure", file=sys.stderr)
     sys.exit(1)
@@ -530,6 +532,49 @@ else:
         stamped = (data_root / "current/adapter/opencode" / installer.RELEASE_CONSTANTS_FILE).read_text()
         self.assertIn(f'export const coreBinary: string = "{data_root}/current/bin/concord"', stamped)
         self.assertNotIn("releaseRoot", stamped)
+
+    def test_repeated_committed_failure_reports_existing_fence(self) -> None:
+        env, _, _ = self.outcome_fixture("always_after")
+        fence = installer.maintenance_fence_path(installer.paths_for(self.root))
+        env["CONCORD_TEST_OUTCOME_FENCE"] = str(fence)
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(fence.exists())
+        self.assertIn("maintenance fence", result.stderr)
+        self.assertIn("refuses calls until the operator removes it", result.stderr)
+        self.assertIn("synthetic post-commit failure", result.stderr)
+
+    def test_repeated_committed_failure_reports_absent_fence(self) -> None:
+        env, _, _ = self.outcome_fixture("always_after")
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(installer.maintenance_fence_path(installer.paths_for(self.root)).exists())
+        self.assertIn("candidate stopped before or after its fence", result.stderr)
+        self.assertNotIn("refuses calls until the operator removes it", result.stderr)
+        self.assertIn("synthetic post-commit failure", result.stderr)
+
+    def assert_upgrade_started_recovery(self, mode: str, expected_version: str, expected_success: bool) -> subprocess.CompletedProcess[str]:
+        env, log, _ = self.outcome_fixture(mode)
+        stopped_env = dict(env, CONCORD_INSTALLER_STOP_AFTER_PHASE="candidate_upgrade_started")
+        stopped = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=stopped_env)
+        self.assertEqual(stopped.returncode, 97, stopped.stderr)
+        self.assertFalse(log.exists())
+        result = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts), env=env)
+        self.assertEqual(result.returncode == 0, expected_success, result.stderr)
+        self.assertEqual((self.root / "data/concord/current").resolve(), self.root / "data/concord" / expected_version)
+        self.assertEqual(len(log.read_text().splitlines()), 1)
+        return result
+
+    def test_upgrade_started_recovery_activates_on_success(self) -> None:
+        self.assert_upgrade_started_recovery("success", "v1.1.0", True)
+
+    def test_upgrade_started_recovery_rolls_back_on_uncommitted_failure(self) -> None:
+        result = self.assert_upgrade_started_recovery("before", "v1.0.0", False)
+        self.assertIn("synthetic snapshot failure", result.stderr)
+
+    def test_upgrade_started_recovery_activates_on_committed_failure(self) -> None:
+        result = self.assert_upgrade_started_recovery("always_after", "v1.1.0", False)
+        self.assertIn("synthetic post-commit failure", result.stderr)
 
     @contextlib.contextmanager
     def assert_workspace_cleanup(self, prefix: str):
@@ -1330,21 +1375,22 @@ esac''',
         maintenance lock (CON-807). While another command holds it, every
         installer command refuses before it recovers a transaction or
         touches the boundary, and changes nothing."""
-        self.prepare_a_blocked_release()
+        self.make_release("v1.0.0")
+        installed = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(installed.returncode, 0, installed.stderr)
         fence = {
             "fence_id": "running-migration",
             "operation": installer.CORE_UPGRADE_OPERATION,
-            "release_root": str(self.data_root / "v1.1.0"),
+            "release_root": str(self.data_root / "v1.0.0"),
         }
         self.fence_path.write_text(json.dumps(fence), encoding="utf-8")
-        record_before = self.prepared_path.read_bytes()
         held = os.open(self.data_root, os.O_RDONLY | os.O_DIRECTORY)
         try:
             fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
             for arguments in (
                 ("status",),
-                ("activate", "--version", "v1.1.0"),
-                ("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts)),
+                ("repair",),
+                ("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts)),
                 ("uninstall",),
             ):
                 with self.subTest(command=arguments[0]):
@@ -1354,11 +1400,7 @@ esac''',
         finally:
             os.close(held)
         self.assertEqual(json.loads(self.fence_path.read_text(encoding="utf-8"))["fence_id"], "running-migration")
-        self.assertEqual(self.prepared_path.read_bytes(), record_before)
         self.assert_active_release("v1.0.0", "v1.0.0")
-        activation = self.run_installer("activate", "--version", "v1.1.0", env=self.plan_env(blocked=False))
-        self.assertEqual(activation.returncode, 0, activation.stderr)
-        self.assert_active_release("v1.1.0", "v1.1.0")
 
     def test_a_blocked_install_refuses_while_a_maintenance_boundary_is_open(self) -> None:
         self.assert_superseding_install_refused_under_open_boundary(self.plan_env(blocked=True))
@@ -2025,7 +2067,7 @@ esac''',
         for name in installer.ADAPTER_FILES:
             placed = self.root / "data" / "concord" / "v1.1.0" / "adapter" / "opencode" / name
             self.assertTrue(placed.is_file(), f"{name} was not placed by the upgrade")
-            expected = "new" if name != installer.RELEASE_CONSTANTS_FILE else str(self.root / "data" / "concord" / "v1.1.0")
+            expected = "new" if name != installer.RELEASE_CONSTANTS_FILE else str(self.root / "data" / "concord" / "current" / "bin" / "concord")
             self.assertIn(expected, placed.read_text(encoding="utf-8"))
 
     def _shrink_installation_to(self, names: tuple[str, ...]) -> None:
@@ -2040,7 +2082,7 @@ esac''',
             (version_tree / name).unlink()
 
     def test_repair_restores_an_incomplete_deployment(self) -> None:
-        missing = ("host-lease.ts", installer.RELEASE_CONSTANTS_FILE)
+        missing = ("core-runtime.ts", installer.RELEASE_CONSTANTS_FILE)
         self.make_release("v1.0.0")
         first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertEqual(first.returncode, 0, first.stderr)
@@ -2055,7 +2097,7 @@ esac''',
             self.assertTrue(placed.is_file(), f"{name} was not restored to the versioned adapter")
             self.assertIn(f"adapter/opencode/{name}", manifest["version_files"])
         stamped = (self.root / "data" / "concord" / "v1.0.0" / "adapter" / "opencode" / installer.RELEASE_CONSTANTS_FILE).read_text(encoding="utf-8")
-        self.assertIn(str(self.root / "data" / "concord" / "v1.0.0"), stamped)
+        self.assertIn(str(self.root / "data" / "concord" / "current" / "bin" / "concord"), stamped)
         again = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertIn("already installed", again.stdout)
@@ -2987,7 +3029,7 @@ esac''',
                 self.assertEqual(stopped.returncode, 97, stopped.stderr)
                 recovered = self.run_installer("status")
                 self.assertEqual(recovered.returncode, 0, recovered.stderr)
-                expected = new_version if phase in {"manifest_committed", "cleanup"} else old_version
+                expected = old_version if phase == "staged" else new_version
                 self.assertIn(f'"version": "{expected}"', recovered.stdout)
                 entry = self.data_root / "adapter-entry" / "index.ts"
                 source = self.data_root / expected / "adapter/opencode/release-entry.ts"

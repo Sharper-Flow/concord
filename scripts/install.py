@@ -274,22 +274,18 @@ def sha256(path: Path) -> str:
 RELEASE_CONSTANTS_FILE = "generated-release.ts"
 
 
-def release_constants_source(version_root: Path) -> str:
-    core = version_root / "bin" / "concord"
+def release_constants_source(core: Path) -> str:
     return (
         "// Code stamped by scripts/install.py at install time; DO NOT EDIT.\n"
-        "// CD-0111 D1: a session runs every core call against the release it\n"
-        "// started on. These constants are absolute paths into that release.\n"
-        f"export const releaseRoot: string = {json.dumps(str(version_root))}\n"
         f"export const coreBinary: string = {json.dumps(str(core))}\n"
     )
 
 
-def stamp_release_constants(adapter_dir: Path, version_root: Path) -> None:
+def stamp_release_constants(adapter_dir: Path, core: Path) -> None:
     target = adapter_dir / RELEASE_CONSTANTS_FILE
     if not target.is_file():
         raise InstallerError(f"release archive omits {RELEASE_CONSTANTS_FILE}; the adapter cannot bind to its release")
-    target.write_text(release_constants_source(version_root), encoding="utf-8")
+    target.write_text(release_constants_source(core), encoding="utf-8")
 
 
 # The maintenance-fence protocol marker. The core's
@@ -744,6 +740,9 @@ def _acquire_maintenance_lock(path: Path) -> int:
     )
 
 
+_maintenance_descriptor: int | None = None
+
+
 @contextmanager
 def maintenance_lock(paths: Paths):
     """Hold the data root's exclusive maintenance lock (CON-807).
@@ -767,10 +766,14 @@ def maintenance_lock(paths: Paths):
     the installer nor the core promises exclusion against an arbitrary
     external replacement of the root directory.
     """
+    global _maintenance_descriptor
     descriptor = _acquire_maintenance_lock(paths.data_root)
+    previous = _maintenance_descriptor
+    _maintenance_descriptor = descriptor
     try:
         yield descriptor
     finally:
+        _maintenance_descriptor = previous
         os.close(descriptor)
 
 
@@ -1848,6 +1851,7 @@ MAX_TRANSACTION_JOURNAL_BYTES = 1024 * 1024
 MAX_TRANSACTION_FILES = 4096
 TRANSACTION_PHASES = (
     "staged",
+    "candidate_upgrade_started",
     "version_activated",
     "agents_swapped",
     "adapter_swapped",
@@ -2014,11 +2018,13 @@ def validate_transaction(journal: dict[str, object], transaction_root: Path, pat
     # resumes the candidate forward and never restores the older release.
     # maintenance_fence_id records which open boundary this transaction
     # adopted, so recovery closes that identity and never a foreign fence.
-    optional = {"prepared_activation", "maintenance_fence_id"}
+    optional = {"prepared_activation", "maintenance_fence_id", "candidate_upgrade_complete"}
     if set(journal) - required - optional or required - set(journal) or journal.get("schema") != 1:
         raise InstallerError(f"refusing malformed transaction journal {journal_path(transaction_root)}")
     if journal.get("prepared_activation") is not None and not isinstance(journal.get("prepared_activation"), bool):
         raise InstallerError(f"refusing malformed prepared-activation flag {journal_path(transaction_root)}")
+    if journal.get("candidate_upgrade_complete") is not None and not isinstance(journal.get("candidate_upgrade_complete"), bool):
+        raise InstallerError(f"refusing malformed candidate-upgrade flag {journal_path(transaction_root)}")
     if journal.get("maintenance_fence_id") is not None and (
         not isinstance(journal.get("maintenance_fence_id"), str) or not journal.get("maintenance_fence_id")
     ):
@@ -2310,7 +2316,8 @@ def apply_version(transaction_root: Path, journal: dict[str, object], paths: Pat
     live = transaction_root / "backup" / "live-version"
     staged = transaction_root / "stage" / "version"
     records = journal.get("new_version_records") if activating(journal["operation"]) else None
-    if target.exists() or target.is_symlink():
+    already_placed = not staged.exists() and isinstance(records, dict) and version_matches(target, records)
+    if (target.exists() or target.is_symlink()) and not already_placed:
         if live.exists() or live.is_symlink():
             if not (isinstance(records, dict) and version_matches(target, records)):
                 raise InstallerError("transaction live version backup already exists")
@@ -2738,7 +2745,17 @@ def cleanup_transaction(transaction_root: Path, journal: dict[str, object], path
     # maintenance lock's root, and no cleanup removes it. A mid-command rmdir
     # would delete a directory the command never created and keep making state effects after it.
     if remove_old_version:
-        remove_unheld_releases(journal, paths)
+        if journal.get("operation") == "install" and journal.get("candidate_upgrade_complete") is True:
+            version = journal.get("cleanup_version")
+            records = journal.get("cleanup_records")
+            if isinstance(version, str) and isinstance(records, dict):
+                root = paths.data_root / version
+                if root.exists() or root.is_symlink():
+                    validate_owned_tree(root, records, allow_missing=True)
+                    shutil.rmtree(root)
+                    fsync_directory(paths.data_root)
+        else:
+            remove_unheld_releases(journal, paths)
         if journal.get("operation") == "uninstall":
             unlink_worktrees_root(paths)
             if journal.get("phase") in {"manifest_committed", "cleanup"}:
@@ -3103,7 +3120,7 @@ def resume_forward(transaction_root: Path, journal: dict[str, object], paths: Pa
     """
     retire_legacy_adapters(journal, paths)
     phase = journal["phase"]
-    if phase == "staged":
+    if phase in {"staged", "candidate_upgrade_started"}:
         apply_version(transaction_root, journal, paths)
         advance_phase(transaction_root, journal, "version_activated")
         phase = "version_activated"
@@ -3136,8 +3153,66 @@ def resume_forward(transaction_root: Path, journal: dict[str, object], paths: Pa
         record = load_prepared_release(paths)
         if record is not None and record.get("boundary_fence_id") not in (None, fence_id):
             raise InstallerError("the transaction journal and the prepared record name different boundaries; refusing recovery")
-    complete_prepared_boundary(paths)
+    if journal.get("prepared_activation") is True:
+        complete_prepared_boundary(paths)
     link_worktrees_root(paths)
+
+
+def run_candidate_upgrade(transaction_root: Path, journal: dict[str, object], paths: Paths) -> tuple[bool, bool, str]:
+    descriptor = _maintenance_descriptor
+    if descriptor is None:
+        raise InstallerError("candidate upgrade requires the held maintenance lock")
+    binary = transaction_root / "stage" / "version" / "bin" / "concord"
+    if not binary.is_file():
+        version = journal.get("new_version")
+        records = journal.get("new_version_records")
+        if not isinstance(version, str) or not isinstance(records, dict):
+            raise InstallerError("candidate upgrade recovery has no valid version records")
+        root = paths.data_root / version
+        if not version_matches(root, records):
+            raise InstallerError(f"candidate upgrade recovery cannot verify {root}")
+        binary = root / "bin" / "concord"
+    environment = {key: value for key, value in os.environ.items() if key != "CONCORD_DB_PATH"}
+    environment["XDG_DATA_HOME"] = str(paths.data_home)
+    try:
+        result = subprocess.run(
+            [str(binary), "upgrade"],
+            input=json.dumps({"maintenance_fd": descriptor}).encode(),
+            env=environment,
+            pass_fds=(descriptor,),
+            capture_output=True,
+            check=False,
+        )
+    except OSError as error:
+        return False, True, str(error)
+    stdout = result.stdout.decode("utf-8", "replace").strip()
+    stderr = result.stderr.decode("utf-8", "replace").strip()
+    if result.returncode == 0:
+        if stdout:
+            print(stdout)
+        return True, True, ""
+    committed = True
+    backup = ""
+    try:
+        report = json.loads(stdout)
+        if (isinstance(report, dict) and isinstance(report.get("migration_committed"), bool)
+                and isinstance(report.get("backup"), str)):
+            committed = report["migration_committed"]
+            backup = report["backup"]
+    except (ValueError, TypeError):
+        pass
+    detail = stderr or f"candidate upgrade exited {result.returncode}"
+    if backup:
+        detail += f"; backup: {backup}"
+    return False, committed, detail
+
+
+def candidate_upgrade_failure(paths: Paths, detail: str) -> str:
+    if read_maintenance_fence(paths) is not None:
+        state = f"the maintenance fence at {maintenance_fence_path(paths)} refuses calls until the operator removes it"
+    else:
+        state = "the candidate stopped before or after its fence; no maintenance fence remains"
+    return f"candidate upgrade failed after a possible commit: {detail}; {state}"
 
 
 def recover_transaction(transaction_root: Path, paths: Paths, *, prepared_cutover: dict[str, object] | None = None) -> None:
@@ -3173,9 +3248,18 @@ def recover_transaction(transaction_root: Path, paths: Paths, *, prepared_cutove
     phase = journal["phase"]
     new_manifest = journal["new_manifest"]
     current_manifest_state(paths)
-    # A committed prepared state recovers by cleaning the scaffolding only:
-    # the candidate tree and the prepared-release record are the committed
-    # state, and no activation swap may follow.
+    if phase == "candidate_upgrade_started":
+        success, committed, detail = run_candidate_upgrade(transaction_root, journal, paths)
+        if not success and not committed:
+            advance_phase(transaction_root, journal, "staged")
+            recover_transaction(transaction_root, paths)
+            raise InstallerError(f"candidate upgrade failed: {detail}")
+        journal["candidate_upgrade_complete"] = True
+        write_journal(transaction_root, journal)
+        resume_forward(transaction_root, journal, paths)
+        if not success:
+            raise InstallerError(candidate_upgrade_failure(paths, detail))
+        return
     if phase == "prepared":
         if not prepared_record_matches(journal, paths):
             raise InstallerError("prepared transaction does not match the prepared-release record; refusing recovery")
@@ -3199,29 +3283,13 @@ def recover_transaction(transaction_root: Path, paths: Paths, *, prepared_cutove
                 raise InstallerError("the transaction journal and the prepared record name different boundaries; refusing recovery")
         cleanup_transaction(transaction_root, journal, paths)
         if prepared_activation:
-            # Closing is by the durable recorded identity; a fence the
-            # record never named is not this recovery's to remove.
             complete_prepared_boundary(paths)
         if activating(str(journal["operation"])):
             link_worktrees_root(paths)
         return
-    # A prepared activation never rolls back: the incompatible migration
-    # already committed, and the older release it would restore cannot open
-    # the store. Recovery resumes the candidate forward instead.
-    # The authorization is the transaction's own durable prepared-activation
-    # phase, written by the operation itself only once it owns this upgrade
-    # path — claimed boundary or superseding prepared record — and always
-    # before the first activation effect. A boundary merely observed in
-    # place authorizes nothing: a fence a refused or uncertain transaction
-    # never recorded is foreign or of no provable owner, and a pre-effect
-    # refusal must never later activate.
-    if activating(str(journal["operation"])) and journal.get("prepared_activation") is True:
+    if activating(str(journal["operation"])) and (journal.get("prepared_activation") is True or journal.get("candidate_upgrade_complete") is True):
         resume_forward(transaction_root, journal, paths)
         return
-    # An install that crashed between placing the prepared candidate and
-    # committing the prepared record converges to the prepared state when
-    # the record landed anyway: the alternative rollback would discard a
-    # durable prepare the operator was already told about.
     if activating(str(journal["operation"])) and phase == "staged" and prepared_record_matches(journal, paths):
         advance_phase(transaction_root, journal, "prepared")
         cleanup_transaction(transaction_root, journal, paths, remove_old_version=False)
@@ -3236,12 +3304,6 @@ def recover_transaction(transaction_root: Path, paths: Paths, *, prepared_cutove
         for name, state in old_agents.items():
             if isinstance(name, str) and isinstance(state, dict):
                 restore_file(paths.agents_dir / name, state, transaction_root, f"agents/{name}")
-    # On rollback, anything apply_agents may have placed but old_agents did not
-    # record (i.e. brand-new files in this release) would otherwise be left
-    # orphaned in the central agents dir. The preflight refuses user-authored
-    # files there, so anything we wrote under this transaction is safe to
-    # remove. Build the orphan set from new_agents (those we may have placed)
-    # minus old_agents (those we captured before).
     new_agents = journal.get("new_agents") or {}
     if isinstance(new_agents, dict):
         for name in list(new_agents):
@@ -3292,6 +3354,9 @@ def install(args: argparse.Namespace) -> int:
     version = parse_version(args.version) if args.version else resolve_latest_version(Path(args.artifact_dir).resolve() if args.artifact_dir else None, args.base_url)
     download_base_url = release_download_base_url(args.base_url, version) if args.version else args.base_url
     paths = paths_for(args.root)
+    if _maintenance_descriptor is None:
+        with maintenance_lock(paths):
+            return install(args)
     recover_transactions(paths)
     recover_pending_project_links(paths)
     manifest = load_manifest(paths)
@@ -3389,7 +3454,7 @@ def install(args: argparse.Namespace) -> int:
             shutil.copy2(extracted / "adapter" / "opencode" / name, source_stage / "adapter" / "opencode" / name)
         config_plan = preflight(paths, version, manifest)
         version_root = paths.data_root / version
-        stamp_release_constants(source_stage / "adapter" / "opencode", version_root.resolve())
+        stamp_release_constants(source_stage / "adapter" / "opencode", paths.data_root.resolve() / "current" / "bin" / "concord")
         # The staged tree declares the fence protocol its core speaks, so
         # the migration's boundary can exclude sessions this tree admits.
         # The marker is a managed version file like any other.
@@ -3440,7 +3505,6 @@ def install(args: argparse.Namespace) -> int:
             raise InstallerError("existing installer manifest has invalid version records")
         if manifest and old_version != version and isinstance(old_version, str) and isinstance(old_records, dict):
             validate_owned_tree(paths.data_root / old_version, old_records)
-            retained[old_version] = old_records
         plan_worktree_links(paths)
         new_manifest = {
             "managed_by": "concord-installer-v1",
@@ -3469,126 +3533,33 @@ def install(args: argparse.Namespace) -> int:
             retained,
             reinstalled_records,
         )
-        # The readiness gate: the candidate's own core reports, by
-        # reading the store from the transaction stage, whether this
-        # activation may proceed — before any placement touches the active
-        # release. A blocked or unknown plan places the candidate tree
-        # durably without activation: the active launcher, current root,
-        # tools, and agents keep serving the running sessions, and the
-        # operator receives the exact migration and activation commands.
-        try:
-            plan_report: dict[str, object] | None = read_upgrade_plan(
-                paths,
-                version,
-                staged_binary=transaction_root / "stage" / "version" / "bin" / "concord",
-            )
-            blockers = plan_blockers(plan_report)
-        except InstallerError as error:
-            plan_report = None
-            blockers = [str(error)]
-        if plan_report is None or plan_report.get("activation_blocked"):
-            # An open boundary means an incompatible migration may already
-            # have committed for the prepared candidate. Replacing that
-            # record would strand the store with no release recorded to
-            # activate, so a blocked or unknown install refuses and leaves
-            # the record and the boundary for the original activation.
-            if maintenance_fence_path(paths).exists() or maintenance_fence_path(paths).is_symlink():
-                pending = f" Run its activation command first: {prepared['activation_command']}" if prepared else ""
-                raise InstallerError(
-                    f"an open maintenance boundary sits at {maintenance_fence_path(paths)} and {version} cannot "
-                    f"activate ({'; '.join(blockers) or 'readiness unknown'}); refusing to replace the prepared "
-                    f"release while the boundary is open.{pending}"
-                )
-            place_prepared_version(transaction_root, journal, paths)
-            prepare_release(
-                transaction_root,
-                journal,
-                paths,
-                version,
-                version_records,
-                blockers,
-                plan_migration_command(paths, version),
-                args.root,
-            )
-            record = load_prepared_release(paths)
-            assert record is not None
-            print_prepared_release(record)
-            return 0
-        # An install that activates over its own prepared candidate is the
-        # prepared activation by another route: whether the operator runs
-        # the recorded activate command or re-runs install after the
-        # migration, recovery resumes the candidate forward and never
-        # restores the older release.
-        #
-        # An open boundary is claimable only through the prepared record
-        # that owns its upgrade path. With no record, an open fence is
-        # another operation's or an orphan: the install refuses rather than
-        # adopt an exclusion it may never close, and the operator closes an
-        # orphan through the documented offline bootstrap.
-        adopted_fence = None
-        if maintenance_fence_path(paths).exists() or maintenance_fence_path(paths).is_symlink():
-            if prepared is None:
-                raise InstallerError(
-                    f"an open maintenance boundary sits at {maintenance_fence_path(paths)} and no prepared "
-                    "release owns its upgrade path; another operation may be mid-maintenance. Run status; an "
-                    "orphaned boundary closes only through the operator-owned offline bootstrap."
-                )
-            candidate_roots = {str(version_root.resolve())}
-            superseded_root = paths.data_root / str(prepared["version"])
-            candidate_roots.add(str(superseded_root.resolve()))
-            adopted_fence = claim_open_fence(
-                paths,
-                f"session admission reopens when {version} activates; activation command: {activation_command_for(version, args.root)}",
-                candidate_roots,
-            )
-            assert adopted_fence is not None
-            # The durable owner is written before the transaction starts:
-            # cleanup removes the journal inside this same flow, so the
-            # record is the only owner a post-cleanup crash can recover.
-            # boundary_owner_version names this install's
-            # release, whose committed activation discharges the boundary.
-            prepared = record_boundary_ownership(paths, prepared, str(adopted_fence["fence_id"]), version)
-        if prepared is not None and prepared.get("version") == version:
-            journal["prepared_activation"] = True
-        if adopted_fence is not None:
-            # An open boundary commits this activation to forward recovery
-            # as well, including when it supersedes the prepared candidate
-            # the migration belonged to: the store may already be past the
-            # older release's last compatible step, so rollback has no
-            # provably usable target.
-            journal["prepared_activation"] = True
-            journal["maintenance_fence_id"] = adopted_fence["fence_id"]
-        if "prepared_activation" in journal or "maintenance_fence_id" in journal:
-            write_journal(transaction_root, journal)
-        apply_version(transaction_root, journal, paths)
-        advance_phase(transaction_root, journal, "version_activated")
-        apply_agents(transaction_root, journal, paths)
-        advance_phase(transaction_root, journal, "agents_swapped")
-        apply_adapters(transaction_root, journal, paths)
-        advance_phase(transaction_root, journal, "adapter_swapped")
-        apply_launcher(transaction_root, journal, paths)
-        advance_phase(transaction_root, journal, "launcher_swapped")
-        apply_config(transaction_root, journal, paths)
-        advance_phase(transaction_root, journal, "config_swapped")
-        apply_manifest(transaction_root, journal, paths)
-        advance_phase(transaction_root, journal, "manifest_committed")
-        advance_phase(transaction_root, journal, "cleanup")
-        verify_states(journal, paths, committed=True)
-        cleanup_transaction(transaction_root, journal, paths)
-    # This activation completes whatever prepared boundary was open: the
-    # record is discharged or superseded, and session admission reopens
-    # with a usable active release. Closing is by the durable
-    # recorded identity only; a fence the record never named is retained.
-    if prepared is not None:
-        complete_prepared_boundary(paths)
+        advance_phase(transaction_root, journal, "candidate_upgrade_started")
+        success, committed, detail = run_candidate_upgrade(transaction_root, journal, paths)
+        if not success and not committed:
+            advance_phase(transaction_root, journal, "staged")
+            recover_transaction(transaction_root, paths)
+            raise InstallerError(f"candidate upgrade failed: {detail}")
+        if not success:
+            first_detail = detail
+            success, committed, detail = run_candidate_upgrade(transaction_root, journal, paths)
+            if not success and not committed:
+                advance_phase(transaction_root, journal, "staged")
+                recover_transaction(transaction_root, paths)
+                raise InstallerError(f"candidate upgrade failed: {first_detail}; retry: {detail}")
+            if not success:
+                detail = f"{first_detail}; retry: {detail}"
+        journal["candidate_upgrade_complete"] = True
+        write_journal(transaction_root, journal)
+        resume_forward(transaction_root, journal, paths)
+        if not success:
+            raise InstallerError(candidate_upgrade_failure(paths, detail))
     link_worktrees_root(paths)
     print(f"Installed Concord {version} under {version_root}.")
     print(f"Concord agent definitions installed under {paths.agents_dir}.")
     if manifest is None:
         print("Start a fresh OpenCode host process to load Concord; a new pane may reuse an existing host process.")
     else:
-        print("After a compatible upgrade, running OpenCode host processes can continue with their pinned adapter and core.")
-        print("A fresh OpenCode host process loads the active adapter and core and registered skills path; a new pane may reuse an existing host process.")
+        print("Restart running OpenCode host processes to load the active release; a new pane may reuse an existing host process.")
     return 0
 
 
@@ -3976,7 +3947,7 @@ def repair(args: argparse.Namespace) -> int:
         os.chmod(source_stage / "bin" / "concord", 0o755)
         for name in ADAPTER_FILES:
             shutil.copy2(extracted / "adapter" / "opencode" / name, source_stage / "adapter" / "opencode" / name)
-        stamp_release_constants(source_stage / "adapter" / "opencode", version_root.resolve())
+        stamp_release_constants(source_stage / "adapter" / "opencode", paths.data_root.resolve() / "current" / "bin" / "concord")
         # Repair restages the tree exactly as install staged it, fence
         # protocol marker included.
         stamp_fence_protocol(source_stage, installed)

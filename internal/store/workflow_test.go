@@ -335,13 +335,13 @@ func seedWorkflowLaw(t *testing.T, s *Store) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	seedWorkflowLawProjection(t, s)
+	seedWorkflowLawHome(t, s)
 }
 
-// seedWorkflowLawProjection points the fixture's synthetic Product home at a
+// seedWorkflowLawHome points the fixture's synthetic Product home at a
 // committed law folder carrying the fixture law, so a pre-transaction
 // verification reads a real snapshot from it.
-func seedWorkflowLawProjection(t *testing.T, s *Store) {
+func seedWorkflowLawHome(t *testing.T, s *Store) {
 	t.Helper()
 	var repo string
 	if err := s.DatabaseForTesting().QueryRow(`SELECT normalized_value FROM project_locators WHERE project_id='project' AND locator_id='workflow-law-locator'`).Scan(&repo); err != nil {

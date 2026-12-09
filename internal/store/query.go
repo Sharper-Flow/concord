@@ -1145,30 +1145,9 @@ func (s *Store) QueryQ8(ctx context.Context, req Q8Request) (Q8Result, error) {
 	if req.Work == "" {
 		return out, unknownScope("PM1.Q8", "Q8 requires a work reference")
 	}
-	direction := req.Direction
-	if direction == "" {
-		direction = "outgoing"
-	}
-	if direction != "incoming" && direction != "outgoing" && direction != "both" {
-		return out, newFailure(KindInvalidFilter, "PM1.Q8", "direction must be incoming, outgoing, or both", false, "choose a closed relation direction")
-	}
-	depth := req.Depth
-	if depth == 0 {
-		depth = 1
-	}
-	if depth < 1 || depth > 3 {
-		return out, newFailure(KindInvalidFilter, "PM1.Q8", "depth must be between 1 and 3", false, "supply a bounded relation depth")
-	}
-	specs, err := relationSpecs(req.RelationKinds)
+	direction, depth, specs, err := validateQ8Filters(req)
 	if err != nil {
 		return out, err
-	}
-	if depth > 1 {
-		for _, spec := range specs {
-			if !relationTransitiveKinds[spec.stored] {
-				return out, newFailure(KindInvalidFilter, "PM1.Q8", "relation kind "+spec.stored+" is not transitive", false, "query a transitive relation kind or use depth 1")
-			}
-		}
 	}
 	tx, err := beginRead(ctx, s, "PM1.Q8")
 	if err != nil {
@@ -1207,6 +1186,43 @@ func (s *Store) QueryQ8(ctx context.Context, req Q8Request) (Q8Result, error) {
 	if err != nil {
 		return out, err
 	}
+	if err := readQ8Nodes(ctx, tx, &out); err != nil {
+		return out, err
+	}
+	out.Result = &Q8ResultPayload{Edges: out.Edges, Nodes: out.Nodes}
+	return out, nil
+}
+
+func validateQ8Filters(req Q8Request) (string, int, []relationSpec, error) {
+	direction := req.Direction
+	if direction == "" {
+		direction = "outgoing"
+	}
+	if direction != "incoming" && direction != "outgoing" && direction != "both" {
+		return "", 0, nil, newFailure(KindInvalidFilter, "PM1.Q8", "direction must be incoming, outgoing, or both", false, "choose a closed relation direction")
+	}
+	depth := req.Depth
+	if depth == 0 {
+		depth = 1
+	}
+	if depth < 1 || depth > 3 {
+		return "", 0, nil, newFailure(KindInvalidFilter, "PM1.Q8", "depth must be between 1 and 3", false, "supply a bounded relation depth")
+	}
+	specs, err := relationSpecs(req.RelationKinds)
+	if err != nil {
+		return "", 0, nil, err
+	}
+	if depth > 1 {
+		for _, spec := range specs {
+			if !relationTransitiveKinds[spec.stored] {
+				return "", 0, nil, newFailure(KindInvalidFilter, "PM1.Q8", "relation kind "+spec.stored+" is not transitive", false, "query a transitive relation kind or use depth 1")
+			}
+		}
+	}
+	return direction, depth, specs, nil
+}
+
+func readQ8Nodes(ctx context.Context, tx *sql.Tx, out *Q8Result) error {
 	ids := map[string]bool{}
 	for _, edge := range out.Edges {
 		ids[edge.Source], ids[edge.Target] = true, true
@@ -1219,23 +1235,23 @@ func (s *Store) QueryQ8(ctx context.Context, req Q8Request) (Q8Result, error) {
 			args = append(args, id)
 		}
 		query := `SELECT id,kind,title,lifecycle,version,created_at,updated_at,coalesce(terminal_time,'') FROM work_items WHERE id IN (` + strings.Join(placeholders, ",") + `) ORDER BY id` //nolint:gosec // Only generated placeholders are interpolated.
+		var err error
 		out.Nodes, err = scanWorkItems(ctx, tx, query, args...)
 		if err != nil {
-			return out, err
+			return err
 		}
 		if len(out.Nodes) != len(ids) {
-			return out, newFailure(KindInvariantViolation, "PM1.Q8", "relation endpoint is missing", false, "restore the current rows from a verified snapshot")
+			return newFailure(KindInvariantViolation, "PM1.Q8", "relation endpoint is missing", false, "restore the current rows from a verified snapshot")
 		}
 		out.Nodes, err = attachDerivedFlags(ctx, tx, out.Nodes)
 		if err != nil {
-			return out, err
+			return err
 		}
 		if err := attachLinearIssueKeys(ctx, tx, out.Nodes); err != nil {
-			return out, err
+			return err
 		}
 	}
-	out.Result = &Q8ResultPayload{Edges: out.Edges, Nodes: out.Nodes}
-	return out, nil
+	return nil
 }
 
 // readQ8DepthEdges reads a depth-or-both query through the transitive walk,

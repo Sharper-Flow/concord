@@ -188,10 +188,10 @@ func TestLawFolderSnapshotSuppliesKindAndAcceptancePerTier(t *testing.T) {
 	}
 }
 
-func TestLawFolderSnapshotHashesLawLargerThanRecordShardBound(t *testing.T) {
+func TestLawFolderSnapshotHashesLawLargerThan16KiB(t *testing.T) {
 	content := lawSnapshotDecisionContent("CD-9101", "") + strings.Repeat("Synthetic long body line.\n", 1600)
 	if len(content) <= 16*1024 {
-		t.Fatalf("fixture did not exceed the record shard bound: %d", len(content))
+		t.Fatalf("fixture did not exceed 16 KiB: %d", len(content))
 	}
 	repo, commit := lawSnapshotFixture(t, map[string]string{
 		".concord/law/decisions/CD-9101-long-body.md":  content,
@@ -200,7 +200,7 @@ func TestLawFolderSnapshotHashesLawLargerThanRecordShardBound(t *testing.T) {
 	snapshot := lawSnapshotMustLoad(t, repo, commit)
 	record, ok := snapshot.Law("CD-9101")
 	if !ok {
-		t.Fatalf("law beyond the record shard bound refused: %v", snapshot.LawIDs())
+		t.Fatalf("law larger than 16 KiB refused: %v", snapshot.LawIDs())
 	}
 	sum := sha256.Sum256([]byte(content))
 	if want := "sha256:" + hex.EncodeToString(sum[:]); record.SHA256 != want {

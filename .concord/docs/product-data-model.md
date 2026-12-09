@@ -17,8 +17,7 @@ Product-internal architectural unit that owns behavior, invariants, and law.
 Concord records canonical identity and membership. The model makes ownership
 and architecture legible to agents.
 
-Each Product declares a **lifecycle stage** (§8), which Projects and Domains
-may override.
+Each Product declares a **lifecycle stage** (§8), which Projects may override.
 
 Product-changing work additionally binds to one home Domain, every affected
 Domain, exact governing law revisions, authorized law changes, and verification
@@ -116,13 +115,14 @@ Product {
   id, name,
   stage: { maturity, audience_commitment }, // §8 — default for owned members
   projects: [
-    { project_id, role, knowledge_locator_id?,
+    { project_id, role, knowledge_locator_id?, stage_override?,
       locators: [{ id, kind: repo, path?, remote? }] }
   ],                                    // accepted PM5 membership
   knowledge_home?: { project_id, locator_id }, // accepted PM6 placement
+  domain_registry: { content_hash, scanned_commit_oid }, // committed Git registry read metadata
   domains: [
-    { id, name, purpose, parent_domain_id?, status, registry_content_hash,
-      current_law_refs, active_workflows, recent_changes, stage_override? }
+    { id, name, purpose, parent_domain_id?, status,
+      current_law_refs, active_workflows, recent_changes }
   ],
   domain_relations,
   ...ops scoped to this Product
@@ -214,11 +214,11 @@ promise exists.
 ### 8.2 Where stage attaches
 
 - **Product** declares the default.
-- **Project or Domain** may override it. A Product can hold a production web app
+- **Project** may override it. A Product can hold a production web app
   and a prototype sibling repo; one stage for the whole Product would be a lie
   about one of them.
 
-Absent an override, a member inherits its Product's stage.
+Absent an override, a Project inherits its Product's stage.
 
 ### 8.3 Stage is declarative, not observed
 

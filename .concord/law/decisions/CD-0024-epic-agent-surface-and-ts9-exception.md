@@ -17,7 +17,7 @@
 exception after the supported-model evidence gate was surfaced as unavailable.
 **Type:** Epic reachability implementation and TS8/TS9 amendment.
 **Issue:** [#128](https://github.com/Sharper-Flow/concord/issues/128).
-**Amended by:** [CD-0222 D9](CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md#d9-migration-reaches-the-clean-vocabulary-compatibility-is-bounded)
+**Amended by:** [CD-0222 D9](CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md#d9-domain-is-the-only-architecture-vocabulary)
 removes the Epic agent tool that D1 added.
 **Current surface authority:** [CD-0042](CD-0042-pre-go-live-single-path.md),
 [TS8](../specs/agent-tool-surface-evolution.md), and

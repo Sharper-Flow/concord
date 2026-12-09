@@ -95,8 +95,7 @@ workflow closure hash.
 
 Existing work metadata, including `lesson_tags`, terminal state, terminal time,
 frozen Product/Project/Domain/tag scope and any canonical successor, stays
-readable without a new publication or backfill requirement. Legacy
-`component_ids` maps to `domain_ids` with the retained IDs.
+readable without a new publication or backfill requirement.
 
 One work ID resolves to at most one canonical historical note.
 Historical readers return the stored locator without probing Git; the stored

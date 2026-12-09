@@ -13,8 +13,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-22
-- **Scope:** Domain registry population; law-record homing; the CD-0222 D9.1
-  migration delta
+- **Scope:** Domain registry population; law-record homing
 - **Approval:** Operator accepted the drafted decision as written on 2026-08-22;
   the public record is
   [PR #393 comment](https://github.com/Sharper-Flow/concord/pull/393#issuecomment-5383612548)
@@ -114,8 +113,7 @@ ground.
   root and seven children. `.concord/docs/knowledge/domain-registry.json` is the shard;
   the aggregate is generated from it.
 - Every current law record declares `home_domain_id`. No current law is unhomed,
-  which satisfies the CD-0222 D9.2 requirement for the manifest version that
-  makes the one-home invariant mandatory.
+  which satisfies CD-0222 D9.2.
 - Twenty-one records gain `applies_to_domain_ids`.
 - Domain-scoped reads over law now return partitioned results. Before this
   record every such read returned the whole corpus.

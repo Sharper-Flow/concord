@@ -17,7 +17,7 @@ func TestUpgradeRejectsRetiredCutoverInput(t *testing.T) {
 		t.Run(field, func(t *testing.T) {
 			_, root := cliStoreRoot(t)
 			code, out, errOut := runUpgradeStdin(t, `{"`+field+`":true}`)
-			if code == 0 || out != "" || !strings.Contains(errOut, `unknown field "`+field+`"`) {
+			if code == 0 || out != "{\"backup\":\"\",\"migration_committed\":false}\n" || !strings.Contains(errOut, `unknown field "`+field+`"`) {
 				t.Fatalf("retired input: code=%d out=%q err=%q", code, out, errOut)
 			}
 			if _, err := os.Stat(filepath.Join(root, "backups")); !os.IsNotExist(err) {

@@ -123,6 +123,13 @@ func runCompactCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		return 1
 	}
 	boundary := upgradeFence{dataRoot: dataRoot, id: id, owned: true, commandName: "compact"}
+	releaseAdmission, err := hostlease.AcquireAdmissionExclusive(dataRoot, admissionWait)
+	if err != nil {
+		boundary.close(errOut)
+		writeOperatorDiagnostic(errOut, "compact", diagnosticText(err))
+		return 1
+	}
+	defer releaseAdmission()
 	snapshot, present, err := snapshotBeforeMutation(path, dataRoot, "repair", version.Value)
 	if err == nil && !present {
 		err = fmt.Errorf("source database %s disappeared before the snapshot", path)

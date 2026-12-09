@@ -93,8 +93,12 @@ func TestStdinReadFailuresAndLimits(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, diagnostic bytes.Buffer
 			code := runWithInput([]string{tc.command}, tc.input(), &out, &diagnostic)
-			if code != 1 || diagnostic.String() != tc.want || out.Len() != 0 {
-				t.Fatalf("exit=%d stdout=%q stderr=%q; want exit=1, empty stdout, stderr=%q", code, out.String(), diagnostic.String(), tc.want)
+			wantOut := ""
+			if tc.command == "upgrade" {
+				wantOut = "{\"backup\":\"\",\"migration_committed\":false}\n"
+			}
+			if code != 1 || diagnostic.String() != tc.want || out.String() != wantOut {
+				t.Fatalf("exit=%d stdout=%q stderr=%q; want exit=1, stdout=%q, stderr=%q", code, out.String(), diagnostic.String(), wantOut, tc.want)
 			}
 		})
 	}

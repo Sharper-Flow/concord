@@ -18,6 +18,7 @@ import (
 
 	"github.com/sharper-flow/concord/internal/agent"
 	"github.com/sharper-flow/concord/internal/agentcontract"
+	"github.com/sharper-flow/concord/internal/hostlease"
 	"github.com/sharper-flow/concord/internal/store"
 	"github.com/sharper-flow/concord/internal/version"
 )
@@ -331,6 +332,21 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 		writeOperatorDiagnostic(errOut, command, diagnosticText(err))
 		return inputRefusalExit
 	}
+	var invokeRequest agent.InvokeRequest
+	if command == "invoke" {
+		var env agent.CallEnvelope
+		invokeRequest, env, err = agent.DecodeInvokeRequest(raw)
+		if err != nil {
+			writeDiagnostic(errOut, diagnosticText(err))
+			return inputRefusalExit
+		}
+		if env.ManifestDigest != agentcontract.ManifestDigest {
+			return writeJSON(out, agentcontract.NewCoreError(agentcontract.NewBase(invokeRequest.Tool, invokeRequest.Operation), agentcontract.TypedError{
+				Kind: "unauthorized", RetrySafe: false, RecoveryAction: agentcontract.RecoveryAction{Kind: "contact_operator"}, EffectState: agentcontract.EffectNone,
+				Message: "manifest digest mismatch: this session predates the installed release; restart the session",
+			}), errOut)
+		}
+	}
 	path, err := databasePath()
 	if err != nil {
 		writeDiagnostic(errOut, diagnosticText(err))
@@ -363,6 +379,31 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 		}
 		return writeJSON(out, report, errOut)
 	}
+	releaseAdmission, err := hostlease.AcquireAdmissionShared(filepath.Dir(path))
+	if err == nil {
+		var fence *hostlease.Fence
+		fence, err = hostlease.ReadFence(filepath.Dir(path))
+		if err == nil && fence != nil {
+			err = fmt.Errorf("resource_busy: %s in progress; retry after it finishes", fence.Operation)
+		}
+		if err != nil {
+			releaseAdmission()
+		}
+	}
+	if err != nil {
+		message := "resource_busy: maintenance in progress; retry after it finishes"
+		if !errors.Is(err, hostlease.ErrAdmissionBusy) {
+			message = err.Error()
+		}
+		if command == "invoke" {
+			return writeJSON(out, agentcontract.NewCoreError(agentcontract.NewBase(invokeRequest.Tool, invokeRequest.Operation), agentcontract.TypedError{
+				Kind: "resource_busy", RetrySafe: true, RecoveryAction: agentcontract.RecoveryAction{Kind: "retry_same_request"}, EffectState: agentcontract.EffectNone, Message: message,
+			}), errOut)
+		}
+		writeDiagnostic(errOut, message)
+		return 1
+	}
+	defer releaseAdmission()
 	s, err := openStoreForCommand(context.Background(), path)
 	if err != nil {
 		writeDiagnostic(errOut, diagnosticText(err))

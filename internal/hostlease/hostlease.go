@@ -43,10 +43,12 @@ func FencePath(dataRoot string) string {
 }
 
 // EnsureFence opens or adopts a fence unchanged. An unreadable fence fails closed.
-// The check and write hold the shared admission lock; file and directory fsync
-// make exclusion durable before return, with no admission able to land while open.
+// Callers serialize fence mutations with the maintenance lock.
 func EnsureFence(dataRoot string, fence Fence) (Fence, error) {
-	acquired, err := withAdmissionLock(dataRoot, func() (Fence, error) {
+	if err := os.MkdirAll(dataRoot, 0o700); err != nil {
+		return Fence{}, err
+	}
+	return func() (Fence, error) {
 		if existing, err := ReadFence(dataRoot); existing != nil || err != nil {
 			return derefFence(existing), err
 		}
@@ -77,11 +79,7 @@ func EnsureFence(dataRoot string, fence Fence) (Fence, error) {
 			return Fence{}, fmt.Errorf("hostlease: cannot make %s durable: %w", target, err)
 		}
 		return fence, nil
-	})
-	if err != nil {
-		return Fence{}, err
-	}
-	return acquired, nil
+	}()
 }
 
 // ReadFence returns nil when closed; an unreadable or malformed fence is an
@@ -107,7 +105,7 @@ func ReadFence(dataRoot string) (*Fence, error) {
 // RemoveFenceOwned closes only the matching fence. An absent fence is a no-op;
 // a different identity remains untouched, protecting concurrent boundaries.
 func RemoveFenceOwned(dataRoot string, fenceID string) error {
-	_, err := withAdmissionLock(dataRoot, func() (struct{}, error) {
+	_, err := func() (struct{}, error) {
 		existing, err := ReadFence(dataRoot)
 		if err != nil {
 			return struct{}{}, err
@@ -119,7 +117,7 @@ func RemoveFenceOwned(dataRoot string, fenceID string) error {
 			return struct{}{}, fmt.Errorf("hostlease: cannot remove %s: %w", FencePath(dataRoot), err)
 		}
 		return struct{}{}, nil
-	})
+	}()
 	return err
 }
 
@@ -144,26 +142,6 @@ func derefFence(fence *Fence) Fence {
 // against maintenance-boundary changes. It holds no state: only the flock.
 func admissionLockPath(dataRoot string) string {
 	return filepath.Join(dataRoot, "admission.lock")
-}
-
-// withAdmissionLock serializes fence changes using a Linux advisory lock.
-func withAdmissionLock[T any](dataRoot string, fn func() (T, error)) (T, error) {
-	if err := os.MkdirAll(dataRoot, 0o700); err != nil { //nolint:gosec // dataRoot is the operator's data root; the admission path creates its missing levels.
-		var zero T
-		return zero, fmt.Errorf("hostlease: cannot create %s: %w", dataRoot, err)
-	}
-	file, err := os.OpenFile(admissionLockPath(dataRoot), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		var zero T
-		return zero, fmt.Errorf("hostlease: cannot open %s: %w", admissionLockPath(dataRoot), err)
-	}
-	defer func() { _ = file.Close() }()
-	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
-		var zero T
-		return zero, fmt.Errorf("hostlease: cannot lock %s: %w", admissionLockPath(dataRoot), err)
-	}
-	defer func() { _ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN) }()
-	return fn()
 }
 
 // ErrMaintenanceBusy marks a maintenance command refused because another
@@ -373,4 +351,45 @@ func syncDir(path string) error {
 		return err
 	}
 	return dir.Close()
+}
+
+// AdmissionWait bounds the drain of in-flight ordinary calls.
+const AdmissionWait = 30 * time.Second
+
+var ErrAdmissionBusy = errors.New("hostlease: in-flight calls are still running; retry after they finish")
+
+func acquireAdmission(dataRoot string, mode int, wait time.Duration) (func(), error) {
+	if err := os.MkdirAll(dataRoot, 0o700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(admissionLockPath(dataRoot), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(wait)
+	for {
+		err = syscall.Flock(int(file.Fd()), mode|syscall.LOCK_NB)
+		if err == nil {
+			return func() { _ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN); _ = file.Close() }, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EAGAIN) {
+			_ = file.Close()
+			return nil, err
+		}
+		if wait <= 0 || !time.Now().Before(deadline) {
+			_ = file.Close()
+			return nil, ErrAdmissionBusy
+		}
+		time.Sleep(min(10*time.Millisecond, time.Until(deadline)))
+	}
+}
+
+// AcquireAdmissionShared admits an ordinary store user without waiting.
+func AcquireAdmissionShared(dataRoot string) (func(), error) {
+	return acquireAdmission(dataRoot, syscall.LOCK_SH, 0)
+}
+
+// AcquireAdmissionExclusive waits for ordinary store users to drain.
+func AcquireAdmissionExclusive(dataRoot string, wait time.Duration) (func(), error) {
+	return acquireAdmission(dataRoot, syscall.LOCK_EX, wait)
 }

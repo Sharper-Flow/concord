@@ -384,8 +384,7 @@ keeps only the snapshot it names. That snapshot still counts toward eight and,
 when outside the ordinary limits, is reported as protected excess. An unreadable
 or malformed hold, or one naming a different snapshot, defers cleanup of the
 entire set. The operator releases a hold by removing the exact hold file.
-An upgrade that retains its maintenance fence therefore reports deferred
-cleanup rather than pruning.
+Rerunning `concord upgrade` adopts and clears a retained upgrade fence.
 
 Upgrade reports `snapshot_retention` in its JSON result, including the
 deleted count, protected excess, and any exclusion reason. Protected excess

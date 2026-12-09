@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -146,9 +147,16 @@ func TestUpgradeKeepsTheFenceWhenFinishOpenFailsAfterACommit(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	code, _, errOut := runUpgradeStdin(t, `{}`)
+	code, out, errOut := runUpgradeStdin(t, `{}`)
 	if code != 1 {
 		t.Fatalf("a poisoned finishOpen must refuse the upgrade: %d %s", code, errOut)
+	}
+	var outcome struct {
+		Committed *bool  `json:"migration_committed"`
+		Backup    string `json:"backup"`
+	}
+	if err := json.Unmarshal([]byte(out), &outcome); err != nil || outcome.Committed == nil || !*outcome.Committed || outcome.Backup == "" {
+		t.Fatalf("post-commit outcome %q: %+v, %v", out, outcome, err)
 	}
 	pending, err := store.PendingMigrations(context.Background(), path)
 	if err != nil || pending {
@@ -220,7 +228,10 @@ func TestUpgradePreCommitFailureClosesFenceWithoutClaimingCommit(t *testing.T) {
 			}
 			before := releaseMigrationSnapshot(t, path)
 			code, out, errOut := runUpgradeStdin(t, `{}`)
-			if code != 1 || out != "" {
+			var outcome struct {
+				Committed *bool `json:"migration_committed"`
+			}
+			if code != 1 || json.Unmarshal([]byte(out), &outcome) != nil || outcome.Committed == nil || *outcome.Committed {
 				t.Fatalf("pre-commit failure = %d, %s, %s", code, out, errOut)
 			}
 			if strings.Contains(errOut, "may have committed") || strings.Contains(errOut, "fence retained") {

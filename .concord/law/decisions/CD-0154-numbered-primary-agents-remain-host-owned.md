@@ -251,14 +251,11 @@ Utility results never become managed review or verification evidence.
   survive install, upgrade, repair, and uninstall while named profiles remain
   managed.
 - The release workflow packages named primary profiles, never numbered host files.
-- `scripts/test-generate-agent-profiles.py` checks verifier tool and command
-  permissions, inherited safety denies and test-only instructions.
-- The same profile suite checks the implementer's bounded assignment, executable
-  Fix proof instructions, uncommitted results and effective permission rules.
-- It also checks the researcher's investigation loop, read-only permissions,
-  delegation boundary, CLI hygiene and inherited host safety denies.
-- It checks the designer's edit-capable permissions, versioned preview and
-  operator-owned approval instructions, delegation boundary and host safety.
+- `scripts/test-generate-agent-profiles.py` checks the verifier's, implementer's,
+  researcher's and designer's mode, tool grants, effective permission rules,
+  delegate boundary and inherited host safety denies.
+- Independent review checks the meaning of profile instructions; literal phrase
+  checks do not prove their meaning.
 - `adapter/opencode/session-scope.test.ts` checks native helper Task pass-through
   without dispatch; `adapter/opencode/primary-role.test.ts` checks read access
   and write refusal before transport.

@@ -25,105 +25,15 @@ type PlannedPathOverlapResult struct {
 // must authorize product_read for the Project and bound the deadline before
 // calling; errors mean the advisory must be omitted.
 func (s *Store) PlanPathOverlaps(ctx context.Context, projectID, workID, operationID string) (PlannedPathOverlapResult, error) {
-	// record_plan stores its plan under the operation's semantic event.
-	eventID := operationID + ":semantic"
 	touches, err := planTouchesField()
 	if err != nil {
 		return PlannedPathOverlapResult{}, err
 	}
 	var result PlannedPathOverlapResult
 	err = s.readSnapshot(ctx, func(q queryer) error {
-		var payload string
-		err := q.QueryRowContext(ctx, `
-SELECT p.payload
-FROM workflow_plan_records p
-JOIN effect_receipts r ON r.event_id=p.event_ref AND r.kind='workflow.plan_recorded'
-  AND r.subject_type='work_item' AND r.subject_id=p.work_id
-JOIN workflow_instances i ON i.work_id=p.work_id AND i.workflow_type IN ('change','fix')
-JOIN work_items w ON w.id=p.work_id AND w.lifecycle IN ('needed','in_progress')
-WHERE p.work_id=? AND p.event_ref=?
-  AND EXISTS(SELECT 1 FROM work_projects WHERE work_id=p.work_id AND project_id=?)
-  AND (SELECT count(*) FROM work_projects WHERE work_id=p.work_id)=1
-  AND NOT EXISTS(SELECT 1 FROM effect_receipts m WHERE m.subject_type='work_item'
-    AND m.subject_id=p.work_id AND m.kind IN ('work.memberships_replaced','work_project.added','work_project.removed','work_project.role_changed')
-    AND m.effect_seq>r.effect_seq)`, workID, eventID, projectID).Scan(&payload)
-		if errors.Is(err, sql.ErrNoRows) {
-			return errors.New("source plan is no longer applicable")
-		}
-		if err != nil {
-			return err
-		}
-		source, err := overlapWritePaths(touches, payload)
-		if err != nil {
-			return err
-		}
-		rows, err := q.QueryContext(ctx, `
-SELECT p.work_id
-FROM work_projects wp INDEXED BY work_projects_by_project
-JOIN work_items w ON w.id=wp.work_id AND w.lifecycle IN ('needed','in_progress')
-JOIN workflow_instances i ON i.work_id=wp.work_id AND i.workflow_type IN ('change','fix')
-JOIN workflow_plan_records p ON p.work_id=wp.work_id
-WHERE wp.project_id=? AND wp.work_id<>?
-  AND (SELECT count(*) FROM work_projects WHERE work_id=wp.work_id)=1
-ORDER BY wp.work_id LIMIT 101`, projectID, workID)
-		if err != nil {
-			return err
-		}
-		var peers []string
-		for rows.Next() {
-			var peer string
-			if err := rows.Scan(&peer); err != nil {
-				rows.Close()
-				return err
-			}
-			peers = append(peers, peer)
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return err
-		}
-		if err := rows.Close(); err != nil {
-			return err
-		}
-		if len(peers) > 100 {
-			result.Incomplete = true
-			peers = peers[:100]
-		}
-		for _, peer := range peers {
-			var raw string
-			var seq sql.NullInt64
-			var moved bool
-			err := q.QueryRowContext(ctx, `
-SELECT p.payload, r.effect_seq,
-  EXISTS(SELECT 1 FROM effect_receipts m WHERE m.subject_type='work_item'
-    AND m.subject_id=p.work_id AND m.kind IN ('work.memberships_replaced','work_project.added','work_project.removed','work_project.role_changed')
-    AND m.effect_seq>r.effect_seq)
-FROM workflow_plan_records p
-LEFT JOIN effect_receipts r ON r.event_id=p.event_ref AND r.kind='workflow.plan_recorded'
-  AND r.subject_type='work_item' AND r.subject_id=p.work_id
-WHERE p.work_id=?`, peer).Scan(&raw, &seq, &moved)
-			if err != nil {
-				return err
-			}
-			if !seq.Valid {
-				result.Incomplete = true
-				continue
-			}
-			if moved {
-				continue
-			}
-			paths, err := overlapWritePaths(touches, raw)
-			if err != nil {
-				result.Incomplete = true
-				continue
-			}
-			for path := range paths {
-				if source[path] {
-					result.Matches = append(result.Matches, PlannedPathOverlap{WorkID: peer, Path: path})
-				}
-			}
-		}
-		return nil
+		var err error
+		result, err = planPathOverlapsSnapshot(ctx, q, touches, projectID, workID, operationID)
+		return err
 	})
 	if err != nil {
 		return PlannedPathOverlapResult{}, err
@@ -139,6 +49,120 @@ WHERE p.work_id=?`, peer).Scan(&raw, &seq, &moved)
 		result.Incomplete = true
 	}
 	return result, nil
+}
+
+func planPathOverlapsSnapshot(ctx context.Context, q queryer, touches WorkflowPayloadField, projectID, workID, operationID string) (PlannedPathOverlapResult, error) {
+	source, err := overlapSourcePaths(ctx, q, touches, projectID, workID, operationID)
+	if err != nil {
+		return PlannedPathOverlapResult{}, err
+	}
+	peers, err := overlapPeerIDs(ctx, q, projectID, workID)
+	if err != nil {
+		return PlannedPathOverlapResult{}, err
+	}
+	var result PlannedPathOverlapResult
+	if len(peers) > 100 {
+		result.Incomplete = true
+		peers = peers[:100]
+	}
+	for _, peer := range peers {
+		paths, incomplete, err := overlapPeerPaths(ctx, q, touches, peer)
+		if err != nil {
+			return PlannedPathOverlapResult{}, err
+		}
+		result.Incomplete = result.Incomplete || incomplete
+		for path := range paths {
+			if source[path] {
+				result.Matches = append(result.Matches, PlannedPathOverlap{WorkID: peer, Path: path})
+			}
+		}
+	}
+	return result, nil
+}
+
+func overlapSourcePaths(ctx context.Context, q queryer, touches WorkflowPayloadField, projectID, workID, operationID string) (map[string]bool, error) {
+	var payload string
+	err := q.QueryRowContext(ctx, `
+SELECT p.payload
+FROM workflow_plan_records p
+JOIN effect_receipts r ON r.event_id=p.event_ref AND r.kind='workflow.plan_recorded'
+  AND r.subject_type='work_item' AND r.subject_id=p.work_id
+JOIN workflow_instances i ON i.work_id=p.work_id AND i.workflow_type IN ('change','fix')
+JOIN work_items w ON w.id=p.work_id AND w.lifecycle IN ('needed','in_progress')
+WHERE p.work_id=? AND p.event_ref=?
+  AND EXISTS(SELECT 1 FROM work_projects WHERE work_id=p.work_id AND project_id=?)
+  AND (SELECT count(*) FROM work_projects WHERE work_id=p.work_id)=1
+  AND NOT EXISTS(SELECT 1 FROM effect_receipts m WHERE m.subject_type='work_item'
+    AND m.subject_id=p.work_id AND m.kind IN ('work.memberships_replaced','work_project.added','work_project.removed','work_project.role_changed')
+    AND m.effect_seq>r.effect_seq)`, workID, operationID+":semantic", projectID).Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errors.New("source plan is no longer applicable")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return overlapWritePaths(touches, payload)
+}
+
+func overlapPeerIDs(ctx context.Context, q queryer, projectID, workID string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `
+SELECT p.work_id
+FROM work_projects wp INDEXED BY work_projects_by_project
+JOIN work_items w ON w.id=wp.work_id AND w.lifecycle IN ('needed','in_progress')
+JOIN workflow_instances i ON i.work_id=wp.work_id AND i.workflow_type IN ('change','fix')
+JOIN workflow_plan_records p ON p.work_id=wp.work_id
+WHERE wp.project_id=? AND wp.work_id<>?
+  AND (SELECT count(*) FROM work_projects WHERE work_id=wp.work_id)=1
+ORDER BY wp.work_id LIMIT 101`, projectID, workID)
+	if err != nil {
+		return nil, err
+	}
+	var peers []string
+	for rows.Next() {
+		var peer string
+		if err := rows.Scan(&peer); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		peers = append(peers, peer)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	return peers, nil
+}
+
+func overlapPeerPaths(ctx context.Context, q queryer, touches WorkflowPayloadField, peer string) (map[string]bool, bool, error) {
+	var raw string
+	var seq sql.NullInt64
+	var moved bool
+	err := q.QueryRowContext(ctx, `
+SELECT p.payload, r.effect_seq,
+  EXISTS(SELECT 1 FROM effect_receipts m WHERE m.subject_type='work_item'
+    AND m.subject_id=p.work_id AND m.kind IN ('work.memberships_replaced','work_project.added','work_project.removed','work_project.role_changed')
+    AND m.effect_seq>r.effect_seq)
+FROM workflow_plan_records p
+LEFT JOIN effect_receipts r ON r.event_id=p.event_ref AND r.kind='workflow.plan_recorded'
+  AND r.subject_type='work_item' AND r.subject_id=p.work_id
+WHERE p.work_id=?`, peer).Scan(&raw, &seq, &moved)
+	if err != nil {
+		return nil, false, err
+	}
+	if !seq.Valid {
+		return nil, true, nil
+	}
+	if moved {
+		return nil, false, nil
+	}
+	paths, err := overlapWritePaths(touches, raw)
+	if err != nil {
+		return nil, true, nil
+	}
+	return paths, false, nil
 }
 
 func planTouchesField() (WorkflowPayloadField, error) {

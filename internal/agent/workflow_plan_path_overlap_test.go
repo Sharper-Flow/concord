@@ -164,59 +164,31 @@ func TestRecordPlanOverlapResultCapAndOrder(t *testing.T) {
 	}
 }
 
-func TestRecordPlanOverlapSkipsLegacyPeer(t *testing.T) {
-	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition", "product_read"})
-	seedCurrentWorkflowDomainFixture(t, s)
-	env := mutationEnvelope(grant, mustScopeVersion(t, s))
-	legacy := overlapReadyWork(t, s, service, env, "legacy-peer")
-	valid := overlapReadyWork(t, s, service, env, "valid-peer")
-	source := overlapReadyWork(t, s, service, env, "legacy-source")
-	compositionRecordPlan(t, context.Background(), s, service, env, legacy)
-	compositionRecordPlan(t, context.Background(), s, service, env, valid)
-	execPopulationStatement(t, s, `UPDATE workflow_plan_records SET event_ref='legacy-without-receipt' WHERE work_id=?`, legacy)
-	response := overlapSavePlan(t, s, service, env, source, "legacy-source-plan", []map[string]any{{"path": "file:one", "role": "change"}})
-	count, incomplete := 0, false
-	for _, warning := range response.Warnings {
-		switch warning.Kind {
-		case "planned_path_overlap":
-			count++
-			if warning.SourceID != valid || warning.Details["path"] != "file:one" {
-				t.Fatalf("unexpected overlap: %+v", warning)
+func TestRecordPlanOverlapSkipsUnusablePeer(t *testing.T) {
+	cases := []struct {
+		name   string
+		update string
+	}{
+		{"legacy", `UPDATE workflow_plan_records SET event_ref='legacy-without-receipt' WHERE work_id=?`},
+		{"malformed", `UPDATE workflow_plan_records SET payload=json_set(payload,'$.touches','invalid') WHERE work_id=?`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition", "product_read"})
+			seedCurrentWorkflowDomainFixture(t, s)
+			env := mutationEnvelope(grant, mustScopeVersion(t, s))
+			unusable := overlapReadyWork(t, s, service, env, "unusable-peer")
+			valid := overlapReadyWork(t, s, service, env, "valid-peer")
+			source := overlapReadyWork(t, s, service, env, "unusable-source")
+			compositionRecordPlan(t, context.Background(), s, service, env, unusable)
+			compositionRecordPlan(t, context.Background(), s, service, env, valid)
+			execPopulationStatement(t, s, tc.update, unusable)
+			response := overlapSavePlan(t, s, service, env, source, "unusable-source-plan", []map[string]any{{"path": "file:one", "role": "change"}})
+			pairs, incomplete := overlapWarnings(response)
+			if len(pairs) != 1 || pairs[0] != valid+"|file:one" || !incomplete {
+				t.Fatalf("pairs=%v incomplete=%v; want only valid peer and incomplete warning", pairs, incomplete)
 			}
-		case "planned_path_overlap_incomplete":
-			incomplete = true
-		}
-	}
-	if count != 1 || !incomplete {
-		t.Fatalf("got %d overlaps, incomplete=%v: %+v", count, incomplete, response.Warnings)
-	}
-}
-
-func TestRecordPlanOverlapSkipsMalformedPeer(t *testing.T) {
-	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition", "product_read"})
-	seedCurrentWorkflowDomainFixture(t, s)
-	env := mutationEnvelope(grant, mustScopeVersion(t, s))
-	malformed := overlapReadyWork(t, s, service, env, "malformed-peer")
-	valid := overlapReadyWork(t, s, service, env, "malformed-valid-peer")
-	source := overlapReadyWork(t, s, service, env, "malformed-source")
-	compositionRecordPlan(t, context.Background(), s, service, env, malformed)
-	compositionRecordPlan(t, context.Background(), s, service, env, valid)
-	execPopulationStatement(t, s, `UPDATE workflow_plan_records SET payload=json_set(payload,'$.touches','invalid') WHERE work_id=?`, malformed)
-	response := overlapSavePlan(t, s, service, env, source, "malformed-source-plan", []map[string]any{{"path": "file:one", "role": "change"}})
-	count, incomplete := 0, false
-	for _, warning := range response.Warnings {
-		switch warning.Kind {
-		case "planned_path_overlap":
-			count++
-			if warning.SourceID != valid || warning.Details["path"] != "file:one" {
-				t.Fatalf("unexpected overlap: %+v", warning)
-			}
-		case "planned_path_overlap_incomplete":
-			incomplete = true
-		}
-	}
-	if count != 1 || !incomplete {
-		t.Fatalf("got %d overlaps, incomplete=%v: %+v", count, incomplete, response.Warnings)
+		})
 	}
 }
 

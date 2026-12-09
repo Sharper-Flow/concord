@@ -39,6 +39,18 @@ const MAX_SALVAGE_BYTES = 16_384
 
 type HostToolArgs = Record<string, unknown> & { operation: string; input: Record<string, unknown> }
 type JSONSchema = Record<string, unknown>
+const publicationLegend = "Schema notation: endpoints are inclusive; cp = Unicode code points; B = UTF-8 bytes; ex = example."
+
+function publicationPatterns(): { label: string; pattern: string }[] {
+  return ["reference", "law_id"].flatMap((name, index) => {
+    const pattern = (payloadSchemas as Record<string, JSONSchema>)[name]?.pattern
+    return typeof pattern === "string" ? [{ label: `P${index + 1}`, pattern }] : []
+  })
+}
+
+function publicationNotation(): string {
+  return [publicationLegend, ...publicationPatterns().map(({ label, pattern }) => `${label} = string matching ${pattern}.`)].join(" ")
+}
 type CoreConcordEnvelope = Record<string, unknown>
 type HostConcordEnvelope = CoreConcordEnvelope
 
@@ -304,7 +316,93 @@ function internPublication(schema: JSONSchema): JSONSchema {
   return Object.keys(definitions).length ? { ...result, $defs: definitions } : result
 }
 
+// Compact only the complete suffix emitted by the canonical guidance renderer.
+// Unrecognized bounds or examples leave the original description unchanged.
+export function compactPublicationGuidance(description: string, schema: JSONSchema = {}): string {
+  const marker = "Accepted shape: "
+  const start = description.indexOf(marker)
+  const prefix = start < 0 ? "" : description.slice(0, start)
+  const guidance = start < 0 ? description : description.slice(start + marker.length)
+  const exampleMarker = "; example: "
+  const exampleAt = start < 0 ? -1 : guidance.lastIndexOf(exampleMarker)
+  if (start >= 0 && exampleAt < 0) return description
+  const example = exampleAt < 0 ? "" : guidance.slice(exampleAt + exampleMarker.length)
+  if (exampleAt >= 0) {
+    try { JSON.parse(example) } catch { return description }
+  }
+  let shape = exampleAt < 0 ? guidance : guidance.slice(0, exampleAt)
+  const boundsAt = shape.indexOf("Bounds: ")
+  if (start < 0 && boundsAt !== 0) return description
+  if (boundsAt >= 0) {
+    // A pattern may itself contain the delimiter. Do not interpret it as a
+    // bounds segment unless the schema has bounds and the delimiter is unique.
+    if (shape.includes(" matching ") && (!["minLength", "maxLength", "x-minBytes", "x-maxBytes", "minItems", "maxItems", "minProperties", "maxProperties", "minimum", "maximum"].some((key) => key in schema) || boundsAt !== shape.lastIndexOf("Bounds: "))) return description
+    const before = shape.slice(0, boundsAt)
+    const clauses = shape.slice(boundsAt + 8).split("; ")
+    const converted: string[] = []
+    for (const clause of clauses) {
+      const match = /^(?:(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)|(>=|<=)(-?\d+(?:\.\d+)?)) (code points|UTF-8 bytes|items|properties|value) inclusive$/.exec(clause)
+      if (!match) return description
+      const unit = match[5] === "code points" ? "cp" : match[5] === "UTF-8 bytes" ? "B" : match[5]
+      converted.push(`${match[1] !== undefined ? `${match[1]}..${match[2]}` : `${match[3]}${match[4]}`} ${unit}`)
+    }
+    shape = before + converted.join("; ")
+  }
+  if (start < 0) return shape
+  if (shape.startsWith("one of ")) {
+    try {
+      const values = JSON.parse(`[${shape.slice(7)}]`)
+      if (Array.isArray(values)) shape = `one of ${values.map((value) => JSON.stringify(value)).join(",")}`
+    } catch { /* Keep an unrecognized shape intact. */ }
+  }
+  const item = schema.items as JSONSchema | undefined
+  const pattern = typeof schema.pattern === "string" ? schema.pattern : item?.pattern
+  for (const alias of publicationPatterns()) {
+    if (pattern !== alias.pattern) continue
+    for (const lead of ["string matching ", "array of string matching "]) {
+      const exact = lead + alias.pattern
+      if (shape === exact || shape.startsWith(`${exact}; `)) {
+        shape = `${lead === "string matching " ? "" : "array of "}${alias.label}${shape.slice(exact.length)}`
+      }
+    }
+  }
+  return `${prefix}${shape}; ex ${example}`
+}
+
+function compactPublication(node: JSONSchema): JSONSchema {
+  const result = mapPublicationChildren(node, compactPublication)
+  if (typeof result.description === "string") result.description = compactPublicationGuidance(result.description, result)
+  return result
+}
+
+type ActionTeachingGroup = { actions: string[]; note: string; text: string; fieldFree: boolean }
+
+// Share only annotations that are identical at every named canonical variant.
+// If a variant changes, retain all of that group's original descriptions.
+function sharedActionTeaching(): ActionTeachingGroup[] {
+  const groups = [
+    { actions: ["checkpoint_execution", "frame_research", "record_conclusion", "record_finding", "start_execution"], fieldFree: true },
+    { actions: ["bind_evidence", "record_report"], fieldFree: false },
+  ]
+  return groups.flatMap(({ actions, fieldFree }) => {
+    const schemas = actions.map((action) => {
+      const variant = workflowActionPublicVariants.find((item) => item.action_id === action)
+      return variant ? (payloadSchemas as Record<string, JSONSchema>)[variant.schema] : undefined
+    })
+    const notes = schemas.map((schema) => schema?.description)
+    if (!notes.every((note) => typeof note === "string" && note.length > 0)) return []
+    const note = (notes as string[]).reduce((shortest, current) => current.length < shortest.length ? current : shortest)
+    if (!schemas.every((schema) => schema?.description === note || (!fieldFree && typeof schema?.description === "string" && schema.description.startsWith(`${note} `)))) return []
+    if (fieldFree && !schemas.every((schema) => {
+      const fields = (schema?.properties as Record<string, JSONSchema> | undefined)?.fields
+      return typeof fields?.maxProperties === "number" && fields.description === `${note} Bounds: <=${fields.maxProperties} properties inclusive` && Object.keys((fields.properties as object) ?? {}).length === 0
+    })) return []
+    return [{ actions, note, fieldFree, text: `${actions.join(", ")}: ${note}` }]
+  })
+}
+
 export function publishedRequestSchema(toolName: string): JSONSchema {
+  const teaching = toolName === "concord_work_transition" ? sharedActionTeaching() : []
   const operations = contractOperations.filter((operation: any) => operation.tool === toolName)
   if (operations.length === 0) throw new Error(`tool ${toolName} has no generated operations`)
   const branchFor = (operationName: string, input: JSONSchema): JSONSchema => ({
@@ -321,11 +419,24 @@ export function publishedRequestSchema(toolName: string): JSONSchema {
     if (operation.id !== "concord_work_transition.workflow_action") return branchFor(operationName, publishClosedSchema((payloadSchemas as Record<string, unknown>)[schemaName(operation.input_schema)]))
     const variants = workflowActionPublicVariants.map((variant) => {
       const input = publishSchemaAlternative((payloadSchemas as Record<string, unknown>)[variant.schema])
-      return { ...input, description: [input.description, `workflow_action action ${variant.action_id}: closed action-discriminated variant`].filter(Boolean).join("\n") }
+      const group = teaching.find((item) => item.actions.includes(variant.action_id))
+      if (group && typeof input.description === "string" && (input.description === group.note || input.description.startsWith(`${group.note} `))) {
+        const remainder = input.description.slice(group.note.length).trimStart()
+        if (remainder) input.description = remainder
+        else delete input.description
+        if (group.fieldFree) {
+          const properties = { ...(input.properties as Record<string, JSONSchema>) }
+          const fields = { ...properties.fields }
+          fields.description = (fields.description as string).slice(group.note.length + 1)
+          properties.fields = fields
+          input.properties = properties
+        }
+      }
+      return input
     })
-    return branchFor(operationName, { type: "object", oneOf: variants })
+    return branchFor(operationName, { type: "object", description: "workflow_action: closed variants selected by action_id.", oneOf: variants })
   })
-  return internPublication(factorPublication({
+  const schema: JSONSchema = {
     type: "object",
     additionalProperties: false,
     required: ["operation", "input"],
@@ -334,7 +445,9 @@ export function publishedRequestSchema(toolName: string): JSONSchema {
       input: { type: "object" },
     },
     oneOf: branches,
-  }))
+  }
+  if (toolName === "concord_work_transition") schema.description = "Shared notation and action rules are in this tool's description."
+  return internPublication(factorPublication(toolName === "concord_work_transition" ? compactPublication(schema) : schema))
 }
 
 export function registeredInputSchema(toolName: string): JSONSchema {
@@ -810,5 +923,5 @@ export const work_browse = tool({ name: "concord_work_browse", description: "Con
 export const work_trace = tool({ name: "concord_work_trace", description: "Concord work trace" })
 export const work_define = tool({ name: "concord_work_define", description: "Concord work define" })
 export const domain = tool({ name: "concord_domain", description: "Concord domain" })
-export const work_transition = tool({ name: "concord_work_transition", description: "Concord work transition. Use operation workflow_action for declared workflow actions, including record_review. Route discovery does not prove admission at the current workflow step." })
+export const work_transition = tool({ name: "concord_work_transition", description: ["Concord work transition. Use operation workflow_action for declared workflow actions, including record_review. Route discovery does not prove admission at the current workflow step.", publicationNotation(), ...sharedActionTeaching().map((group) => group.text)].join("\n") })
 export const work_relate = tool({ name: "concord_work_relate", description: "Concord work relate" })

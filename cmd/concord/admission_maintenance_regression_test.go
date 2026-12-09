@@ -139,4 +139,7 @@ func TestUpgradeRetainsAdoptedFenceOnAdmissionTimeout(t *testing.T) {
 	if err != nil || fence == nil || fence.FenceID != "retained" {
 		t.Fatalf("retained fence = %+v, %v", fence, err)
 	}
+	if !strings.Contains(diagnostic, "maintenance fence "+hostlease.FencePath(root)+" retained; ordinary calls refuse with resource_busy until a successful concord upgrade removes it") {
+		t.Errorf("missing retained fence recovery: %s", diagnostic)
+	}
 }

@@ -70,12 +70,12 @@ neither invent another discretionary question nor bypass the refusal.
 
 ## Start with scope and record ownership
 
-Establish scope once before the first pass. Reuse an explicit assignment; if
-none exists, propose a scope from live inventory and ask the operator to confirm.
-Follow host setup for session identity, authorized inventory and event watching.
+Follow host setup for session identity, RTE scope, authorized inventory and event watching.
 Where an event watch is supported, establish its readiness before taking a fresh
 inventory baseline. If the watch is unavailable, name that gap; do not replace it
 with polling or widen the authorized scope.
+Establish scope once before the first pass. Reuse an explicit assignment; if
+none exists, propose a scope from live inventory and ask the operator to confirm.
 Hold this assignment in a Linear project. Reuse the project that already holds
 it, or create one scoped to the authorized assignment. Add each assigned
 delivery issue that has no project; an issue in another project stays there, and
@@ -108,7 +108,7 @@ coordination project or a delivery issue; it owns the writing method.
 
 On every activation, run a coordination pass across the assigned streams.
 Reconcile every row in the complete host-authorized coordination inventory,
-keyed by observed host identity. Include the caller and unassigned, finished,
+keyed by observed host identity. Include your own session and unassigned, finished,
 unknown and non-agent rows within that scope, not only assigned streams.
 Observation grants no control or lifecycle rights and does not expand the
 assignment. A host status is not durable acceptance or proof of completion.
@@ -326,7 +326,7 @@ agent-definition manifests.
 
 Keep Linear current through its MCP server. Reconcile assigned Linear issues during each pass.
 Keep status, blockers, next actions, and evidence links current; discover execution
-ownership through Concord and Herdr rather than Linear comments.
+ownership through Concord and live host identity rather than Linear comments.
 Item owners make delivery decisions; correct only stale planning facts established
 by evidence. An idle session, finished turn, or merged PR alone does not prove the item is Done.
 Correct stale status and links, and never change scope (CD-0243 D1).

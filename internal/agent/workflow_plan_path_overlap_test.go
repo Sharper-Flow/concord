@@ -228,24 +228,8 @@ func TestRecordPlanOverlapRevisionUsesLatestPlans(t *testing.T) {
 	source := overlapReadyWork(t, s, service, env, "revision-source")
 	overlapSavePlan(t, s, service, env, peer, "revision-peer-initial", []map[string]any{{"path": "file:old", "role": "change"}})
 	overlapSavePlan(t, s, service, env, source, "revision-source-initial", []map[string]any{{"path": "file:initial", "role": "change"}})
-
-	revise := func(id, key string, touches []map[string]any) agentcontract.Envelope {
-		t.Helper()
-		fields := agentPlanFields()
-		fields["reason"] = "Plan scope changed."
-		fields["touches"] = touches
-		input := retryJSON(map[string]any{
-			"work_id": id, "expected_version": agentCompositionWorkVersion(t, s, id),
-			"action_id": "record_plan", "fields": fields, "idempotency_key": key,
-		})
-		response, err := Dispatch(context.Background(), s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: input}, env)
-		if err != nil || response.Outcome != agentcontract.OutcomeOK {
-			t.Fatalf("revise plan: response=%+v err=%v", response, err)
-		}
-		return response
-	}
-	revise(peer, "revision-peer-updated", []map[string]any{{"path": "file:new", "role": "change"}})
-	response := revise(source, "revision-source-updated", []map[string]any{
+	overlapRevisePlan(t, s, service, env, peer, "revision-peer-updated", []map[string]any{{"path": "file:new", "role": "change"}})
+	response := overlapRevisePlan(t, s, service, env, source, "revision-source-updated", []map[string]any{
 		{"path": "file:old", "role": "change"},
 		{"path": "file:new", "role": "change"},
 	})

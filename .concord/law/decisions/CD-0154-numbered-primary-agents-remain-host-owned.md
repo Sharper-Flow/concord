@@ -41,7 +41,7 @@
   through the installer's existing retirement transaction.
 - **P12:** Serious: the agent name users select, its permission boundary, and
   which choices reach the operator change.
-- **Related:** CD-0043, CD-0063, CD-0242, and CD-0111
+- **Related:** CD-0043, CD-0063, and CD-0242
 
 ## Context
 

@@ -22,8 +22,8 @@
 - **Scope:** Which binaries may open a store whose directory is a data root
   the installer manages
 - **Preserves:** CD-0139 D1, D2, and D4; the repository-path refusal of the
-  database override; [CD-0111](CD-0111-a-release-never-requires-a-session-restart.md)
-  D3 migration behavior for the binaries the installer places
+  database override; [CD-0257](CD-0257-an-install-activates-its-release-at-once.md)
+  D2 migration behavior for the binaries the installer places
 - **Approval:** 2026-10-19. Operator approval of this text for
   [Concord (CON) issue 992](https://linear.app/sharper-flow/issue/CON-992).
 
@@ -57,7 +57,7 @@ executable is a core the installer placed there: `<version>/bin/concord`,
 where `<version>` has the installer's release form `vMAJOR.MINOR.PATCH`, or
 `.concord-transactions/<id>/stage/version/bin/concord`. Any other binary
 refuses, whatever its version stamp, before it touches the store or the root's
-leases, locks, and fences. A store reached through a symbolic link belongs to
+locks and fences. A store reached through a symbolic link belongs to
 the directory of the link and to the directory of the file it names, even
 when that file does not exist yet. A data
 root or executable that cannot be resolved refuses.
@@ -81,7 +81,7 @@ and D4 stand.
 - Refuse only unstamped builds. Rejected: test builds stamp release versions.
 - Admit any binary under the data root. Rejected: managed worktrees live
   there, so a branch build made in one would open the installed store.
-- Admit a stamp that equals the release `current` names. Rejected: a prepared
+- Admit a stamp that equals the release `current` names. Rejected: a staged
   candidate runs its upgrade before activation moves `current`, and a test
   build can carry any stamp.
 - Refuse only writes. Rejected: opening a store in write-ahead-log mode writes
@@ -100,7 +100,7 @@ an unmanaged store, which has no owning release.
 ## Verification
 
 - `internal/store.TestAdmitStorePathAdmitsOnlyInstallerPlacedBinaries` admits
-  an installed and a retained release tree, a symlinked launcher, a transaction
+  an installed release tree, a symlinked launcher, a transaction
   stage, an aliased data root, and an unmanaged store. It refuses a binary
   outside the root, a build in a managed worktree, a tree without the release
   form, another file in a release tree, a transaction backup, a sibling whose
@@ -114,6 +114,6 @@ an unmanaged store, which has no owning release.
   unchanged.
 - `cmd/concord.TestReleaseManagedStoreRefusesABinaryTheInstallerDidNotPlace`
   refuses each command route, names the installed release and the recovery,
-  and leaves the data root, its leases, locks, and fences unchanged.
+  and leaves the data root, its locks and fences unchanged.
 - `cmd/concord.TestReleaseManagedRestoreDestinationRefuses` refuses a restore
   into a managed data root.

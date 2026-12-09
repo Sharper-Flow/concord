@@ -135,6 +135,6 @@ impact or overlap dependencies.
   D3's record-only issue identity through the public dispatch boundary.
 - `internal/store.TestUpgradePreservesRetainedWork` exercises preservation of
   surviving work across an upgrade.
-- `cmd/concord.TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence`
-  exercises verified snapshot and living-evidence preservation across a
-  breaking upgrade.
+- `cmd/concord.TestUpgradePreservesLivingEvidence`
+  exercises verified snapshot and living-evidence preservation across an
+  upgrade.

@@ -77,8 +77,8 @@ off-mode Project itself.
   unrelated Project events leave the mode unchanged; the mode advances only
   through `project.repository_mode_set` effects, and the command that appends
   them exists only on the operator CLI surface.
-  `cmd/concord.TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence`
-  checks repository mode survives a breaking upgrade.
+  `cmd/concord.TestUpgradePreservesLivingEvidence`
+  checks repository mode survives an upgrade.
 - An installer test proves a linked off-mode clone shows no Concord file —
   neither the installer's project config nor `.concord/` — in `git status`, and
   that an on-mode link adds no exclude entry.

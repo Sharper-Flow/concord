@@ -6,8 +6,9 @@ import { pathToFileURL } from "node:url"
 // OpenCode loads a registered plugin when a location boots but resolves its path once per
 // server process, so a location that boots after an upgrade re-points current gets no
 // plugin. This entry resolves current once per data root and process, and every later
-// location and reload of this module reuses that release (CD-0111 D1). The pin lives on
-// globalThis because a reload creates a new module instance.
+// location and reload of this module reuses the loaded adapter. Its core calls
+// use the current installation. The cache lives on globalThis because a reload
+// creates a new module instance.
 const root = dirname(import.meta.dir)
 const key = Symbol.for("concord.adapter-entry.modules")
 const globals = globalThis as Record<symbol, unknown>

@@ -78,7 +78,7 @@ func TestUpgradeConcurrentFirstOpen(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = winner.Close() })
 	})
-	report, err := Upgrade(loserCtx, path, nil)
+	report, err := Upgrade(loserCtx, path)
 	if hits != 1 {
 		t.Fatalf("migrationManifestCurrent probe reached %d times, want 1; Upgrade() error = %v", hits, err)
 	}
@@ -104,7 +104,7 @@ func TestUpgradeReportsCommittedMigrations(t *testing.T) {
 				useStampedBuild(t)
 			}
 			path := filepath.Join(t.TempDir(), "fresh.db")
-			report, err := Upgrade(context.Background(), path, nil)
+			report, err := Upgrade(context.Background(), path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -112,7 +112,7 @@ func TestUpgradeReportsCommittedMigrations(t *testing.T) {
 			if !slices.Equal(report.Applied, want) || report.SchemaVersion != CurrentSchemaVersion() {
 				t.Fatalf("fresh Upgrade() = %+v, want applied %v and schema %d", report, want, CurrentSchemaVersion())
 			}
-			report, err = Upgrade(context.Background(), path, nil)
+			report, err = Upgrade(context.Background(), path)
 			if err != nil || report.Applied == nil || len(report.Applied) != 0 || report.SchemaVersion != CurrentSchemaVersion() {
 				t.Fatalf("current Upgrade() = %+v, error = %v; want empty applied and schema %d", report, err, CurrentSchemaVersion())
 			}
@@ -137,8 +137,8 @@ func TestMigrationRollbackDiscardsAppliedVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	cause := errors.New("injected manifest insert failure")
-	db, connector := earlyRollbackDB(t, path, "INSERT INTO schema_migrations (version, name, checksum, applied_at, breaking) VALUES (?, ?, ?, ?, ?)", 201, cause, false)
-	versions, err := migrate(ctx, db, migrateForUpgrade, nil)
+	db, connector := earlyRollbackDB(t, path, "INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)", 201, cause, false)
+	versions, err := migrate(ctx, db, migrateForUpgrade)
 	if !connector.reached.Load() || !errors.Is(err, cause) || len(versions) != 0 {
 		t.Fatalf("failed migrate returned versions %v, error %v, fault reached %v", versions, err, connector.reached.Load())
 	}
@@ -146,7 +146,7 @@ func TestMigrationRollbackDiscardsAppliedVersions(t *testing.T) {
 		t.Fatalf("after rollback manifest = %d, want 199", got)
 	}
 	retryDB := openRawDatabase(t, path)
-	versions, err = migrate(ctx, retryDB, migrateForUpgrade, nil)
+	versions, err = migrate(ctx, retryDB, migrateForUpgrade)
 	if want := migrationVersionsAfter(199); err != nil || !slices.Equal(versions, want) {
 		t.Fatalf("retry returned versions %v, error %v; want %v", versions, err, want)
 	}
@@ -172,7 +172,8 @@ func TestOpenAndMigrateRefuseForeignSchema(t *testing.T) {
 			return err
 		},
 		"migrate": func() error { return Migrate(ctx, db) },
-		"upgrade": func() error { _, err := Upgrade(ctx, path, nil); return err },
+		"upgrade": func() error { _, err := Upgrade(ctx, path); return err },
+		"pending": func() error { _, err := PendingMigrations(ctx, path); return err },
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := open()
@@ -190,7 +191,7 @@ func TestOpenAndMigrateRefuseForeignSchema(t *testing.T) {
 		useStampedBuild(t)
 		_, err := manifestVersions(ctx, db)
 		assertFailureKind(t, err, KindReadinessUnknown)
-		_, err = Upgrade(ctx, path, nil)
+		_, err = Upgrade(ctx, path)
 		assertFailureKind(t, err, KindReadinessUnknown)
 		var objects int
 		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='foreign_data'`).Scan(&objects); err != nil || objects != 1 {
@@ -404,9 +405,7 @@ func TestMigrationsAreOrderedAndUnique(t *testing.T) {
 	}
 }
 
-// work_items carries no last_activity_at column. A fold-advanced stamp drifts
-// behind the log under a rolling upgrade with no convergence (CD-0111), so the
-// fresh baseline must not reintroduce one.
+// work_items carries no fold-maintained last_activity_at column.
 func TestWorkItemsCarryNoFoldMaintainedLastActivity(t *testing.T) {
 	t.Parallel()
 	s := openTemp(t)

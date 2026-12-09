@@ -34,7 +34,7 @@
     },
     {
       "criterion": 7,
-      "exemption": "TestCompactCompletesAndReleasesFence; TestCompactRefusesBusyForeignFenceAndLiveLease; TestCompactRefusesChangedImplicitRowidBeforeMutation; TestCompactRefusesStoreOpenByAnotherConnection; TestCompactRefusesWhenScratchRestoreProofFails; TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot; TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase. These operation tests prove exclusion, restore and rowid checks, retention, and interrupted write-back."
+      "exemption": "TestCompactCompletesAndReleasesFence; TestCompactRefusesBusyForeignFence; TestCompactRefusesChangedImplicitRowidBeforeMutation; TestCompactRefusesStoreOpenByAnotherConnection; TestCompactRefusesWhenScratchRestoreProofFails; TestManagedSnapshotRetentionKeepsOnlyHeldSnapshot; TestExclusiveRestoreInterruptedAfterFirstStepKeepsPriorDatabase. These operation tests prove exclusion, restore and rowid checks, retention, and interrupted write-back."
     }
   ]
 }
@@ -139,7 +139,8 @@ verified snapshot, or a backup required by the configured retention policy
 online reclaim uses a fresh verified snapshot rather than a live-file copy.
 Stopped maintenance may write a verified compact snapshot back to the existing
 database in one SQLite Online Backup destination transaction. Before mutation,
-maintenance holds the exclusive admission fence, refuses every live lease,
+maintenance writes the maintenance fence and holds the exclusive admission lock
+(CD-0257 D4),
 acquires SQLite's exclusive lock from comparison through verification, verifies
 a scratch restore, and compares every declared row and implicit rowid
 with the source. The transaction leaves only the prior or verified-next state;
@@ -262,7 +263,7 @@ typed exemption naming the backup test that proves the guarantee.
 - Criterion 6 is proved by `TestBackupVerifyTamperAndOlderSchemaRejection`
   (`internal/store/atomic_operation_test.go`).
 - Criterion 7 is proved by `TestCompactCompletesAndReleasesFence` and
-  `TestCompactRefusesBusyForeignFenceAndLiveLease` (`cmd/concord/compact_cli_test.go`),
+  `TestCompactRefusesBusyForeignFence` (`cmd/concord/compact_cli_test.go`),
   `TestCompactRefusesChangedImplicitRowidBeforeMutation`,
   `TestCompactRefusesStoreOpenByAnotherConnection` and
   `TestCompactRefusesWhenScratchRestoreProofFails` (`internal/store/compact_test.go`),

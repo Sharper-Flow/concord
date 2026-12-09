@@ -95,13 +95,12 @@ func DefaultPath() (string, error) {
 }
 
 // Open prepares the authority at path, creating the file and its parent
-// directory when absent, and brings the schema up to date. A stamped release
-// applies additive migrations only: when the next pending migration is breaking
-// it refuses with KindUpgradeRequired, and Upgrade applies that step.
+// directory when absent. A fresh store migrates; an existing store with pending
+// migrations refuses with KindUpgradeRequired.
 // An unstamped build migrates only a fresh store and admits an existing
 // store only when every known migration is already applied.
 func Open(ctx context.Context, path string) (*Store, error) {
-	s, err := openUnmigrated(ctx, path)
+	s, err := openUnmigrated(ctx, path, true)
 	if err != nil {
 		return nil, err
 	}
@@ -119,11 +118,11 @@ func Open(ctx context.Context, path string) (*Store, error) {
 // OpenMaintenance admits an existing current-schema store without initialization
 // or migration. The caller must exclude sessions for the handle's lifetime.
 func OpenMaintenance(ctx context.Context, path string) (*Store, error) {
-	plan, err := PlanUpgradeReadiness(ctx, path)
+	present, fresh, pending, err := inspectPendingMigrations(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	if !plan.StorePresent || plan.FreshStore || len(plan.Pending) != 0 {
+	if !present || fresh || pending {
 		return nil, newFailure(KindUnavailable, "maintenance_open", "store is not initialized at the current schema", false, "upgrade the store before maintenance")
 	}
 	ro, err := openReadonlyStore(path)
@@ -160,8 +159,7 @@ func OpenMaintenance(ctx context.Context, path string) (*Store, error) {
 	return s, nil
 }
 
-// migrateOpen applies additive steps for a stamped release; an unstamped
-// build migrates only a fresh store.
+// migrateOpen migrates only a fresh store.
 func (s *Store) migrateOpen(ctx context.Context) error {
 	var err error
 	unstampedFresh := false
@@ -184,19 +182,6 @@ func (s *Store) migrateOpen(ctx context.Context) error {
 	return nil
 }
 
-// HeldSchema is one live host session's claim on the schema its release
-// defines. The caller observes sessions; the store only compares versions.
-type HeldSchema struct {
-	PID           int    `json:"pid"`
-	ReleaseRoot   string `json:"release_root"`
-	SchemaVersion int    `json:"schema_version"`
-	// Directory and Worktree locate the holding session so the refusal names
-	// the terminal to end, not only its pid. Both may be empty when the
-	// caller's lease predates session locations.
-	Directory string `json:"directory,omitempty"`
-	Worktree  string `json:"worktree,omitempty"`
-}
-
 // UpgradeReport states what one Upgrade call applied.
 type UpgradeReport struct {
 	// Applied lists the migration versions this call applied, in order.
@@ -205,13 +190,10 @@ type UpgradeReport struct {
 	SchemaVersion int `json:"schema_version"`
 }
 
-// Upgrade applies every pending migration, breaking steps included. It refuses
-// with KindUpgradeBlocked while any held schema predates the first pending
-// breaking step, naming each session and the release it holds, and writes
-// nothing in that case. An unstamped build refuses pending migrations in an
-// existing store and applies them only to a fresh store.
-func Upgrade(ctx context.Context, path string, held []HeldSchema) (UpgradeReport, error) {
-	s, err := openUnmigrated(ctx, path)
+// Upgrade applies every pending migration. An unstamped build refuses pending
+// migrations in an existing store and applies them only to a fresh store.
+func Upgrade(ctx context.Context, path string) (UpgradeReport, error) {
+	s, err := openUnmigrated(ctx, path, version.Value == version.Development)
 	if err != nil {
 		return UpgradeReport{}, err
 	}
@@ -230,9 +212,9 @@ func Upgrade(ctx context.Context, path string, held []HeldSchema) (UpgradeReport
 		after = before
 	} else {
 		if version.Value == version.Development {
-			committed, err = migrate(ctx, s.db, migrateForUnstamped, nil, s.Clock)
+			committed, err = migrate(ctx, s.db, migrateForUnstamped, s.Clock)
 		} else {
-			committed, err = migrate(ctx, s.db, migrateForUpgrade, held, s.Clock)
+			committed, err = migrate(ctx, s.db, migrateForUpgrade, s.Clock)
 		}
 		if err != nil {
 			return UpgradeReport{}, err
@@ -255,37 +237,8 @@ func Upgrade(ctx context.Context, path string, held []HeldSchema) (UpgradeReport
 	return report, nil
 }
 
-// CheckUpgradeSessions is the upgrade gate: a breaking step never applies
-// under a live session whose release predates it. Each refused session is
-// named with the first pending breaking step it predates. The CLI checks its
-// plan before taking a snapshot; Upgrade rechecks before applying migrations.
-func CheckUpgradeSessions(pending []PendingMigration, held []HeldSchema) error {
-	var older []string
-	for _, h := range held {
-		for _, m := range pending {
-			if h.SchemaVersion < m.Version {
-				holder := fmt.Sprintf("pid %d holds %s at schema version %d, before migration %d (%s)",
-					h.PID, h.ReleaseRoot, h.SchemaVersion, m.Version, m.Name)
-				if h.Directory != "" {
-					holder += fmt.Sprintf(", directory %s", h.Directory)
-				}
-				older = append(older, holder)
-				break
-			}
-		}
-	}
-	if len(older) == 0 {
-		return nil
-	}
-	return newFailure(KindUpgradeBlocked, "upgrade",
-		fmt.Sprintf("a pending breaking migration waits for %d live session(s) that predate it: %s",
-			len(older), strings.Join(older, "; ")),
-		true, "end or move those sessions to the installed release, then run concord upgrade again")
-}
-
 // manifestVersions reads the applied manifest; a database with no manifest
-// table reads as empty. A manifest lacking the compatibility column is read
-// only to identify an unsupported historical store.
+// table reads as empty.
 func manifestVersions(ctx context.Context, db *sql.DB) (map[int]appliedMigration, error) {
 	snapshot := inspectManifestSnapshot(ctx, db, "manifestVersions")
 	if snapshot.inspectErr != nil {
@@ -294,9 +247,6 @@ func manifestVersions(ctx context.Context, db *sql.DB) (map[int]appliedMigration
 	}
 	if !snapshot.present {
 		return map[int]appliedMigration{}, snapshot.emptyErr
-	}
-	if snapshot.legacy {
-		return nil, snapshot.legacyErr
 	}
 	if snapshot.appliedErr != nil {
 		return nil, snapshot.appliedErr
@@ -309,8 +259,10 @@ func manifestVersions(ctx context.Context, db *sql.DB) (map[int]appliedMigration
 
 // openUnmigrated prepares the file, the directory, and the connection without
 // touching the schema. Open and Upgrade share it and differ only in the
-// migration scope they apply next.
-func openUnmigrated(ctx context.Context, path string) (*Store, error) {
+// migration scope they apply next. With refusePending, an existing store with
+// pending migrations is refused in the read-only preflight, before any effect;
+// the migration pass rechecks inside its transaction.
+func openUnmigrated(ctx context.Context, path string, refusePending bool) (*Store, error) {
 	if path == "" {
 		return nil, newFailure(KindUnavailable, "open", "empty database path", false,
 			"pass a database path or use DefaultPath")
@@ -318,7 +270,7 @@ func openUnmigrated(ctx context.Context, path string) (*Store, error) {
 	if err := AdmitStorePath(path); err != nil {
 		return nil, err
 	}
-	if err := preflightExistingStore(ctx, path); err != nil {
+	if err := preflightExistingStore(ctx, path, refusePending); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil { //nolint:gosec // path is the explicit operator-selected authority path and private permissions constrain its parent.
@@ -344,7 +296,7 @@ func openUnmigrated(ctx context.Context, path string) (*Store, error) {
 	return s, nil
 }
 
-func preflightExistingStore(ctx context.Context, path string) error {
+func preflightExistingStore(ctx context.Context, path string, refusePending bool) error {
 	if _, err := os.Stat(path); err != nil { //nolint:gosec // path is the explicit operator-selected authority path AdmitStorePath already admitted.
 		if os.IsNotExist(err) {
 			return nil
@@ -360,7 +312,18 @@ func preflightExistingStore(ctx context.Context, path string) error {
 	if err != nil || fresh {
 		return err
 	}
-	return checkManifest(applied)
+	if err := checkManifest(applied); err != nil || !refusePending {
+		return err
+	}
+	for _, m := range migrations {
+		if _, done := applied[m.Version]; !done {
+			if version.Value == version.Development {
+				return unstampedMigrationRefused(applied)
+			}
+			return upgradeRequired(m)
+		}
+	}
+	return nil
 }
 
 // finishOpen runs the post-migration steps every opener shares: the stranded

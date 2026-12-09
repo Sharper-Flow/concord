@@ -23,7 +23,7 @@ function resolveCoreBinary(override: string | undefined, bound: string | null, s
 }
 export function concordBinaryPath(override?: string): string {
   const path = resolveCoreBinary(override, coreBinaryOverride, coreBinary)
-  if (!path) throw new CoreBinaryUnavailable("this adapter copy is not bound to a release: generated-release.ts carries no core path, so no core call can run (CD-0111 D1)")
+  if (!path) throw new CoreBinaryUnavailable("this adapter copy is not bound to a release: generated-release.ts carries no current-installation core path, so no core call can run")
   return path
 }
 /** Test seam: bind the transport to an explicit core binary, or reset it. */

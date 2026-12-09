@@ -2,29 +2,17 @@ import { afterEach, expect, test } from "bun:test"
 import ConcordAdapterPlugin from "./concord-plugin"
 import { configureConcordAdapter } from "./concord"
 import { configureCoreBinary } from "./core-runtime"
-import { configureHostLease } from "./host-lease"
 import { contractOperations, manifestDigest } from "./generated-contracts"
 import { validateGeneratedEnvelope } from "./generated-contract-tests"
 import { fakeV2Context } from "./v2-context.fixture"
 
 afterEach(() => {
   configureConcordAdapter({ reset: true })
-  configureHostLease({ reset: true })
   configureCoreBinary(null)
 })
 
-function configureLease() {
-  configureCoreBinary("concord")
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/test" },
-    runner: { async run() {
-      return { exitCode: 0, stderr: "", stdout: JSON.stringify({ release_root: "/releases/test", core_binary: "concord", manifest_digest: manifestDigest }) }
-    } },
-  })
-}
-
 test("ordinary tool entries resolve the live directory on every call", async () => {
-  configureLease()
+  configureCoreBinary("concord")
   let directory = "/host/first"
   const reads: unknown[] = []
   const abort = new AbortController().signal
@@ -73,7 +61,7 @@ for (const [name, get, message] of [
   ["transport exception", async () => { throw new Error("host disconnected") }, "host disconnected"],
 ] as Array<[string, () => Promise<any>, string]>) {
   test(`ordinary directory read fails closed with useful diagnostics: ${name}`, async () => {
-    configureLease()
+    configureCoreBinary("concord")
     const host = fakeV2Context(get)
     await ConcordAdapterPlugin.setup(host.context)
     let calls = 0

@@ -776,7 +776,6 @@
             "cancelled_no_effect",
             "manifest_mismatch",
             "context_resolution_failed",
-            "host_lease_missing",
             "unknown_effect",
             "session_directory_unreadable",
             "invalid_cli_input",

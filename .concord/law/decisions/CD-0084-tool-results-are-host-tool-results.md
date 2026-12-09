@@ -79,8 +79,8 @@ or a valid statement that it did not fit, and never a fragment.
 The host owns session lifecycle, placement, titles, prompts, continuation, and
 tool availability. Concord reads the host session directory per call for core
 Project resolution; it does not manage or move sessions, inject prompts, or
-gate host tools. Release leases, exact adapter/core pairing, and migration/data
-safety remain under [CD-0111](CD-0111-a-release-never-requires-a-session-restart.md).
+gate host tools. Adapter/core pairing and migration safety follow
+[CD-0257](CD-0257-an-install-activates-its-release-at-once.md).
 
 The agent writes its completion response from the recorded facts and evidence.
 Concord has no closure-receipt CLI, renderer package, work-state reporter, or
@@ -88,10 +88,6 @@ assistant-text completion injection. Tool output carries the envelope under D2,
 not appended notices or a second assistant-text channel. Optional diagnostics
 may use the existing bounded envelope warnings only when they fit; omitting a
 diagnostic never changes the authoritative result or effect.
-
-An agent may begin and continue work on any installed release under its pinned
-pair. Concord requires no installed-current currency comparison at capture or
-resume and emits no per-call release-staleness notice.
 
 ## Consequences
 

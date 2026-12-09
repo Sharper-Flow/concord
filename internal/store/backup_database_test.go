@@ -108,9 +108,9 @@ func TestBackupDatabaseCompactsFreePagesWithoutChangingSource(t *testing.T) {
 	}
 }
 
-func TestBackupDatabasePreservesPendingAdditiveAndBreakingSchema(t *testing.T) {
+func TestBackupDatabasePreservesPendingSchema(t *testing.T) {
 	useStampedBuild(t)
-	_, applied := breakingWindow(t)
+	_, applied := pendingWindow(t)
 	root := t.TempDir()
 	fixture := filepath.Join(root, "fixture.db")
 	if err := openMigratedTo(t, fixture, applied).Close(); err != nil {
@@ -126,11 +126,8 @@ func TestBackupDatabasePreservesPendingAdditiveAndBreakingSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	after, err := PlanUpgradeReadiness(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if manifest.SchemaVersion != before || after.SchemaVersion != before {
+	after := manifestMax(t, path)
+	if manifest.SchemaVersion != before || after != before {
 		t.Fatalf("backup migrated its source or snapshot: %+v, want schema %d", manifest, before)
 	}
 	if _, err := VerifyBackup(context.Background(), destination); err != nil {

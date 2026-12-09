@@ -90,7 +90,7 @@ checksums against retired definitions.
 Migration definitions and callbacks for versions 1–198 are removed, with tests
 solely of those retired upgrade histories. A test that uses a retired migration
 to prove current behavior, such as current-state preservation, integrity checks,
-a snapshot before a breaking migration, or rollback of a failed step, moves to a
+a snapshot before an existing store migrates, or rollback of a failed step, moves to a
 retained migration or a synthetic fixture instead. Supported-window upgrade
 safety tests remain required.
 

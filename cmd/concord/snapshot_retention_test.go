@@ -223,7 +223,7 @@ func TestManagedSnapshotRetentionDefersForUnreadableCompactHold(t *testing.T) {
 }
 
 func TestManagedSnapshotRetentionRecoveryExclusions(t *testing.T) {
-	for _, marker := range []string{"maintenance.json", "prepared-release.json", ".concord-transactions/pending/journal.json", ".concord-restore-interrupted", "backups/.concord-restore-interrupted"} {
+	for _, marker := range []string{".concord-transactions/pending/journal.json", ".concord-restore-interrupted", "backups/.concord-restore-interrupted"} {
 		t.Run(marker, func(t *testing.T) {
 			f := newRetentionFixture(t)
 			newest := f.snapshot(t, 0, 0)
@@ -341,27 +341,8 @@ func TestManagedSnapshotRetentionStableCreationOrder(t *testing.T) {
 	}
 }
 
-func TestUpgradeSnapshotRetentionDefersUnderRetainedFence(t *testing.T) {
-	_, root, _ := snapshotUpgradeFixture(t)
-	code, out, errOut := runUpgradeStdin(t, `{}`)
-	if code != 0 {
-		t.Fatalf("upgrade = %d: %s", code, errOut)
-	}
-	if fence, err := hostlease.ReadFence(root); err != nil || fence == nil {
-		t.Fatalf("fence = %+v, %v", fence, err)
-	}
-	var report struct {
-		SnapshotRetention struct {
-			DeferredReason string `json:"deferred_reason"`
-		} `json:"snapshot_retention"`
-	}
-	if err := json.Unmarshal([]byte(out), &report); err != nil || !strings.Contains(report.SnapshotRetention.DeferredReason, hostlease.FencePath(root)) {
-		t.Fatalf("missing structured exclusion reason: %s; %v", out, err)
-	}
-}
-
 func TestUpgradeSucceedsWhenSnapshotRetentionCannotRun(t *testing.T) {
-	_, root, _ := snapshotUpgradeFixture(t)
+	_, root := snapshotUpgradeFixture(t)
 	backup := snapshotDatabase
 	t.Cleanup(func() { snapshotDatabase = backup })
 	snapshotDatabase = func(ctx context.Context, source, destination string) (store.BackupManifest, error) {
@@ -386,15 +367,11 @@ func TestUpgradeSucceedsWhenSnapshotRetentionCannotRun(t *testing.T) {
 		SnapshotRetention struct {
 			Error string `json:"error"`
 		} `json:"snapshot_retention"`
-		Maintenance struct {
-			FenceID           string `json:"fence_id"`
-			ActivationCommand string `json:"activation_command"`
-		} `json:"maintenance"`
 	}
-	if err := json.Unmarshal([]byte(out), &report); err != nil || report.SnapshotRetention.Error == "" || report.Maintenance.FenceID == "" || report.Maintenance.ActivationCommand == "" {
-		t.Fatalf("missing retention error or maintenance block: %s; %v", out, err)
+	if err := json.Unmarshal([]byte(out), &report); err != nil || report.SnapshotRetention.Error == "" {
+		t.Fatalf("missing retention error: %s; %v", out, err)
 	}
-	if fence, err := hostlease.ReadFence(root); err != nil || fence == nil || fence.FenceID != report.Maintenance.FenceID {
+	if fence, err := hostlease.ReadFence(root); err != nil || fence != nil {
 		t.Fatalf("maintenance fence = %+v: %v", fence, err)
 	}
 }

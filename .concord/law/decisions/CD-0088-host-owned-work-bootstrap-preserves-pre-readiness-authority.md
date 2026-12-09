@@ -86,8 +86,8 @@ establish workflow readiness or remove current verification and review duties.
   their authored manifests.
 - Work removal and completion retain their non-ownership refusals without
   ownership tables.
-- `cmd/concord.TestUpgradeSnapshotPrecedesBreakingMigration` verifies a snapshot
-  before a breaking upgrade; `internal/store.TestUpgradePreservesRetainedWork`
+- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` verifies a snapshot
+  before an upgrade; `internal/store.TestUpgradePreservesRetainedWork`
   checks preservation of retained work.
 - Session preparation, those explicit reads, and Review keep their non-worktree checks.
 - Knowledge, law coverage, documentation links, and generated projections agree

@@ -111,6 +111,6 @@ replaces the retired contract data.
   checks.
 - `internal/store.TestFirstCallApproveContractAdmitsAddedDomainWithLaw` proves
   D6's added-Domain read representation before publication.
-- `cmd/concord.TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence`
-  proves a breaking upgrade preserves a verified predecessor snapshot and
+- `cmd/concord.TestUpgradePreservesLivingEvidence`
+  proves an upgrade preserves a verified predecessor snapshot and
   living evidence.

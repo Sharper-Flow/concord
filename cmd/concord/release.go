@@ -2,299 +2,82 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"syscall"
 	"time"
 	"unsafe"
 
 	"github.com/sharper-flow/concord/internal/agent"
-	"github.com/sharper-flow/concord/internal/agentcontract"
 	"github.com/sharper-flow/concord/internal/hostlease"
 	"github.com/sharper-flow/concord/internal/store"
 	"github.com/sharper-flow/concord/internal/version"
 )
 
-// leaseDataRoot returns the root the lease directory hangs from. Leases and
-// releases share the data root, so the database location decides it: the
-// override when one is set, the platform data home otherwise.
-func leaseDataRoot() (string, error) {
-	path, err := databasePath()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Dir(path), nil
-}
-
-// selfRelease describes the core binary taking or reporting a lease. The
-// executable path resolves through /proc/self/exe, so a symlinked launcher
-// still reports the release root it points into.
-func selfRelease() (root string, binary string, err error) {
-	binary, err = os.Executable()
-	if err != nil {
-		return "", "", fmt.Errorf("cannot locate the running core binary: %w", err)
-	}
-	binary, err = filepath.EvalSymlinks(binary)
-	if err != nil {
-		return "", "", fmt.Errorf("cannot resolve the running core binary: %w", err)
-	}
-	return filepath.Dir(filepath.Dir(binary)), binary, nil
-}
-
-// writeCoreDescriptor reports the staged core's own capability without touching
-// the store, lease directory or fence, so probing cannot change admission state.
-func writeCoreDescriptor(out, errOut io.Writer) int {
-	root, binary, err := selfRelease()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "--version", diagnosticText(err))
-		return 1
-	}
-	return writeJSON(out, map[string]any{
-		"version":                   version.Value,
-		"schema_version":            store.CurrentSchemaVersion(),
-		"fence_protocol":            hostlease.CurrentFenceProtocol,
-		"prepared_cutover_protocol": 1,
-		"manifest_digest":           agentcontract.ManifestDigest,
-		"release_root":              root,
-		"core_binary":               binary,
-	}, errOut)
-}
-
-// runHostLeaseCommand records this host session's release claim.
-func runHostLeaseCommand(args []string, in io.Reader, out, errOut io.Writer) int {
-	var request struct {
-		PID       int    `json:"pid"`
-		Directory string `json:"directory"`
-		Worktree  string `json:"worktree"`
-	}
-	if code := decodeReleaseInput(args, in, errOut, "host-lease", &request); code != 0 {
-		return code
-	}
-	if request.PID <= 0 {
-		writeOperatorDiagnostic(errOut, "host-lease", "pid must be a positive integer")
-		return 1
-	}
-	// The session location is advisory identity, not authority input: it is
-	// bounded and never interpreted, only named back by a refusal.
-	for name, value := range map[string]string{"directory": request.Directory, "worktree": request.Worktree} {
-		if len(value) > 4096 {
-			writeOperatorDiagnostic(errOut, "host-lease", name+" must not exceed 4096 characters")
-			return 1
-		}
-	}
-	start, err := hostlease.ProcessStart(request.PID)
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "host-lease", diagnosticText(err))
-		return 1
-	}
-	root, binary, err := selfRelease()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "host-lease", diagnosticText(err))
-		return 1
-	}
-	dataRoot, err := leaseDataRoot()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "host-lease", diagnosticText(err))
-		return 1
-	}
-	lease := hostlease.Lease{
-		PID:            request.PID,
-		PidStart:       start,
-		ReleaseRoot:    root,
-		CoreBinary:     binary,
-		SchemaVersion:  store.CurrentSchemaVersion(),
-		ManifestDigest: agentcontract.ManifestDigest,
-		RecordedAt:     nowUTC(),
-		FenceProtocol:  hostlease.CurrentFenceProtocol,
-		Directory:      request.Directory,
-		Worktree:       request.Worktree,
-	}
-	if err := hostlease.Write(dataRoot, lease); err != nil {
-		writeOperatorDiagnostic(errOut, "host-lease", diagnosticText(err))
-		return 1
-	}
-	return writeJSON(out, lease, errOut)
-}
-
-func runHostLeasesCommand(args []string, in io.Reader, out, errOut io.Writer) int {
-	var request struct {
-		ReadOnly bool `json:"read_only"`
-	}
-	if code := decodeReleaseInput(args, in, errOut, "host-leases", &request); code != 0 {
-		return code
-	}
-	dataRoot, err := leaseDataRoot()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "host-leases", diagnosticText(err))
-		return 1
-	}
-	var live []hostlease.Lease
-	if request.ReadOnly {
-		live, err = hostlease.Observe(dataRoot)
-	} else {
-		live, err = hostlease.List(dataRoot)
-	}
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "host-leases", diagnosticText(err))
-		return 1
-	}
-	if live == nil {
-		live = []hostlease.Lease{}
-	}
-	return writeJSON(out, map[string]any{"leases": live}, errOut)
-}
-
-// fenceProtocolMarker is the file a release tree carries when its core
-// declares the maintenance-fence protocol: it reads the fence before
-// admitting a session, under the shared admission lock. The installer
-// writes the marker into every tree it stages; a tree without one is a
-// legacy or foreign core the boundary cannot exclude.
-const fenceProtocolMarker = "fence-protocol"
-
-// unfenceableReleaseRoots names the installed release trees under dataRoot,
-// other than selfRoot, that hold a core binary but no fence-protocol marker
-// (or one this protocol does not accept). Only a tree with bin/concord can
-// admit a session, so directories without one are inert and not reported.
-func unfenceableReleaseRoots(dataRoot, selfRoot string) ([]string, error) {
-	entries, err := os.ReadDir(dataRoot)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	var unfenceable []string
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		root := filepath.Join(dataRoot, entry.Name())
-		if root == selfRoot {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(root, "bin", "concord")); err != nil {
-			continue // not a runnable release tree
-		}
-		marker, err := os.ReadFile(filepath.Join(root, fenceProtocolMarker)) //nolint:gosec // root is a release tree listed directly under the operator's data root.
-		if err == nil {
-			if protocol, convErr := strconv.Atoi(strings.TrimSpace(string(marker))); convErr == nil && protocol == hostlease.CurrentFenceProtocol {
-				continue
-			}
-		} else if !os.IsNotExist(err) {
-			return nil, fmt.Errorf("cannot read %s: %w", filepath.Join(root, fenceProtocolMarker), err)
-		}
-		unfenceable = append(unfenceable, root)
-	}
-	return unfenceable, nil
-}
-
-// openStoreForCommand opens the store for a command route. When open stops
-// before a pending breaking migration, the refusal is turned actionable: it
-// names every live session holding an older schema, with its directory, so
-// the operator ends the right terminals instead of correlating pids by hand.
 func openStoreForCommand(ctx context.Context, path string) (*store.Store, error) {
-	s, err := store.Open(ctx, path)
-	if err == nil {
-		return s, nil
-	}
-	dataRoot, rootErr := leaseDataRoot()
-	if rootErr != nil {
-		return nil, err
-	}
-	live, listErr := hostlease.List(dataRoot)
-	if listErr != nil {
-		return nil, err
-	}
-	return nil, actionableUpgradeRefusal(err, live, store.CurrentSchemaVersion())
+	return store.Open(ctx, path)
 }
 
-// actionableUpgradeRefusal appends the older-holding sessions to an
-// upgrade-required refusal. Every other error, and an upgrade-required
-// refusal with no older holder observable, passes through unchanged.
-func actionableUpgradeRefusal(err error, leases []hostlease.Lease, current int) error {
-	var failure *store.Failure
-	if !errors.As(err, &failure) || failure.Kind != store.KindUpgradeRequired {
-		return err
-	}
-	var older []string
-	for _, lease := range leases {
-		if lease.SchemaVersion >= current {
-			continue
-		}
-		older = append(older, leaseHolder(lease))
-	}
-	if len(older) == 0 {
-		return err
-	}
-	return fmt.Errorf("%w\nlive session(s) holding an older schema: %s", err, strings.Join(older, "; "))
-}
-
-// leaseHolder names one live session the way the operator finds its terminal.
-func leaseHolder(lease hostlease.Lease) string {
-	holder := fmt.Sprintf("pid %d holds %s at schema version %d", lease.PID, lease.ReleaseRoot, lease.SchemaVersion)
-	if lease.Directory != "" {
-		holder += ", directory " + lease.Directory
-	}
-	return holder
-}
-
-// upgradeInput is the JSON-stdin surface of the upgrade verb. plan asks for
-// the read-only readiness report instead of applying anything.
-// confirm_sessions_stopped is the operator's statement that no session runs on
-// an installed release tree the maintenance fence cannot exclude; without it
-// such a tree refuses the boundary-owned mutation.
 type upgradeInput struct {
-	Plan                   bool `json:"plan"`
-	ConfirmSessionsStopped bool `json:"confirm_sessions_stopped"`
-	RequireNoSessions      bool `json:"require_no_sessions"`
-	MaintenanceFD          *int `json:"maintenance_fd"`
+	MaintenanceFD *int `json:"maintenance_fd"`
 }
 
-// preparedReleaseRecord names the candidate and its installer-owned completion
-// command. The installer owns validation of the full record and release tree.
-type preparedReleaseRecord struct {
-	Version           string `json:"version"`
-	ActivationCommand string `json:"activation_command"`
+var admissionWait = hostlease.AdmissionWait
+
+// upgradeFence is one maintenance command's fence. Only an owned fence is
+// removed on close.
+type upgradeFence struct {
+	dataRoot    string
+	id          string
+	owned       bool
+	commandName string
 }
 
-// preparedReleasePath names the installer's durable prepared-candidate
-// record beside the store. It exists only while a prepared release waits
-// for the operator's migration and activation commands.
-func preparedReleasePath(dataRoot string) string {
-	return filepath.Join(dataRoot, "prepared-release.json")
+func (boundary upgradeFence) command() string {
+	if boundary.commandName != "" {
+		return boundary.commandName
+	}
+	return "upgrade"
 }
 
-// activationCommandFor names the exact activation command when a prepared
-// record carries one, and otherwise names the route that produces it: only
-// the installer knows its own invocation, so the core never guesses one.
-func activationCommandFor(dataRoot string) string {
-	raw, err := os.ReadFile(preparedReleasePath(dataRoot))
-	if err == nil {
-		var record preparedReleaseRecord
-		if json.Unmarshal(raw, &record) == nil && record.ActivationCommand != "" {
-			return record.ActivationCommand
+func (boundary upgradeFence) close(errOut io.Writer) {
+	if boundary.owned {
+		if err := hostlease.RemoveFenceOwned(boundary.dataRoot, boundary.id); err != nil {
+			writeOperatorDiagnostic(errOut, boundary.command(), diagnosticText(err))
 		}
 	}
-	return "run the installer; it records the exact activation command in " + preparedReleasePath(dataRoot)
 }
 
-// upgradePlanReport is the CLI's readiness plan: the store's pure facts with
-// the exact commands and the maintenance-fence status the operator needs
-// beside them. The store fills descriptive command defaults; this layer
-// replaces them with the invocations an operator can run verbatim.
-type upgradePlanReport struct {
-	store.UpgradeReadiness
-	MaintenanceFence *hostlease.Fence `json:"maintenance_fence"`
-	SnapshotRequired bool             `json:"snapshot_required"`
+func enterUpgradeMaintenance(dataRoot string) (upgradeFence, error) {
+	id, err := hostlease.NewFenceID()
+	if err != nil {
+		return upgradeFence{}, err
+	}
+	fence, err := hostlease.EnsureFence(dataRoot, hostlease.Fence{FenceID: id, Operation: hostlease.FenceOperationUpgrade, Notice: "store upgrade in progress"})
+	if err != nil {
+		return upgradeFence{}, err
+	}
+	if fence.FenceID != id && fence.Operation != hostlease.FenceOperationUpgrade {
+		return upgradeFence{}, fmt.Errorf("an existing maintenance fence at %s is retained; upgrade will not adopt it", hostlease.FencePath(dataRoot))
+	}
+	// An adopted fence outlives this run's failures; only success removes it.
+	return upgradeFence{dataRoot: dataRoot, id: fence.FenceID, owned: fence.FenceID == id}, nil
 }
 
-func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
+func leaveUpgradeMaintenance(boundary upgradeFence) error {
+	return hostlease.RemoveFenceOwned(boundary.dataRoot, boundary.id)
+}
+
+func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) (exitCode int) {
+	committed := false
+	verifiedSnapshot := ""
+	defer func() {
+		if exitCode != 0 {
+			_ = writeJSON(out, map[string]any{"migration_committed": committed, "backup": verifiedSnapshot}, errOut)
+		}
+	}()
 	var request upgradeInput
 	if code := decodeReleaseInput(args, in, errOut, "upgrade", &request); code != 0 {
 		return code
@@ -304,420 +87,119 @@ func runUpgradeCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
 		return 1
 	}
-	dataRoot, err := leaseDataRoot()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-		return 1
-	}
-	// A migrating run holds the maintenance lock from before it reads the
-	// store until it exits. Its boundary-closing decision below rests on
-	// what this run committed, so no other run may migrate under the same
-	// boundary meanwhile. The read-only plan takes no lock.
-	if !request.Plan {
-		var release func()
-		var err error
-		if request.MaintenanceFD == nil {
-			release, err = hostlease.AcquireMaintenance(dataRoot)
-		} else {
-			release, err = hostlease.AcquireMaintenanceInherited(dataRoot, *request.MaintenanceFD)
-		}
-		if err != nil {
-			writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-			return 1
-		}
-		defer release()
-	}
-	// The fence state participates in every answer and fails closed: an
-	// unreadable exclusion record may be an open boundary.
-	fenceBefore, err := hostlease.ReadFence(dataRoot)
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-		return 1
-	}
-	// Readiness is established by reading before anything is applied or
-	// fenced: an unknown store never reaches the migration path.
-	plan, err := store.PlanUpgradeReadiness(context.Background(), path)
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-		return 1
-	}
-	maintenanceRequired := len(plan.PendingBreaking) > 0
-	if request.Plan {
-		_, binary, err := selfRelease()
-		if err != nil {
-			writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-			return 1
-		}
-		plan.MigrationCommand = shellWord(binary) + " upgrade"
-		plan.ActivationCommand = activationCommandFor(dataRoot)
-		return writeJSON(out, upgradePlanReport{UpgradeReadiness: plan, MaintenanceFence: fenceBefore, SnapshotRequired: maintenanceRequired}, errOut)
-	}
-	// A breaking migration opens the admission fence before the final lease check.
-	// Activation removes it; no flag skips exclusion. A pre-minted identity lets
-	// this run close only its own fence, never an adopted or concurrent boundary.
-	boundary := upgradeFence{dataRoot: dataRoot}
-	if maintenanceRequired || request.RequireNoSessions {
-		var code int
-		boundary, code = openUpgradeFence(dataRoot, errOut)
-		if code != 0 {
-			return code
-		}
-	}
-	held, code := boundary.observeSessions(maintenanceRequired || request.RequireNoSessions, request.ConfirmSessionsStopped, request.RequireNoSessions, errOut)
-	if code != 0 {
-		return code
-	}
-	if code := boundary.refuseLiveSessions(request.RequireNoSessions, held, errOut); code != 0 {
-		return code
-	}
-	// Every boundary-owned mutation requires a verified snapshot. A failed
-	// session check or snapshot applies no migration.
-	snapshotPath := ""
-	if maintenanceRequired {
-		snapshotPath, code = boundary.snapshotForUpgrade(path, plan.PendingBreaking, held, errOut)
-		if code != 0 {
-			return code
-		}
-	}
-	report, err := store.Upgrade(context.Background(), path, held)
-	if err != nil {
-		return boundary.reportFailure(err, path, plan.PendingBreaking, snapshotPath, errOut)
-	}
-	return boundary.finish(report, plan.PendingBreaking, fenceBefore, snapshotPath, out, errOut)
-}
-
-// upgradeFence owns only the boundary this invocation opened. An adopted
-// boundary can authorize migration, but this invocation never removes it.
-type upgradeFence struct {
-	dataRoot      string
-	id            string
-	owned         bool
-	strictCompact bool
-	commandName   string
-}
-
-func (boundary upgradeFence) command() string {
-	if boundary.commandName != "" {
-		return boundary.commandName
-	}
-	if boundary.strictCompact {
-		return "compact"
-	}
-	return "upgrade"
-}
-
-func openUpgradeFence(dataRoot string, errOut io.Writer) (upgradeFence, int) {
-	boundary := upgradeFence{dataRoot: dataRoot}
-	root, binary, err := selfRelease()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-		return boundary, 1
-	}
-	candidate, err := hostlease.NewFenceID()
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-		return boundary, 1
-	}
-	ensured, err := hostlease.EnsureFence(dataRoot, hostlease.Fence{
-		FenceID:       candidate,
-		Operation:     hostlease.FenceOperationUpgrade,
-		ReleaseRoot:   root,
-		CoreBinary:    binary,
-		SchemaVersion: store.CurrentSchemaVersion(),
-		Notice:        "session admission reopens when the prepared release activates; activation command: " + activationCommandFor(dataRoot),
-	})
-	if err != nil {
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-		return boundary, 1
-	}
-	boundary.owned = ensured.FenceID == candidate
-	boundary.id = ensured.FenceID
-	if !boundary.owned {
-		// An adopted fence authorizes migration only when its operation, release
-		// root, binary and schema prove it was opened by this command.
-		if !ensured.AuthorizesNativeMigration(root, binary, store.CurrentSchemaVersion()) {
-			writeOperatorDiagnostic(errOut, "upgrade",
-				fmt.Sprintf("an open maintenance boundary at %s is not this binary's own upgrade boundary (operation %q, release root %q, core binary %q, schema %d); an unattributed or foreign boundary authorizes no migration and stays unchanged. Close it through the operator-owned offline bootstrap when no migration is in progress",
-					hostlease.FencePath(dataRoot), ensured.Operation, ensured.ReleaseRoot, ensured.CoreBinary, ensured.SchemaVersion))
-			return boundary, 1
-		}
-	}
-	return boundary, 0
-}
-
-func (boundary upgradeFence) close(errOut io.Writer) {
-	if !boundary.owned {
-		return
-	}
-	if removeErr := hostlease.RemoveFenceOwned(boundary.dataRoot, boundary.id); removeErr != nil {
-		writeOperatorDiagnostic(errOut, boundary.command(), diagnosticText(removeErr))
-	}
-}
-
-func (boundary upgradeFence) refuseLiveSessions(required bool, held []store.HeldSchema, errOut io.Writer) int {
-	if !required || len(held) == 0 {
-		return 0
-	}
-	var holders []string
-	for _, lease := range held {
-		holders = append(holders, fmt.Sprintf("pid %d holds %s at schema version %d", lease.PID, lease.ReleaseRoot, lease.SchemaVersion))
-	}
-	boundary.close(errOut)
-	message := "prepared cutover requires no live sessions: "
-	if boundary.strictCompact {
-		message = "store maintenance requires no live sessions: "
-	}
-	writeOperatorDiagnostic(errOut, boundary.command(), message+strings.Join(holders, "; "))
-	return 1
-}
-
-// snapshotForUpgrade checks the fenced session set before taking the required
-// snapshot. A refusal closes only the boundary this invocation owns.
-func (boundary upgradeFence) snapshotForUpgrade(path string, pending []store.PendingMigration, held []store.HeldSchema, errOut io.Writer) (string, int) {
-	if err := store.CheckUpgradeSessions(pending, held); err != nil {
-		boundary.close(errOut)
-		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-		return "", 1
-	}
-	snapshotPath, present, err := snapshotBeforeMutation(path, boundary.dataRoot, "upgrade", version.Value)
-	if err == nil && !present {
-		err = fmt.Errorf("source database %s disappeared before the snapshot", path)
-	}
-	if err != nil {
-		boundary.close(errOut)
-		writeOperatorDiagnostic(errOut, "upgrade", fmt.Sprintf("snapshot %s failed; no migration was applied: %s", snapshotPath, diagnosticText(err)))
-		return "", 1
-	}
-	return snapshotPath, 0
-}
-
-func (boundary upgradeFence) observeSessions(maintenanceRequired, confirmSessionsStopped, readOnly bool, errOut io.Writer) ([]store.HeldSchema, int) {
-	dataRoot := boundary.dataRoot
-	// The lease list is read after the fence is in place, so the check
-	// store.Upgrade performs is the final one: no session can be admitted
-	// between it and the migration while the boundary is open.
-	var live []hostlease.Lease
-	var err error
-	if readOnly {
-		live, err = hostlease.Observe(dataRoot)
+	dataRoot := filepath.Dir(path)
+	var release func()
+	if request.MaintenanceFD == nil {
+		release, err = hostlease.AcquireMaintenance(dataRoot)
 	} else {
-		live, err = hostlease.List(dataRoot)
+		release, err = hostlease.AcquireMaintenanceInherited(dataRoot, *request.MaintenanceFD)
 	}
 	if err != nil {
-		boundary.close(errOut)
-		writeOperatorDiagnostic(errOut, boundary.command(), "cannot observe live host sessions: "+diagnosticText(err))
-		return nil, 1
-	}
-	// A legacy lease names a core that admits sessions without reading the
-	// fence, so the boundary cannot exclude it: an unfenceable participant.
-	// The boundary fails closed on one, because a session it admitted after
-	// the final check would strand on the migrated store.
-	if maintenanceRequired {
-		var legacy []string
-		for _, lease := range live {
-			if lease.FenceProtocol == hostlease.CurrentFenceProtocol {
-				continue
-			}
-			holder := fmt.Sprintf("pid %d holds %s at schema version %d with fence protocol %d",
-				lease.PID, lease.ReleaseRoot, lease.SchemaVersion, lease.FenceProtocol)
-			if lease.Directory != "" {
-				holder += ", directory " + lease.Directory
-			}
-			legacy = append(legacy, holder)
-		}
-		if len(legacy) > 0 {
-			boundary.close(errOut)
-			if boundary.strictCompact {
-				writeOperatorDiagnostic(errOut, boundary.command(), "store maintenance refuses unfenceable live sessions: "+strings.Join(legacy, "; "))
-				return nil, 1
-			}
-			writeOperatorDiagnostic(errOut, "upgrade",
-				"an incompatible migration requires every live session's release to honor the maintenance fence; unfenceable legacy participant(s) hold the boundary open: "+
-					strings.Join(legacy, "; ")+
-					"; end or move those sessions to this release, then re-run concord upgrade")
-			return nil, 1
-		}
-	}
-	// An installed release tree that carries no fence-protocol marker names a
-	// core that admits sessions without reading the fence. No live lease is
-	// needed for it to matter: a pinned adapter can start that core after the
-	// final lease check, and its session would strand on the migrated store.
-	// The fence cannot exclude it, so the operator decides: the command names
-	// every such tree and proceeds only when the operator confirms no session
-	// runs on one.
-	if maintenanceRequired {
-		selfRoot, _, err := selfRelease()
-		if err != nil {
-			boundary.close(errOut)
-			writeOperatorDiagnostic(errOut, boundary.command(), diagnosticText(err))
-			return nil, 1
-		}
-		unfenceable, err := unfenceableReleaseRoots(dataRoot, selfRoot)
-		if err != nil {
-			boundary.close(errOut)
-			writeOperatorDiagnostic(errOut, boundary.command(), "cannot enumerate installed release trees: "+diagnosticText(err))
-			return nil, 1
-		}
-		if len(unfenceable) > 0 && !confirmSessionsStopped {
-			boundary.refuseUnfenceable(unfenceable, errOut)
-			return nil, 1
-		}
-		if len(unfenceable) > 0 {
-			writeOperatorDiagnostic(errOut, "upgrade",
-				"proceeding on the operator's confirmation that no session runs on release tree(s) without a fence-protocol marker: "+
-					strings.Join(unfenceable, "; "))
-		}
-	}
-	held := make([]store.HeldSchema, 0, len(live))
-	for _, lease := range live {
-		held = append(held, store.HeldSchema{PID: lease.PID, ReleaseRoot: lease.ReleaseRoot, SchemaVersion: lease.SchemaVersion, Directory: lease.Directory, Worktree: lease.Worktree})
-	}
-	return held, 0
-}
-
-func (boundary upgradeFence) refuseUnfenceable(roots []string, errOut io.Writer) {
-	boundary.close(errOut)
-	if boundary.strictCompact {
-		writeOperatorDiagnostic(errOut, boundary.command(), "release tree(s) without a fence-protocol marker cannot be excluded: "+strings.Join(roots, "; ")+"; maintenance refuses until those release trees can honor the fence")
-		return
-	}
-	writeOperatorDiagnostic(errOut, "upgrade",
-		"release tree(s) without a fence-protocol marker can start a session the maintenance fence cannot exclude: "+
-			strings.Join(roots, "; ")+
-			`; make sure no session runs on them, then re-run with {"confirm_sessions_stopped":true}`)
-}
-
-func (boundary upgradeFence) reportFailure(err error, path string, pendingBreaking []store.PendingMigration, snapshotPath string, errOut io.Writer) int {
-	dataRoot := boundary.dataRoot
-	diagnostic := diagnosticText(err)
-	if snapshotPath != "" {
-		diagnostic += "\nverified database snapshot: " + snapshotPath
-	}
-	// The error may sit after the commit: Upgrade applies every
-	// migration and then finishes the open, and a post-commit
-	// finishOpen refusal does not uncommit a breaking step. Re-read
-	// readiness and keep the boundary open when any pending breaking
-	// step committed: the older releases are unusable from here, and
-	// only the prepared candidate's activation may reopen admission.
-	if breakingCommittedAfterFailure(path, pendingBreaking) {
-		if fence, fenceErr := hostlease.ReadFence(dataRoot); fenceErr == nil && fence != nil {
-			writeOperatorDiagnostic(errOut, "upgrade", diagnostic+
-				"\nthe incompatible migration committed before this failure; session admission stays excluded until the prepared release activates; activation command: "+
-				activationCommandFor(dataRoot))
-			return 1
-		}
-		writeOperatorDiagnostic(errOut, "upgrade", diagnostic+
-			"\nthe incompatible migration committed before this failure, but the admission fence is not observable; treat admission as excluded and re-run the activation")
+		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
 		return 1
 	}
-	boundary.close(errOut)
-	writeOperatorDiagnostic(errOut, "upgrade", diagnostic)
-	return 1
-}
-
-func (boundary upgradeFence) finish(report store.UpgradeReport, pendingBreaking []store.PendingMigration, fenceBefore *hostlease.Fence, snapshotPath string, out, errOut io.Writer) int {
-	dataRoot := boundary.dataRoot
-	breakingCommitted := false
-	for _, version := range report.Applied {
-		for _, pending := range pendingBreaking {
-			if version == pending.Version {
-				breakingCommitted = true
-			}
-		}
+	defer release()
+	boundary, err := enterUpgradeMaintenance(dataRoot)
+	if err != nil {
+		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
+		return 1
 	}
-	fence := fenceBefore
-	if breakingCommitted {
-		// The committed breaking step made older releases unusable: the
-		// boundary stays open until activation completes, and the report
-		// names the exact command that completes it.
-		current, err := hostlease.ReadFence(dataRoot)
-		if err != nil {
-			writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
-			return 1
-		}
-		fence = current
-	} else if boundary.owned {
-		// No breaking step committed under this run's boundary, so the
-		// boundary this run opened closes — by identity, so a boundary a
-		// concurrent operation opened in between survives untouched.
-		if removeErr := hostlease.RemoveFenceOwned(dataRoot, boundary.id); removeErr != nil {
-			writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(removeErr))
-			return 1
-		}
+	releaseAdmission, err := hostlease.AcquireAdmissionExclusive(dataRoot, admissionWait)
+	if err != nil {
+		boundary.close(errOut)
+		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
+		return 1
 	}
-	result := map[string]any{
-		"from_version":   version.Value,
-		"schema_version": report.SchemaVersion,
-		"applied":        report.Applied,
+	defer releaseAdmission()
+	fresh, pending, snapshotPath, err := prepareUpgrade(path, dataRoot)
+	if err != nil {
+		boundary.close(errOut)
+		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
+		return 1
 	}
+	verifiedSnapshot = snapshotPath
+	report, err := applyUpgrade(path, fresh)
+	if err != nil {
+		diagnostic := diagnosticText(err)
+		if snapshotPath != "" {
+			diagnostic += "\nverified database snapshot: " + snapshotPath
+		}
+		committed = upgradeMayHaveCommitted(path, fresh, pending)
+		if committed {
+			diagnostic += "\nmigration may have committed; maintenance fence retained"
+		} else {
+			boundary.close(errOut)
+		}
+		writeOperatorDiagnostic(errOut, "upgrade", diagnostic)
+		return 1
+	}
+	committed = pending || fresh
+	if err := leaveUpgradeMaintenance(boundary); err != nil {
+		writeOperatorDiagnostic(errOut, "upgrade", diagnosticText(err))
+		return 1
+	}
+	result := map[string]any{"from_version": version.Value, "schema_version": report.SchemaVersion, "applied": report.Applied, "backup": snapshotPath}
 	if snapshotPath != "" {
-		result["backup"] = snapshotPath
-		// Cleanup failure is reported but never fails the finished upgrade
-		// or drops the maintenance report below.
-		retention, err := pruneManagedSnapshots(dataRoot, snapshotPath, time.Now().UTC())
-		if err != nil {
-			retention.Error = diagnosticText(err)
+		retention, retentionErr := pruneManagedSnapshots(dataRoot, snapshotPath, time.Now().UTC())
+		if retentionErr != nil {
+			retention.Error = diagnosticText(retentionErr)
 			writeOperatorDiagnostic(errOut, "upgrade", "upgrade finished; snapshot retention failed: "+retention.Error)
 		}
 		result["snapshot_retention"] = retention
 	}
-	if fence != nil {
-		result["maintenance"] = map[string]any{
-			"fence_id":           fence.FenceID,
-			"notice":             fence.Notice,
-			"activation_command": activationCommandFor(dataRoot),
-		}
-	}
 	return writeJSON(out, result, errOut)
 }
 
-// breakingCommittedAfterFailure rechecks pending breaking steps read-only.
-// An unreadable recheck is uncertain and retains exclusion as if committed.
-func breakingCommittedAfterFailure(path string, pendingBreaking []store.PendingMigration) bool {
-	if len(pendingBreaking) == 0 {
-		return false
+// prepareUpgrade classifies the store and, when an existing store has pending
+// migrations, takes the verified snapshot. An error means nothing was applied.
+func prepareUpgrade(path, dataRoot string) (fresh, pending bool, snapshotPath string, err error) {
+	info, statErr := os.Stat(path)
+	if statErr != nil && !os.IsNotExist(statErr) {
+		return false, false, "", statErr
 	}
-	recheck, err := store.PlanUpgradeReadiness(context.Background(), path)
+	if statErr == nil && info.Size() == 0 {
+		return false, false, "", fmt.Errorf("snapshot of %s failed; existing database is empty; no migration was applied", path)
+	}
+	fresh = os.IsNotExist(statErr)
+	pending, err = store.PendingMigrations(context.Background(), path)
+	if err != nil || !pending {
+		return fresh, pending, "", err
+	}
+	snapshotPath, present, err := snapshotBeforeMutation(path, dataRoot, "upgrade", version.Value)
+	if err == nil && !present {
+		err = fmt.Errorf("source database %s disappeared before the snapshot", path)
+	}
 	if err != nil {
-		return true
+		return fresh, pending, "", fmt.Errorf("snapshot %s failed; no migration was applied: %s", snapshotPath, diagnosticText(err))
 	}
-	stillPending := make(map[int]bool, len(recheck.PendingBreaking))
-	for _, m := range recheck.PendingBreaking {
-		stillPending[m.Version] = true
-	}
-	for _, m := range pendingBreaking {
-		if !stillPending[m.Version] {
-			return true
-		}
-	}
-	return false
+	return fresh, pending, snapshotPath, nil
 }
 
-// shellWord quotes one word for a POSIX shell when it needs quoting, so a
-// recorded command with a space in its path survives splitting into the
-// arguments an operator's shell will run.
-func shellWord(word string) string {
-	if word == "" {
-		return "''"
+// applyUpgrade migrates an existing store; a fresh store migrates at open.
+func applyUpgrade(path string, fresh bool) (store.UpgradeReport, error) {
+	if !fresh {
+		return store.Upgrade(context.Background(), path)
 	}
-	needsQuoting := false
-	for _, r := range word {
-		if r == '\'' {
-			return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
-		}
-		if strings.ContainsRune(" \t\n\"\\$&<>()|;*?[]#~=`", r) {
-			needsQuoting = true
-		}
+	s, err := store.Open(context.Background(), path)
+	if err != nil {
+		return store.UpgradeReport{}, err
 	}
-	if needsQuoting {
-		return "'" + word + "'"
+	if err := s.Close(); err != nil {
+		return store.UpgradeReport{}, err
 	}
-	return word
+	return store.UpgradeReport{SchemaVersion: store.CurrentSchemaVersion(), Applied: []int{}}, nil
+}
+
+// upgradeMayHaveCommitted classifies a failed upgrade; an uninspectable store
+// counts as committed.
+func upgradeMayHaveCommitted(path string, fresh, pending bool) bool {
+	stillPending, inspectErr := store.PendingMigrations(context.Background(), path)
+	_, afterStatErr := os.Stat(path)
+	return inspectErr != nil || (pending && !stillPending) || (fresh && afterStatErr == nil)
 }
 
 // decodeReleaseInput applies the shared argument and stdin discipline to the
-// release verbs. Each reads at most one JSON object, and host-leases and
-// upgrade accept an empty one.
+// maintenance verbs. Each reads at most one strict JSON object.
 func decodeReleaseInput(args []string, in io.Reader, errOut io.Writer, command string, target any) int {
 	if len(args) != 0 {
 		writeDiagnostic(errOut, fmt.Sprintf("concord %s: unsupported arguments: %s", command, args[0]))
@@ -727,9 +209,9 @@ func decodeReleaseInput(args []string, in io.Reader, errOut io.Writer, command s
 	if command == "upgrade" || command == "compact" || command == "relation-attribution" {
 		if file, ok := in.(*os.File); ok {
 			var terminal syscall.Termios
-			_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, file.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&terminal))) //nolint:gosec // TCGETS writes to a correctly sized Termios buffer; no request data enters the ioctl.
+			_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, file.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&terminal))) //nolint:gosec // TCGETS writes to a correctly sized Termios buffer.
 			if errno == 0 {
-				message := `upgrade requires JSON on stdin; pipe '{}' for defaults or '{"plan":true}' for a read-only plan`
+				message := `upgrade requires JSON on stdin; pipe '{}' for defaults`
 				if command == "compact" {
 					message = `compact requires JSON on stdin; pipe '{}'`
 				}
@@ -754,9 +236,4 @@ func decodeReleaseInput(args []string, in io.Reader, errOut io.Writer, command s
 		return 1
 	}
 	return 0
-}
-
-// nowUTC is the lease timestamp shape: RFC 3339, UTC.
-func nowUTC() string {
-	return time.Now().UTC().Format(time.RFC3339)
 }

@@ -1,10 +1,7 @@
-import { afterEach, expect, test } from "bun:test"
+import { expect, test } from "bun:test"
 import ConcordAdapterPlugin from "./concord-plugin"
-import { configureHostLease } from "./host-lease"
 import { contractOperations, hostToolSchemas } from "./generated-contracts"
 import { fakeV2Context } from "./v2-context.fixture"
-
-afterEach(() => configureHostLease({ reset: true }))
 
 test("the plugin registration set equals the complete host tool catalog", async () => {
   const host = fakeV2Context()

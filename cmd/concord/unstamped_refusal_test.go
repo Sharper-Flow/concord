@@ -55,8 +55,8 @@ func installRelease(t *testing.T, dataRoot, release string) {
 }
 
 // cliDataRootState records every entry under root with the digest of each
-// regular file, so a refused command that wrote a store, WAL, lease, lock,
-// fence, or snapshot is visible.
+// regular file, so a refused command that wrote a store, WAL, lock, fence,
+// or snapshot is visible.
 func cliDataRootState(t *testing.T, root string) string {
 	t.Helper()
 	var state []string
@@ -85,7 +85,7 @@ func cliDataRootState(t *testing.T, root string) string {
 // A branch, development, or test build of concord never opens the store of a
 // data root the installer manages, whatever its stamp. This test
 // binary is such a build. Every command route refuses before it reads or
-// writes the store, its leases, its locks, or its fences, names the installed
+// writes the store, its locks, or its fences, names the installed
 // release, and names the recovery.
 func TestReleaseManagedStoreRefusesABinaryTheInstallerDidNotPlace(t *testing.T) {
 	routes := []struct {
@@ -97,17 +97,9 @@ func TestReleaseManagedStoreRefusesABinaryTheInstallerDidNotPlace(t *testing.T) 
 			input := fmt.Sprintf(`{"destination":%q}`, filepath.Join(t.TempDir(), "snapshot.db"))
 			return runWithInput([]string{"backup"}, strings.NewReader(input), &out, &errOut), errOut.String()
 		}},
-		{"upgrade plan", func(t *testing.T, _, _ string) (int, string) {
-			code, _, errOut := runUpgradeStdin(t, `{"plan":true}`)
-			return code, errOut
-		}},
 		{"upgrade", func(t *testing.T, _, _ string) (int, string) {
 			code, _, errOut := runUpgradeStdin(t, `{}`)
 			return code, errOut
-		}},
-		{"host leases", func(t *testing.T, _, _ string) (int, string) {
-			var out, errOut bytes.Buffer
-			return runWithInput([]string{"host-leases"}, strings.NewReader(`{}`), &out, &errOut), errOut.String()
 		}},
 	}
 	for _, stamp := range []string{version.Development, "v9.9.9"} {
@@ -187,12 +179,19 @@ func TestUnstampedRestoreRefusalNamesTheRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	older, err := store.PlanUpgradeReadiness(context.Background(), snapshot)
+	db, err := sql.Open("sqlite", store.SQLiteFileURI(snapshot))
 	if err != nil {
 		t.Fatal(err)
 	}
+	var schemaVersion int
+	if err := db.QueryRow(`SELECT max(version) FROM schema_migrations`).Scan(&schemaVersion); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
 	manifest.DBChecksum = fmt.Sprintf("%x", sha256.Sum256(raw))
-	manifest.SchemaVersion = older.SchemaVersion
+	manifest.SchemaVersion = schemaVersion
 	encoded, err := json.Marshal(manifest)
 	if err != nil {
 		t.Fatal(err)

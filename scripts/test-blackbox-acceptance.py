@@ -792,7 +792,7 @@ def _upgrade_probe(binary: Path, env: dict, work: Path, subdir: str, tag: str | 
         return
 
     # The NEW binary applies pending migrations through the explicit upgrade
-    # verb (CD-0111 D3): open alone refuses a pending breaking migration with
+    # verb (CD-0257 D2): open alone refuses a pending migration with
     # upgrade_required rather than applying it. Only then does it read the
     # entire database through the backup verb — a schema it still cannot open
     # fails there with schema_unsupported, not later.

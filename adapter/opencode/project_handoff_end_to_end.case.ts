@@ -8,7 +8,6 @@ requireOwnedFixtureRun()
 import ConcordAdapterPlugin from "./concord-plugin"
 import { configureConcordAdapter } from "./concord"
 import { configureCoreBinary, type CoreRunner } from "./core-runtime"
-import { configureHostLease } from "./host-lease"
 import { manifestDigest } from "./generated-contracts"
 import { fakeV2Context } from "./v2-context.fixture"
 import { dbValue, fixturePublicKeyBase64, type JSONRecord } from "./end-to-end.fixture"
@@ -87,17 +86,6 @@ function realCoreRunner(binary: string, dbPath: string, childEnv: Record<string,
 async function fakeHostControlPlane(seed: Array<[string, string]>, runner: CoreRunner, retained?: HandoffHost) {
   const host = retained ?? { sessions: {}, taskCalls: 0 }
   for (const [id, directory] of seed) host.sessions[id] ??= { directory, metadata: {}, messages: [] }
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" },
-    runner: {
-      async run(argv: string[]) {
-        if (argv[1] === "host-lease") {
-          return { exitCode: 0, stdout: JSON.stringify({ pid: process.pid, pid_start: 1, release_root: "/releases/v11.0.0", core_binary: "concord", schema_version: 93, manifest_digest: manifestDigest, directory: seed[0][1], worktree: seed[0][1] }), stderr: "" }
-        }
-        throw new Error("unexpected host-lease invocation: " + argv.join(" "))
-      },
-    } as never,
-  })
   configureConcordAdapter({ runner })
   const fake = fakeV2Context(async ({ sessionID }) => {
     const session = host.sessions[sessionID]
@@ -305,7 +293,6 @@ async function readAddressedHandoff(fixture: HandoffFixture, sessionID: string):
 
 afterEach(async () => {
   configureConcordAdapter({ reset: true })
-  configureHostLease({ reset: true })
   delete process.env.CONCORD_DB_PATH
 })
 

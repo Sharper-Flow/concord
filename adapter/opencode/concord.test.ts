@@ -5,9 +5,7 @@ import { tmpdir } from "node:os"
 import { createHash } from "node:crypto"
 import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
 import { configureCoreBinary } from "./core-runtime"
-import { claimHostLease, configureHostLease, hostLeaseFault } from "./host-lease"
 import { validateGeneratedEnvelope, envelopeFailurePath, expandedPublishedRequestSchema, actionFieldsBranches } from "./generated-contract-tests"
-import { adoptManifestDigest, resetManifestPinForTesting } from "./manifest-pin"
 import { mutationProjectionFixture } from "./mutation-projection.fixture"
 const testDirectories: string[] = []
 async function mkdtemp(prefix: string): Promise<string> {
@@ -24,7 +22,7 @@ const recordsSource = (await Bun.file(new URL("../../.concord/instructions/recor
 const voiceSource = (await Bun.file(new URL("../../.concord/instructions/voice.md", import.meta.url)).text()).replace(/\s+/g, " ")
 const handoffWritingSource = (await Bun.file(new URL("../../skills/concord-handoff-writing/SKILL.md", import.meta.url)).text()).replace(/\s+/g, " ")
 // The tests run against a fake runner, so bind the transport to a nominal
-// core path instead of the unstamped repository placeholder (CD-0111 D1).
+// core path instead of the unstamped repository placeholder.
 configureCoreBinary("concord")
 
 const adapter = await import("./concord")
@@ -33,10 +31,6 @@ const outerSelectedProductID = process.env.CONCORD_SELECTED_PRODUCT_ID
 let sessionDirectory: () => Promise<string>
 beforeEach(async () => {
   configureCoreBinary("concord")
-  configureHostLease({ reset: true, release: { coreBinary: "concord", releaseRoot: "/releases/test" }, runner: { async run() {
-    return { exitCode: 0, stderr: "", stdout: JSON.stringify({ core_binary: "concord", release_root: "/releases/test", manifest_digest: manifestDigest }) }
-  } } })
-  await claimHostLease(process.pid)
   sessionDirectory = async () => "/worktree"
   delete process.env.CONCORD_SELECTED_PRODUCT_ID
 })
@@ -359,30 +353,32 @@ test("single core response rejects invalid trailing content", async () => {
 const foreignDigest = (envelope: Record<string, unknown>) => ({ ...envelope, manifest_digest: "sha256:" + "0".repeat(63) + "1" })
 
 test("a read answered by a newer core contract is typed as version skew", async () => {
-  const result: any = await runProduct(runnerWithContext((_argv: string[]) => foreignDigest(coreEnvelope("concord_product_view", "resolve", "ok", { result: { product_id: "product-1", projects: [], stage: "prototype" } }))))
+  const runner = runnerWithContext((_argv: string[]) => foreignDigest(coreEnvelope("concord_product_view", "resolve", "ok", { result: { product_id: "product-1", projects: [], stage: "prototype" } })))
+  const result: any = await runProduct(runner)
   assertAdapterEnvelope(result)
   expect(result.error.kind).toBe("transport_failure")
   expect(result.error.adapter_reason).toBe("manifest_mismatch")
   expect(result.error.effect_state).toBe("none")
   expect(result.error.recovery_action.kind).toBe("contact_operator")
-  // CD-0111 D4: the remedy names the operator and both digests, never a
-  // session restart.
-  expect(result.error.message).toContain("contact the operator with both digests")
+  expect(result.error.message).toContain("restart")
   expect(result.error.message).toContain("sha256:" + "0".repeat(63) + "1")
   expect(result.error.message).toContain(manifestDigest)
-  expect(result.error.message).not.toContain("restart")
+  expect(runner.calls()).toBe(2)
 })
 
-test("a mutation answered by a newer core contract reports unknown effect and names the remedy", async () => {
-  adapter.configureConcordAdapter({ runner: runnerWithContext(foreignDigest(coreEnvelope("concord_work_define", "capture", "ok", { changed_refs: [] }))) })
+test("a mutation answered by a newer core contract refuses without retry", async () => {
+  const runner = runnerWithContext(foreignDigest(coreEnvelope("concord_work_define", "capture", "ok", { changed_refs: [] })))
+  adapter.configureConcordAdapter({ runner })
   const result: any = await rawHostResult(adapter.work_define.execute(hostCall("capture", { title: "t", kind: "task", project_ids: ["p"], human_key: "ZZ-1", remote_issue_uuid: "u", url: "https://linear.app/example/issue/ZZ-1", idempotency_key: "k" }), contextFor()))
   assertAdapterEnvelope(result)
-  expect(result.error.kind).toBe("operation_conflict")
-  expect(result.error.adapter_reason).toBe("unknown_effect")
-  expect(result.error.effect_state).toBe("possible")
-  expect(result.error.recovery_action.kind).toBe("reconcile_operation")
-  expect(result.error.message).toContain("contact the operator with both digests")
-  expect(result.error.message).not.toContain("restart")
+  expect(result.error.kind).toBe("transport_failure")
+  expect(result.error.adapter_reason).toBe("manifest_mismatch")
+  expect(result.error.effect_state).toBe("none")
+  expect(result.error.recovery_action.kind).toBe("contact_operator")
+  expect(result.error.message).toContain("restart")
+  expect(result.error.message).toContain("sha256:" + "0".repeat(63) + "1")
+  expect(result.error.message).toContain(manifestDigest)
+  expect(runner.calls()).toBe(2)
 })
 
 test("a same-generation malformed response is still malformed_core_response", async () => {
@@ -589,8 +585,7 @@ test("mutation runner failures after the invoke started report a possible effect
 
 // ENOENT is the spawn's own failure: the binary never resolved and no child
 // started, so the refusal keeps effect none whatever the abort signal's
-// state. A healed skew retry keeps the possible effect: its first invoke's
-// child already ran, so the retry's ENOENT proves nothing about the commit.
+// state.
 test("an aborted signal does not mask a missing binary on a mutation", async () => {
   const controller = new AbortController()
   controller.abort()
@@ -611,34 +606,6 @@ test("an aborted signal does not mask a missing binary on a mutation", async () 
   expect(missing.error.effect_state).toBe("none")
   expect(missing.error.recovery_action.kind).toBe("contact_operator")
   expect(missing.error.details?.reconciled).toBeUndefined()
-
-  const skewPin = "sha256:" + "2".repeat(64)
-  try {
-    expect(adoptManifestDigest(skewPin)).toBe(true)
-    let retryCalls = 0
-    adapter.configureConcordAdapter({ runner: { async run() {
-      retryCalls++
-      if (retryCalls === 1) return { exitCode: 0, stdout: JSON.stringify(contextResponse()), stderr: "" }
-      if (retryCalls === 2) return { exitCode: 0, stdout: JSON.stringify(coreEnvelope("concord_work_transition", "lifecycle", "ok", { result: { changed_refs: [], next_valid_intents: [] }, changed_refs: [], next_valid_intents: [] })), stderr: "" }
-      if (retryCalls === 3) throw Object.assign(new Error("spawn concord ENOENT"), { code: "ENOENT" })
-      // The reconcile readback: context resolution, then the work read.
-      if (retryCalls === 4) return { exitCode: 0, stdout: JSON.stringify(contextResponse()), stderr: "" }
-      return { exitCode: 0, stdout: JSON.stringify(coreEnvelope("concord_work_browse", "list", "ok", { result: { items: [] } })), stderr: "" }
-    } } })
-    const retried: any = await rawHostResult(adapter.work_transition.execute(
-      hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-2" }),
-      contextFor(controller),
-    ))
-    assertAdapterEnvelope(retried)
-    expect(retryCalls).toBe(5) // context, skewed invoke whose child ran, healed retry whose binary is gone, readback context, readback read
-    expect(retried.error.kind).toBe("operation_conflict")
-    expect(retried.error.adapter_reason).toBe("unknown_effect")
-    expect(retried.error.effect_state).toBe("possible")
-    expect(retried.error.recovery_action.kind).toBe("reconcile_operation")
-    expect(retried.error.details.reconciled).toEqual({ found: false, lifecycle: null, version: null })
-  } finally {
-    resetManifestPinForTesting()
-  }
 })
 
 // A read's thrown runner failure keeps the no-effect refusal: the child's
@@ -1197,7 +1164,7 @@ test("child stdout keeps a bounded diagnostic tail", async () => {
   expect(captured.stdout).toContain('"reason":"stop"')
 })
 
-// CD-0111 D1: the core path is the stamped release constant, never a PATH
+// The core path is the stamped installation constant, never a PATH
 // lookup. The transport must contain no ambient `concord` resolution, and an
 // unstamped adapter copy must refuse with missing_binary instead of spawning.
 test("core_binary_is_the_stamped_release_constant", async () => {
@@ -1213,66 +1180,6 @@ test("core_binary_is_the_stamped_release_constant", async () => {
   expect(envelope.error.message).toContain("not bound to a release")
   configureCoreBinary("concord")
 })
-
-// CD-0111 D2: a session that could not claim its host lease keeps the tools
-// closed, so the installer can never mistake it for an ended session.
-test("a session without a host lease refuses every core operation", async () => {
-  configureHostLease({ reset: true })
-  // The repository placeholder carries no release, so the claim fails the way
-  // any failed claim does: the fault is recorded and the tools stay closed.
-  await claimHostLease(process.pid)
-  adapter.configureConcordAdapter({ runner: runnerWithContext(coreEnvelope("concord_product_view", "resolve", "ok", { result: { product_id: "product-1", projects: [], stage: "prototype" } })) })
-  const envelope: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", {}), contextFor()))
-  expect(envelope.outcome).toBe("error")
-  expect(envelope.error.kind).toBe("transport_failure")
-  expect(envelope.error.adapter_reason).toBe("host_lease_missing")
-  expect(envelope.error.recovery_action.kind).toBe("contact_operator")
-  configureHostLease({ reset: true })
-})
-
-// A breaking-migration outage names the terminal behind each blocking pid, so
-// the lease claim carries the session's directory and worktree alongside it.
-test("the host lease claim names the session directory and worktree", async () => {
-  configureHostLease({ reset: true })
-  const claimed: any[] = []
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" },
-    runner: { async run(argv: string[], input: string) {
-      claimed.push({ argv, input: JSON.parse(input) })
-      return { exitCode: 0, stdout: JSON.stringify({ pid: 4242, pid_start: 1, release_root: "/releases/v11.0.0", core_binary: "concord", schema_version: 93, manifest_digest: manifestDigest, directory: "/workspace/project", worktree: "/wt" }), stderr: "" }
-    } },
-  })
-  await claimHostLease(4242, { directory: "/workspace/project", worktree: "/wt" })
-  expect(claimed).toHaveLength(1)
-  expect(claimed[0].argv[1]).toBe("host-lease")
-  expect(claimed[0].input.pid).toBe(4242)
-  expect(claimed[0].input.directory).toBe("/workspace/project")
-  expect(claimed[0].input.worktree).toBe("/wt")
-  configureHostLease({ reset: true })
-})
-
-// A session starting during a maintenance boundary must show the fence's
-// activation notice when admission fails.
-test("a lease claim refused by the maintenance fence carries the boundary notice", async () => {
-  configureHostLease({ reset: true })
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" },
-    runner: { async run() {
-      return {
-        exitCode: 1,
-        stdout: "",
-        stderr: "concord host-lease: hostlease: session admission is excluded by an open maintenance boundary: /releases/v11.0.1/bin/concord opened it at 2026-10-04T10:00:00Z; session admission reopens when the prepared release activates; activation command: python3 /downloads/concord-installer.py activate --version v11.0.1",
-      }
-    } },
-  })
-  await claimHostLease(4243)
-  const fault = hostLeaseFault()
-  expect(fault).toContain("host lease claim failed with exit 1")
-  expect(fault).toContain("session admission is excluded by an open maintenance boundary")
-  expect(fault).toContain("activation command: python3 /downloads/concord-installer.py activate --version v11.0.1")
-  configureHostLease({ reset: true })
-})
-
 
 test("portable continuation posture leaves host protocol names to the host surface", () => {
   for (const hostTerm of [

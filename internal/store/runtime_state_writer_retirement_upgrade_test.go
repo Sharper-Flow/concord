@@ -59,7 +59,7 @@ func TestRuntimeStateWriterRetirementUpgrade(t *testing.T) {
 	}
 	if store, err := Open(t.Context(), path); err == nil {
 		store.Close()
-		t.Fatal("ordinary open applied or missed the breaking migration")
+		t.Fatal("ordinary open applied or missed the pending migration")
 	} else {
 		assertFailureKind(t, err, KindUpgradeRequired)
 	}
@@ -82,7 +82,7 @@ func TestRuntimeStateWriterRetirementUpgrade(t *testing.T) {
 	if got := designProposalSnapshot(t, db); !reflect.DeepEqual(got, before) {
 		t.Fatal("failed migration changed predecessor")
 	}
-	if _, err := Upgrade(ctx, path, nil); err != nil {
+	if _, err := Upgrade(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	current := designProposalSnapshot(t, db)

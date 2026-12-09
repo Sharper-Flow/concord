@@ -47,7 +47,7 @@ CD-0224, and no live query derives it.
 architecture overlap. `cmd/concord/session.go` carries the core-derived
 session context: the bounded packet derivation and validation that
 `session-prepare` applies. No stored `work_items.last_activity_at` stamp
-survives (CD-0111).
+survives.
 
 ## Decision
 

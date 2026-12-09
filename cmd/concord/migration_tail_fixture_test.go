@@ -27,8 +27,8 @@ func TestMigrationTailFixtureRejectsUnknownStepBeforeChangingStore(t *testing.T)
 	}
 	defer func() { _ = db.Close() }()
 	missing := store.CurrentSchemaVersion() + 1
-	if _, err := db.Exec(`INSERT INTO schema_migrations(version,name,checksum,applied_at,breaking)
-SELECT ?, 'fixture_unmapped', checksum, applied_at, breaking FROM schema_migrations ORDER BY version DESC LIMIT 1`, missing); err != nil {
+	if _, err := db.Exec(`INSERT INTO schema_migrations(version,name,checksum,applied_at)
+SELECT ?, 'fixture_unmapped', checksum, applied_at FROM schema_migrations ORDER BY version DESC LIMIT 1`, missing); err != nil {
 		t.Fatal(err)
 	}
 	var before, after string
@@ -55,13 +55,13 @@ func TestMigrationTailFixtureReappliesEveryDeclaredStep(t *testing.T) {
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path := filepath.Join(t.TempDir(), "store.db")
-	pendingBreakingStore(t, path, true)
-	if _, err := store.Upgrade(context.Background(), path, nil); err != nil {
+	pendingMigrationStore(t, path, true)
+	if _, err := store.Upgrade(context.Background(), path); err != nil {
 		t.Fatalf("reapply the complete migration tail: %v", err)
 	}
-	plan, err := store.PlanUpgradeReadiness(context.Background(), path)
-	if err != nil || len(plan.Pending) != 0 {
-		t.Fatalf("reapplied tail remains pending: %+v, %v", plan, err)
+	pending, err := store.PendingMigrations(context.Background(), path)
+	if err != nil || pending {
+		t.Fatalf("reapplied tail remains pending: %v, %v", pending, err)
 	}
 }
 

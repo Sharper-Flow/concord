@@ -663,7 +663,7 @@ func TestRestoreReportSeparatesSourceSnapshotFromRestoredDatabase(t *testing.T) 
 // without another upgrade while its source keeps the old schema.
 func TestBackupVerifiesAnOlderSchemaOnlyUnderAStampedBuild(t *testing.T) {
 	ctx := context.Background()
-	_, applied := breakingWindow(t)
+	_, applied := pendingWindow(t)
 	root := t.TempDir()
 	sourcePath := filepath.Join(root, "older.db")
 	if err := openMigratedTo(t, sourcePath, applied).Close(); err != nil {

@@ -445,7 +445,7 @@ func TestScopedUnsupportedUsage(t *testing.T) {
 	}{
 		{"canonical", []string{"backup", "--bogus"}, "backup"},
 		{"two-word", []string{"client", "register", "extra"}, "client-register"},
-		{"release-verb", []string{"host-lease", "--bogus"}, "host-lease"},
+		{"release-verb", []string{"upgrade", "--bogus"}, "upgrade"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -456,8 +456,12 @@ func TestScopedUnsupportedUsage(t *testing.T) {
 			if code := runWithInput(tc.args, &countingStdin{}, &out, &errOut); code != 2 {
 				t.Fatalf("%v exit code = %d, want 2", tc.args, code)
 			}
-			if out.Len() != 0 {
-				t.Fatalf("%v stdout = %q, want empty", tc.args, out.String())
+			wantOut := ""
+			if tc.canonical == "upgrade" {
+				wantOut = "{\"backup\":\"\",\"migration_committed\":false}\n"
+			}
+			if out.String() != wantOut {
+				t.Fatalf("%v stdout = %q, want %q", tc.args, out.String(), wantOut)
 			}
 			if !strings.Contains(errOut.String(), "unsupported arguments") {
 				t.Fatalf("%v stderr lacks the diagnostic: %q", tc.args, errOut.String())

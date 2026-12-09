@@ -313,7 +313,7 @@ The schema admits these adapter-origin kinds:
 
 | Kind | Meaning | Effect | Recovery |
 |---|---|---|---|
-| `transport_failure` | Host context, lease admission, binary, spawn, I/O, or bootstrap failure. | `none` | The typed action from section 5; bootstrap mismatch requires `contact_operator`. |
+| `transport_failure` | Host context, binary, spawn, I/O, or bootstrap failure. | `none` | The typed action from section 5; bootstrap mismatch requires `contact_operator`. |
 | `malformed_response` | No schema-valid core response exists. | `none`; an uncertain effect follows the rule at the end of this section. | The typed action from section 5; uncertain effects require recovery before retry. |
 | `timeout` | The deadline ended with no authoritative effect. | `none` | `retry_same_request` |
 | `cancelled` | Cancellation completed with no authoritative effect. | `none` | `retry_same_request` |
@@ -346,7 +346,6 @@ a reason and a kind beyond the input and manifest rules named below.
 | `cancelled_no_effect` | Cancellation ended without an effect. | `none` | `retry_same_request` |
 | `manifest_mismatch` | The core and adapter manifests disagree. | `none` | `contact_operator`: regenerate the current manifest and restart the session. |
 | `context_resolution_failed` | Host directory or ambient context resolution failed before invocation without a classified cause. | `none` | `contact_operator` |
-| `host_lease_missing` | The host lease admission gate refused invocation. | `none` | `contact_operator` |
 | `unknown_effect` | A mutation's effect remains uncertain. | `possible` | `reconcile_operation` |
 | `session_directory_unreadable` | The host cannot read the session directory. | `none` | `retry_same_request` |
 | `invalid_cli_input` | The CLI refused input before dispatch. | `none`, with `retry_safe=false` | `correct_request` |

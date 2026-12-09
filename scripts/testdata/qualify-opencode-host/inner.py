@@ -127,14 +127,15 @@ def abort_passed(proof, alive):
             and recovery.get("kind") == "retry_same_request")
 
 
-def release_pair_passed(adapters, pre_calls, post_calls, release):
+def release_pair_passed(adapters, pre_calls, post_calls, release, core_release=None):
+    core_release = core_release or release
     for adapter in adapters:
         if adapter["release"] != release:
             continue
         pid = adapter["pid"]
         before = [call for call in pre_calls if call["ppid"] == pid and call["argv"] == ["project-resolve"]]
         after = [call for call in post_calls if call["ppid"] == pid and call["argv"] == ["project-resolve"]]
-        if not before and after and all(call["release"] == release for call in after):
+        if not before and after and all(call["release"] == core_release for call in after):
             return True
     return False
 
@@ -300,10 +301,10 @@ def main(scenario):
     (release / "bin").mkdir(parents=True, exist_ok=True)
     switching = scenario in ("release-switch", "release-switch-legacy")
     shimmed = scenario in ("directory", "abort", "oversize") or switching
-    core = release / ("bin/concord-shim" if shimmed else "bin/concord")
+    core = release / "bin/concord"
     core.unlink(missing_ok=True)
     if shimmed:
-        shutil.copy2("/tmp/work/concord", release / "bin/concord")
+        shutil.copy2("/tmp/work/concord", release / "bin/concord-real")
         shutil.copy2("/tmp/repo/scripts/testdata/qualify-opencode-host/core-shim.py", core)
         core.chmod(0o755)
     else:
@@ -315,8 +316,7 @@ def main(scenario):
     (shim_dir / "mode").write_text("sleep" if scenario == "abort" else "oversize" if scenario == "oversize" else "record")
     (shim_dir / "sleeping").unlink(missing_ok=True)
     (adapter / "generated-release.ts").write_text(
-        f"export const releaseRoot: string = {json.dumps(str(release))}\n"
-        f"export const coreBinary: string = {json.dumps(str(core))}\n")
+        f"export const coreBinary: string = {json.dumps(str(release.parent / 'current/bin/concord'))}\n")
     if switching:
         (adapter / "index.ts").write_text(
             'import { appendFileSync } from "node:fs"\n'
@@ -396,8 +396,7 @@ def main(scenario):
                     shutil.rmtree(copy)
                 shutil.copytree(release, copy)
                 (copy / "adapter/opencode/generated-release.ts").write_text(
-                    f"export const releaseRoot: string = {json.dumps(str(copy))}\n"
-                    f"export const coreBinary: string = {json.dumps(str(copy / 'bin/concord-shim'))}\n")
+                    f"export const coreBinary: string = {json.dumps(str(release.parent / 'current/bin/concord'))}\n")
                 copied_index = copy / "adapter/opencode/index.ts"
                 copied_index.write_text(copied_index.read_text().replace(json.dumps(str(release)), json.dumps(str(copy))))
                 switch_calls_boundary = len((shim_dir / "calls.jsonl").read_text().splitlines())
@@ -535,11 +534,11 @@ def main(scenario):
                 standalone_adapters = adapters[first_adapters_end:shared_adapters_start]
                 old_pids = {item["pid"] for item in first_adapters if item["release"] == old}
                 standalone_adapters = [item for item in standalone_adapters if item["pid"] not in old_pids]
-                standalone_old = release_pair_passed(standalone_adapters, standalone_pre_calls, standalone_post_calls, old)
+                standalone_old = release_pair_passed(standalone_adapters, standalone_pre_calls, standalone_post_calls, old, new)
                 shared_at_new_location = [item for item in shared_adapters if item["pid"] in old_pids
                                           and item["directory"] == "/tmp/work/repo-b"]
                 shared_old = (release_pair_passed(first_adapters, [], first_calls, old)
-                              and release_pair_passed(shared_at_new_location, [], shared_calls, old))
+                              and release_pair_passed(shared_at_new_location, [], shared_calls, old, new))
                 fresh_new = fresh.returncode == 0 and release_pair_passed(fresh_adapters, [], fresh_calls, new)
                 passed = offered and proof["status"] == "pass" and standalone_old and shared_old and fresh_new
                 diagnosis = ("later_location_missing_tool" if scenario.endswith("legacy") and later_turns and not offered

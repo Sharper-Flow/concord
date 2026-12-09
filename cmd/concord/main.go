@@ -18,6 +18,7 @@ import (
 
 	"github.com/sharper-flow/concord/internal/agent"
 	"github.com/sharper-flow/concord/internal/agentcontract"
+	"github.com/sharper-flow/concord/internal/hostlease"
 	"github.com/sharper-flow/concord/internal/store"
 	"github.com/sharper-flow/concord/internal/version"
 )
@@ -36,11 +37,6 @@ func runWithInput(args []string, in io.Reader, out, errOut io.Writer) int {
 		_, _ = fmt.Fprintln(out, version.Value)
 		return 0
 	}
-	// The descriptor reads no stdin and opens no store or lease; plain --version
-	// prints only the version string.
-	if len(args) == 2 && args[0] == "--version" && args[1] == "--json" {
-		return writeCoreDescriptor(out, errOut)
-	}
 	if len(args) == 1 && isHelpFlag(args[0]) {
 		writeUsage(out)
 		return 0
@@ -53,15 +49,6 @@ func runWithInput(args []string, in io.Reader, out, errOut io.Writer) int {
 	if len(args) == 0 {
 		writeUsage(errOut)
 		return 2
-	}
-	// The release verbs route around the store open: host-lease and
-	// host-leases touch only the lease directory, and upgrade must be the one
-	// command that applies a pending breaking migration an open refuses.
-	if len(args) > 0 && args[0] == "host-lease" {
-		return runHostLeaseCommand(args[1:], in, out, errOut)
-	}
-	if len(args) > 0 && args[0] == "host-leases" {
-		return runHostLeasesCommand(args[1:], in, out, errOut)
 	}
 	if len(args) > 0 && args[0] == "upgrade" {
 		return runUpgradeCommand(args[1:], in, out, errOut)
@@ -146,9 +133,7 @@ var commandSpecs = []commandSpec{
 	{Canonical: "session-prepare", RequiredFields: requiredFields(field("product_id"), field("work_id"), field("agent")), Optional: "task (max 8192 bytes; none on resume); agent is the active agent; handler refusals exit 2; required-field refusals exit 64", Enums: "none"},
 	{Canonical: "project-resolve", TwoWord: "project resolve", RequiredFields: requiredFields(field("directory")), Optional: "worktree (defaults to directory)", Enums: "none"},
 	{Canonical: "restore", RequiredFields: requiredFields(field("source"), field("destination")), Optional: "none", Enums: "source: existing verified backup snapshot path; destination: absolute clean path that does not yet exist and is not the live database"},
-	{Canonical: "host-lease", RequiredFields: requiredFields(field("pid")), Optional: "directory, worktree: session location, named by a breaking-migration refusal; advisory, never interpreted", Enums: "pid: the host process that holds this release; the core writes the lease under the data root"},
-	{Canonical: "host-leases", RequiredFields: requiredFields(), Optional: "read_only: observe live leases without pruning stale files", Enums: "prints the live host leases and prunes stale ones by default (CD-0111 D2)"},
-	{Canonical: "upgrade", RequiredFields: requiredFields(), Optional: "plan: read-only readiness report; confirm_sessions_stopped: no session runs on an unfenceable release tree; require_no_sessions: refuse every live session behind the maintenance fence for a prepared cutover; maintenance_fd: inherited data-root directory descriptor, validated and flocked by the native lock owner", Enums: "applies pending migrations; a breaking step runs only inside the maintenance boundary, which excludes session admission until activation and refuses under a live older session (CD-0111 D3)"},
+	{Canonical: "upgrade", RequiredFields: requiredFields(), Optional: "maintenance_fd: inherited data-root directory descriptor", Enums: "applies pending migrations after a verified snapshot"},
 	{Canonical: "compact", RequiredFields: requiredFields(), Optional: "none", Enums: "stopped-session maintenance; retains a verified snapshot and operator-release hold"},
 	{Canonical: "relation-attribution", RequiredFields: requiredFields(field("action")), Optional: "inspect: cutoff, optional backup_path; clear, verify and undo: backup_path, manifest, idempotency_key (verify takes the clear's key); undo: clear_key", Enums: "action: inspect | clear | verify | undo; stopped-session operator maintenance"},
 }
@@ -183,9 +168,7 @@ var verbUsages = []struct {
 	Verb  string
 	Lines []string
 }{
-	{"host-lease", []string{"host-lease < JSON stdin      # record this host session's release lease (adapter-invoked)"}},
-	{"host-leases", []string{"host-leases                  # print live release leases; prunes stale ones"}},
-	{"upgrade", []string{"upgrade < JSON stdin      # apply pending migrations; {\"plan\":true} reports readiness"}},
+	{"upgrade", []string{"upgrade < JSON stdin      # apply pending migrations"}},
 	{"compact", []string{"compact < JSON stdin      # compact the stopped store after verified snapshot and restore"}},
 	{"relation-attribution", []string{"relation-attribution < JSON stdin      # inspect or treat relation attribution"}},
 }
@@ -349,6 +332,14 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 		writeOperatorDiagnostic(errOut, command, diagnosticText(err))
 		return inputRefusalExit
 	}
+	var invokeRequest agent.InvokeRequest
+	if command == "invoke" {
+		var code int
+		var ok bool
+		if invokeRequest, code, ok = decodeInvokeCall(raw, out, errOut); !ok {
+			return code
+		}
+	}
 	path, err := databasePath()
 	if err != nil {
 		writeDiagnostic(errOut, diagnosticText(err))
@@ -381,6 +372,17 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 		}
 		return writeJSON(out, report, errOut)
 	}
+	releaseAdmission, err := admitStoreUse(filepath.Dir(path))
+	if err != nil {
+		if command == "invoke" {
+			return writeJSON(out, agentcontract.NewCoreError(agentcontract.NewBase(invokeRequest.Tool, invokeRequest.Operation), agentcontract.TypedError{
+				Kind: "resource_busy", RetrySafe: true, RecoveryAction: agentcontract.RecoveryAction{Kind: "retry_same_request"}, EffectState: agentcontract.EffectNone, Message: err.Error(),
+			}), errOut)
+		}
+		writeDiagnostic(errOut, diagnosticText(err))
+		return 1
+	}
+	defer releaseAdmission()
 	s, err := openStoreForCommand(context.Background(), path)
 	if err != nil {
 		writeDiagnostic(errOut, diagnosticText(err))
@@ -413,6 +415,44 @@ func runJSONCommand(command string, args []string, in io.Reader, out, errOut io.
 	default:
 		return runInternal(command, raw, service, s, out, errOut)
 	}
+}
+
+// decodeInvokeCall decodes an invoke request and refuses a call envelope from
+// another release before any lock or store access.
+func decodeInvokeCall(raw []byte, out, errOut io.Writer) (agent.InvokeRequest, int, bool) {
+	request, env, err := agent.DecodeInvokeRequest(raw)
+	if err != nil {
+		writeDiagnostic(errOut, diagnosticText(err))
+		return request, inputRefusalExit, false
+	}
+	if env.ManifestDigest != agentcontract.ManifestDigest {
+		return request, writeJSON(out, agentcontract.NewCoreError(agentcontract.NewBase(request.Tool, request.Operation), agentcontract.TypedError{
+			Kind: "unauthorized", RetrySafe: false, RecoveryAction: agentcontract.RecoveryAction{Kind: "contact_operator"}, EffectState: agentcontract.EffectNone,
+			Message: "manifest digest mismatch: this session predates the installed release; restart the session",
+		}), errOut), false
+	}
+	return request, 0, true
+}
+
+// admitStoreUse takes the shared admission lock an ordinary command holds while
+// it uses the store. It refuses while maintenance holds the lock or a fence exists.
+func admitStoreUse(dataRoot string) (func(), error) {
+	release, err := hostlease.AcquireAdmissionShared(dataRoot)
+	if errors.Is(err, hostlease.ErrAdmissionBusy) {
+		return nil, errors.New("resource_busy: maintenance in progress; retry after it finishes")
+	}
+	if err != nil {
+		return nil, err
+	}
+	fence, err := hostlease.ReadFence(dataRoot)
+	if err == nil && fence != nil {
+		err = fmt.Errorf("resource_busy: %s in progress; retry after it finishes", fence.Operation)
+	}
+	if err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
 }
 
 func validateRequiredCommandFields(command string, raw []byte) error {

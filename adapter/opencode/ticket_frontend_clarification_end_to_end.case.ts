@@ -6,8 +6,7 @@ import { dbValue, fixturePublicKeyBase64, git, runJSON, type JSONRecord } from "
 import ConcordAdapterPlugin from "./concord-plugin"
 import { configureConcordAdapter } from "./concord"
 import { configureCoreBinary } from "./core-runtime"
-import { configureHostLease } from "./host-lease"
-import { manifestDigest, payloadSchemas } from "./generated-contracts"
+import { payloadSchemas } from "./generated-contracts"
 import { fakeV2Context } from "./v2-context.fixture"
 
 requireOwnedFixtureRun()
@@ -94,7 +93,6 @@ if (!process.env.TEST_CONCORD_TICKET_CASE || new RegExp(process.env.TEST_CONCORD
   const captured: { invoke?: JSONRecord } = {}
   configureCoreBinary("concord")
   let directory = phase === "ask" ? repo : worktree
-  configureHostLease({ release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" }, runner: { async run() { return { exitCode: 0, stdout: JSON.stringify({ pid: process.pid, pid_start: 1, release_root: "/releases/v11.0.0", core_binary: "concord", schema_version: 93, manifest_digest: manifestDigest, directory, worktree: directory }), stderr: "" } } } as never })
   configureConcordAdapter({ runner: { async run(argv: string[], input: string, signal?: AbortSignal, options?: { cwd?: string }) { if (argv[1] === "invoke") captured.invoke = JSON.parse(input); return runFixtureProcess([binary, ...argv.slice(1)], input, { cwd: options?.cwd, env: { ...process.env, CONCORD_DB_PATH: dbPath }, signal }) } } as never })
   const fake = fakeV2Context(async ({ sessionID: requested }) => { expect(requested).toBe(sessionID); return { location: { directory } } })
   const bindHost = async () => { fake.tools.length = 0; await ConcordAdapterPlugin.setup({ ...fake.context, location: { ...fake.context.location, directory } }) }

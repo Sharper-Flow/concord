@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,48 +12,14 @@ import (
 	"github.com/sharper-flow/concord/internal/version"
 )
 
-// A breaking step drops data the event log cannot rebuild, so the upgrade
-// writes a verified snapshot of the unmigrated store before it applies and
-// names it in the report.
-func TestUpgradeSnapshotsTheStoreBeforeABreakingStep(t *testing.T) {
-	previous := version.Value
-	version.Value = "v-test"
-	t.Cleanup(func() { version.Value = previous })
-	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
-
-	code, out, errOut := runUpgradeStdin(t, `{}`)
-	if code != 0 {
-		t.Fatalf("the repaired breaking tail must apply: %d %s", code, errOut)
-	}
-	var report struct {
-		Applied []int  `json:"applied"`
-		Backup  string `json:"backup"`
-	}
-	if err := json.Unmarshal([]byte(out), &report); err != nil {
-		t.Fatalf("upgrade output is not JSON: %v: %s", err, out)
-	}
-	if !strings.HasPrefix(report.Backup, filepath.Join(root, "backups")+string(filepath.Separator)) {
-		t.Fatalf("the report must name a snapshot under the data root: %+v", report)
-	}
-	manifest, err := store.VerifyBackup(context.Background(), report.Backup)
-	if err != nil {
-		t.Fatalf("the snapshot must verify: %v", err)
-	}
-	if manifest.SchemaVersion >= 200 {
-		t.Fatalf("the snapshot must hold the unmigrated store, got schema %d", manifest.SchemaVersion)
-	}
-	assertSnapshotLacksMigration(t, report.Backup, 200)
-}
-
 // The snapshot precedes the first migration, so a migration that fails still
 // leaves the pre-upgrade copy behind.
-func TestUpgradeKeepsTheSnapshotWhenTheBreakingStepFails(t *testing.T) {
+func TestUpgradeKeepsTheSnapshotWhenTheMigrationFails(t *testing.T) {
 	previous := version.Value
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingBreakingStore(t, path, true)
+	pendingMigrationStore(t, path, true)
 	backup := snapshotDatabase
 	t.Cleanup(func() { snapshotDatabase = backup })
 	snapshotDatabase = func(ctx context.Context, source, destination string) (store.BackupManifest, error) {

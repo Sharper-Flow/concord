@@ -115,7 +115,7 @@ Product {
   id, name,
   stage: { maturity, audience_commitment }, // §8 — default for owned members
   projects: [
-    { project_id, role, knowledge_locator_id?,
+    { project_id, role, knowledge_locator_id?, stage_override?,
       locators: [{ id, kind: repo, path?, remote? }] }
   ],                                    // accepted PM5 membership
   knowledge_home?: { project_id, locator_id }, // accepted PM6 placement

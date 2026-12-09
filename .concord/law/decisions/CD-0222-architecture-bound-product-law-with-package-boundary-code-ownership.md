@@ -135,9 +135,10 @@ The root Domain is not a catch-all: work whose behavior fits
 a child Domain homes there, and `affected_domain_ids` names only Domains whose
 law or assumptions the work can actually affect.
 
-A Product-changing type pick and contract approval require a designated on-mode
-knowledge home whose committed Domain registry reads. Missing either prerequisite
-fails closed; no installation-local fallback Domain is synthesized.
+A Product-changing type pick requires a designated on-mode knowledge home whose
+committed Domain registry reads; contract approval requires that home's committed
+registry to read. Missing either prerequisite fails closed; no
+installation-local fallback Domain is synthesized.
 
 `component` is retired as an authority term. UI prose may still use “component”
 as an ordinary description, but it cannot identify a second grouping entity or
@@ -356,7 +357,7 @@ architecturally compatible.
 Independent research is ordinary research work; embedded research stays with its
 owner. Durable promotion keeps its accepted destinations.
 
-### D9. Migration reaches the clean vocabulary; compatibility is bounded
+### D9. Domain is the only architecture vocabulary
 
 The current vocabulary has these boundaries:
 

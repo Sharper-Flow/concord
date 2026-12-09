@@ -19,7 +19,6 @@ import (
 
 // Workflow event names are deliberately closed. Adding one is a contract change.
 const (
-	WorkflowDefinitionSelected = "workflow.definition_selected"
 	WorkflowContractApproved   = "workflow.contract_approved"
 	WorkflowOverlapResolved    = "workflow.overlap_resolved"
 	WorkflowContractSuperseded = "workflow.contract_superseded"

@@ -21,7 +21,7 @@
     },
     {
       "criterion": 3,
-      "exemption": "Output bounds are producer-enforced per call. Inline bounds are proved by TestEnvelopeHasHardSerializedLimit (internal/agentcontract/envelope_test.go), TestMutationResultProducerAcceptsCanonicalPayload (internal/agent/envelope_test.go), and TestBudgetFieldsRefuseOrBoundResultsStructurally (internal/agent/runtime_test.go). TestMutationProjectionFailedAttemptMutations, TestFullWorkListProjectionCursorIntegrity and TestFullWorkListProjectionMultibyteEnvelopeFit prove oversized projection transport."
+      "exemption": "Output bounds are producer-enforced per call. Proof: TestEnvelopeHasHardSerializedLimit, TestMutationResultProducerRejectsMalformedAndOverBudgetResults, TestFullWorkReadBytePagesEnumerateExactlyOnce, TestWorkSummaryBytePagesKeepContinuation, TestMutationProjectionRequiresRetainedIdentity, TestMutationResultReceiptFailureRollsBackEffect, TestMutationResultRetainedBytesScopeAndReplay, TestFullWorkListProjectionMixedEnumeration, TestFullWorkListProjectionMultibyteEnvelopeFit."
     },
     {
       "criterion": 4,
@@ -456,11 +456,20 @@ the guarantee.
   omission, and `TestUnavailableStoreRefusalMarshalsAsUnreachable`
   (`internal/agent/unreachable_envelope_test.go`), which checks the typed refusal
   and payload exclusion.
-- Criterion 3 is proved by `TestEnvelopeHasHardSerializedLimit`
-  (`internal/agentcontract/envelope_test.go`),
-  `TestMutationResultProducerAcceptsCanonicalPayload`
-  (`internal/agent/envelope_test.go`), and `TestBudgetFieldsRefuseOrBoundResultsStructurally`
-  (`internal/agent/runtime_test.go`).
+- Criterion 3's inline bound and producer refusal are proved by
+  `TestEnvelopeHasHardSerializedLimit` (`internal/agentcontract/envelope_test.go`)
+  and `TestMutationResultProducerRejectsMalformedAndOverBudgetResults`
+  (`internal/agent/envelope_test.go`). Byte-bounded pages and continuation are
+  proved by `TestFullWorkReadBytePagesEnumerateExactlyOnce` and
+  `TestWorkSummaryBytePagesKeepContinuation` (`internal/agent/read_envelope_budget_test.go`).
+  Mutation projection, rollback and retained fragments are proved by
+  `TestMutationProjectionRequiresRetainedIdentity`,
+  `TestMutationResultReceiptFailureRollsBackEffect` and
+  `TestMutationResultRetainedBytesScopeAndReplay` (`internal/agent/mutation_projection_test.go`).
+  Full-list projection and continuation are proved by
+  `TestFullWorkListProjectionMixedEnumeration` and
+  `TestFullWorkListProjectionMultibyteEnvelopeFit`
+  (`internal/agent/work_list_projection_test.go`).
 - Criterion 4 is proved by `TestAuthenticatedCursorBindsOperationAndRejectsTampering`
   (`internal/agent/runtime_test.go`).
 - Criterion 5 is proved by `TestOutcomeMismatchIsClosedAndCannotDowngrade`

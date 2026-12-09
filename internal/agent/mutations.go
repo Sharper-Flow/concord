@@ -187,13 +187,13 @@ func (r runtime) replayAuthorizedMutation(ctx context.Context, base agentcontrac
 	if op.ID == "concord_work_transition.workflow_action" {
 		if err := r.Store.Transact(ctx, func(tx *store.Transaction) error {
 			var err error
-			response, err = r.recordedMutationResultTx(ctx, tx, base, op, record, authorizedScope)
+			response, err = r.replayWorkflowActionTx(ctx, tx, base, record, authorizedScope)
 			return err
 		}); err != nil {
 			return agentcontract.Envelope{}, false, err
 		}
 	} else {
-		response, _ = r.recordedMutationResultTx(ctx, nil, base, op, record, authorizedScope)
+		response = r.recordedMutationResult(base, record)
 	}
 	if response.Outcome == agentcontract.OutcomeError {
 		return response, true, nil
@@ -395,8 +395,10 @@ func (r runtime) replayWorkflowActionTx(ctx context.Context, tx *store.Transacti
 	return r.recordedMutationResult(base, prior), nil
 }
 
-func (r runtime) recordedMutationResultTx(ctx context.Context, tx *store.Transaction, base agentcontract.Envelope, op agentcontract.ContractOperation, prior store.MutationIdempotencyRecord, scope map[string]any) (agentcontract.Envelope, error) {
-	if op.ID == "concord_work_transition.workflow_action" {
+// recordedMutationResultTx renders a recorded result for an in-transaction
+// replay. Workflow actions render from their durable operation result.
+func (r runtime) recordedMutationResultTx(ctx context.Context, tx *store.Transaction, base agentcontract.Envelope, prior store.MutationIdempotencyRecord, scope map[string]any) (agentcontract.Envelope, error) {
+	if r.Tool == "concord_work_transition" && r.Operation == "workflow_action" {
 		return r.replayWorkflowActionTx(ctx, tx, base, prior, scope)
 	}
 	return r.recordedMutationResult(base, prior), nil
@@ -487,16 +489,29 @@ func workKindMutationRefusal(kind string, allowed bool, fallback string) (string
 	return fallback, true
 }
 
-// mutationPlan carries the scope, next intents, and transactional effect
-// prepared by one operation handler for the common executor.
+// mutationPlan carries what one operation handler prepares for the common
+// executor: the scope, next intents, and transactional effect, plus optional
+// overrides of the executor's defaults.
 type mutationPlan struct {
-	scope                    map[string]any
-	intents                  []agentcontract.NextIntent
-	effect                   mutationEffect
-	capability               agentcontract.Capability
-	operationID              string
-	proofCtx                 context.Context
-	runner                   func(context.Context, *mutationExecution, *bool) error
+	scope   map[string]any
+	intents []agentcontract.NextIntent
+	effect  mutationEffect
+	// capability replaces the operation's declared capability for the
+	// in-transaction authorization. Empty keeps the declaration.
+	capability agentcontract.Capability
+	// operationID names the retained operation. Empty derives it from the
+	// request digest.
+	operationID string
+	// proofCtx carries the knowledge-source proof the handler verified
+	// before any transaction. Nil lets the executor prepare the work-law
+	// proof itself.
+	proofCtx context.Context
+	// runner owns the transaction that runs the replay, admission, and
+	// apply phases. Nil runs them under the executor's own transaction.
+	runner func(context.Context, *mutationExecution) error
+	// plannedInitialDurability is the optional initial-durability fact a
+	// planner raises from its own consequence branch. Nil leaves the
+	// operation's declared baseline in force.
 	plannedInitialDurability *bool
 }
 
@@ -958,13 +973,18 @@ func (r runtime) planResolveOverlap(_ context.Context, base agentcontract.Envelo
 	return agentcontract.Envelope{}, nil, false
 }
 
-func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Envelope, raw []byte, digest string, grant Authority, op agentcontract.ContractOperation, plan *mutationPlan) (agentcontract.Envelope, error, bool) {
+// planWorkflowAction plans concord_work_transition.workflow_action. The
+// owning-action boundary runs the phases: replay precedes the version-sensitive
+// preflight and handoff refusal, which precede authorization and the effect.
+func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Envelope, _ []byte, digest string, _ Authority, _ agentcontract.ContractOperation, plan *mutationPlan) (agentcontract.Envelope, error, bool) {
 	if r.Store == nil || r.workflowAdmission == nil {
 		return coreError(base, "invalid_input", "workflow action requires a workflow authority", "contact_operator", false), nil, true
 	}
 	in, preflight, action := r.workflowAdmission.in, r.workflowAdmission.preflight, r.workflowAdmission.action
 	plan.scope["work_ids"] = []string{in.WorkID}
 	plan.operationID = "workflow-" + digest[7:31]
+	// The action declares the capability its dispatcher must hold; an
+	// undeclared capability defaults to work_transition.
 	plan.capability = agentcontract.Capability("work_transition")
 	if action.RequiredCapability != "" {
 		plan.capability = agentcontract.Capability(action.RequiredCapability)
@@ -982,7 +1002,6 @@ func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Enve
 		return *refusal, nil, true
 	}
 	plan.proofCtx = verified
-	plan.declareInitialDurability(true)
 	scopeJSON, _ := json.Marshal(plan.scope)
 	plan.effect = func(ctx context.Context, tx *store.Transaction, authorized Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 		request := store.WorkflowActionExecutionRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID, Payload: preflight.Payload, EvidenceRefs: evidenceLocators(in.Evidence), EvidenceKinds: evidenceKinds(in.Evidence), Actor: store.WorkflowActor{PrincipalRef: authorized.PrincipalRef, ClientRef: authorized.ClientRef, AgentRef: authorized.AgentRef, SessionRef: authorized.SessionRef, ActorClass: store.ActorAgent}, ExpectedTakeover: takeover, AcceptedInputsDigest: digest, IdempotencyIdentity: in.IdempotencyKey, OperationID: plan.operationID, PrincipalRef: authorized.PrincipalRef, Tool: r.Tool, IdempotencyKey: in.IdempotencyKey, RequestID: r.Envelope.RequestID, AcceptedScope: string(scopeJSON), ContractDigest: agentcontract.ManifestDigest, Now: r.Authority.now()}
@@ -997,8 +1016,8 @@ func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Enve
 		changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: in.WorkID, Version: strconv.FormatInt(version, 10)}}
 		return execution.Result, execution.EventIDs, changed, nil
 	}
-	plan.runner = func(ctx context.Context, execution *mutationExecution, durable *bool) error {
-		*durable = true
+	// The owning-action boundary always opens a durable transaction.
+	plan.runner = func(ctx context.Context, execution *mutationExecution) error {
 		return store.AuthorizeWorkflowActionAtBoundaryWithPreflightTx(ctx, r.Store, preflight,
 			func(tx *store.Transaction) (bool, error) { return execution.replayPhase(ctx, tx, true) },
 			func(tx *store.Transaction) error { return execution.admitPhase(ctx, tx, true) },
@@ -1007,6 +1026,10 @@ func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Enve
 	return agentcontract.Envelope{}, nil, false
 }
 
+// mutate dispatches one mutation operation to its handler. A handler answers
+// with a terminal envelope when the call is refused or fails before the
+// transaction (handled true), or populates the plan and lets the common
+// executor run it (handled false).
 func (r runtime) mutate(ctx context.Context, base agentcontract.Envelope, raw []byte, grant Authority, op agentcontract.ContractOperation) (agentcontract.Envelope, error) {
 	digest := mutationDigest(r.Tool, r.Operation, r.Envelope, raw)
 	plan := newMutationPlan(r.Envelope)
@@ -1048,7 +1071,7 @@ func (r runtime) mutate(ctx context.Context, base agentcontract.Envelope, raw []
 		return failureEnvelope(base, preflightErr), nil
 	}
 	plan.scope["product_ids"] = preflightProducts
-	return r.executeMutation(ctx, base, raw, digest, plan.scope, plan.plannedInitialDurability, plan.intents, plan.effect, plan)
+	return r.executeMutation(ctx, base, raw, digest, plan)
 }
 
 func (r runtime) deriveMutationProducts(ctx context.Context, scope map[string]any) ([]string, error) {
@@ -1380,7 +1403,7 @@ func (r runtime) executeAdmittedMutation(ctx *context.Context, durable *bool, mu
 	return err
 }
 
-func (r runtime) executeMutation(ctx context.Context, base agentcontract.Envelope, raw []byte, digest string, scope map[string]any, plannedInitialDurability *bool, intents []agentcontract.NextIntent, effect mutationEffect, plans ...*mutationPlan) (agentcontract.Envelope, error) {
+func (r runtime) executeMutation(ctx context.Context, base agentcontract.Envelope, raw []byte, digest string, plan *mutationPlan) (agentcontract.Envelope, error) {
 	// Durability resolves before any effect: the operation's declaration is
 	// the baseline, a planner fact replaces it, and a missing or unknown
 	// declaration is an invariant failure, never an ordinary write.
@@ -1393,8 +1416,8 @@ func (r runtime) executeMutation(ctx context.Context, base agentcontract.Envelop
 		return agentcontract.Envelope{}, newRuntimeFailure("invariant_violation", durabilityErr.Error(), "contact_operator", false)
 	}
 	durable := declaredDurability.initial
-	if plannedInitialDurability != nil {
-		durable = *plannedInitialDurability
+	if plan.plannedInitialDurability != nil {
+		durable = *plan.plannedInitialDurability
 	}
 	// The host probes before this mutation's transaction opens;
 	// the authorization inside matches the probed host with SQL only.
@@ -1404,25 +1427,21 @@ func (r runtime) executeMutation(ctx context.Context, base agentcontract.Envelop
 	}
 	// Read current law before opening the transaction. Consumers
 	// requiring verified law reject a missing proof; other mutations need none.
-	for _, workID := range mutationScopeWorkIDs(scope) {
-		verified, err := r.Store.PrepareWorkLawProof(ctx, workID)
-		if err == nil {
-			ctx = verified
+	// A handler that verified its own proof supplies it instead.
+	if plan.proofCtx != nil {
+		ctx = plan.proofCtx
+	} else {
+		for _, workID := range mutationScopeWorkIDs(plan.scope) {
+			verified, err := r.Store.PrepareWorkLawProof(ctx, workID)
+			if err == nil {
+				ctx = verified
+			}
 		}
 	}
-	execution := mutationExecution{runtime: r, base: base, raw: raw, digest: digest, scope: scope, intents: intents, effect: effect, host: host, contractOp: contractOp, dispatchGrant: r.Reader}
-	var plan *mutationPlan
-	if len(plans) > 0 {
-		plan = plans[0]
-		execution.capability = plan.capability
-		execution.operationID = plan.operationID
-		if plan.proofCtx != nil {
-			ctx = plan.proofCtx
-		}
-	}
+	execution := mutationExecution{runtime: r, base: base, raw: raw, digest: digest, scope: plan.scope, intents: plan.intents, effect: plan.effect, host: host, contractOp: contractOp, dispatchGrant: r.Reader, capability: plan.capability, operationID: plan.operationID}
 	var err error
-	if plan != nil && plan.runner != nil {
-		err = plan.runner(ctx, &execution, &durable)
+	if plan.runner != nil {
+		err = plan.runner(ctx, &execution)
 	} else {
 		mutation := func(tx *store.Transaction) error {
 			return execution.executeTx(ctx, tx, durable)
@@ -1494,6 +1513,11 @@ func (m *mutationExecution) replayPhase(ctx context.Context, tx *store.Transacti
 	if prior.CanonicalDigest != m.digest {
 		return false, storeIdempotencyConflict(r.Operation, key)
 	}
+	// project_handoff_consume replays state-driven: the cached payload is
+	// stale when the consume bind names another receiving session or the
+	// active contract moved on, so the effect re-reads the recorded state and
+	// resolves or refuses from it. The key stays recorded, so the apply phase
+	// touches it instead of inserting.
 	if m.contractOp.ID == "concord_work_transition.project_handoff_consume" {
 		m.stateReplay = true
 		return false, nil
@@ -1516,7 +1540,7 @@ func (m *mutationExecution) replayPhase(ctx context.Context, tx *store.Transacti
 	if needsDurable && !durable {
 		return false, errMutationDurabilityRequired
 	}
-	m.response, m.resultRejected, err = r.replayCachedMutationTx(ctx, tx, m.base, prior, m.dispatchGrant, identity)
+	m.response, m.resultRejected, err = r.replayCachedMutationTx(ctx, tx, m.base, prior, scope, identity)
 	return true, err
 }
 
@@ -1539,6 +1563,8 @@ func (m *mutationExecution) admitPhase(ctx context.Context, tx *store.Transactio
 		return err
 	}
 	if crossProduct && !durable {
+		// SQL-only scope discovery runs before any effect. Reopen under
+		// FULL and revalidate scope before issuing authority.
 		return errMutationDurabilityRequired
 	}
 	m.grant = grant
@@ -1556,10 +1582,10 @@ func (m *mutationExecution) admitTx(ctx context.Context, tx *store.Transaction, 
 			return newRuntimeFailure("stale_context", "shelving scope changed after planning", "refresh_context", false)
 		}
 	}
-	// The seconds ceiling is admitted after the idempotency
-	// lookup above, for the same reason the workflow-action path states:
-	// a refused request records no idempotency effect, so the same key may
-	// be reused with a lower budget.
+	// The seconds ceiling is admitted after the in-transaction replay
+	// lookup: a retry matching the recorded digest returns its original
+	// result whatever the ceiling, and a refused request records no
+	// idempotency effect, so the same key may be reused with a lower budget.
 	if r.Budget.CeilingRefused {
 		m.response = r.budgetRefusal(base, fmt.Sprintf("requested_budget_seconds %d exceeds supported %d", r.Budget.RequestedSeconds, r.Budget.SupportedSeconds))
 		m.resultRejected = true
@@ -1637,18 +1663,11 @@ func (r runtime) deriveAuthorizedProductsTx(ctx context.Context, tx *store.Trans
 }
 
 // replayCachedMutationTx answers a same-key, same-digest retry from the
-// recorded result without applying the effect again. The bool reports that the
-// replayed result is an error envelope the caller must return as the response.
-func (r runtime) replayCachedMutationTx(ctx context.Context, tx *store.Transaction, base agentcontract.Envelope, prior store.MutationIdempotencyRecord, grant Authority, key store.MutationIdempotencyKey) (agentcontract.Envelope, bool, error) {
-	scope, err := authorizedScopeFromSnapshot(prior.AuthorizedScopeSnapshot)
-	if err != nil {
-		return agentcontract.Envelope{}, false, err
-	}
-	if !scopeWithinAuthority(scope, grant) {
-		return agentcontract.Envelope{}, false, newRuntimeFailure("unauthorized", "original mutation scope is no longer authorized by the current grant", "contact_operator", false)
-	}
-	op, _ := agentcontract.ValidateContractOperation(r.Tool, r.Operation)
-	response, err := r.recordedMutationResultTx(ctx, tx, base, op, prior, scope)
+// recorded result without applying the effect again. The caller has already
+// re-authorized the stored scope. The bool reports that the replayed result is
+// an error envelope the caller must return as the response.
+func (r runtime) replayCachedMutationTx(ctx context.Context, tx *store.Transaction, base agentcontract.Envelope, prior store.MutationIdempotencyRecord, scope map[string]any, key store.MutationIdempotencyKey) (agentcontract.Envelope, bool, error) {
+	response, err := r.recordedMutationResultTx(ctx, tx, base, prior, scope)
 	if err != nil {
 		return agentcontract.Envelope{}, false, err
 	}

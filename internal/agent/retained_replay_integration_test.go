@@ -468,10 +468,10 @@ func TestRetainedReplayKeepsCommittedEmptyChangedRefs(t *testing.T) {
 	scope := map[string]any{"product_id": "product-1", "project_ids": []string{"project-1"}, "work_ids": []string{"work-1"}}
 	effects := 0
 	execute := func() agentcontract.Envelope {
-		response, err := r.executeMutation(ctx, agentcontract.NewBase(r.Tool, r.Operation), raw, digest, scope, nil, nil, func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
+		response, err := r.executeMutation(ctx, agentcontract.NewBase(r.Tool, r.Operation), raw, digest, &mutationPlan{scope: scope, effect: func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 			effects++
 			return json.RawMessage(`{"changed_refs":[],"next_valid_intents":[]}`), nil, nil, nil
-		})
+		}})
 		if err != nil {
 			t.Fatalf("execute mutation: %v", err)
 		}

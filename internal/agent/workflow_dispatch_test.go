@@ -138,8 +138,8 @@ func TestWorkflowReplayTransactionUsesCommittedResponse(t *testing.T) {
 	if workflowReplayEffectCounts(t, s) != before {
 		t.Fatalf("transaction replay repeated an effect: before=%+v after=%+v", before, workflowReplayEffectCounts(t, s))
 	}
-	if err != nil || response.Outcome != agentcontract.OutcomeOK || string(response.Result) != string(first.Result) {
-		t.Fatalf("transaction replay response=%+v err=%v, want original result=%s", response, err, first.Result)
+	if response.Outcome != agentcontract.OutcomeOK || string(response.Result) != string(first.Result) {
+		t.Fatalf("transaction replay response=%+v, want original result=%s", response, first.Result)
 	}
 	if err := response.Validate(); err != nil {
 		t.Fatalf("replay envelope: %v", err)

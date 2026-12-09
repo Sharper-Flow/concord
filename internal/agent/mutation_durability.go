@@ -24,7 +24,7 @@ var mutationDurabilityDeclarations = map[string]mutationDurability{
 	"concord_work_define.issue_link_record":           {},
 	"concord_work_transition.lifecycle":               {},
 	"concord_work_transition.remove":                  {initial: true, replay: true},
-	"concord_work_transition.workflow_action":         {replay: true},
+	"concord_work_transition.workflow_action":         {initial: true, replay: true},
 	"concord_work_transition.project_handoff_record":  {},
 	"concord_work_transition.project_handoff_consume": {},
 	"concord_work_relate.set_memberships":             {},

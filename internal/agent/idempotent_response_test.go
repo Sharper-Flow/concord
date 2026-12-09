@@ -80,8 +80,12 @@ func TestLegacyLifecycleCompletionReplayKeepsEvidence(t *testing.T) {
 	}
 	r := runtime{Store: s, Authority: service, Envelope: env, Tool: request.Tool, Operation: request.Operation}
 	base := agentcontract.NewBase(r.Tool, r.Operation)
+	priorScope, err := authorizedScopeFromSnapshot(prior.AuthorizedScopeSnapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = s.Transact(context.Background(), func(tx *store.Transaction) error {
-		transaction, rejected, err := r.replayCachedMutationTx(context.Background(), tx, base, prior, grant, key)
+		transaction, rejected, err := r.replayCachedMutationTx(context.Background(), tx, base, prior, priorScope, key)
 		if err != nil || rejected || string(transaction.Result) != string(first.Result) {
 			t.Errorf("transaction replay rejected=%t err=%v response=%+v", rejected, err, transaction)
 		}
@@ -240,8 +244,12 @@ func TestIdempotentResponseKeepsCommittedSubjectWithoutHistory(t *testing.T) {
 	if refused.Outcome != agentcontract.OutcomeError || refused.Error == nil || refused.Error.EffectState != agentcontract.EffectPossible {
 		t.Fatalf("response changed the committed subject: %+v", refused)
 	}
+	priorScope, err := authorizedScopeFromSnapshot(prior.AuthorizedScopeSnapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = s.Transact(context.Background(), func(tx *store.Transaction) error {
-		response, rejected, err := r.replayCachedMutationTx(context.Background(), tx, agentcontract.NewBase(r.Tool, r.Operation), prior, grant, key)
+		response, rejected, err := r.replayCachedMutationTx(context.Background(), tx, agentcontract.NewBase(r.Tool, r.Operation), prior, priorScope, key)
 		if err != nil || rejected || string(response.Result) != string(first.Result) {
 			t.Fatalf("transaction replay rejected=%t err=%v response=%+v", rejected, err, response.Error)
 		}
@@ -251,11 +259,13 @@ func TestIdempotentResponseKeepsCommittedSubjectWithoutHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	effects := 0
-	response, err := r.executeMutation(context.Background(), agentcontract.NewBase(r.Tool, r.Operation), raw, mutationDigest(r.Tool, r.Operation, r.Envelope, raw), map[string]any{"product_id": "product-1", "project_ids": []string{"project-1"}, "work_ids": []string{"work-1"}}, nil, nil,
-		func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
+	response, err := r.executeMutation(context.Background(), agentcontract.NewBase(r.Tool, r.Operation), raw, mutationDigest(r.Tool, r.Operation, r.Envelope, raw), &mutationPlan{
+		scope: map[string]any{"product_id": "product-1", "project_ids": []string{"project-1"}, "work_ids": []string{"work-1"}},
+		effect: func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 			effects++
 			return nil, nil, nil, nil
-		})
+		},
+	})
 	if err != nil || response.Outcome != agentcontract.OutcomeOK || effects != 0 {
 		t.Fatalf("cached replay repeated effect: response=%+v err=%v effects=%d", response.Error, err, effects)
 	}

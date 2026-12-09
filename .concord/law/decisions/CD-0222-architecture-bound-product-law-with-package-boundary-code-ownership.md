@@ -397,11 +397,11 @@ it preserves two vocabularies and invites future authority drift.
 ### D10. SQLite remains the right authority for the accepted envelope
 
 CD-0002 and CD-0011 remain unchanged. The architecture graph is represented by
-Git-authoritative Domain/law records plus typed SQLite projections, local
-stage overrides, workflow contracts, and work relations inside the existing
-single-host authority. The single committed SQLite write order supports the
-transactional operational checks in D7 without becoming a second architecture
-writer.
+Git-authoritative Domain/law records, read at the verified law-folder commit,
+plus SQLite-held local stage overrides, workflow contracts, and work relations
+inside the existing single-host authority. The single committed SQLite write
+order supports the transactional operational checks in D7 without becoming a
+second architecture writer.
 
 No PostgreSQL service, graph database, CQRS infrastructure, persistent daemon,
 generic repository layer, or second authority is introduced. CD-0011's reopening

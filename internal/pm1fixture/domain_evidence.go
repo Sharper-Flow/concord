@@ -83,7 +83,7 @@ func (o DomainEvidenceOptions) validate() error {
 	return nil
 }
 
-// ContentDigest is the manifest's content hash form for a committed blob.
+// ContentDigest is the law record's content hash form for a committed blob.
 func ContentDigest(content string) string {
 	sum := sha256.Sum256([]byte(content))
 	return "sha256:" + hex.EncodeToString(sum[:])

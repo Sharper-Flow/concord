@@ -103,7 +103,6 @@ const (
 	KindInvalidNoteProof     FailureKind = "invalid_note_proof"
 	KindGitUnreachable       FailureKind = "git_unreachable"
 	KindLawFolderIncomplete  FailureKind = "law_folder_incomplete"
-	KindIndexDegraded        FailureKind = "index_degraded"
 	KindKnowledgeAmbiguous   FailureKind = "knowledge_ambiguous"
 	KindKnowledgeMissing     FailureKind = "knowledge_missing"
 	KindKnowledgeUnavailable FailureKind = "knowledge_unavailable"

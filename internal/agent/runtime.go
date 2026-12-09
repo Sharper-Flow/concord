@@ -740,8 +740,6 @@ func mapFailureKind(kind store.FailureKind) string {
 	case store.KindProjectionConflict:
 		// Conflicting projection identities require coordination, not fault recovery.
 		return "operation_conflict"
-	case store.KindIndexDegraded:
-		return "degraded_not_allowed"
 	}
 	// A store kind whose value is already a public kind passes through; the
 	// cases above are the genuine renames. Collapsing one to internal_error

@@ -26,6 +26,4 @@ actions under [CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-
 
 ## Verification
 
-- `TestBudgetStateAbsentFromCurrentCorrectionAndAdmission` proves that no
-  attempt budget, escalation wall or convergence basis governs admission.
-  Committed law-folder snapshot validation checks this record's registration.
+- Committed law-folder snapshot validation checks this record's registration.

@@ -553,11 +553,10 @@ graph. Product law approval does not authorize live-state cutover.
 - `internal/store.TestReviewedStepRecordsBesideASharedDomainWriter` proves D6
   at a consequential action: an executing peer that modifies the same Domain
   does not block `record_review`.
-- `internal/store.TestResolveOverlapRecordsRoutineRelations` and `internal/store.TestResolveOverlapMergeAndSupersessionAreAtomic` prove the `resolve_overlap` relation writer.
+- `internal/store.TestResolveOverlapRecordsRoutineRelations` proves the `resolve_overlap` relation writer.
 - `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` proves the
   carried one-home invariant: applicability without exactly one declared home
   refuses at the committed read.
-- `internal/store.TestValidateWorkContextDomainTxRefusals` proves declared context, scope, and rationale bounds without an inventory.
-- `internal/store.TestReadWorkContextOverflowRefusesReadNotRetention` proves context bounds refuse instead of truncate.
-- `go test ./internal/store -run 'TestDispatchAdmitsPacketConsumingLatestCheckpoint'` and its companion witness selectors prove coordination without global navigation artifacts.
-- `internal/store.TestAuthorizedFailedRetrySurvivesRegistryChange` proves a Domain registry change leaves in-progress work admitted (D7).
+- `internal/store.TestWorkflowActionsSurviveLaterLawChanges` proves a law
+  amendment, a law deletion, or a Domain registry change leaves in-progress
+  work admitted (D7).

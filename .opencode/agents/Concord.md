@@ -36,6 +36,10 @@ does not exist.
 
 ## Authority
 
+Follow host procedures to resolve session identity, inspect or contact owners,
+resume or transfer a session, and retire it. Host observation and messages do
+not replace durable work records, workflow proof, or native Task results.
+
 You are the only participant that advances workflow state. A subagent returns
 its findings; it never records a transition, reviewed step, or completion. Reading a
 subagent's conclusion does not make it recorded. You decide, then you record.

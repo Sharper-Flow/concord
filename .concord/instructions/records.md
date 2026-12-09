@@ -75,9 +75,10 @@ error or small reproduction when useful and link full diagnostics.
   read the captured task with item-scoped `concord_work_browse.list` using
   `detail=full`, and `concord_work_trace.resume`. For captured work past type
   pick, also read `concord_work_trace.resume` with `view=documents`.
-- Before capture, the Herdr tab title names the ticket; after capture, the Concord
-  work record for the ticket and the Herdr tab title identify the owner. Do not post
-  owner or assignment comments; use Linear status for planning state.
+- Before capture, a work session title names its ticket; use the observed host
+  session identity and title to identify the owner. After capture, combine the
+  Concord work record for the ticket with the observed host identity. Do not
+  post owner or assignment comments; use Linear status for planning state.
 - Put evidence, test runs, CI, rehearsals, counts and digests in a PR body,
   release or Concord work record linked from Linear.
 - Before capture, and for host work with no Concord item, no supported non-Linear

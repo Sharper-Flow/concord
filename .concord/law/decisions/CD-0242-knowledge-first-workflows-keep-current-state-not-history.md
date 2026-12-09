@@ -440,14 +440,17 @@ active code progress, coordination, or fresh-session resumption is accepted.
   checks malformed fix diagnoses leave the version, receipt count, and step
   unchanged and that a valid diagnosis advances.
   `internal/store.TestResearchPlanRecordsReview` checks a research review
-  attempt's reviewer, result, commit and link.
+  attempt's reviewer, result, commit and link. Review carries the adequacy of
+  acceptance criteria, architecture and plan content, which no test judges.
 - **D5:** `internal/store.TestWorkflowReviewAttemptTuple` checks admission of
   pass and fixed review tuples and refusal of the specified invalid reviewer,
   result, empty commit, and empty link.
   `internal/store.TestWorkPinNamesSendbackAfterFixedReview` checks the pin names
   an inserted sendback while fixed final review remains open.
   `internal/agent.TestSpineCurrentReviewCorrectionAdmission` checks fixed final
-  review refuses completion and a later pass records both attempts.
+  review refuses completion and a later pass records both attempts. Main's
+  conduct carries obtaining Review through native Task, because the recorded
+  tuple does not execute Review; the linked Task result is its record.
 - **D6:** `adapter/opencode/session-scope.test.ts#native Task preserves arguments without reading or changing Concord participation`
   checks plugin setup makes no participation reads and exposes no
   `concord_worker_` tools.

@@ -174,8 +174,8 @@ successor relations, and consumer-cutover evidence update together, never before
 CD-0007 governs bootstrap, platform, and authority duties.
 CD-0012 governs explicit end-state, non-vacuity, immutable approval, and
 independent acceptance. CD-0013 governs current-state workflow recording,
-declared actions, and independent acceptance. CD-0039 D1 through D4 and D7 through
-D9 govern attributed reports, failures, and effects.
+declared actions, and independent acceptance. CD-0039 D1 through D4, D8 and D9
+govern attributed reports, confirmation refusal, and effects.
 
 CD-0077 governs operator kind separation, stored historical names, and immutable
 migration checksums. CD-0198 governs evidence, approval, and start floors.

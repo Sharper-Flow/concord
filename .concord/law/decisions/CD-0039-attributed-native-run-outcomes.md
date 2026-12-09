@@ -156,7 +156,8 @@ and carries no phase/status invariants.
   effects. `internal/store.TestQ3ItemScopedFullCarriesNativeRuns` checks that
   an item-scoped full read includes native runs, while summary and broad full
   reads do not. Review carries the attribution and execution-boundary
-  obligations (D1, D2, D9).
+  obligations (D1, D2, D9): no live action writes a report for a test to
+  exercise, and D9 states an absence that review checks in changed code.
 - **D3:** `internal/store.TestNativeRunStatusVocabularyCoversEveryDeclaredPair`
   checks every declared phase and status pair builds a valid report, and
   `internal/store.TestNativeRunStatusVocabularyRejectsWrongPhaseAndUnknownStatus`

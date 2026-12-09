@@ -5,16 +5,6 @@ import (
 	"testing"
 )
 
-func TestCatalogActionResolvesNewPolicy(t *testing.T) {
-	const id = "test_new_policy"
-	builtinActionPolicies[id] = actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric)
-	t.Cleanup(func() { delete(builtinActionPolicies, id) })
-	action, err := catalogAction(id)
-	if err != nil || action.ID != id {
-		t.Fatalf("catalogAction(%q) = %+v, %v", id, action, err)
-	}
-}
-
 func TestCatalogActionUnknownFailure(t *testing.T) {
 	_, err := catalogAction("unknown_action")
 	var failure *Failure

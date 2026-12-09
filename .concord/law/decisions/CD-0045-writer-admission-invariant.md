@@ -75,7 +75,7 @@ majority-of-rounds rules; the latency control round; production-like pacing
 and its unpaced refusal; and configuration used only by those mechanisms.
 Retire their classifier, control, pacing, status, measurement, and obsolete
 configuration tests. CD-0051 and CD-0057 are retired in full, including their
-law files and knowledge records.
+law files.
 
 This retirement does not remove the fifteen base correctness scenarios, the
 unpaced 1000-write ten-process correctness population in D2, accepted-population

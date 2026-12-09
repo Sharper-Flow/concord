@@ -86,7 +86,7 @@ The agent surface retires ten operations: `concord_domain.active_work`,
 compatibility path remains.
 
 The Product-row glance contract retires with its read. Its file
-.concord/docs/product-row-contract.md and its knowledge record are deleted,
+.concord/docs/product-row-contract.md is deleted,
 the way CD-0219 D2 deletes the launcher
 contracts whose subject retired. No C14 statement governs a live surface:
 the launcher render and the `concord_product_view.portfolio` read are both

@@ -398,30 +398,13 @@ triggers remain exact:
 - an escaped `SQLITE_BUSY`, lost/duplicate effect, or invariant violation;
 - queueing that materially blocks ordinary operator work;
 - deployment scope that stops being one local installation; or
-- failed backup, restore, rebuild, or upgrade evidence.
+- failed backup, restore, or upgrade evidence.
 
 Choosing a simple substrate is not permission to simplify the Product model.
 The relational schema must preserve the endpoint-specific grammar and revision
 checks above.
 
-### D11. This decision authorizes follow-up implementation, not a runtime claim
-
-The constitutional change lands before runtime work. Implementation proceeds in
-dependency order:
-
-1. Git-authored Domain identity/relations, manifest evolution, and compatibility
-   rebuilds;
-2. architecture-bound workflow contracts;
-3. consequential-boundary revalidation and adversarial multi-process scenarios;
-4. Initiative event/projection/surface migration with the current TS8/TS9
-   deterministic evidence;
-5. Product -> Domain read surfaces and current-law pruning views; and
-6. removal of obsolete component/Epic write compatibility on the current primary
-   path under
-   [CD-0042 D3](CD-0042-pre-go-live-single-path.md#d3-superseded-development-paths-are-deleted).
-
-Each implementation slice requires its own public issue, tests, migration proof,
-and TS8/TS9 evidence for the current manifest.
+### D11. Retired: the follow-up implementation order
 
 ### D12. Global Domain navigation is retired
 
@@ -463,8 +446,8 @@ graph. Product law approval does not authorize live-state cutover.
    digests fail before a domain effect under
    [TS8 §3](../specs/agent-tool-surface-evolution.md#3-digest-failure-and-static-loading),
    without a client compatibility window.
-5. The accepted ten-process SQLite correctness, latency-population, backup,
-   restore, and rebuild evidence remains green.
+5. The accepted ten-process SQLite correctness, latency-population, backup
+   and restore evidence remains green.
 
 ## Alternatives considered
 
@@ -508,8 +491,7 @@ graph. Product law approval does not authorize live-state cutover.
 
 ### Cost
 
-- Workflow-contract, projection, and launcher migrations are major and require
-  compatibility evidence. Agent-surface changes follow TS8 and TS9.
+- Workflow-contract migrations are major and require compatibility evidence. Agent-surface changes follow TS8 and TS9.
 - The TS9 exception is not reusable.
 - Living-document updates are controlled; historical records remain intact.
 

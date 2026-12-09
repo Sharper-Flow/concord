@@ -132,7 +132,7 @@ func SeedProductDomainRegistry(ctx context.Context, s *store.Store, productID, h
 	if err := writeKnowledgeFile(repo, decisionPath, decision); err != nil {
 		return store.KnowledgeHome{}, fmt.Errorf("pm1fixture: write fixture decision: %w", err)
 	}
-	if err := WriteKnowledgeShards(repo, registry); err != nil {
+	if err := WriteDomainRegistry(repo, registry); err != nil {
 		return store.KnowledgeHome{}, fmt.Errorf("pm1fixture: write domain registry: %w", err)
 	}
 	if _, err := commitKnowledgeRepo(repo, "committed Product Domain registry"); err != nil {
@@ -403,7 +403,7 @@ func SeedKnowledge(ctx context.Context, s *store.Store, c Corpus, dir string) (G
 	return GitKnowledge{Home: home}, nil
 }
 
-// writeFixtureRegistry commits the fixture Domain registry shard the retained
+// writeFixtureRegistry commits the fixture Domain registry file the retained
 // Domain resolution reads at its existing repository path.
 func writeFixtureRegistry(repo string) error {
 	registry := store.KnowledgeDomainRegistry{
@@ -413,7 +413,7 @@ func writeFixtureRegistry(repo string) error {
 		Domains: []store.KnowledgeDomain{{DomainID: "product-root:fixture-product", Name: "Fixture product",
 			Purpose: "Product-wide fixture law", Status: "current", ArchitectureRelations: []store.KnowledgeArchitectureRelation{}}},
 	}
-	return WriteKnowledgeShards(repo, registry)
+	return WriteDomainRegistry(repo, registry)
 }
 
 func fixtureEvent(id, kind string, payloadVersion int, subject store.SubjectType, subjectID, actor, occurred string, payload map[string]any) store.Event {

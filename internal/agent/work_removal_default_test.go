@@ -274,7 +274,7 @@ func TestDefaultCheckoutShelvingManagedRestore(t *testing.T) {
 		Domains: []store.KnowledgeDomain{{DomainID: "product-root:shelving-fixture", Name: "Shelving fixture root",
 			Purpose: "Product law fixture", Status: "current", ArchitectureRelations: []store.KnowledgeArchitectureRelation{}}},
 	}
-	if err := pm1fixture.WriteKnowledgeShards(root, registry); err != nil {
+	if err := pm1fixture.WriteDomainRegistry(root, registry); err != nil {
 		t.Fatal(err)
 	}
 	// pm1fixture writes the registry at its existing repository path but leaves

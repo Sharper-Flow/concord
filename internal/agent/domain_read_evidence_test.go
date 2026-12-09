@@ -122,7 +122,7 @@ func TestAgentDomainListFollowsCursor(t *testing.T) {
 			{DomainID: childID, Name: "Child", Purpose: "Child work", Status: "current", ParentDomainID: singleDomainRootID, ArchitectureRelations: []store.KnowledgeArchitectureRelation{}},
 		},
 	}
-	if err := pm1fixture.WriteKnowledgeShards(repo, registry); err != nil {
+	if err := pm1fixture.WriteDomainRegistry(repo, registry); err != nil {
 		t.Fatal(err)
 	}
 	gitRun(t, repo, "add", "--", ".")

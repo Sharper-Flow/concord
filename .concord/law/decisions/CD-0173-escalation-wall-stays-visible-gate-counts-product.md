@@ -31,4 +31,3 @@ actions under [CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-
   Concord tools and the `context` hook, and no Task or tool-execution hook, so
   launching or completing a native Task writes nothing to Concord. The store
   keeps no dispatch window or worker attempt state under CD-0242 D6.
-- Committed law-folder snapshot validation checks this record's registration.

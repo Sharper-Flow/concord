@@ -198,4 +198,3 @@ Host tools own within-repository placement too.
   ownership row. `bun test
   adapter/opencode/project_handoff_end_to_end.test.ts`
   exercises the receiving session's bounded job and standing bind.
-- Committed law-folder snapshot validation passes.

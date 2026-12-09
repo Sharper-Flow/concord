@@ -77,7 +77,5 @@ machinery. Scope, law-change approval and independent review retain their owners
 
 ## Verification
 
-- Committed law-folder snapshot validation checks the record's identity, and
-  the folder derives its content digest from the committed bytes.
-The passing structural checks do not prove scope or approval. Independent
-review must compare the actual delta with the approved scope and evidence.
+- Independent review compares the actual delta with the approved scope and
+  evidence; no structural check proves scope or approval.

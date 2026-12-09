@@ -129,7 +129,6 @@ impact or overlap dependencies.
 
 ## Verification
 
-- Committed law-folder snapshot validation validates the record graph.
 - `python3 scripts/check-pr-linear-link.py` enforces D5 on each pull request.
 - `internal/agent.TestDispatchIssueLinkRecordStoresReportedIdentity` exercises
   D3's record-only issue identity through the public dispatch boundary.

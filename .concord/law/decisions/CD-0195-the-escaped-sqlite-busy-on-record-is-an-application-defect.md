@@ -123,8 +123,6 @@ function reaches a subprocess or a bulk filesystem call. No falsifier vocabulary
 
 ## Verification
 
-- Committed law-folder snapshot validation covers the CD-0195 record and the
-  refreshed CD-0011 digest.
 - `python3 scripts/check-doc-links.py` resolves the amendment link into
   CD-0011.
 - `python3 scripts/check-public-content.py` passes.

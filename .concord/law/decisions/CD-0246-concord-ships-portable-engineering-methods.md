@@ -76,7 +76,5 @@ and installs through the existing skill path.
 
 ## Verification
 
-- Committed law-folder snapshot validation checks the record's identity and
-  content digest.
 - `python3 scripts/check-agent-contracts.py` checks admitted skill inventory and portability.
 - `python3 scripts/test-installer.py` checks skill installation and discovery.

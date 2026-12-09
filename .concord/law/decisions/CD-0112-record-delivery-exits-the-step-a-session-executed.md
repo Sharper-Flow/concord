@@ -59,5 +59,3 @@ host's subagent execution.
 ## Verification
 
 - `go test ./internal/store ./internal/agent` checks delivery admission.
-- Committed law-folder snapshot validation checks the record's identity and
-  content digest.

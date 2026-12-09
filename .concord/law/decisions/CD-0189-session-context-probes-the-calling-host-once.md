@@ -101,4 +101,3 @@ registry than the one the session asserted against.
   proves D2: one bare probe on the session-prepare side.
 - `go test ./cmd/concord/ -run TestDeterministicHostRegistryRefusalsExit2`
   proves D3: probe and registry refusals are typed and deterministic.
-- Committed law-folder snapshot validation passes.

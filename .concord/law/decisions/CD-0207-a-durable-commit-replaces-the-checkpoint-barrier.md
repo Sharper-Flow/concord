@@ -133,5 +133,3 @@ authority. Consequential acknowledgements retain their separate durability proof
   transaction failure reaches the caller.
 - `internal/agent.TestWorkflowReplayCommitsDurablyUnderPinnedReader` proves the
   acknowledgement succeeds while another connection holds a WAL read mark.
-- Committed law-folder snapshot validation registers the record; its content
-  digest is derived from the committed bytes at every read.

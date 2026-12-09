@@ -35,8 +35,3 @@ Recorded workflow results do not attest which model produced them.
 
 Model configuration remains host-owned. Independent review and ordinary
 attributed evidence binding remain under CD-0242 D5 and D8.
-
-## Verification
-
-- Committed law-folder snapshot validation checks the record's identity and
-  content digest.

@@ -21,7 +21,7 @@
     },
     {
       "criterion": 3,
-      "exemption": "Output bounds are producer-enforced per call. TestEnvelopeHasHardSerializedLimit (internal/agentcontract/envelope_test.go), TestMutationResultProducerAcceptsCanonicalPayload and TestMutationResultProducerRejectsMalformedAndOverBudgetResults (internal/agent/envelope_test.go) prove the inline bound and producer refusal. TestFullWorkReadBytePagesEnumerateExactlyOnce and TestWorkSummaryBytePagesKeepContinuation (internal/agent/read_envelope_budget_test.go) prove byte-bounded pages and continuation. TestMutationProjectionRequiresRetainedIdentity, TestMutationResultReceiptFailureRollsBackEffect and TestMutationResultRetainedBytesScopeAndReplay (internal/agent/mutation_projection_test.go) prove mutation projection, rollback and retained fragments. TestFullWorkListProjectionMixedEnumeration, TestFullWorkListProjectionCursorIntegrity and TestFullWorkListProjectionMultibyteEnvelopeFit (internal/agent/work_list_projection_test.go) prove full-list projection and continuation."
+      "exemption": "Output bounds are producer-enforced per call. Proof: TestEnvelopeHasHardSerializedLimit, TestMutationResultProducerRejectsMalformedAndOverBudgetResults, TestFullWorkReadBytePagesEnumerateExactlyOnce, TestWorkSummaryBytePagesKeepContinuation, TestMutationProjectionRequiresRetainedIdentity, TestMutationResultReceiptFailureRollsBackEffect, TestMutationResultRetainedBytesScopeAndReplay, TestFullWorkListProjectionMixedEnumeration, TestFullWorkListProjectionMultibyteEnvelopeFit."
     },
     {
       "criterion": 4,
@@ -457,9 +457,8 @@ the guarantee.
   (`internal/agent/unreachable_envelope_test.go`), which checks the typed refusal
   and payload exclusion.
 - Criterion 3's inline bound and producer refusal are proved by
-  `TestEnvelopeHasHardSerializedLimit` (`internal/agentcontract/envelope_test.go`),
-  `TestMutationResultProducerAcceptsCanonicalPayload` and
-  `TestMutationResultProducerRejectsMalformedAndOverBudgetResults`
+  `TestEnvelopeHasHardSerializedLimit` (`internal/agentcontract/envelope_test.go`)
+  and `TestMutationResultProducerRejectsMalformedAndOverBudgetResults`
   (`internal/agent/envelope_test.go`). Byte-bounded pages and continuation are
   proved by `TestFullWorkReadBytePagesEnumerateExactlyOnce` and
   `TestWorkSummaryBytePagesKeepContinuation` (`internal/agent/read_envelope_budget_test.go`).
@@ -468,8 +467,8 @@ the guarantee.
   `TestMutationResultReceiptFailureRollsBackEffect` and
   `TestMutationResultRetainedBytesScopeAndReplay` (`internal/agent/mutation_projection_test.go`).
   Full-list projection and continuation are proved by
-  `TestFullWorkListProjectionMixedEnumeration`, `TestFullWorkListProjectionCursorIntegrity`
-  and `TestFullWorkListProjectionMultibyteEnvelopeFit`
+  `TestFullWorkListProjectionMixedEnumeration` and
+  `TestFullWorkListProjectionMultibyteEnvelopeFit`
   (`internal/agent/work_list_projection_test.go`).
 - Criterion 4 is proved by `TestAuthenticatedCursorBindsOperationAndRejectsTampering`
   (`internal/agent/runtime_test.go`).

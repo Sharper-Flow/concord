@@ -125,6 +125,7 @@ Cite-only sources are linked here, never copied: the skill names the WCAG 2.2
 success criteria it checks and this README pins their W3C links —
 [1.4.3 contrast (minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html),
 [1.4.11 non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html),
+[1.4.12 text spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html),
 [2.4.7 focus visible](https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html),
 [2.4.11 focus not obscured (minimum)](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html),
 [2.5.8 target size (minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)

@@ -239,7 +239,8 @@ bounded evidence from its authority only when needed.
   intent bound covers the current finite producer: 16 step actions, 64
   registered declarations, and 3 single-fire appends.
 
-Operation result payload schemas declare no per-field maximums. Producers
+Operation result payload schemas declare no per-field maximums of their own; a
+definition an operation input also uses keeps its input bounds. Producers
 enforce the page and graph bounds above; the serialized envelope ceiling and its
 typed whole-result `limit_exceeded` refusal bound all other result content.
 Envelope fields keep the bounds this section lists.

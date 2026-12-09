@@ -71,9 +71,6 @@ neither invent another discretionary question nor bypass the refusal.
 ## Start with scope and record ownership
 
 Follow host setup for session identity, RTE scope, authorized inventory and event watching.
-Where an event watch is supported, establish its readiness before taking a fresh
-inventory baseline. If the watch is unavailable, name that gap; do not replace it
-with polling or widen the authorized scope.
 Establish scope once before the first pass. Reuse an explicit assignment; if
 none exists, propose a scope from live inventory and ask the operator to confirm.
 Hold this assignment in a Linear project. Reuse the project that already holds
@@ -83,6 +80,10 @@ the coordination project's description links it. The project needs no blocking
 links: mark it completed when the last issue it holds closes; linked issues
 finish in their own projects. Never create or reuse an issue as a coordination
 record.
+
+Where an event watch is supported, establish its readiness before taking a fresh
+inventory baseline. If the watch is unavailable, name that gap; do not replace it
+with polling or widen the authorized scope.
 
 Build context from live host sessions, open pull requests, and the assigned
 Projects' in-progress Linear issues. Identify new sessions by their current item

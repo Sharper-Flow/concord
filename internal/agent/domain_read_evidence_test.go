@@ -17,11 +17,10 @@ import (
 const singleDomainRootID = pm1fixture.SingleDomainRootID
 
 // domainEvidenceFixture seeds a store carrying the real single-Domain registry
-// shape: one root Domain projected from a committed knowledge manifest, one
-// accepted decision homed to it, and two nonterminal
-// contracts bound to it. The registry, Domains and
-// law rows come from the live knowledge projection rather than direct inserts,
-// so the reads under test observe the same rows a real index rebuild produces.
+// shape: one root Domain in a committed Domain registry, one accepted decision
+// homed to it, and two nonterminal contracts bound to it. The registry and law
+// are committed in the Product's designated knowledge home, so the reads under
+// test resolve them the way production does.
 func domainEvidenceFixture(t *testing.T) (*store.Store, *Service, CallEnvelope) {
 	t.Helper()
 	ctx := context.Background()
@@ -38,9 +37,9 @@ func domainEvidenceFixture(t *testing.T) (*store.Store, *Service, CallEnvelope) 
 	return s, service, mutationEnvelope(grant, scopeVersionForProject(t, s, "project-1"))
 }
 
-// domainRegistryAbsentFixture seeds the same in-scope Product without ever
-// projecting a Domain registry for it, which is the state the read surface must
-// keep distinguishable from an authoritative empty answer.
+// domainRegistryAbsentFixture seeds the same in-scope Product without a
+// committed Domain registry, which is the state the read surface must keep
+// distinguishable from an authoritative empty answer.
 func domainRegistryAbsentFixture(t *testing.T) (*store.Store, *Service, CallEnvelope) {
 	t.Helper()
 	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"product_read"})
@@ -159,7 +158,7 @@ func TestAgentDomainListFollowsCursor(t *testing.T) {
 }
 
 // Elements 2, 5 and 6: current law, its Git evidence, and decision records.
-// Only law present in the current accepted projection is returned.
+// Only law committed in the current law folder is returned.
 func TestAgentDomainDetailReturnsCurrentLawDecisionsAndGitEvidence(t *testing.T) {
 	t.Parallel()
 	s, service, env := domainEvidenceFixture(t)
@@ -195,9 +194,10 @@ func TestAgentDomainDetailReturnsCurrentLawDecisionsAndGitEvidence(t *testing.T)
 	if law.ScannedCommit == "" || law.ScannedCommit != registry.ScannedCommit {
 		t.Fatalf("law evidence commit %q is not the registry's scanned commit %q", law.ScannedCommit, registry.ScannedCommit)
 	}
-	// The manifest refuses a law whose applicability repeats its own home, so a
-	// single-Domain Product has no fan-out beyond the home Domain that carries
-	// the law. The read reports that as an empty set, not as a missing answer.
+	// Law record validation refuses a law whose applicability repeats its own
+	// home, so a single-Domain Product has no fan-out beyond the home Domain
+	// that carries the law. The read reports that as an empty set, not as a
+	// missing answer.
 	if len(law.AppliesTo) != 0 {
 		t.Fatalf("single-Domain law reported applicability beyond its home: %#v", law.AppliesTo)
 	}
@@ -206,8 +206,8 @@ func TestAgentDomainDetailReturnsCurrentLawDecisionsAndGitEvidence(t *testing.T)
 // Element 3, and the defect this row exists for. A single-Domain Product has no
 // architecture relations because a self-edge is refused by schema, so the read
 // must report an authoritative empty set. The contrast case proves the surface
-// distinguishes that from a Product whose registry was never projected, which
-// is a typed error carrying no authority and no coverage at all.
+// distinguishes that from a Product with no committed registry, which is a
+// typed error carrying no authority and no coverage at all.
 func TestAgentDomainRelationsAreAuthoritativeEmptyNotUnavailable(t *testing.T) {
 	t.Parallel()
 	s, service, env := domainEvidenceFixture(t)
@@ -236,7 +236,7 @@ func TestAgentDomainRelationsAreAuthoritativeEmptyNotUnavailable(t *testing.T) {
 		t.Fatalf("empty relation set surfaced as an error: %#v", response.Error)
 	}
 
-	// The contrast: the same in-scope Product, with no registry ever projected,
+	// The contrast: the same in-scope Product, with no committed registry,
 	// cannot answer at all. Reusing the Product keeps grant scope satisfied, so
 	// the difference measured here is registry coverage and nothing else.
 	absentStore, absentService, absentEnv := domainRegistryAbsentFixture(t)
@@ -255,7 +255,7 @@ func TestAgentDomainRelationsAreAuthoritativeEmptyNotUnavailable(t *testing.T) {
 	}
 	// Both answers are authoritative statements about the Product; a typed
 	// "no registry" is as authoritative as an empty relation set. Coverage is
-	// what separates them: only the projected registry yields a watermark, so
+	// what separates them: only a committed registry yields a watermark, so
 	// an empty relation set can never be mistaken for an unreadable one.
 	if response.Outcome == absent.Outcome {
 		t.Fatalf("authoritative-empty and absent-registry share outcome %q", response.Outcome)
@@ -272,7 +272,7 @@ func TestAgentDomainRelationsAreAuthoritativeEmptyNotUnavailable(t *testing.T) {
 	}
 
 	// The list read takes no Domain argument, so it cannot fail for any reason
-	// except missing registry coverage. If an unprojected registry degraded to
+	// except missing registry coverage. If an absent registry degraded to
 	// an empty view it would answer OK here with an empty Domain set, which is
 	// byte-for-byte the shape a genuinely empty registry would produce. Refusing
 	// that answer is what keeps authoritative-empty and unreadable distinct.
@@ -281,12 +281,12 @@ func TestAgentDomainRelationsAreAuthoritativeEmptyNotUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if absentList.Outcome == agentcontract.OutcomeOK {
-		t.Fatalf("unprojected registry answered the Domain list as if it were an authoritative empty Product: %s", absentList.Result)
+		t.Fatalf("absent registry answered the Domain list as if it were an authoritative empty Product: %s", absentList.Result)
 	}
 	if absentList.Error == nil || absentList.Error.Kind != "unknown_scope" {
-		t.Fatalf("unprojected registry was not typed at the Domain list: %#v", absentList.Error)
+		t.Fatalf("absent registry was not typed at the Domain list: %#v", absentList.Error)
 	}
 	if len(absentList.Result) != 0 {
-		t.Fatalf("unprojected registry returned a Domain list body: %s", absentList.Result)
+		t.Fatalf("absent registry returned a Domain list body: %s", absentList.Result)
 	}
 }

@@ -7,8 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -326,15 +324,6 @@ func seedWorkflowLaw(t *testing.T, s *Store) {
 	locatorPath := initKnowledgeRepo(t)
 	normalized, err := NormalizeProjectLocator(LocatorCanonicalPath, locatorPath)
 	if err != nil {
-		t.Fatal(err)
-	}
-	// The registered knowledge home carries a committed Domain registry.
-	docsDir := filepath.Join(locatorPath, ".concord", "docs")
-	if err := os.MkdirAll(filepath.Join(docsDir, "knowledge"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	registry := `{"schema_version":"1.0","product_key":"product","root_domain_id":"product-root:product","domains":[{"domain_id":"product-root:product","name":"Root","purpose":"Synthetic law","status":"current","architecture_relations":[]}]}`
-	if err := os.WriteFile(filepath.Join(docsDir, "knowledge", "domain-registry.json"), []byte(registry+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := ApplyOperation(context.Background(), s, Operation{

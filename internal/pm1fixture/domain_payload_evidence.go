@@ -32,7 +32,7 @@ const (
 // DomainPayloadEvidenceOptions names the identities the populated registry binds
 // to. Every field is required.
 type DomainPayloadEvidenceOptions struct {
-	// Dir is a caller-owned directory that receives the manifest Git repo.
+	// Dir is a caller-owned directory that receives the knowledge home Git repo.
 	Dir string
 	// ProductID owns the committed registry.
 	ProductID string

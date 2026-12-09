@@ -50,7 +50,7 @@ var DomainEvidenceTime = time.Date(2026, 8, 8, 12, 0, 0, 0, time.UTC)
 // Every field is required: the fixture never invents an identity the caller did
 // not ask for.
 type DomainEvidenceOptions struct {
-	// Dir is a caller-owned directory that receives the manifest Git repo.
+	// Dir is a caller-owned directory that receives the knowledge home Git repo.
 	Dir string
 	// ProductID owns the committed registry.
 	ProductID string

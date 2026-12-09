@@ -122,8 +122,6 @@ func setupProjectHandoffFixture(t *testing.T) projectHandoffFixture {
 func seedProjectHandoffLaw(t *testing.T, s *Store, productID, projectID string) {
 	t.Helper()
 	locatorPath := initKnowledgeRepo(t)
-	rootDomainID := "product-root:" + productID
-	writeKnowledgeFile(t, locatorPath, ".concord/docs/knowledge/domain-registry.json", fmt.Sprintf(`{"schema_version":"1.0","product_key":%q,"root_domain_id":%q,"domains":[{"domain_id":%q,"name":"Root","purpose":"Synthetic law","status":"current","architecture_relations":[]}]}`+"\n", productID, rootDomainID, rootDomainID))
 	normalized, err := NormalizeProjectLocator(LocatorCanonicalPath, locatorPath)
 	if err != nil {
 		t.Fatal(err)

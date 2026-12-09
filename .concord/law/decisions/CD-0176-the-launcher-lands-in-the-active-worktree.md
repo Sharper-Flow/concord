@@ -43,6 +43,9 @@ fallback directory nor an inferred work identity.
 
 ## Verification
 
-- `cmd/concord.TestSessionPrepare` cases prove the directory, identity, and
-  registry checks under CD-0093.
+- `cmd/concord.TestSessionPrepareMultiProject` and
+  `cmd/concord.TestSessionPrepareRefusesWrongDirectoryBeforeIdentity` prove the
+  directory check, `cmd/concord.TestSessionPrepareRunsIdentityBeforeBoot` proves
+  the identity check, and `cmd/concord.TestSessionPrepareProbesTheCallingHostOnce`
+  proves the registry check under CD-0093.
 - Committed law-folder snapshot validation passes.

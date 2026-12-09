@@ -141,23 +141,11 @@ than publish competing overrides.
 ```
 
 ```gherkin
-  Given rejection and admitted retry intent committed before acknowledgement loss
-  When the coordinator reconciles the original operation
-  Then the retained attempt is returned without another host launch
-```
-
-```gherkin
   Given a completed item recorded before the workflow-type cutover
   When the store reads that item back
   Then every retained actor, subject and evidence remain unchanged
   And execution state collected under CD-0242 D2 returns typed absence with the canonical outcome locator
   And the reader never fabricates historical evidence or a live artifact reference
-```
-
-```gherkin
-  Given a nonterminal retired-family pin has no approved cutover disposition
-  When the simplified release checks activation readiness
-  Then activation refuses before a live store mutation
 ```
 
 ```gherkin
@@ -195,36 +183,29 @@ migration checksums. CD-0198 governs evidence, approval, and start floors.
 An architecture spike requires a separate reviewed and accepted decision. D5 cutover must
 resolve that obligation through an approved successor set.
 
-Retired families keep no live capture eligibility; that refusal activates with the
-set at the D5 boundary.
-
 ## Verification
 
 - Committed law-folder snapshot validation proves the record's metadata,
   content digest, and folder placement agree.
 - `python3 scripts/check-doc-links.py` proves document links hold; law
   placement is folder membership under `.concord/law/`.
-- Verification-inventory update only; obligations are unchanged. Current type
-  selection and admission checks are in
+- Current type selection and admission checks are in
   [`workflow_plan_dispatch_test.go`](../../../internal/store/workflow_plan_dispatch_test.go)
   and [`workflow_plan_preflight_test.go`](../../../internal/store/workflow_plan_preflight_test.go).
+- Criterion 1 is proved by `internal/agent.TestCaptureNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite`.
 - Criterion 2 keeps its diagnosis anchors:
   `go test ./internal/store/ -run TestRecordDiagnosisRefusalsLeaveZeroWrites`
   and `go test ./internal/store/ -run TestRecordDiagnosisRecordsAllSectionsAtomically`.
-- Criterion 3 keeps its retry anchors:
-  `go test ./internal/store/ -run TestCombinedRejectRetryDispatchesThroughTheDispatchOwner`
-  and `go test ./internal/store/ -run TestRetryLaunchFailureAfterCommittedIntentStaysTruthful`.
-- Criterion4 distinguishes retained-state readback from collected-state absence under CD-0242 D2 and D14.
+- Criterion 3 distinguishes retained-state readback from collected-state absence under CD-0242 D2 and D14.
   Retained actors, subjects and evidence are read as recorded, without replay or relabeling.
   Collected execution state returns typed absence and its canonical outcome locator.
   `internal/store.TestPublishedExecutionAbsenceReaders` binds the collected-state witnesses.
 - For current plan actions and pins, see
   [`workflow_plan_actions_test.go`](../../../internal/store/workflow_plan_actions_test.go)
   and [`workpin_plan_test.go`](../../../internal/store/workpin_plan_test.go).
-  This pointer does not assert proof of the historical-pin readiness scenario.
-- Criterion 6 keeps its completion anchor:
+- Completion keeps its explicit impact-verdict anchor:
   `go test ./internal/store/ -run TestWorkflowCompletionRequiresCurrentExplicitImpactVerdict`.
-- Criterion 7 requires ordinary-update recovery coverage under
+- Criterion 4 requires ordinary-update recovery coverage under
   [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates),
    including unchanged workflow position, retained evidence and current-proof validity.
 

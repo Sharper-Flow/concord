@@ -347,11 +347,15 @@ func (r runtime) readTraceRelations(ctx context.Context, base agentcontract.Enve
 	if err := decodeOperationInput(input, &in); err != nil {
 		return base, err
 	}
-	q, err := r.Store.QueryQ8(ctx, store.Q8Request{Work: in.WorkID, RelationKinds: in.RelationKinds, Direction: in.Direction, Depth: in.Depth})
-	if err != nil {
-		return failureEnvelope(base, err), nil
+	limit := effectiveLimit(in.Limit, in.Page)
+	if limit == 0 {
+		limit = store.Q8GraphLimit
 	}
-	return r.q8(base, q)
+	binding := pageBinding(in, func(p *relationInput) { p.Page.Cursor = nil })
+	request := func(inner string, limit int) store.Q8Request {
+		return store.Q8Request{Work: in.WorkID, RelationKinds: in.RelationKinds, Direction: in.Direction, Depth: in.Depth, Limit: limit, Cursor: inner}
+	}
+	return pagedQuery(r, ctx, base, in.Page, limit, binding, request, r.Store.QueryQ8, r.q8)
 }
 
 // readTraceProjectRetirement answers concord_work_trace.project_retirement.

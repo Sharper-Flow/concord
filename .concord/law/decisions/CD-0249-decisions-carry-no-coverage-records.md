@@ -95,7 +95,7 @@ are `go_test`, `scenario`, `validator`, `generated`, and `adapter_test`:
 
 | Kind | Value | Resolution |
 |---|---|---|
-| `go_test` | `<package>.TestName` | the test is declared in that package, or in a same-package helper that reaches a testing failure call, and `go test ./...` is a required CI step |
+| `go_test` | `<package>.Test<Name>` | the test is declared in that package, or in a same-package helper that reaches a testing failure call, and `go test ./...` is a required CI step |
 | `scenario` | corpus scenario ID | the ID is a unique direct entry in a `.concord/scenarios/` corpus and nothing defers it |
 | `validator` | `scripts/<prefix>-<name>.py` | the script exists and a required workflow invokes it directly or nests it through `scripts/check-json.py` |
 | `generated` | `<path>#<symbol>` | the symbol appears in an artifact carrying the generator marker |

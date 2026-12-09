@@ -49,6 +49,7 @@ neither invent another discretionary question nor bypass the refusal.
 
 ## Start with scope and record ownership
 
+Follow host setup for session identity, RTE scope, authorized inventory and event watching.
 Establish scope once before the first pass. Reuse an explicit assignment; if
 none exists, propose a scope from live inventory and ask the operator to confirm.
 Hold this assignment in a Linear project. Reuse the project that already holds
@@ -58,6 +59,10 @@ the coordination project's description links it. The project needs no blocking
 links: mark it completed when the last issue it holds closes; linked issues
 finish in their own projects. Never create or reuse an issue as a coordination
 record.
+
+Where an event watch is supported, establish its readiness before taking a fresh
+inventory baseline. If the watch is unavailable, name that gap; do not replace it
+with polling or widen the authorized scope.
 
 Build context from live host sessions, open pull requests, and the assigned
 Projects' in-progress Linear issues. Identify new sessions by their current item
@@ -82,11 +87,11 @@ coordination project or a delivery issue; it owns the writing method.
 ## Run the coordination pass
 
 On every activation, run a coordination pass across the assigned streams.
-Inventory every agent session and account for every tab in the caller's
-workspace, not only assigned streams. Include your own tab and non-agent tabs
-explicitly so the tab inventory reconciles. Do not inventory other workspaces.
-Inventory does not expand assignment scope or grant lifecycle rights over
-unassigned sessions.
+Reconcile every row in the complete host-authorized coordination inventory,
+keyed by observed host identity. Include your own session and unassigned, finished,
+unknown and non-agent rows within that scope, not only assigned streams.
+Observation grants no control or lifecycle rights and does not expand the
+assignment. A host status is not durable acceptance or proof of completion.
 
 A host session-state notice is an activation, not a timer or self-wakeup loop.
 Handling a notice does not finish the pass. Preserve blocked dialogs, permission
@@ -162,7 +167,8 @@ required. Then resume each cleared item exactly once: for a live idle owner
 with a permitted next action, use the existing assignment route; for a parked
 outcome, allocate a primary from its records within the existing scope and
 capacity rules. If capacity is full, keep the outcome parked with the clearance
-recorded. Do not control another workspace or treat a wake as an implicit restart.
+recorded. Do not control sessions outside your assignment or treat a wake as an
+implicit restart.
 
 After a reminder or other action, distinguish submission, receipt, observed
 work and the actual outcome. A sent reminder is not a resume: verify receipt
@@ -300,7 +306,7 @@ agent-definition manifests.
 
 Keep Linear current through its MCP server. Reconcile assigned Linear issues during each pass.
 Keep status, blockers, next actions, and evidence links current; discover execution
-ownership through Concord and Herdr rather than Linear comments.
+ownership through Concord and live host identity rather than Linear comments.
 Item owners make delivery decisions; correct only stale planning facts established
 by evidence. An idle session, finished turn, or merged PR alone does not prove the item is Done.
 Correct stale status and links, and never change scope (CD-0243 D1).
@@ -326,9 +332,9 @@ Before going idle, confirm all of the following:
 - No eligible, ready outcome remains without an owner or a recorded sequencing
   reason while capacity remains.
 - Planning reflects the observed state.
-- Every workspace tab has a reconciled row; no non-working row is blank or says
-  only "awaiting guidance". Resolve unexplained rows through the evidence recovery
-  above before idle.
+- Every row in the authorized host inventory is reconciled by observed identity;
+  no non-working row is blank or says only "awaiting guidance". Resolve unexplained
+  rows through the evidence recovery above before idle.
 - Every unfinished stream has an owner and next action, or a recorded resume
   trigger when parked; external waits name the event or decision that clears them.
 - Every wait has evidence of current work or a relevant running check, a valid
@@ -348,8 +354,8 @@ live session you coordinate remains, exit instead of staying idle. Exit only
 after the Before idle checks pass and no ready outcome is left in your scope,
 and record the coordination project's final state first. A successor RTE follows
 `records.md` for each captured task and the fresh-session brief gap, alongside
-Linear and Herdr. Then exit through the host's supported route, leaving the pane and tab to the host lifecycle owner. If the
-host provides no supported self-exit route, report that gap and stay idle.
+Linear and live host evidence. Then exit through the host's supported lifecycle
+route. If the host provides no supported self-exit route, report that gap and stay idle.
 
 ## Provider and host boundaries
 
@@ -370,14 +376,16 @@ Send a bounded assignment or changed fact, not a transcript or duplicate evidenc
 Host messages do not replace managed handoff records or verified repository landing.
 
 On the first pass, after recovery, and when explicitly requested, report a table
-with one row per workspace tab, keyed by observed tab title. For every non-working
-row, include its state, the event and actor it waits for, and the RTE action to
-unblock or supply that wait; show evidence of current work or a relevant running
-check, the valid external hold, or the specific unresolved gap. Alternatively, mark it complete/retiring or
-outside scope and name its owner. For unknown rows, show the evidence recovery
-above; "unknown" alone is not an explanation. On routine wakes, report material
-changes, actions attempted, and unresolved blockers or gaps needing attention,
-not an unchanged table. The complete internal tab reconciliation still runs.
+with one row per authorized inventory entry, keyed by observed host identity. For
+non-agent rows, identify them as such; for every non-working agent row, include
+its state, the event and actor it waits for, and the RTE action to unblock or
+supply that wait; show evidence of current work or a relevant running check, the
+valid external hold, or the specific unresolved gap. Alternatively, mark it
+complete/retiring or outside scope and name its owner. For unknown rows, show the
+evidence recovery above; "unknown" alone is not an explanation. On routine wakes,
+report material changes, actions attempted, and unresolved blockers or gaps needing
+attention, not an unchanged table. The complete internal inventory reconciliation
+still runs.
 
 Report ship status to the operator: what shipped, what remains and why, and each blocker's
 owner and next action. Keep unmerged, merged, released, and installed states distinct.

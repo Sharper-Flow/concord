@@ -6,6 +6,19 @@ import { validateAgainstSchema } from "./core-runtime"
 
 const adapter = await import("./concord")
 
+test("publication compacts only recognized complete guidance", () => {
+  const compact = adapter.compactPublicationGuidance
+  expect(compact('Purpose. Accepted shape: string matching ^a+$; Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive; example: "a"', { minLength: 1 })).toBe('Purpose. string matching ^a+$; 1..128 cp; 2..128 B; ex "a"')
+  expect(compact('Accepted shape: one of "a", "b"; example: "a"')).toBe('one of "a","b"; ex "a"')
+  const pattern = 'Accepted shape: string matching ^Bounds: <=3 items inclusive$; example: "Bounds: <=3 items inclusive"'
+  expect(compact(pattern)).toBe(pattern)
+  const unknown = 'Accepted shape: string; Bounds: up to 4 widgets; example: "a"'
+  expect(compact(unknown)).toBe(unknown)
+  expect(compact('Authored prose.')).toBe('Authored prose.')
+  const trimmed = '^\\S(?:[\\s\\S]*\\S)?$'
+  expect(compact(`Accepted shape: string matching ${trimmed}; Bounds: 2..256 code points inclusive; example: "aa"`, { pattern: trimmed, minLength: 2, maxLength: 256 })).toBe('P2; 2..256 cp; ex "aa"')
+})
+
 // The published schema is the only contract a calling agent reads before the
 // first call. This conformance suite proves, per operation, that the schema
 // the host publishes admits the same minimal calls the generated fixture
@@ -140,14 +153,18 @@ test("the published workflow_action variants state each action's exact required 
 
 test("field-free workflow actions teach their empty payload and step note", () => {
   const schema = publishedSchema("concord_work_transition")
-  const expanded: any = expandedPublishedRequestSchema(schema)
+  expect((schema as any).description).toBe("Shared notation and action rules are in this tool's description.")
+  const shared = adapter.work_transition.description
+  expect(shared).toContain("endpoints are inclusive")
+  expect(shared).toContain("cp = Unicode code points")
+  expect(shared).toContain("B = UTF-8 bytes")
+  const note = shared.split("\n").find((line: string) => line.includes("Omit fields or send {}"))
+  expect(note).toContain("complete_step.fields.note")
+  const noteActions = note!.slice(0, note!.indexOf(": ")).split(", ")
   for (const actionId of ["checkpoint_execution", "frame_research", "record_conclusion", "record_finding", "start_execution"]) {
     const input = actionVariantInput(schema, actionId)
-    const branch = expanded.oneOf.find((candidate: any) => candidate.properties?.input?.properties?.action_id?.const === actionId)
-    for (const description of [branch?.description ?? input.description, input.properties.fields.description]) {
-      expect(description, actionId).toContain("Omit fields or send {}")
-      expect(description, actionId).toContain("complete_step.fields.note")
-    }
+    expect(noteActions, actionId).toContain(actionId)
+    expect(input.properties.fields.description).toContain("<=32 properties")
     const minimal = { work_id: "work-test", expected_version: 1, action_id: actionId, idempotency_key: "idem-test" }
     expect(validateAgainstSchema(input, minimal, []), actionId).toBe(true)
     expect(validateAgainstSchema(input, { ...minimal, fields: {} }, []), actionId).toBe(true)
@@ -155,6 +172,22 @@ test("field-free workflow actions teach their empty payload and step note", () =
   }
   const premise = actionVariantInput(schema, "confirm_premise")
   expect(premise.properties.fields).toBeUndefined()
+})
+
+test("shared evidence teaching is visible for both actions", () => {
+  const schema: any = publishedSchema("concord_work_transition")
+  const note = adapter.work_transition.description.split("\n").find((line: string) => line.startsWith("bind_evidence, record_report:"))
+  expect(note).toContain("every evidence entry must name the same locator")
+  expect(note).toContain("fields.evidence_kind")
+  expect(note).toContain("separate calls")
+  expect(schema.description).toContain("this tool's description")
+  expect(adapter.work_transition.input).toEqual(adapter.registeredInputSchema("concord_work_transition"))
+  const expanded: any = expandedPublishedRequestSchema(schema)
+  const bound = expanded.oneOf.find((branch: any) => branch.properties?.input?.properties?.action_id?.const === "bind_evidence")
+  const remainder = bound.description ?? bound.properties.input.description
+  expect(remainder).toContain("fields.immutable_subject_ref")
+  expect(remainder).toContain("observation_id")
+  expect(remainder).toContain("ordinary command results as verification")
 })
 
 // Multibyte parity, both directions, at the published boundary. The
@@ -275,7 +308,8 @@ function expectStructureLossless(authored: any, actual: any, label: string, fiel
       expect(actual?.examples, `${label} does not duplicate its illustrative example`).toBeUndefined()
       if (field || inlined.type !== "object") {
         for (const example of value as unknown[]) {
-          expect(actual?.description, `${label} preserves the complete validated example`).toContain(`example: ${JSON.stringify(example)}`)
+          const rendered = actual?.description as string
+          expect(rendered.includes(`ex ${JSON.stringify(example)}`) || rendered.includes(`example: ${JSON.stringify(example)}`), `${label} preserves the complete validated example`).toBe(true)
         }
       }
       continue
@@ -285,7 +319,14 @@ function expectStructureLossless(authored: any, actual: any, label: string, fiel
       const bounds = description.indexOf("Bounds:")
       const end = description.indexOf("; example:", bounds)
       const teaching = bounds >= 0 ? description.slice(bounds, end >= 0 ? end : undefined) : ""
-      expect(actual?.description, `${label} keeps its authored description and own bounds`).toBe([original, teaching].filter(Boolean).join(" ") || undefined)
+      const expected = [original, teaching].filter(Boolean).join(" ")
+      expect(actual?.description, `${label} keeps its authored description and own bounds`).toBe(expected ? adapter.compactPublicationGuidance(expected, inlined) : undefined)
+      continue
+    }
+    if (keyword === "description" && typeof value === "string") {
+      const fieldFree = "Omit fields or send {}; this action accepts no fields. Put prose in complete_step.fields.note when completing that step."
+      const original = value.startsWith(`${fieldFree} Bounds:`) ? value.slice(fieldFree.length + 1) : value
+      expect(actual?.description, `${label} keeps its canonical guidance`).toEqual(adapter.compactPublicationGuidance(original, inlined))
       continue
     }
     if (keyword === "properties") {
@@ -518,7 +559,7 @@ function payloadAt(payload: unknown, path: string[]): Record<string, unknown> | 
 
 test("every workflow action's effective branch is structurally equal to its authored variant", () => {
   const schema = publishedSchema("concord_work_transition")
-  const expanded: any = expandedPublishedRequestSchema(schema)
+  expect(JSON.stringify(schema)).toContain("workflow_action: closed variants selected by action_id.")
   for (const variant of workflowActionPublicVariants) {
     const authored = authoredInput(variant.schema)
     const effective = actionVariantInput(schema, variant.action_id)
@@ -533,13 +574,6 @@ test("every workflow action's effective branch is structurally equal to its auth
     for (const [field, authoredProperty] of Object.entries(authored.properties)) {
       expectStructureLossless(authoredProperty, effective.properties[field], `${variant.action_id}.${field}`)
     }
-    // The action branch keeps its discriminated description: factoring
-    // carries it on the grouped variant and the legacy view restores it.
-    const actionBranch = expanded.oneOf.find((candidate: any) => candidate.properties?.input?.properties?.action_id?.const === variant.action_id)
-    expect(
-      actionBranch?.description ?? actionBranch?.properties?.input?.description,
-      `${variant.action_id} branch description`,
-    ).toContain(`workflow_action action ${variant.action_id}`)
   }
 })
 

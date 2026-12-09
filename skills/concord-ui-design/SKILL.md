@@ -64,9 +64,17 @@ Accessibility is part of the quality of the result, not a feature to add.
   non-essential motion.
 - Check the change against the WCAG 2.2 success criteria it touches, at
   least: contrast for text (1.4.3), contrast for controls and graphics
-  (1.4.11), visible focus (2.4.7), focus not obscured (2.4.11), target size
-  (2.5.8) and animation from interactions (2.3.3). The W3C criteria links are
-  pinned in the skills README; this skill names them and copies nothing.
+  (1.4.11), text spacing (1.4.12), visible focus (2.4.7), focus not obscured
+  (2.4.11), target size (2.5.8) and animation from interactions (2.3.3).
+  For text spacing, apply all four user overrides together without changing
+  anything else, each relative to the font size: line height at least 1.5
+  times, spacing after paragraphs at least 2 times, letter spacing at least
+  0.12 times, and word spacing at least 0.16 times. Skip only a property the
+  text's language and script do not use. No content or functionality may be
+  lost. This tests tolerance of user overrides; it does not prescribe
+  authored values.
+  The W3C criteria links are pinned in the skills README; this skill names
+  them and copies nothing.
 
 Empty, error and loading states are design content, not afterthoughts. Name
 what happened and the next step, in the interface's own voice; an error that
@@ -146,8 +154,11 @@ host exposes. Do not name a provider, assume one is installed, or install one.
 
 Reconnaissance before action: open the affected view, wait for it to settle,
 screenshot, then interact through the real controls. Capture the affected
-states and widths — including the empty and error states — and read the
-console for errors the screenshots do not show.
+states and widths — including the empty and error states and the text-spacing
+override — and read the console for errors the screenshots do not show. With
+the override applied, check affected views for clipped or overlapped text, text
+truncated with no control or link that reveals it, and controls that no longer
+fit or operate.
 
 A visual result without visual verification is a gap, not a pass. When no
 browser tool is exposed, say so plainly and report the gap with the rest of

@@ -19,7 +19,7 @@ type WorkflowLawContext struct {
 	Laws    []WorkflowLawContextLaw    `json:"laws"`
 	Domains []WorkflowLawContextDomain `json:"domains"`
 	// RegistryPath is the knowledge home repository's absolute locator for
-	// the Domain registry shard the home checkout actually carries, set when
+	// the Domain registry file the home checkout actually carries, set when
 	// the context binds at least one Domain.
 	RegistryPath string `json:"registry_path,omitempty"`
 }

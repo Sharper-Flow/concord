@@ -104,7 +104,7 @@ func domainPayloadRepo(dir string) (string, store.KnowledgeDomainRegistry, error
 			},
 		},
 	}
-	if err := WriteKnowledgeShards(repo, registry); err != nil {
+	if err := WriteDomainRegistry(repo, registry); err != nil {
 		return "", store.KnowledgeDomainRegistry{}, err
 	}
 	if _, err := commitKnowledgeRepo(repo, "populated domain payload knowledge"); err != nil {

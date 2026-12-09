@@ -187,7 +187,7 @@ func domainEvidenceRepo(dir string) (string, store.KnowledgeDomainRegistry, erro
 			{DomainID: SingleDomainRootID, Name: SingleDomainName, Purpose: SingleDomainPurpose, Status: "current", ArchitectureRelations: []store.KnowledgeArchitectureRelation{}},
 		},
 	}
-	if err := WriteKnowledgeShards(repo, registry); err != nil {
+	if err := WriteDomainRegistry(repo, registry); err != nil {
 		return "", store.KnowledgeDomainRegistry{}, err
 	}
 	if _, err := commitKnowledgeRepo(repo, "domain evidence knowledge"); err != nil {

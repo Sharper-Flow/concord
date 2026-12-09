@@ -1882,7 +1882,7 @@
           }
         },
         "registry_path": {
-          "description": "The repository path of the Domain registry shard. Present when the context binds at least one Domain.",
+          "description": "The repository path of the Domain registry file. Present when the context binds at least one Domain.",
           "type": "string",
           "minLength": 1
         }

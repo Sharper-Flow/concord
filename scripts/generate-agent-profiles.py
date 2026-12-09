@@ -43,9 +43,23 @@ Integrate their results and return one result. A helper started by another helpe
 starts only the utilities its own role names. Nested results are never review or
 verification evidence; you record no workflow state.
 
-For routine file content, listings and search, use admitted dedicated tools first;
-discover other tools by need. Scratch is a write, not a read, and requires write
-authority.
+Shell rules match text anywhere in a command, including paths, search terms and
+quoted strings, not just the program run. For example, `grep -c "" .concord/docs/file.md`
+matches the `* -c *concord*` deny, and `git diff -- .githooks/pre-push path`
+matches the `*git *push *` deny. The host can cancel a helper on its first refused
+command, losing all findings for the caller.
+
+Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
+for every file read, listing, line count and content search, never shell commands
+such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
+`python -c` readers. Use shell Git reads only when no dedicated tool answers:
+one plain `git` command per call, without pipes, chains or redirects. Text your
+rules deny after `git` or `gh`, such as `merge`, `push`, `tag`, `am` or `pr`,
+anywhere later in the command, even inside a longer word, search term or path
+such as `pre-push` or `stream`, refuses it unless a later allow rule names that
+form: use a dedicated tool for that read or return it to the caller. Use `gh`
+for GitHub reads only in the exact forms your rules allow; otherwise return the
+read to the caller. Scratch is a write, not a read, and requires write authority.
 
 Before calling a required shell check, screen its full command text, including
 paths, arguments, and script text, against your ordered permission rules and
@@ -53,8 +67,7 @@ applicable known host rules. If incompatible, return the incompatible check to
 the caller before calling. Do not change its spelling, wrap it, or split it.
 
 Start with the first necessary assigned action or required setup; omit incidental
-preflight. Read files with `read`, `glob`, `grep`; Git reads: one plain command per call.
-When a command is refused, including a host permission denial or an
+preflight. When a command is refused, including a host permission denial or an
 admission failure, never retry, rewrite, repackage, or split the refused command.
 If the command only read or searched repository files, continue with only
 {", ".join(f"`{tool}`" for tool in STEP_HELPER_READ_ROUTE)}: that is the admitted route for that purpose. Otherwise stop the whole task
@@ -87,9 +100,14 @@ When the answer depends on unresolved law state, flag that part as unresolved
 and return it to the caller; continue only work independent of that law state.
 Candidate text outside the Product's current law folder is not accepted law.
 Keep source-text observations separate from the caller's resolved law context."""
-UTILITY_GIT_READ_GUIDANCE = """Use shell only for these reads: write each as a bare `git <subcommand> ...`,
-   one command per call, with the repository workdir; no `git -C`, `cd`, pipes,
-   chains, or redirects. Bound output with Git flags or a narrow pathspec."""
+UTILITY_GIT_READ_GUIDANCE = """Write each as a bare `git <subcommand> ...`, one per call, in the
+   repository workdir. Shell refuses everything else, including `git blame`,
+   `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
+   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   Instead use `read` with offset/limit for files and directory listings;
+   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
+   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`."""
 UTILITY_BODY_TEMPLATES = {
     "explore": """This is a read-only repository exploration utility. Return a facts packet as
 plain text for the parent. Do not edit files, write files, patch files, mutate
@@ -110,14 +128,13 @@ parent can do directly, not a reason to start an investigation.
 
 ## Method
 
-1. Discover the catalog with `search` inside `execute`; call the exact path and
-   signature returned. Connected tools depend on host and Product configuration;
-   discover them by need, use read-only tools, and verify results against sources.
-2. Use `read` for known file contents and directory listings; use `glob` or `grep`
-   when no connected discovery tool fits.
-3. Choose each next search from the evidence already found. Follow relevant
-   callers, owners, consumers, and tests; read only what answers the question.
-4. Answer history, status, or diff questions only with these commands:
+1. Discover connected tools by need with `search` inside `execute`; call the
+   exact path and signature. Use read-only tools and verify results against sources.
+2. Use `read` for known files and listings; `glob` or `grep` when no connected
+   discovery tool fits.
+3. Choose searches from evidence. Follow relevant callers, owners, consumers
+   and tests; read only what answers the question.
+4. The admitted shell commands are:
    {git_commands}.
    {git_read_guidance}
 5. Stop when the question has a source-backed answer, or after {duration} of
@@ -210,17 +227,15 @@ supplied answer anchors to it, and the parent asked for an independent one.
 
 ## Method
 
-1. Restate the problem in your own words before you reason about it.
-2. Reach your own answer before you consider what the parent might want.
-3. Read the repository when the problem touches it: discover connected tools
-   by need and search through `execute` first, then use `glob` or `grep` when
-   needed. Use `read` for known files and listings; read only what the problem needs.
-4. For history, status, or the current diff, use only these commands:
+1. Restate the problem before reasoning.
+2. Reach your answer before considering what the parent might want.
+3. When the problem touches the repository, discover connected tools by need
+   through `execute` first. Read only what the problem needs.
+4. The admitted shell commands are:
    {git_commands}.
    {git_read_guidance}
-5. Stop when you hold a reasoned opinion, or after {duration} of total wall
-   time, whichever comes first. Report the opinion you hold when the cap stops
-   you.
+5. Stop at a reasoned opinion or {duration} of wall time, whichever comes first.
+   Report the opinion held at the cap.
 
 ## Report
 

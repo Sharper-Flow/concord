@@ -68,19 +68,22 @@ Keep source-text observations separate from the caller's resolved law context.
 
 ## Method
 
-1. Restate the problem in your own words before you reason about it.
-2. Reach your own answer before you consider what the parent might want.
-3. Read the repository when the problem touches it: discover connected tools
-   by need and search through `execute` first, then use `glob` or `grep` when
-   needed. Use `read` for known files and listings; read only what the problem needs.
-4. For history, status, or the current diff, use only these commands:
+1. Restate the problem before reasoning.
+2. Reach your answer before considering what the parent might want.
+3. When the problem touches the repository, discover connected tools by need
+   through `execute` first. Read only what the problem needs.
+4. The admitted shell commands are:
    `git diff`, `git log`, `git show`, `git status`, `git ls-files`, `git rev-parse`.
-   Use shell only for these reads: write each as a bare `git <subcommand> ...`,
-   one command per call, with the repository workdir; no `git -C`, `cd`, pipes,
-   chains, or redirects. Bound output with Git flags or a narrow pathspec.
-5. Stop when you hold a reasoned opinion, or after 10 minutes of total wall
-   time, whichever comes first. Report the opinion you hold when the cap stops
-   you.
+   Write each as a bare `git <subcommand> ...`, one per call, in the
+   repository workdir. Shell refuses everything else, including `git blame`,
+   `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
+   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   Instead use `read` with offset/limit for files and directory listings;
+   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
+   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`.
+5. Stop at a reasoned opinion or 10 minutes of wall time, whichever comes first.
+   Report the opinion held at the cap.
 
 ## Report
 

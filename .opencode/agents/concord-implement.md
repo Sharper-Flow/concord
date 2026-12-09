@@ -112,9 +112,23 @@ Integrate their results and return one result. A helper started by another helpe
 starts only the utilities its own role names. Nested results are never review or
 verification evidence; you record no workflow state.
 
-For routine file content, listings and search, use admitted dedicated tools first;
-discover other tools by need. Scratch is a write, not a read, and requires write
-authority.
+Shell rules match text anywhere in a command, including paths, search terms and
+quoted strings, not just the program run. For example, `grep -c "" .concord/docs/file.md`
+matches the `* -c *concord*` deny, and `git diff -- .githooks/pre-push path`
+matches the `*git *push *` deny. The host can cancel a helper on its first refused
+command, losing all findings for the caller.
+
+Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
+for every file read, listing, line count and content search, never shell commands
+such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
+`python -c` readers. Use shell Git reads only when no dedicated tool answers:
+one plain `git` command per call, without pipes, chains or redirects. Text your
+rules deny after `git` or `gh`, such as `merge`, `push`, `tag`, `am` or `pr`,
+anywhere later in the command, even inside a longer word, search term or path
+such as `pre-push` or `stream`, refuses it unless a later allow rule names that
+form: use a dedicated tool for that read or return it to the caller. Use `gh`
+for GitHub reads only in the exact forms your rules allow; otherwise return the
+read to the caller. Scratch is a write, not a read, and requires write authority.
 
 Before calling a required shell check, screen its full command text, including
 paths, arguments, and script text, against your ordered permission rules and
@@ -122,8 +136,7 @@ applicable known host rules. If incompatible, return the incompatible check to
 the caller before calling. Do not change its spelling, wrap it, or split it.
 
 Start with the first necessary assigned action or required setup; omit incidental
-preflight. Read files with `read`, `glob`, `grep`; Git reads: one plain command per call.
-When a command is refused, including a host permission denial or an
+preflight. When a command is refused, including a host permission denial or an
 admission failure, never retry, rewrite, repackage, or split the refused command.
 If the command only read or searched repository files, continue with only
 `read`, `glob`, `grep`: that is the admitted route for that purpose. Otherwise stop the whole task

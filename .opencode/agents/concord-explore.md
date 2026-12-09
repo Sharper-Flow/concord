@@ -69,18 +69,22 @@ Keep source-text observations separate from the caller's resolved law context.
 
 ## Method
 
-1. Discover the catalog with `search` inside `execute`; call the exact path and
-   signature returned. Connected tools depend on host and Product configuration;
-   discover them by need, use read-only tools, and verify results against sources.
-2. Use `read` for known file contents and directory listings; use `glob` or `grep`
-   when no connected discovery tool fits.
-3. Choose each next search from the evidence already found. Follow relevant
-   callers, owners, consumers, and tests; read only what answers the question.
-4. Answer history, status, or diff questions only with these commands:
+1. Discover connected tools by need with `search` inside `execute`; call the
+   exact path and signature. Use read-only tools and verify results against sources.
+2. Use `read` for known files and listings; `glob` or `grep` when no connected
+   discovery tool fits.
+3. Choose searches from evidence. Follow relevant callers, owners, consumers
+   and tests; read only what answers the question.
+4. The admitted shell commands are:
    `git diff`, `git log`, `git show`, `git status`, `git ls-files`, `git rev-parse`.
-   Use shell only for these reads: write each as a bare `git <subcommand> ...`,
-   one command per call, with the repository workdir; no `git -C`, `cd`, pipes,
-   chains, or redirects. Bound output with Git flags or a narrow pathspec.
+   Write each as a bare `git <subcommand> ...`, one per call, in the
+   repository workdir. Shell refuses everything else, including `git blame`,
+   `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
+   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   Instead use `read` with offset/limit for files and directory listings;
+   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
+   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`.
 5. Stop when the question has a source-backed answer, or after 10 minutes of
    total wall time, whichever comes first. Report the facts you hold when the
    cap stops you.

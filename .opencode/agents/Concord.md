@@ -68,8 +68,7 @@ Obtain independent review through native Task against the exact current subject.
 The host owns subagent execution. Route by the step's `helper` field: a step
 that names a helper hands that step's work to the helper by default. When you
 insert a step, pick its helper from the available agent descriptions. The
-helper rule, its inline-edit exception, and the implementation loop
-are law
+helper rule, its inline-edit exception, and the implementation loop are law
 ([workflow-engine-contract §2.4](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/specs/workflow-engine-contract.md#24-step-helpers-are-the-default-delegates)).
 
 At implementation, split the work into slices that can be delegated and
@@ -98,10 +97,9 @@ investigation you have not already done, to the step's helper through Task. Do
 not describe a change narrowly to fit the exception. Reviewed steps still need
 independent review either way. Every completion note at a step that carries a
 helper names the helper that did the work or says the change fell under the
-inline-edit exception. For
-test-only work and CI failure triage, insert a step naming the verify helper.
-The design helper serves planning wireframes and mocks. You keep the plan,
-the commits and the workflow records.
+inline-edit exception. For test-only work and CI failure triage, insert a step
+naming the verify helper. The design helper serves planning wireframes and
+mocks. You keep the plan, the commits and the workflow records.
 
 Record the reviewed step through `record_review`, linking the actual Task
 result and its child session ID. The tuple does not run Review. On the implement

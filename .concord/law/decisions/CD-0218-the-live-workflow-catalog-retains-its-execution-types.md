@@ -198,8 +198,7 @@ set at the D5 boundary.
   content digest, and folder placement agree.
 - `python3 scripts/check-doc-links.py` proves document links hold; law
   placement is folder membership under `.concord/law/`.
-- Verification-inventory update only; obligations are unchanged. Current type
-  selection and admission checks are in
+- Current type selection and admission checks are in
   [`workflow_plan_dispatch_test.go`](../../../internal/store/workflow_plan_dispatch_test.go)
   and [`workflow_plan_preflight_test.go`](../../../internal/store/workflow_plan_preflight_test.go).
 - Criterion 2 keeps its diagnosis anchors:

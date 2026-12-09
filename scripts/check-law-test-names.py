@@ -1,10 +1,36 @@
 #!/usr/bin/env python3
 """Check law test citations for declaration presence, not adequacy.
 
-CD-0055 authority: real-tool; declarations come from the toolchain's go/parser
-through the existing projector, with no declared exceptions. CD-0249 D3 leaves
-adequacy to Review. Any Test[A-Z] identifier in law prose is read as a Go test
-name and may therefore produce a false positive.
+Three citation forms are read from .concord/law Markdown: a `go test` inline
+span's -run selector, read as Go reads its first level and matched unanchored
+against the tests of the span's ./ packages; a <package>.Test<Name> anchor,
+exact in that package (the CD-0249 D3 go_test identity); and any other
+Test[A-Z] identifier, exact in any package. CD-0249 D3 leaves adequacy to
+Review, and the check keeps no state of its own.
+
+Authority classes under CD-0055:
+
+Declarations are real-tool (D2): the go/parser projector behind
+evidence_anchors.go_test_declarations owns every Go fact, and no Go source is
+read here.
+
+Citation extraction is a declared textual guard (D3) over Markdown, which no
+toolchain in this repository parses:
+
+  invisible failure class    A renamed or deleted test leaves its law citation
+                             silent: `go test -run` on a pattern that matches
+                             nothing passes with "no tests to run", so the
+                             cited proof is gone and nothing reports it.
+  inexpressible in D1 today  Law prose is untyped; nothing binds a sentence to
+                             a declaration.
+  false-positive shape       Any Test[A-Z] identifier is read as a test name,
+                             including one outside a citation. A selector
+                             inside a fenced block is read by its bare
+                             identifiers, so a regex selector there fails
+                             unless one identifier is an exact test name.
+  structural end-state       Law cites Go tests only as typed go_test anchors
+                             that evidence_anchors resolves, so no prose
+                             extraction remains.
 """
 from __future__ import annotations
 
@@ -23,20 +49,37 @@ NAME = re.compile(r"\bTest[A-Z]\w*")
 
 
 def top_pattern(selector: str) -> str:
-    bracket = False
-    escaped = False
-    for index, char in enumerate(selector):
-        if escaped:
-            escaped = False
-        elif char == "\\":
-            escaped = True
+    """Return the first-level pattern, splitting as testing.splitRegexp does.
+
+    An unbracketed, unparenthesized `|` separates alternatives and `/` ends an
+    alternative's first level.
+    """
+    alternatives = []
+    start = 0
+    level_end = None
+    brackets = parens = 0
+    index = 0
+    while index < len(selector):
+        char = selector[index]
+        if char == "\\":
+            index += 1
         elif char == "[":
-            bracket = True
+            brackets += 1
         elif char == "]":
-            bracket = False
-        elif char == "/" and not bracket:
-            return selector[:index]
-    return selector
+            brackets = max(brackets - 1, 0)
+        elif char == "(" and not brackets:
+            parens += 1
+        elif char == ")" and not brackets:
+            parens -= 1
+        elif not brackets and not parens:
+            if char == "/" and level_end is None:
+                level_end = index
+            elif char == "|":
+                alternatives.append(selector[start:index if level_end is None else level_end])
+                start, level_end = index + 1, None
+        index += 1
+    alternatives.append(selector[start:len(selector) if level_end is None else level_end])
+    return "|".join(alternatives)
 
 
 def findings_for(texts: dict[str, str], declarations: dict[str, set[str]]) -> list[str]:
@@ -50,9 +93,9 @@ def findings_for(texts: dict[str, str], declarations: dict[str, set[str]]) -> li
                 if masked[i] != "\n":
                     masked[i] = " "
 
-        def report(offset: int, form: str, citation: str, package: str = "") -> None:
+        def report(offset: int, form: str, citation: str, packages: str = "") -> None:
             line = text.count("\n", 0, offset) + 1
-            suffix = f" in {package}" if package else ""
+            suffix = f" in {packages}" if packages else ""
             findings.append(f"{path}:{line}: {form} {citation} resolves to no declared Go test{suffix}")
 
         for span in SPAN.finditer(text):
@@ -86,11 +129,11 @@ def findings_for(texts: dict[str, str], declarations: dict[str, set[str]]) -> li
             except re.error:
                 resolves = False
             if not resolves:
-                report(span.start(), "selector", selector)
+                report(span.start(), "selector", selector, " ".join(f"./{p}" for p in packages) or "no named package")
 
         for anchor in ANCHOR.finditer("".join(masked)):
             if anchor["test"] not in declarations.get(anchor["package"], set()):
-                report(anchor.start(), "anchor", anchor.group(), anchor["package"])
+                report(anchor.start(), "anchor", anchor.group())
             remove(*anchor.span())
         for name in NAME.finditer("".join(masked)):
             if name.group() not in names:

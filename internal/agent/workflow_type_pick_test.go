@@ -1,29 +1,20 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
 	"maps"
 	"reflect"
 	"testing"
 
 	"github.com/sharper-flow/concord/internal/agentcontract"
-	"github.com/sharper-flow/concord/internal/pm1fixture"
 	"github.com/sharper-flow/concord/internal/store"
 )
 
 func capturedTypePickFixture(t *testing.T, kind string) *spineFixture {
 	t.Helper()
 	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition", "product_read"})
-	setWorkflowFixtureHomeOn(t, s)
-	if _, err := pm1fixture.SeedCommittedProductDomain(context.Background(), s, "product-1", "project-1", t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	scope, _, err := s.ScopeVersion(context.Background(), "project-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := &spineFixture{s: s, service: service, env: mutationEnvelope(grant, scope)}
+	seedCurrentWorkflowDomainFixture(t, s)
+	f := &spineFixture{s: s, service: service, env: mutationEnvelope(grant, mustScopeVersion(t, s))}
 	response := spineOK(t, f.call(t, "concord_work_define", "capture", map[string]any{
 		"title": "Need", "kind": kind, "project_ids": []string{"project-1"},
 		"human_key": "ZZ-7000", "remote_issue_uuid": "fixture-type-pick",
@@ -91,7 +82,6 @@ func TestPickTypeNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite(t *testing.T)
 			if response.Outcome != agentcontract.OutcomeError || response.Error == nil {
 				t.Fatalf("retired type %q admitted: %+v", retired, response)
 			}
-			t.Logf("retired type %q refused with kind %q", retired, response.Error.Kind)
 			if response.Error.Kind != "invalid_input" {
 				t.Fatalf("retired type %q error = %+v, want invalid_input", retired, response.Error)
 			}

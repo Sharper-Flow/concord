@@ -198,7 +198,7 @@ func TestTypedEventShapeMatchesTheSemanticDispatcher(t *testing.T) {
 	}
 }
 
-// The checkpoint branch of assembleWorkflowActionEventsTx keys on the declared
+// The checkpoint branch of assemblePlanWorkflowActionEventsTx keys on the declared
 // EventShape, so an action may append a typed checkpoint and still advance.
 // What must still agree: every ActionCheckpoint-mode action
 // declares the checkpoint shape, since a checkpoint that appends no checkpoint

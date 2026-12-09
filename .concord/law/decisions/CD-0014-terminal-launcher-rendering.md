@@ -3,9 +3,7 @@
   "id": "CD-0014",
   "title": "Terminal launcher rendering stack",
   "authority": {
-    "tier": "legislated",
-    "legislated_by": "work-8d7bd788b2890355460bb5b7",
-    "contract_version": 1
+    "tier": "derived"
   },
   "home_domain_id": "operator-surface",
   "applies_to_domain_ids": []
@@ -23,7 +21,6 @@
 Concord ships no interactive terminal renderer under
 [`CD-0219`](CD-0219-the-terminal-launcher-tui-is-retired.md).
 Bubble Tea, Bubbles, and Lip Gloss are absent from its module graph.
-The session entry route requires no rendering dependency.
 No replacement rendering stack is authorized by this record.
 
 ## Evidence gate

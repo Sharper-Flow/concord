@@ -108,13 +108,19 @@ test("published workflow action variants state their guard-owned requirements", 
   const variants = operation.properties.input.oneOf.map((variant: any) => typeof variant.$ref === "string" ? schema.$defs[variant.$ref.slice("#/$defs/".length)] : variant)
   for (const [actionId, term] of [
     ["complete_step", "step_reviewed"],
-    ["bind_evidence", "one immutable subject"],
-    ["record_report", "one immutable subject"],
     ["complete", "confirm_premise"],
   ]) {
     const variant = variants.find((candidate: any) => candidate.properties?.action_id?.const === actionId)
     expect(variant?.description, actionId).toContain(term)
   }
+  const guide = adapter.work_transition.description
+  expect(guide).toContain("bind_evidence, record_report: Bind one immutable subject")
+  expect(guide).toContain("every evidence entry must name the same locator")
+  expect(guide).toContain("fields.evidence_kind")
+  expect(schema.description).toBe("Shared notation and action rules are in this tool's description.")
+  const bind = variants.find((candidate: any) => candidate.properties?.action_id?.const === "bind_evidence")
+  expect(bind.description).toContain("fields.immutable_subject_ref")
+  expect(bind.description).toContain("observation_id")
   const fields = actionFieldsBranches(actionInputBranch(schema, "approve_contract"))[0]
   expect(fields.properties.architecture_binding.description).toContain("required for change, fix, and removal")
   expect(fields.properties.spec_mandate.description).toContain("2..128 Unicode code points")

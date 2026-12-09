@@ -538,7 +538,7 @@
       ]
     },
     "lifecycle_transition_target": {
-      "description": "Agent-requestable lifecycle transition targets. The superseded state is retired: supersession beyond the one-live-item-per-Linear-issue rule is gone. reopen returns a completed or cancelled item to needed through the work.reopened fold.",
+      "description": "Agent-requestable targets. Superseded is retired; supersession beyond one live item per Linear issue is gone. reopen returns completed or cancelled work to needed through work.reopened.",
       "type": "string",
       "enum": [
         "needed",
@@ -3859,7 +3859,7 @@
       "x-minBytes": 2,
       "x-maxBytes": 128,
       "pattern": "^[^\\x09-\\x0d    -     　]+$",
-      "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Accepted shape: string matching ^[^\\x09-\\x0d    -     　]+$; Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive; example: \"aa\"",
+      "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Accepted shape: string matching ^[^\\x09-\\x0d    -     　]+$; Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive; example: \"aa\"",
       "examples": [
         "aa"
       ]
@@ -4206,19 +4206,19 @@
         },
         "target_project_id": {
           "$ref": "#/$defs/id",
-          "description": "The receiving Project the handoff addresses. The source Project and session come from the authenticated call context, never from this input. Bounds: 1..128 code points inclusive"
+          "description": "Receiving Project. Source Project and session come from authenticated call context, never this input. Bounds: 1..128 code points inclusive"
         },
         "bounded_job": {
           "type": "string",
           "minLength": 1,
           "maxLength": 4000,
-          "description": "The bounded repository job the receiving session executes; not a whole-work resume instruction. Bounds: 1..4000 code points inclusive"
+          "description": "Bounded repository job for the receiving session, not a whole-work resume instruction. Bounds: 1..4000 code points inclusive"
         },
         "next_action": {
           "type": "string",
           "minLength": 1,
           "maxLength": 1000,
-          "description": "The exact next action the receiving session takes first. Bounds: 1..1000 code points inclusive"
+          "description": "Exact first action for the receiving session. Bounds: 1..1000 code points inclusive"
         },
         "changes": {
           "type": "array",
@@ -4255,7 +4255,7 @@
             "pattern": "^sha256:[0-9a-f]{64}:/.+$",
             "description": "Bounds: 1..512 code points inclusive"
           },
-          "description": "Immutable sha256:path references into the authenticated source checkout; each digest is verified against the real file bytes. Bounds: <=16 items inclusive"
+          "description": "Immutable sha256:path references into the authenticated source checkout; each digest is verified against actual file bytes. Bounds: <=16 items inclusive"
         },
         "blockers": {
           "type": "array",
@@ -4294,7 +4294,7 @@
         },
         "handoff_id": {
           "$ref": "#/$defs/id",
-          "description": "The recorded handoff to bind. The consuming Project and session come from the authenticated call context; a wrong-target or stale consume refuses. Bounds: 1..128 code points inclusive"
+          "description": "Recorded handoff to bind. The consuming Project and session come from authenticated call context; wrong-target or stale consume refuses. Bounds: 1..128 code points inclusive"
         },
         "requested_budget_seconds": {
           "$ref": "#/$defs/requested_budget_seconds",
@@ -4665,7 +4665,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "evidence_kind": {
               "type": "string",
@@ -4686,7 +4686,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_id": {
               "type": "string",
@@ -4695,7 +4695,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_run_ref": {
               "type": "string",
@@ -4704,7 +4704,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_watermark": {
               "type": "string",
@@ -4713,7 +4713,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "description": "Bounds: <=32 properties inclusive"
@@ -5007,7 +5007,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "required": [
@@ -5116,7 +5116,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "delivery_state": {
               "type": "string",
@@ -5231,7 +5231,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "evidence_kind": {
               "type": "string",
@@ -5252,7 +5252,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_id": {
               "type": "string",
@@ -5261,7 +5261,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_run_ref": {
               "type": "string",
@@ -5270,7 +5270,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_watermark": {
               "type": "string",
@@ -5279,7 +5279,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "description": "Bounds: <=32 properties inclusive"
@@ -5467,7 +5467,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "note": {
               "type": "string",
@@ -5485,7 +5485,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "result": {
               "type": "string",
@@ -5501,7 +5501,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "link": {
               "type": "string",
@@ -5510,7 +5510,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "required": [
@@ -5681,7 +5681,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "note": {
               "type": "string",
@@ -5699,7 +5699,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "result": {
               "type": "string",
@@ -5715,7 +5715,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "link": {
               "type": "string",
@@ -5724,7 +5724,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "required": [
@@ -5787,7 +5787,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "after": {
               "type": "array",
@@ -5818,7 +5818,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "helper": {
               "type": "string",
@@ -5827,7 +5827,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "reviewed": {
               "type": "boolean"

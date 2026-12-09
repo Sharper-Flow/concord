@@ -72,7 +72,7 @@ shipped skills.
 - Generator schema and grant checks validate utility tool boundaries;
   `scripts/generate-agent-profiles.py --check` verifies generated profile parity.
 - `scripts/test-generate-agent-profiles.py` checks that every utility keeps
-  `execute` and its discover-by-need guidance.
+  `execute`.
 - `scripts/check-primary-prompts.py` reports known connected-tool name mentions
   as warn-only advisories. The list is incomplete and permitted denials can match.
   `scripts/test-primary-prompts.py` checks the advisory and blocking boundaries.

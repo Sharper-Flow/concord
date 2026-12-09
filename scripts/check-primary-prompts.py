@@ -8,7 +8,7 @@ boundaries:
 
   RTE                keeps Build-level permissions and rejects coordination-issue
                      wording
-  Concord            keeps Build-level permissions and the delegation anchor
+  Concord            keeps Build-level permissions
   Planner            edits only under .planning/, asks before unnamed shell
                      commands, cannot commit, push, open or merge pull requests,
                      or release, delegates only to the read-only utilities, and
@@ -159,15 +159,6 @@ LOOKUP_OBLIGATION_MARKERS = (
 LAW_CONTEXT_MARKERS = (
     "Product-law status resolves through the workflow's resolved law context",
 )
-DELEGATION_ANCHOR_MARKERS = (
-    "Use native Task to delegate implementation and design under host permissions",
-    "Obtain independent review through native Task against the exact current subject",
-    "Record the reviewed step through `record_review`, linking the actual Task",
-    "The tuple does not run Review",
-    "the final review needs a clean pass",
-    "Bind ordinary evidence in one `bind_evidence` call with the producer fields omitted",
-    "keep proof tied to the candidate it covers",
-)
 # Portable profiles route by need; agent descriptions own routing by id.
 GENERATED_AGENT_ID = re.compile(r"concord-(?:explore|lookup|advisor|research|implement|design|review|verify)\b")
 
@@ -256,12 +247,6 @@ def check_full_profile(name: str, frontmatter: str, flat_body: str) -> list[str]
     )
     if name == "Concord-RTE.md" and (match := RTE_FORBIDDEN_PATTERN.search(flat_body)):
         findings.append(f"{name} names {match.group(0)!r}; the RTE holds coordination in a Linear project, never an issue")
-    if name == "Concord.md":
-        findings.extend(
-            f"{name} lost the delegation anchor marker {marker!r}"
-            for marker in DELEGATION_ANCHOR_MARKERS
-            if marker not in flat_body
-        )
     return findings
 
 

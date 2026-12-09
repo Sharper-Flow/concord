@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
-	"time"
 )
 
 // PlannedPathOverlap identifies one exact planned write shared with a peer.
@@ -21,14 +20,19 @@ type PlannedPathOverlapResult struct {
 	Incomplete bool
 }
 
-// PlanPathOverlaps compares the current source plan bound to eventID with up to
-// 100 current same-Project peers. The caller must authorize product_read for
-// the Project before calling; errors mean the advisory must be omitted.
-func (s *Store) PlanPathOverlaps(ctx context.Context, projectID, workID, eventID string) (PlannedPathOverlapResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
-	defer cancel()
+// PlanPathOverlaps compares the current source plan recorded by the workflow
+// operation operationID with up to 100 current same-Project peers. The caller
+// must authorize product_read for the Project and bound the deadline before
+// calling; errors mean the advisory must be omitted.
+func (s *Store) PlanPathOverlaps(ctx context.Context, projectID, workID, operationID string) (PlannedPathOverlapResult, error) {
+	// record_plan stores its plan under the operation's semantic event.
+	eventID := operationID + ":semantic"
+	touches, err := planTouchesField()
+	if err != nil {
+		return PlannedPathOverlapResult{}, err
+	}
 	var result PlannedPathOverlapResult
-	err := s.readSnapshot(ctx, func(q queryer) error {
+	err = s.readSnapshot(ctx, func(q queryer) error {
 		var payload string
 		err := q.QueryRowContext(ctx, `
 SELECT p.payload
@@ -49,7 +53,7 @@ WHERE p.work_id=? AND p.event_ref=?
 		if err != nil {
 			return err
 		}
-		source, err := overlapWritePaths(payload)
+		source, err := overlapWritePaths(touches, payload)
 		if err != nil {
 			return err
 		}
@@ -108,7 +112,7 @@ WHERE p.work_id=?`, peer).Scan(&raw, &seq, &moved)
 			if moved {
 				continue
 			}
-			paths, err := overlapWritePaths(raw)
+			paths, err := overlapWritePaths(touches, raw)
 			if err != nil {
 				result.Incomplete = true
 				continue
@@ -137,44 +141,48 @@ WHERE p.work_id=?`, peer).Scan(&raw, &seq, &moved)
 	return result, nil
 }
 
-func overlapWritePaths(payload string) (map[string]bool, error) {
+func planTouchesField() (WorkflowPayloadField, error) {
+	action, err := catalogAction("record_plan")
+	if err != nil {
+		return WorkflowPayloadField{}, err
+	}
+	for _, field := range action.Payload.Fields {
+		if field.Name == "touches" {
+			return field, nil
+		}
+	}
+	return WorkflowPayloadField{}, errors.New("plan touches schema unavailable")
+}
+
+func overlapWritePaths(field WorkflowPayloadField, payload string) (map[string]bool, error) {
 	var document map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(payload), &document); err != nil {
 		return nil, err
 	}
-	action, err := catalogAction("record_plan")
-	if err != nil {
+	raw := document["touches"]
+	if !validateWorkflowPayloadValue(field, raw) {
+		return nil, errors.New("invalid plan touches")
+	}
+	if err := validateWorkflowPayloadSchema(workflowLivePayloadSchemaDocument(), field, raw); err != nil {
 		return nil, err
 	}
-	for _, field := range action.Payload.Fields {
-		if field.Name == "touches" {
-			raw := document["touches"]
-			if !validateWorkflowPayloadValue(field, raw) {
-				return nil, errors.New("invalid plan touches")
-			}
-			if err := validateWorkflowPayloadSchema(workflowLivePayloadSchemaDocument(), field, raw); err != nil {
-				return nil, err
-			}
-			var touches []struct {
-				Path string `json:"path"`
-				Role string `json:"role"`
-			}
-			if err := json.Unmarshal(raw, &touches); err != nil {
-				return nil, err
-			}
-			paths := make(map[string]bool, len(touches))
-			seen := make(map[string]bool, len(touches))
-			for _, touch := range touches {
-				if seen[touch.Path] {
-					return nil, errors.New("duplicate plan path")
-				}
-				seen[touch.Path] = true
-				if touch.Role == "change" {
-					paths[touch.Path] = true
-				}
-			}
-			return paths, nil
+	var touches []struct {
+		Path string `json:"path"`
+		Role string `json:"role"`
+	}
+	if err := json.Unmarshal(raw, &touches); err != nil {
+		return nil, err
+	}
+	paths := make(map[string]bool, len(touches))
+	seen := make(map[string]bool, len(touches))
+	for _, touch := range touches {
+		if seen[touch.Path] {
+			return nil, errors.New("duplicate plan path")
+		}
+		seen[touch.Path] = true
+		if touch.Role == "change" {
+			paths[touch.Path] = true
 		}
 	}
-	return nil, errors.New("plan touches schema unavailable")
+	return paths, nil
 }

@@ -155,7 +155,7 @@ func TestDecodeInvokeRequestRejectsInvalidTrailingJSON(t *testing.T) {
 // The request transport carries a dispatch whose packet holds the approved
 // 64 KiB context aggregate beside its other members, so the invoke request
 // decode admits requests above the 64 KiB response/envelope era and refuses
-// only past its own derived bound. The bound refuses whole; it never
+// only past its own bound. The bound refuses whole; it never
 // truncates.
 func TestDecodeInvokeRequestAdmitsRequestCapacity(t *testing.T) {
 	t.Parallel()

@@ -231,7 +231,8 @@ the report is a claim, not attestation that a test ran.
 The native `concord-implement` helper accepts assigned paths or a subsystem,
 an outcome and a named check. It returns needs-decision for missing inputs or
 changes outside that assignment. For a Fix it proves the regression fails before
-the fix and passes after. It leaves changes uncommitted and reports exact paths,
+the fix and passes after. It works in the worktree the caller names, by default
+the caller's, leaves changes uncommitted there and reports exact paths,
 commands, exits and gaps. It shares the reviewer's read access, host safety and
 no-bypass boundaries; delegation follows [CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). The caller owns workflow state
 and delivery.
@@ -245,15 +246,16 @@ denials and the other helpers' workflow, host safety and no-bypass boundaries;
 read-only diagnostics are allowed, but command-text restrictions are not a sandbox.
 
 The native `concord-design` helper makes one bounded visual UI or UX change in
-assigned files in the caller's worktree, or produces a planning wireframe or mock
-the caller assigns. It has the implementer's edit-capable
-permissions, Concord reads and no-bypass boundaries; delegation follows [CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md).
-It returns uncommitted changes, checks and inspectable preview material:
-screenshots with their exact locations and a live preview URL whenever reachable,
-identifying the exact version shown. Missing scope or required approval returns
-needs-decision. The caller presents the material and obtains
-operator-owned UI/UX approval; a Task result never supplies it. Product browser
-tooling may be used when exposed by the host, but the profile adds no provider.
+assigned files in the worktree the caller names, by default the caller's, or
+produces a planning wireframe or mock the caller assigns. It has the
+implementer's edit-capable permissions, Concord reads and no-bypass boundaries;
+delegation follows [CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). It leaves changes uncommitted there and returns checks
+and inspectable preview material: screenshots with their exact locations and a
+live preview URL whenever reachable, identifying the exact version shown.
+Missing scope or required approval returns needs-decision. The caller presents
+the material and obtains operator-owned UI/UX approval; a Task result never
+supplies it. Product browser tooling may be used when exposed by the host, but
+the profile adds no provider.
 
 Hosts that enable helper-to-helper-to-utility delegation under
 [CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md) must set OpenCode's

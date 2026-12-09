@@ -194,10 +194,20 @@ verifies the case.
 
 Implementation runs as a loop of slices. Each slice is delegated to the
 `implement` step's helper — `concord-design` when the slice is visual work —
-and each slice is followed by a `concord-review` of that slice. Slices run in
-parallel only when their files are disjoint; each parallel slice gets its own
-review. The combined change gets one final clean `concord-review` before
-completion.
+and each slice is followed by a `concord-review` of that slice in its worktree.
+Independent slices may run in parallel when their files are disjoint or each
+has its own worktree; dependent slices run in sequence. Each slice runs its
+checks in its worktree through the repository's existing host admission; checks
+within one worktree run serially. After integration, the combined change gets
+one final clean `concord-review` in the item worktree before completion.
+
+The driving session may use host tools to create a worktree and branch for each
+slice from the item branch's committed tip. The helper works only in the
+worktree the caller names and leaves its changes uncommitted there. The driving
+session commits on the slice branch and integrates it into the item branch
+after slice review. The driving session removes the slice worktree and branch
+with host tools only when the slice worktree is clean and its head is reachable
+from the item branch. Concord stores no worktree locator.
 
 Required steps carry their helper in the template contract
 ([section 2.1](#21-one-template-contract)). An inserted step may name any step

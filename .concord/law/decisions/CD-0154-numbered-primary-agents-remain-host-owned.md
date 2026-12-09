@@ -157,7 +157,8 @@ and model selection remain host-owned. Its result alone is not an evidence
 binding. Utility boundaries remain unchanged.
 
 `concord-implement` uses the same generated native Task distribution boundary
-for one bounded Change, Fix or Removal in the caller's worktree. Its assignment
+for one bounded Change, Fix or Removal in the worktree the caller names, by
+default the caller's. Its assignment
 names the paths or subsystem, outcome and check. Missing inputs or a needed
 change outside the assignment return needs-decision rather than an expanded scope.
 For an executable Fix, it uses an existing test that fails for the reported
@@ -197,7 +198,8 @@ Model selection remains host-owned. Exploration and lookup remain single-questio
 utilities with their existing no-delegation boundaries.
 
 `concord-design` uses the same generated native Task distribution boundary for
-one bounded visual UI or UX change within assigned files in the caller's worktree.
+one bounded visual UI or UX change within assigned files in the worktree the
+caller names, by default the caller's.
 It leaves changes uncommitted and reports exact changed paths, checks, exits and
 gaps, with inspectable preview material: a live preview URL or screenshots that
 identify the exact version shown. Missing scope or a required approval returns

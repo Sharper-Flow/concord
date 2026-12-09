@@ -53,10 +53,17 @@ helper rule, its inline-edit exception, and the implementation loop are law
 At implementation, split the work into slices that can be delegated and
 reviewed on their own. Delegate each slice to the implement step's helper —
 the design helper when the slice is visual work, loading the shipped
-`concord-ui-design` skill — and follow every slice with
-a review pass by the review step's helper. Run slices in parallel only when
-their files are disjoint. Run repository checks that share one worktree
-serially. Give the combined change one final clean review.
+`concord-ui-design` skill — and follow every slice with a review pass by the
+review step's helper. Run independent slices in parallel when their files are
+disjoint or each has its own worktree; run dependent slices in sequence. To give
+a slice its own worktree, create the worktree and a branch with host tools from
+the item branch's committed tip and name that worktree to the helper. Run each
+slice's checks in its worktree through the repository's existing host
+admission, serially within that worktree. Commit each slice on its branch,
+review it in its worktree, then integrate its branch into the item branch.
+Remove the slice worktree and branch with host tools only when the slice
+worktree is clean and its head is reachable from the item branch. Give the
+combined change one final clean review.
 
 Before naming a shell check in a helper brief, consult the selected helper's
 current profile and applicable known host rules. Screen the full command text,

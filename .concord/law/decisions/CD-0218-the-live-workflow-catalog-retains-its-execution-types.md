@@ -51,8 +51,8 @@ The store keeps current state, finite snapshots, and attribution facts ([CD-0242
 New execution picks one of four workflow types after intake: `change`, `fix`,
 `research`, or `removal`, whose required steps come from the template contract
 [`contracts/workflow-step-templates.v1.json`](../../../contracts/workflow-step-templates.v1.json)
-and are copied into the item's own step plan (CON-1574; the
-workflow-engine-contract §2). There is no per-kind family default: the work
+and are copied into the item's own step plan
+([workflow engine contract §2](../specs/workflow-engine-contract.md#2-workflow-type-templates-and-step-plans)). There is no per-kind family default: the work
 kind stays capture metadata and the driving agent picks the type. No
 compatibility alias maps a retired family ref to a type. A retired ref refuses
 before any capture or contract write.
@@ -141,7 +141,7 @@ than publish competing overrides.
 ```
 
 ```gherkin
-  Given a completed item recorded before the workflow-type cutover
+  Given a completed item
   When the store reads that item back
   Then every retained actor, subject and evidence remain unchanged
   And execution state collected under CD-0242 D2 returns typed absence with the canonical outcome locator
@@ -185,29 +185,13 @@ resolve that obligation through an approved successor set.
 
 ## Verification
 
-- Committed law-folder snapshot validation proves the record's metadata,
-  content digest, and folder placement agree.
-- `python3 scripts/check-doc-links.py` proves document links hold; law
-  placement is folder membership under `.concord/law/`.
-- Current type selection and admission checks are in
-  [`workflow_plan_dispatch_test.go`](../../../internal/store/workflow_plan_dispatch_test.go)
-  and [`workflow_plan_preflight_test.go`](../../../internal/store/workflow_plan_preflight_test.go).
-- Criterion 1 is proved by `internal/agent.TestCaptureNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite`.
-- Criterion 2 keeps its diagnosis anchors:
-  `go test ./internal/store/ -run TestRecordDiagnosisRefusalsLeaveZeroWrites`
-  and `go test ./internal/store/ -run TestRecordDiagnosisRecordsAllSectionsAtomically`.
-- Criterion 3 distinguishes retained-state readback from collected-state absence under CD-0242 D2 and D14.
-  Retained actors, subjects and evidence are read as recorded, without replay or relabeling.
-  Collected execution state returns typed absence and its canonical outcome locator.
-  `internal/store.TestPublishedExecutionAbsenceReaders` binds the collected-state witnesses.
-- For current plan actions and pins, see
-  [`workflow_plan_actions_test.go`](../../../internal/store/workflow_plan_actions_test.go)
-  and [`workpin_plan_test.go`](../../../internal/store/workpin_plan_test.go).
-- Completion keeps its explicit impact-verdict anchor:
-  `go test ./internal/store/ -run TestWorkflowCompletionRequiresCurrentExplicitImpactVerdict`.
-- Criterion 4 requires ordinary-update recovery coverage under
-  [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates),
-   including unchanged workflow position, retained evidence and current-proof validity.
+- D1: `internal/agent.TestCaptureOpensIntakeForEveryWorkKind` checks intake without a type or plan for all five kinds. `internal/agent.TestPickTypeCopiesEachTemplateAndCaptureKindSetsNone` checks exact template copies for all four types through dispatch. `internal/store.TestWorkflowStepPlanTemplatesCopyValid` checks valid, ordered, required, unattempted steps; `internal/store.TestWorkflowStepPlanTypePickRefusesNonTemplatePlan` checks refusal of altered template copies.
+- D1 and criterion 1: `internal/agent.TestCaptureNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` and `internal/agent.TestPickTypeNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` check refusals with unchanged table row counts. The `approve_contract` input schema has no workflow family or type ref field.
+- D2: `internal/store.TestWorkflowStepPlanCompletionOrderingAndImmutability` checks refusal of required-step removal and prerequisite changes. `internal/store.TestWorkflowInsertBeforeUnstartedStep` checks insertion as the last prerequisite; `internal/store.TestWorkflowInsertBeforeStartedOrCheckpointed` and `internal/store.TestWorkflowStepPlanEdgeInsertionRefusesCompletedTarget` check refusals for started, checkpointed and completed targets.
+- D2: The [fix template](../../../contracts/workflow-step-templates.v1.json) requires diagnosis. A regression test that fails before the fix is a [conduct rule](../../instructions/completion.md) judged by Review, not an engine check.
+- Criterion 2: `internal/store.TestRecordDiagnosisRefusalsLeaveZeroWrites` checks refusal without a diagnosis event or step advance; `internal/store.TestRecordDiagnosisRecordsAllSectionsAtomically` is the positive control.
+- Criterion 3: `internal/store.TestReportedCompletionDiscardsStepsAndPreservesDelivery` checks that completion leaves delivery and evidence-binding rows unchanged, sets completed instance and lifecycle state, and preserves pre-completion receipts, operations and work identity unchanged. `internal/store.TestPublishedIssueLinksSurviveWithRetainedLinkage` checks retained issue identity and authorization scope, and issue identity after outcome-note deletion. `internal/store.TestPublishedExecutionAbsenceReaders` checks typed absence with the canonical home, note path, commit and hash, without fabricated values; `internal/store.TestPublishedExecutionAbsenceProjectGuards` checks that out-of-scope reads do not reveal the note path.
+- Criterion 4: `internal/agent.TestContractRevisionPreservesExecutionAndLegislativeSubjects` checks through dispatch that a running fix item's `revise_intent` commits the next contract version without changing its step, plan or evidence rows, and that confirmation and completion succeed with that proof under [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates).
 
 These runtime witnesses establish enforcement, not live consumer disposition,
 supersession publication or release activation. D5 still governs those operator actions.

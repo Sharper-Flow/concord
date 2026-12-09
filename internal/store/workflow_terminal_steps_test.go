@@ -29,8 +29,52 @@ func TestReportedCompletionDiscardsStepsAndPreservesDelivery(t *testing.T) {
 		t.Fatalf("read completed plan: %v", err)
 	}
 	completion = shiftWorkflowTestEventVersions(completion, readWorkVersion(t, s, workID)-initialVersion)
+	receiptsBefore := retirementUpgradeRows(t, s.db, `SELECT * FROM effect_receipts WHERE subject_id=?`, workID)
+	operationsBefore := retirementUpgradeRows(t, s.db, `SELECT * FROM durable_operations WHERE work_id=?`, workID)
+	if len(receiptsBefore) == 0 || len(operationsBefore) == 0 {
+		t.Fatalf("missing pre-completion receipts or operations: %d, %d", len(receiptsBefore), len(operationsBefore))
+	}
+	workBefore := retirementUpgradeRows(t, s.db, `SELECT * FROM work_items WHERE id=?`, workID)
+	columns := retirementUpgradeRows(t, s.db, `SELECT name FROM pragma_table_info('work_items') ORDER BY cid`)
+	excluded := map[string]bool{
+		"lifecycle": true, "version": true, "updated_at": true, "terminal_time": true,
+		"transition_from": true, "transition_reason": true, "transition_actor": true,
+		"transition_evidence_refs": true, "transition_seq": true, "transition_version": true,
+		"effect_seq": true, "last_progress_at": true,
+	}
 	if err := CompleteWorkflow(t.Context(), s, completion); err != nil {
 		t.Fatal(err)
+	}
+	for _, snapshot := range []struct {
+		name, query string
+		before      [][]any
+	}{
+		{"effect receipts", `SELECT * FROM effect_receipts WHERE subject_id=?`, receiptsBefore},
+		{"durable operations", `SELECT * FROM durable_operations WHERE work_id=?`, operationsBefore},
+	} {
+		afterRows := retirementUpgradeRows(t, s.db, snapshot.query, workID)
+		for _, beforeRow := range snapshot.before {
+			found := false
+			for _, afterRow := range afterRows {
+				if reflect.DeepEqual(beforeRow, afterRow) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("completion changed or removed %s row: %v", snapshot.name, beforeRow)
+			}
+		}
+	}
+	workAfter := retirementUpgradeRows(t, s.db, `SELECT * FROM work_items WHERE id=?`, workID)
+	if len(workBefore) != 1 || len(workAfter) != 1 || len(workBefore[0]) != len(columns) || len(workAfter[0]) != len(columns) {
+		t.Fatalf("work identity snapshot: before=%v after=%v columns=%v", workBefore, workAfter, columns)
+	}
+	for i, column := range columns {
+		name := column[0].(string)
+		if !excluded[name] && !reflect.DeepEqual(workBefore[0][i], workAfter[0][i]) {
+			t.Errorf("completion changed work identity column %s: before=%v after=%v", name, workBefore[0][i], workAfter[0][i])
+		}
 	}
 	after := retirementUpgradeRows(t, s.db, `SELECT * FROM workflow_delivery_state`)
 	if !reflect.DeepEqual(before, after) {

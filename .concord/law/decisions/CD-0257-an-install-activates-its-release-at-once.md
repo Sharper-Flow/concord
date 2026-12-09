@@ -125,10 +125,29 @@ Scenario: maintenance excludes calls
 
 ## Verification
 
-- Installer tests prove immediate activation, replaced-release removal and
-  candidate roll-forward after committed migration.
-- `cmd/concord` upgrade snapshot tests prove verification and failure handling;
-  maintenance CLI tests prove fence and admission-lock refusals.
-- `internal/store` tests prove existing-store open refusals and fresh-store migration.
-- Adapter tests prove `manifest_mismatch` and restart guidance.
-- Installer and maintenance lock tests prove data-root lock identity and retention.
+- `scripts/test-installer.py` proves D1 and the installer side of D2:
+  `test_immediate_upgrade_activates_and_removes_old_release`,
+  `test_stamped_core_binary_uses_current_root`,
+  `test_upgrade_failure_before_commit_keeps_old_and_reports_backup`,
+  `test_upgrade_failure_after_commit_recovers_forward`,
+  `test_a_rerun_that_commits_nothing_still_activates_after_a_commit`,
+  `test_releases_an_older_installer_retained_are_removed` and the
+  `test_upgrade_started_recovery_*` cases.
+- `cmd/concord.TestUpgradeSnapshotPrecedesMigration`,
+  `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`,
+  `cmd/concord.TestUpgradePreservesLivingEvidence` and
+  `cmd/concord.TestUpgradeRetainsAdoptedFenceOnSnapshotFailure` prove the
+  upgrade snapshot, failure and re-entry rules of D2 and D4.
+- `internal/store.TestOpenRefusesPendingAdditiveWithoutWriting`,
+  `internal/store.TestUpgradeAppliesAllPendingMigrations` and
+  `internal/store.TestOpenUnknownMigrationRequiresRestart` prove store open and
+  upgrade behavior under D2 and D3.
+- `cmd/concord.TestManifestMismatchDoesNotCreateStore`,
+  `cmd/concord.TestPreStoreInvokeRefusalsAreContractEnvelopes` and the adapter
+  test "a read answered by a newer core contract is typed as version skew" in
+  `adapter/opencode/concord.test.ts` prove D3's refusal before store access.
+- `cmd/concord.TestAdmissionRefusesBeforeOpeningStore`,
+  `cmd/concord.TestMaintenanceRefusesWhenAdmissionHeld` and
+  `cmd/concord.TestUpgradeWaitsForAdmissionHolder` prove D4's admission lock.
+- `cmd/concord.TestInheritedUpgradeKeepsInstallerMaintenanceUntilTheWholeCommandEnds`
+  proves the installer-held maintenance lock of D1 and D4.

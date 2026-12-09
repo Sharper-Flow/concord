@@ -10,19 +10,19 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The budget is enforced structurally, not by scenario: scripts/generate-agent-contracts.py pins the exact tool count and surface.tool_count agreement, and scripts/test-agent-contracts.py Ts2BudgetTests fails when this document's always_visible_tools value disagrees with the manifest."
+      "exemption": "scripts/check-json.py runs the generator's count validation; review compares the document's count with the manifest."
     },
     {
       "criterion": 2,
-      "exemption": "Closed tool sections and complete operation coverage are enforced by the generator's manifest validation, exercised by ManifestTamperTests in scripts/test-agent-contracts.py."
+      "exemption": "scripts/check-json.py runs the generator's closed-tool and operation-set validation."
     },
     {
       "criterion": 3,
-      "exemption": "The alias ban is enforced by the generator's alias rejection over every tool and operation entry."
+      "exemption": "scripts/check-json.py runs the generator's closed-section and alias validation."
     },
     {
       "criterion": 4,
-      "exemption": "Boundary-crossing rejection is evaluation law for future candidates, enforced by the TS8 change rule and by TS1's scenario corpus, which such a candidate fails."
+      "exemption": "Candidate boundary judgments require review against sections 2 and 5."
     }
   ]
 }
@@ -256,23 +256,9 @@ in one change, with the TS8 evidence, or CI fails.
 
 ## Verification
 
-The budget and shape laws are enforced by the generator and the contract
-tests, so every criterion carries a typed exemption naming the enforcing
-mechanism. Both run as `python3 scripts/check-agent-contracts.py` and
-`python3 scripts/test-agent-contracts.py`.
-
-- Criterion 1 is proved by the manifest equality pins of
-  `python3 scripts/generate-agent-contracts.py` (exact tool count, unique
-  identifiers, `surface.tool_count` agreement) and the document-manifest
-  join test of `python3 scripts/test-agent-contracts.py`
-  (`Ts2BudgetTests.test_document_budget_matches_manifest`).
-- Criterion 2 is proved by the generator's closed-tool-section and
-  operation-coverage checks, exercised by `ManifestTamperTests`
-  (`python3 scripts/test-agent-contracts.py`).
-- Criterion 3 is proved by the generator's alias rejection.
-  `python3 scripts/generate-agent-contracts.py` exercises it.
-- Criterion 4 is law for future evaluations; it is enforced by the TS8
-  change rule, which requires a named scenario and generated-artifact unity
-  for any surface change, and by TS1's corpus, which a boundary-crossing
-  candidate fails. The TS1 corpus executes as
-  `internal/agent.TestAgentJobsCorpus`. Section 8 records the falsifiers.
+- `scripts/check-json.py` runs the generator, which validates the current tool
+  count, unique tool IDs, closed tool sections, operation-set coverage and
+  alias rejection.
+- Review compares the document count with the manifest count and tool list.
+- Criterion 4 requires review of a candidate against each mandatory split
+  boundary; passing a scenario alone does not establish that judgment.

@@ -125,14 +125,16 @@ Scenario: maintenance excludes calls
 
 ## Verification
 
-- `scripts/test-installer.py` proves D1 and the installer side of D2:
+- `scripts/test-installer.py` checks candidate activation, old-release removal
+  and installer recovery from synthetic upgrade outcomes (D1 and D2):
   `test_immediate_upgrade_activates_and_removes_old_release`,
-  `test_stamped_core_binary_uses_current_root`,
   `test_upgrade_failure_before_commit_keeps_old_and_reports_backup`,
   `test_upgrade_failure_after_commit_recovers_forward`,
   `test_a_rerun_that_commits_nothing_still_activates_after_a_commit`,
   `test_releases_an_older_installer_retained_are_removed` and the
   `test_upgrade_started_recovery_*` cases.
+- `scripts/test-installer.py#test_stamped_core_binary_uses_current_root` checks
+  the adapter's stamped current-core path (D3).
 - `cmd/concord.TestUpgradeSnapshotPrecedesMigration`,
   `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`,
   `cmd/concord.TestUpgradePreservesLivingEvidence` and
@@ -142,10 +144,12 @@ Scenario: maintenance excludes calls
   `internal/store.TestUpgradeAppliesAllPendingMigrations` and
   `internal/store.TestOpenUnknownMigrationRequiresRestart` prove store open and
   upgrade behavior under D2 and D3.
-- `cmd/concord.TestManifestMismatchDoesNotCreateStore`,
-  `cmd/concord.TestPreStoreInvokeRefusalsAreContractEnvelopes` and the adapter
-  test "a read answered by a newer core contract is typed as version skew" in
-  `adapter/opencode/concord.test.ts` prove D3's refusal before store access.
+- `cmd/concord.TestManifestMismatchDoesNotCreateStore`
+  and `cmd/concord.TestPreStoreInvokeRefusalsAreContractEnvelopes` check D3's
+  digest refusal without creating a store and its no-effect contract envelope.
+  `adapter/opencode/concord.test.ts#a read answered by a newer core contract is typed as version skew`
+  checks the adapter's no-effect mismatch and restart message for a foreign
+  response digest.
 - `cmd/concord.TestAdmissionRefusesBeforeOpeningStore`,
   `cmd/concord.TestMaintenanceRefusesWhenAdmissionHeld` and
   `cmd/concord.TestUpgradeWaitsForAdmissionHolder` prove D4's admission lock.

@@ -100,20 +100,22 @@ an unmanaged store, which has no owning release.
 ## Verification
 
 - `internal/store.TestAdmitStorePathAdmitsOnlyInstallerPlacedBinaries` admits
-  an installed release tree, a symlinked launcher, a transaction
-  stage, an aliased data root, and an unmanaged store. It refuses a binary
-  outside the root, a build in a managed worktree, a tree without the release
-  form, another file in a release tree, a transaction backup, a sibling whose
-  name extends the root, a relative path, a database symbolic link into the
-  root, a dangling one, and an unlocatable binary.
+  installed and retained release trees, a symlinked launcher, a transaction
+  stage, an aliased data root, and an unmanaged store. It refuses the tested
+  non-installer binary paths, relative path to a managed store, database
+  symbolic links into the root including a dangling link, and an unlocatable
+  binary (D1).
 - `internal/store.TestAdmitStorePathFailsClosedOnAnUnexplainedCurrentEntry`
-  refuses a regular file and a dangling link.
+  refuses an outside binary when `current` is a regular file or dangling link
+  (D1).
 - `internal/store.TestReleaseManagedStoreRefusesEveryPathEntryPoint` refuses
-  every store entry point that takes a path, including a backup destination,
-  for an unstamped and a stamped build, and leaves the data root byte-for-byte
-  unchanged.
+  the tested open, upgrade, migration planning, backup, verification and
+  restore routes for development and stamped builds. It compares root entries
+  and regular-file contents before and after each refusal (D1).
 - `cmd/concord.TestReleaseManagedStoreRefusesABinaryTheInstallerDidNotPlace`
-  refuses each command route, names the installed release and the recovery,
-  and leaves the data root, its locks and fences unchanged.
+  refuses backup and upgrade for development and stamped builds, checks the
+  installed release and recovery text, and compares root entries and
+  regular-file contents (D1, D2).
 - `cmd/concord.TestReleaseManagedRestoreDestinationRefuses` refuses a restore
-  into a managed data root.
+  into a managed data root and compares root entries and regular-file contents
+  (D1).

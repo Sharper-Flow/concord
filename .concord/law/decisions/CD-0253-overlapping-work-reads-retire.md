@@ -51,6 +51,7 @@ the list exposes that readiness.
 
 ## Verification
 
-The generated contracts and affected read and mutation tests establish the
-remaining surface and its derived behavior. Repository checks validate the
-law and its references.
+`internal/store.TestOverlapBlocksRemovesWorkFromReady` checks that a live
+`blocks` relation makes the needed item unready, that the relation read
+returns its blocker, and that a terminal blocker releases readiness.
+Review checks retirement of the overlapping reads and projections.

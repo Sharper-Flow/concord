@@ -279,17 +279,18 @@ or storage method is not sufficient evidence.
 
 ## Verification
 
-All four criteria are proved by scenarios of `.concord/scenarios/agent-jobs.v1.json`,
-executed by `TestAgentJobsCorpus`
-(`internal/agent/agent_jobs_corpus_test.go`), with dispatch-layer proofs in
-`internal/agent/mutation_dispatch_test.go`.
-
-- Criterion 1 is proved by the bound `AJ3-capture-work` scenario and
-  `TestDispatchCaptureCreatesWorkAndMembershipsAtomically`
-  (`internal/agent/runtime_test.go`).
-- Criterion 2 is proved by the bound `AJ4-stale-version` scenario.
-- Criterion 3 is proved by the bound `AJ4-completion-missing-evidence`
-  scenario.
-- Criterion 4 is proved by the bound `AJ5-resolve-domain-overlap` scenario,
-  which drives the real `concord_work_relate.resolve_overlap` dispatch, and
-  by `internal/store.TestOverlapBlocksRemovesWorkFromReady`.
+- Criterion 1: scenario `AJ3-capture-work` observes the created work and
+  membership and checks replay. `internal/agent.TestDispatchCaptureCreatesWorkAndMembershipsAtomically`
+  checks the successful dispatch's joined work and membership rows and replay.
+- Criterion 2: scenario `AJ4-stale-version` checks a stale lifecycle
+  transition returns the current version and leaves the lifecycle, version and
+  transition receipts unchanged.
+- Criterion 3: scenario `AJ4-completion-missing-evidence` checks the typed
+  refusal and unchanged current rows, receipts and effect sequence.
+- Criterion 4: scenario `AJ5-resolve-domain-overlap` checks a directed
+  `depends_on` resolution and its linked relation and endpoint versions.
+  `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent`
+  also checks the directed `blocks` resolution. `internal/agent.TestRegressionDefect5_CycleRefusalCarriesTypedViolations`
+  checks cycle refusal without a partial resolution or endpoint version change.
+  `internal/store.TestOverlapResolutionVersionConflictNamesTheStaleEndpoint`
+  checks stale work-version refusal for each endpoint at the store seam.

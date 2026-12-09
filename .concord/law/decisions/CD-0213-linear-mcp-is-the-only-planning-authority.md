@@ -129,11 +129,13 @@ impact or overlap dependencies.
 
 ## Verification
 
-- `python3 scripts/check-pr-linear-link.py` enforces D5 on each pull request.
-- `internal/agent.TestDispatchIssueLinkRecordStoresReportedIdentity` exercises
-  D3's record-only issue identity through the public dispatch boundary.
-- `internal/store.TestUpgradePreservesRetainedWork` exercises preservation of
-  surviving work across an upgrade.
-- `cmd/concord.TestUpgradePreservesLivingEvidence`
-  exercises verified snapshot and living-evidence preservation across an
-  upgrade.
+- D5: `python3 scripts/check-pr-linear-link.py` rejects closing phrases in
+  titles and bodies and requires a `Related to` line on `work/work-*`
+  branches.
+- D3: `internal/agent.TestDispatchIssueLinkRecordStoresReportedIdentity`
+  checks the reported key, UUID and URL are stored through public dispatch,
+  and checks replay and an idempotency conflict.
+- D8: `internal/store.TestUpgradePreservesRetainedWork` checks one surviving
+  work row across migration.
+- D8: `cmd/concord.TestUpgradePreservesLivingEvidence` checks a verified
+  snapshot and selected surviving evidence across an upgrade.

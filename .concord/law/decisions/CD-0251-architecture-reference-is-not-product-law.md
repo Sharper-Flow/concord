@@ -188,14 +188,14 @@ or validator is added.
 
 ## Verification
 
-- `python3 scripts/check-domain-registry.py` proves this record's law homing,
-  applicability and relation endpoints on the changed tree.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  prove corpus shape and link validity; `python3 scripts/check-durable-tier.py`
-  enforces the CD-0002 durable-tier rules for the decisions folders.
-  Required CI runs each as its own step.
-- Required CI on the pull request, and default-branch CI after merge, prove
-  the law corpus still validates.
+- `python3 scripts/check-domain-registry.py` checks declared law homes and
+  applicability against the Domain registry.
+- `python3 scripts/check-json.py` parses repository JSON and runs nested
+  validators; `python3 scripts/check-doc-links.py` checks bounded relative
+  Markdown targets and heading anchors. `python3 scripts/check-durable-tier.py`
+  checks the decisions folders' non-Markdown inventory.
+- CI runs JSON, documentation-link and durable-tier checks as separate steps;
+  the JSON check invokes the Domain registry check.
 - Independent exact-head review compares the enacted clauses against the
   approved model and the PR's changed-clause list; semantic conformance is a
-  review judgment, and no executable proof is claimed for it.
+  review judgment.

@@ -53,6 +53,7 @@ constraints, standing law and Appendix A conflict rules as law.
 
 ## Verification
 
-Repository law and documentation validators check metadata and links. Independent
-review checks the vision and these obligations against the operator's direction;
-passing structural checks does not prove their meaning.
+`scripts/check-domain-registry.py` checks declared law homes and applicability
+against the Domain registry. `scripts/check-doc-links.py` checks bounded
+relative Markdown targets and heading anchors. Independent review checks the
+vision and these obligations against the operator's direction.

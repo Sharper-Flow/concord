@@ -91,22 +91,6 @@ strands any workflow type fails the widened checks with a witness.
 
 ## Verification
 
-```gherkin
-Scenario: A contractless advance at the contract step refuses
-  Given a version-1 research item at its frame step with no active contract
-  When the agent requests frame_research
-  Then admission refuses with an illegal lifecycle transition
-  And approve_contract stays admitted
-
-Scenario: Every workflow type stays live under the full model
-  Given the workflow types
-  When the checks enumerate the full abstract admission state
-  Then each well-formed nonterminal state has an exit and each reachable state reaches a terminal step
-```
-
-Verification-inventory update only; the obligations above are unchanged. Current
-plan admission and preflight/dispatch checks are in
-[`workflow_admission_conformance_test.go`](../../../internal/store/workflow_admission_conformance_test.go),
-[`workflow_plan_preflight_test.go`](../../../internal/store/workflow_plan_preflight_test.go), and
-[`workflow_plan_dispatch_test.go`](../../../internal/store/workflow_plan_dispatch_test.go).
-These pointers do not assert proof of the abstract-state liveness scenario.
+`internal/agent.TestResearchFramingRequiresContractApprovalBeforeInvestigate`
+checks that framing holds the research step, investigation refuses before
+approval, and completion after approval reaches investigation (D1).

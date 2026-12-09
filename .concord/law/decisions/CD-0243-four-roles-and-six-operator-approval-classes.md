@@ -270,6 +270,9 @@ this law; this record does not claim those mechanisms are implemented.
 
 ## Verification
 
-- `python3 scripts/check-primary-prompts.py` checks the generated role sources.
-- `python3 scripts/generate-agent-profiles.py --check` checks their projection.
-- `bun test adapter/opencode/` checks the shipped asking instructions.
+- `python3 scripts/check-primary-prompts.py` checks selected generated role
+  permission boundaries, including the Planner's write and delegation limits.
+- `python3 scripts/generate-agent-profiles.py --check` checks the generated
+  profiles against their source.
+- Shipped conduct carries D2's operator-question duties; independent review
+  judges the applicable approval classes and the agent's conduct.

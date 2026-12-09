@@ -10,15 +10,15 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The closed operation union is a surface identity property, not a scenario outcome. It is proved by the generated manifest drift validator scripts/check-agent-contracts.py together with ValidateContractOperation in internal/agentcontract/generated_contracts.go, exercised by TestDispatchProductResolveReturnsGeneratedPayload (internal/agent/runtime_test.go)."
+      "exemption": "Unknown-operation refusal is a dispatch property below scenario grain; see Verification for the tested cases."
     },
     {
       "criterion": 2,
-      "exemption": "Cursor binding is a dispatch property below scenario grain. The guarantee is proved by TestAuthenticatedCursorBindsOperationAndRejectsTampering (internal/agent/runtime_test.go)."
+      "exemption": "Cursor binding is below scenario grain; see Verification for decoder evidence."
     },
     {
       "criterion": 3,
-      "scenario": "AJ1-ambient-ready-work"
+      "exemption": "Independent review carries read-only behavior because no check covers every read operation; see Verification for the probe guard."
     }
   ]
 }
@@ -223,14 +223,13 @@ An existing table, CLI command, or API endpoint is not sufficient evidence.
 
 ## Verification
 
-- Criterion 1 is proved by the generated manifest drift validator
-  `scripts/check-agent-contracts.py` together with `ValidateContractOperation`
-  in `internal/agentcontract/generated_contracts.go`, exercised by
-  `TestDispatchProductResolveReturnsGeneratedPayload`
-  (`internal/agent/runtime_test.go`).
-- Criterion 2 is proved by
-  `TestAuthenticatedCursorBindsOperationAndRejectsTampering`
-  (`internal/agent/runtime_test.go`).
-- Criterion 3 is proved by the absent-probe guard of the same runner, which
-  fails any `absent` assertion a binding did not actively probe; the guard's
-  own test is `TestEvaluateAbsentRequiresProbe`.
+- `internal/agent.TestRetiredPlanningOperationsRefuseBeforeEffects` checks
+  refusal and unchanged selected store state for named retired operations,
+  including read operations (criterion 1).
+- `internal/agent.TestAuthenticatedCursorBindsOperationAndRejectsTampering`
+  checks store cursor decoding rejects a different tool and operation and a
+  tampered token (criterion 2).
+- Independent review checks that read operations write nothing, because no
+  check covers every read operation. `internal/agent.TestEvaluateAbsentRequiresProbe`
+  checks that the corpus runner rejects an absent-effect assertion without a
+  recorded probe (criterion 3).

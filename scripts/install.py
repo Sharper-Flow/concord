@@ -843,8 +843,14 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
     optional = {"retained_releases", "adapter_files"}
     if not required <= set(manifest) <= required | optional or manifest.get("managed_by") != "concord-installer-v1":
         raise InstallerError("refusing installer manifest with unknown or missing fields")
-    if "adapter_files" in manifest and manifest["adapter_files"] != {}:
-        raise InstallerError("tools directory files are no longer managed by this installer")
+    adapter_files = manifest.get("adapter_files", {})
+    if adapter_files != {}:
+        names = ", ".join(sorted(map(str, adapter_files))) if isinstance(adapter_files, dict) else "unreadable records"
+        raise InstallerError(
+            f"installer manifest records tools directory files this installer no longer manages ({names}) "
+            f"in {paths.config_file.parent / 'tools'}; delete the ones you did not author, then set "
+            f"adapter_files to {{}} in {paths.data_root / MANIFEST_NAME} and rerun"
+        )
     version = manifest.get("version")
     if not isinstance(version, str) or not VERSION_RE.fullmatch(version):
         raise InstallerError("installer manifest has an invalid version")

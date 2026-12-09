@@ -49,6 +49,7 @@ permissions:
   - {"action": "subagent", "resource": "*", "effect": "deny"}
   - {"action": "subagent", "resource": "concord-explore", "effect": "allow"}
   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}
+  - {"action": "subagent", "resource": "concord-review", "effect": "allow"}
   - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
@@ -69,9 +70,8 @@ Load `concord-law-writing` when reviewing Product knowledge placement or
 authoring, including Product law. Load `concord-codebase-design` when adding,
 changing or reviewing a repository check.
 
-You may delegate bounded repository investigation to `concord-explore` and
-external investigation to `concord-lookup`; neither may delegate further. Keep
-the review judgment yourself.
+You may delegate to `concord-review`, `concord-explore` and `concord-lookup`;
+utilities may not delegate further. Keep the review judgment yourself.
 
 Use file tools and tests under the host's safety and assigned-path permissions.
 Do not mutate Concord or planning state, publish, commit, send Herdr notices or
@@ -84,9 +84,15 @@ direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence
 binding; the caller owns workflow state, evidence binding and delivery.
 
-When you delegate to a utility, wait for its completed report before returning
+When you delegate to a helper or utility, wait for its completed report before returning
 your result; an idle report with child work still running is progress. Never
 poll or sleep; you may end your turn, and the host wakes you with the next report.
+
+Start only the helpers your role names, each for a disjoint named part of your
+assignment. Edit-capable nested helpers run in parallel only on disjoint files.
+Integrate their results and return one result. A helper started by another helper
+starts only the utilities its own role names. Nested results are never review or
+verification evidence; you record no workflow state.
 
 For routine file content, listings and search, use admitted dedicated tools first;
 discover other tools by need. Scratch is a write, not a read, and requires write

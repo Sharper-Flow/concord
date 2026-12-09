@@ -315,9 +315,30 @@ class QualificationTests(unittest.TestCase):
             return {"type": "tool", "name": "subagent", "state": {"status": "completed", "input": {"agent": agent},
                     "metadata": {"status": "running", "sessionID": child}}}
         messages = [("ses_parent", "assistant", {"content": [task("concord-implement", "ses_child")]}),
-                    ("ses_child", "assistant", {"content": [task("concord-explore", "ses_nested")]}),
+                    ("ses_child", "assistant", {"content": [task("concord-implement", "ses_nested")]}),
+                    ("ses_nested", "assistant", {"content": [task("concord-explore", "ses_utility")]}),
+                    ("ses_utility", "assistant", {"content": []}),
                     ("ses_child", "idle", {}),
                     ("ses_parent", "synthetic", {"text": '<background-result kind="subagent" sessionID="ses_child" state="completed">done</background-result>'})]
+        proof = inner.inspect_background(messages, "ses_parent")
+        self.assertEqual("pass", proof["status"])
+        self.assertEqual(("ses_child", "ses_nested", "ses_utility"),
+                         (proof["child_session_id"], proof["nested_session_id"], proof["utility_session_id"]))
+        self.assertIsNone(inner.inspect_background(messages[:2] + messages[3:], "ses_parent"))
+        self.assertIsNone(inner.inspect_background(messages[:3] + messages[4:], "ses_parent"))
+        self.assertIsNone(inner.inspect_background(messages[:4] + messages[5:], "ses_parent"))
+        for index in (0, 1, 2):
+            state = messages[index][2]["content"][0]["state"]
+            state["metadata"]["status"] = "completed"
+            self.assertIsNone(inner.inspect_background(messages, "ses_parent"))
+            state["metadata"]["status"] = "running"
+            state["metadata"]["sessionID"] = "invalid"
+            self.assertIsNone(inner.inspect_background(messages, "ses_parent"))
+            state["metadata"]["sessionID"] = ("ses_child", "ses_nested", "ses_utility")[index]
+            content = messages[index][2]["content"]
+            content.append(task("concord-implement", "ses_extra"))
+            self.assertIsNone(inner.inspect_background(messages, "ses_parent"))
+            content.pop()
         self.assertEqual("pass", inner.inspect_background(messages, "ses_parent")["status"])
         self.assertIsNone(inner.inspect_background(messages[:-1], "ses_parent"))
         messages[-1] = ("ses_parent", "user", {"text": '<background-result kind="subagent" sessionID="ses_child" state="running">Background work still running:</background-result>'})

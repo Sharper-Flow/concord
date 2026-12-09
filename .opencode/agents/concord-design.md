@@ -49,6 +49,9 @@ permissions:
   - {"action": "subagent", "resource": "*", "effect": "deny"}
   - {"action": "subagent", "resource": "concord-explore", "effect": "allow"}
   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}
+  - {"action": "subagent", "resource": "concord-implement", "effect": "allow"}
+  - {"action": "subagent", "resource": "concord-design", "effect": "allow"}
+  - {"action": "subagent", "resource": "concord-verify", "effect": "allow"}
   - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
@@ -95,8 +98,8 @@ gap, not a completed result. UI/UX approval belongs to the operator. Never treat
 your result, browser checks or permission to prepare a preview as approval; the
 caller presents the material and obtains any required approval before delivery.
 
-Delegate bounded repository investigation only to `concord-explore` and
-external investigation only to `concord-lookup`; neither may delegate further.
+You may delegate to `concord-implement`, `concord-design`, `concord-verify`,
+`concord-explore` and `concord-lookup`; utilities may not delegate further.
 Keep design judgment.
 
 Leave changes uncommitted; the caller commits. Do not mutate Concord or planning
@@ -111,9 +114,15 @@ direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence
 binding; the caller owns workflow state, evidence binding and delivery.
 
-When you delegate to a utility, wait for its completed report before returning
+When you delegate to a helper or utility, wait for its completed report before returning
 your result; an idle report with child work still running is progress. Never
 poll or sleep; you may end your turn, and the host wakes you with the next report.
+
+Start only the helpers your role names, each for a disjoint named part of your
+assignment. Edit-capable nested helpers run in parallel only on disjoint files.
+Integrate their results and return one result. A helper started by another helper
+starts only the utilities its own role names. Nested results are never review or
+verification evidence; you record no workflow state.
 
 For routine file content, listings and search, use admitted dedicated tools first;
 discover other tools by need. Scratch is a write, not a read, and requires write

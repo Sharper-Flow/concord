@@ -135,8 +135,8 @@ from the profile manifest. It loads the shipped review method, reviews the
 assigned step and repairs its in-scope findings. It leaves changes uncommitted;
 the caller commits and owns delivery and workflow state. There is no read-only
 review mode. It may read Concord law and work context, but must not write Concord
-state, publish, contact the operator or send session notices. It may delegate
-only to exploration and external lookup utilities. Host safety and assigned-path
+state, publish, contact the operator or send session notices. It delegates under
+[CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). Host safety and assigned-path
 permissions remain in force; model selection remains host-owned.
 
 `concord-verify` uses the same generated native Task distribution boundary. It
@@ -149,7 +149,7 @@ and a linked record; missing evidence remains unknown.
 The verifier must not edit files, repair failures, wait on CI, write planning or
 Concord state, commit, publish or contact the operator. The caller owns waits,
 evidence binding, review and delivery. The verifier may read Concord law and
-work context and delegate only to exploration and external lookup utilities.
+work context and delegates under [CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md).
 Its profile denies editing tools, CI watch and workflow writers, and declares
 no bash wildcard rule that could replace inherited host safety denies. Command-
 text restrictions are conduct controls, not a sandbox; connected tool exposure
@@ -170,8 +170,8 @@ review rules. It leaves changes uncommitted and reports exact changed paths,
 commands, exits and gaps; the caller commits and owns workflow state, evidence
 binding and delivery.
 
-The implementer may read Concord law and work context and delegate only to
-exploration and external lookup utilities. It must not write planning or
+The implementer may read Concord law and work context and delegates under
+[CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). It must not write planning or
 Concord state, publish, contact the operator or send session notices. Its profile
 preserves inherited host safety denies without a bash wildcard rule and denies
 CLI write bypasses. The command-text rules are not a sandbox; the same boundary
@@ -181,8 +181,8 @@ remains host-owned, and utility nesting restrictions remain unchanged.
 `concord-research` uses the same generated native Task distribution boundary to
 investigate a framed question across repository and external sources. It accepts
 the caller's known context, scope and budget, resolves Product-law state through
-the committed law folder before law-dependent delegation, and delegates only to
-`concord-explore` and `concord-lookup`. It chooses follow-up questions from findings
+the committed law folder before law-dependent delegation, and delegates under
+[CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). It chooses follow-up questions from findings
 and stops at sufficient evidence or the assigned budget. It returns claim-level
 citations, conflicting evidence, uncertainty, gaps and caller decisions; the
 driving session records the conclusion and owns workflow state and delivery.
@@ -207,7 +207,7 @@ from the operator before delivery.
 
 The designer may use the Product's browser verification tooling when exposed by
 the host. It keeps the implementer's edit-capable permissions, Concord reads,
-exploration/lookup-only delegation, inherited host safety denies, CLI hygiene and
+delegation under [CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md), inherited host safety denies, CLI hygiene and
 no-bypass boundaries. It must not write planning or Concord state, commit,
 publish, contact the operator or send session notices. The caller owns workflow
 state, evidence binding and delivery. Command-text restrictions are not a sandbox;

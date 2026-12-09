@@ -179,6 +179,19 @@ func TestDecodeInvokeRequestAdmitsRequestCapacity(t *testing.T) {
 	}
 }
 
+func TestInvokeRequestExactTransportLimit(t *testing.T) {
+	const request = `{"call_envelope":{"schema_version":"1.0","request_id":"request-1","manifest_digest":"digest"},"tool":"concord_product_view","operation":"resolve","input":{}}`
+	data := []byte(request + strings.Repeat(" ", MaxRequestBytes-len(request)))
+	decoded, envelope, err := DecodeInvokeRequest(data)
+	if err != nil || decoded.Operation != "resolve" || envelope.RequestID != "request-1" {
+		t.Fatalf("exact-limit decode: request=%+v envelope=%+v error=%v", decoded, envelope, err)
+	}
+	data = append(data, ' ')
+	if _, _, err := DecodeInvokeRequest(data); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Fatalf("over-limit decode error = %v, want size refusal", err)
+	}
+}
+
 func TestDispatchCaptureCreatesWorkAndMembershipsAtomically(t *testing.T) {
 	t.Parallel()
 	s, err := storetest.Open(t.TempDir())

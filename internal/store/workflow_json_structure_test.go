@@ -1,6 +1,8 @@
 package store
 
 import (
+	"bytes"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -52,5 +54,18 @@ func TestWorkflowJSONStructureBoundsAndRefusals(t *testing.T) {
 		case tc.refusal != "" && (err == nil || !strings.Contains(err.Error(), tc.refusal)):
 			t.Errorf("%s: got %v, want a refusal containing %q", tc.name, err, tc.refusal)
 		}
+	}
+}
+
+func TestWorkflowActionPayloadBudgetRefusesTypedAndWhole(t *testing.T) {
+	oversize := bytes.Repeat([]byte("x"), maxWorkflowActionPayloadBytes+1)
+	var target map[string]any
+	err := decodeWorkflowActionPayloadStrict(oversize, &target)
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Kind != KindInvalidPayload {
+		t.Fatalf("over-bound action payload error = %v, want %s refusing the whole decode", err, KindInvalidPayload)
+	}
+	if len(strings.TrimSpace(string(oversize))) != maxWorkflowActionPayloadBytes+1 {
+		t.Fatal("the refusal must keep the whole request; nothing may trim it")
 	}
 }

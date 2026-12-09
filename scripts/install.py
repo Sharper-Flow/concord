@@ -3387,9 +3387,7 @@ def install(args: argparse.Namespace) -> int:
         shutil.copy2(extracted / "bin" / "concord", source_stage / "bin" / "concord")
         os.chmod(source_stage / "bin" / "concord", 0o755)
         for name in ADAPTER_FILES:
-            source = extracted / "adapter" / "opencode" / name
-            if source.is_file():
-                shutil.copy2(source, source_stage / "adapter" / "opencode" / name)
+            shutil.copy2(extracted / "adapter" / "opencode" / name, source_stage / "adapter" / "opencode" / name)
         config_plan = preflight(paths, version, manifest)
         version_root = paths.data_root / version
         stamp_release_constants(source_stage / "adapter" / "opencode", version_root.resolve())
@@ -3978,9 +3976,7 @@ def repair(args: argparse.Namespace) -> int:
         shutil.copy2(extracted / "bin" / "concord", source_stage / "bin" / "concord")
         os.chmod(source_stage / "bin" / "concord", 0o755)
         for name in ADAPTER_FILES:
-            source = extracted / "adapter" / "opencode" / name
-            if source.is_file():
-                shutil.copy2(source, source_stage / "adapter" / "opencode" / name)
+            shutil.copy2(extracted / "adapter" / "opencode" / name, source_stage / "adapter" / "opencode" / name)
         stamp_release_constants(source_stage / "adapter" / "opencode", version_root.resolve())
         # Repair restages the tree exactly as install staged it, fence
         # protocol marker included.

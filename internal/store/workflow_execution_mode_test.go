@@ -15,7 +15,7 @@ func TestWorkflowExecutionModesPreserveCurrentSemantics(t *testing.T) {
 		"approve_contract": ActionAdvance, "start_execution": ActionFenced, "checkpoint_execution": ActionCheckpoint,
 		"bind_evidence": ActionHold, "confirm_premise": ActionAdvance,
 		"complete":        ActionHold,
-		"record_delivery": ActionAdvance, "checkpoint_refine": ActionCheckpoint, "record_review": ActionHold,
+		"record_delivery": ActionAdvance, "record_review": ActionHold,
 	} {
 		policy, ok := builtinActionPolicies[id]
 		if !ok || policy.ExecutionMode != want {

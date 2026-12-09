@@ -203,9 +203,10 @@ The other boundaries retain their stated scope.
 ## Verification
 
 - Criterion 1: CD-0213 D1 owns the rule. `internal/store.TestRetiredEventKindsUseUnknownBoundary`
-  checks that retired planning event kinds are refused without changing work
-  version or effect receipts; it does not prove the absence of every planning copy.
-  The deletion slices remove every Concord planning write route.
+  checks that retired event kinds, including the sizing, planning-mode and
+  initiative-entry kinds, are refused without changing work version or effect
+  receipts. It does not prove that Concord has no other planning write route
+  or planning copy.
 - Criterion 2: main-branch merge claims require the public pull request and
   required checks. Eligible phase-local integration claims use CD-0241's local
   merge evidence and do not establish release publication or installation.

@@ -137,8 +137,9 @@ The registry and projection migration require a separate implementation change w
 
 - `python3 scripts/test-check-domain-registry.py` checks Domain law ownership,
   home and applicability resolution, relation endpoints and governing-law
-  resolution, and root and parent structure (D2, D4). It does not prove that
-  the declared relations reflect actual behavior or that migration is complete.
+  resolution, and root and parent structure (D1 condition 3, D4). It does not
+  prove D2's specific children, that declared relations reflect actual
+  behavior, or that migration is complete.
 - `scripts/check-json.py` runs the repository JSON and generated-contract validators.
 
 The checks validate registry references and generated contracts; they do not

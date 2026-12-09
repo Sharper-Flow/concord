@@ -164,11 +164,13 @@ type RelationEdge struct {
 type Q8Result struct {
 	ResultMeta
 	Edges  []RelationEdge   `json:"edges"`
+	Nodes  []WorkItem       `json:"nodes"`
 	Result *Q8ResultPayload `json:"result"`
 }
 
 type Q8ResultPayload struct {
 	Edges []RelationEdge `json:"edges"`
+	Nodes []WorkItem     `json:"nodes"`
 }
 
 const (
@@ -179,6 +181,9 @@ const (
 // Q8GraphLimit is the relation graph's edge bound: the most edges one Q8
 // page returns, and its page size when the caller gives no limit.
 const Q8GraphLimit = 200
+
+// q8NodeLimit is the most distinct work items one Q8 page's edges may name.
+const q8NodeLimit = 100
 
 func queryLimit(got int) (int, error) {
 	if got == 0 {
@@ -1047,21 +1052,45 @@ func q8Compare(edge RelationEdge, c q8Cursor) int {
 }
 
 // LimitPage preserves a prefix of the captured page and its source watermark.
+// The prefix ends before the edge that would exceed n edges or q8NodeLimit
+// distinct endpoints, and keeps only the nodes its edges name.
 func (q Q8Result) LimitPage(req Q8Request, n int) (Q8Result, error) {
 	if n <= 0 || n > Q8GraphLimit {
 		n = Q8GraphLimit
 	}
-	if len(q.Edges) <= n {
-		return q, nil
+	ids := map[string]bool{}
+	cut := len(q.Edges)
+	for i, edge := range q.Edges {
+		added := 0
+		if !ids[edge.Source] {
+			added++
+		}
+		if edge.Target != edge.Source && !ids[edge.Target] {
+			added++
+		}
+		if i >= n || len(ids)+added > q8NodeLimit {
+			cut = i
+			break
+		}
+		ids[edge.Source], ids[edge.Target] = true, true
 	}
-	b, err := json.Marshal(q8CursorFor(req, q.Edges[n-1]))
-	if err != nil {
-		return q, err
+	if cut < len(q.Edges) {
+		b, err := json.Marshal(q8CursorFor(req, q.Edges[cut-1]))
+		if err != nil {
+			return q, err
+		}
+		cursor := base64.RawURLEncoding.EncodeToString(b)
+		q.NextCursor = &cursor
+		q.Edges = q.Edges[:cut]
 	}
-	cursor := base64.RawURLEncoding.EncodeToString(b)
-	q.Edges = q.Edges[:n]
-	q.Result = &Q8ResultPayload{Edges: q.Edges}
-	q.NextCursor = &cursor
+	nodes := make([]WorkItem, 0, len(q.Nodes))
+	for _, node := range q.Nodes {
+		if ids[node.ID] {
+			nodes = append(nodes, node)
+		}
+	}
+	q.Nodes = nodes
+	q.Result = &Q8ResultPayload{Edges: q.Edges, Nodes: q.Nodes}
 	return q, nil
 }
 
@@ -1116,30 +1145,9 @@ func (s *Store) QueryQ8(ctx context.Context, req Q8Request) (Q8Result, error) {
 	if req.Work == "" {
 		return out, unknownScope("PM1.Q8", "Q8 requires a work reference")
 	}
-	direction := req.Direction
-	if direction == "" {
-		direction = "outgoing"
-	}
-	if direction != "incoming" && direction != "outgoing" && direction != "both" {
-		return out, newFailure(KindInvalidFilter, "PM1.Q8", "direction must be incoming, outgoing, or both", false, "choose a closed relation direction")
-	}
-	depth := req.Depth
-	if depth == 0 {
-		depth = 1
-	}
-	if depth < 1 || depth > 3 {
-		return out, newFailure(KindInvalidFilter, "PM1.Q8", "depth must be between 1 and 3", false, "supply a bounded relation depth")
-	}
-	specs, err := relationSpecs(req.RelationKinds)
+	direction, depth, specs, err := validateQ8Filters(req)
 	if err != nil {
 		return out, err
-	}
-	if depth > 1 {
-		for _, spec := range specs {
-			if !relationTransitiveKinds[spec.stored] {
-				return out, newFailure(KindInvalidFilter, "PM1.Q8", "relation kind "+spec.stored+" is not transitive", false, "query a transitive relation kind or use depth 1")
-			}
-		}
 	}
 	tx, err := beginRead(ctx, s, "PM1.Q8")
 	if err != nil {
@@ -1170,12 +1178,80 @@ func (s *Store) QueryQ8(ctx context.Context, req Q8Request) (Q8Result, error) {
 		}
 		out.Edges = out.Edges[start:]
 	}
-	out.Result = &Q8ResultPayload{Edges: out.Edges}
 	out.ResultMeta, err = queryMeta(ctx, tx, "PM1.Q8")
 	if err != nil {
 		return out, err
 	}
-	return out.LimitPage(req, req.Limit)
+	out, err = out.LimitPage(req, req.Limit)
+	if err != nil {
+		return out, err
+	}
+	if err := readQ8Nodes(ctx, tx, &out); err != nil {
+		return out, err
+	}
+	out.Result = &Q8ResultPayload{Edges: out.Edges, Nodes: out.Nodes}
+	return out, nil
+}
+
+func validateQ8Filters(req Q8Request) (string, int, []relationSpec, error) {
+	direction := req.Direction
+	if direction == "" {
+		direction = "outgoing"
+	}
+	if direction != "incoming" && direction != "outgoing" && direction != "both" {
+		return "", 0, nil, newFailure(KindInvalidFilter, "PM1.Q8", "direction must be incoming, outgoing, or both", false, "choose a closed relation direction")
+	}
+	depth := req.Depth
+	if depth == 0 {
+		depth = 1
+	}
+	if depth < 1 || depth > 3 {
+		return "", 0, nil, newFailure(KindInvalidFilter, "PM1.Q8", "depth must be between 1 and 3", false, "supply a bounded relation depth")
+	}
+	specs, err := relationSpecs(req.RelationKinds)
+	if err != nil {
+		return "", 0, nil, err
+	}
+	if depth > 1 {
+		for _, spec := range specs {
+			if !relationTransitiveKinds[spec.stored] {
+				return "", 0, nil, newFailure(KindInvalidFilter, "PM1.Q8", "relation kind "+spec.stored+" is not transitive", false, "query a transitive relation kind or use depth 1")
+			}
+		}
+	}
+	return direction, depth, specs, nil
+}
+
+func readQ8Nodes(ctx context.Context, tx *sql.Tx, out *Q8Result) error {
+	ids := map[string]bool{}
+	for _, edge := range out.Edges {
+		ids[edge.Source], ids[edge.Target] = true, true
+	}
+	if len(ids) > 0 {
+		placeholders := make([]string, 0, len(ids))
+		args := make([]any, 0, len(ids))
+		for id := range ids {
+			placeholders = append(placeholders, "?")
+			args = append(args, id)
+		}
+		query := `SELECT id,kind,title,lifecycle,version,created_at,updated_at,coalesce(terminal_time,'') FROM work_items WHERE id IN (` + strings.Join(placeholders, ",") + `) ORDER BY id` //nolint:gosec // Only generated placeholders are interpolated.
+		var err error
+		out.Nodes, err = scanWorkItems(ctx, tx, query, args...)
+		if err != nil {
+			return err
+		}
+		if len(out.Nodes) != len(ids) {
+			return newFailure(KindInvariantViolation, "PM1.Q8", "relation endpoint is missing", false, "restore the current rows from a verified snapshot")
+		}
+		out.Nodes, err = attachDerivedFlags(ctx, tx, out.Nodes)
+		if err != nil {
+			return err
+		}
+		if err := attachLinearIssueKeys(ctx, tx, out.Nodes); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // readQ8DepthEdges reads a depth-or-both query through the transitive walk,

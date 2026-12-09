@@ -90,7 +90,7 @@ scope, or what is happening across that Product now.
 
 `resolve` may use ambient context under TS5, but never guesses when a Project maps
 to multiple Products. `snapshot` is an aggregate orientation view—not an unbounded
-work listing and not a launcher-row contract.
+work listing.
 
 ### 2.2 `concord_work_browse`
 

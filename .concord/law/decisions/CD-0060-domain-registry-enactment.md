@@ -55,7 +55,7 @@ workflow-engine          workflow contracts, actions, reviewed steps, terminal l
 agent-surface            typed tool surface, lanes, transport, result envelope
 product-memory           Git knowledge home, law records, retention
 work-coordination        work-item semantics, relations, claims, observations
-operator-surface         terminal launcher, CLI verbs, installation
+operator-surface         CLI verbs, operator diagnostics, installation
 repository-verification  the authority a repository check may hold
 ```
 

@@ -424,7 +424,7 @@ participation advisory, or participation strict-mode gate.
 
 The launcher display clauses have no subject under CD-0219. The surviving
 store query contracts keep their bounds and authority; this record adds no
-read or display obligation to the kept session entry route. Exact
+read or display obligation in their place. Exact
 Domain-detail reads remain advisory and retain canonical relation tuples and
 their governing law.
 

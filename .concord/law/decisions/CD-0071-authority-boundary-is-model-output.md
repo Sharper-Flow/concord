@@ -186,10 +186,8 @@ depth would be measured against an adversary D1 establishes cannot be stopped.
 
 ## Verification
 
-- Every refusal in the authority system is unchanged; this record adds no
-  behavior and removes none.
-- The claim in D1 is checkable: `internal/store/schema.go` declares no trigger
-  whose target is an `agent_*` table.
-- The claim in D5 is checkable: no socket, daemon, or UID check exists in the
-  repository, and `adapter/opencode/concord.ts` spawns the core as a child
-  process with an inherited UID.
+- Review carries the policy boundary and checks that changes preserve the
+  load-bearing authority refusals (D1, D4).
+- Review of the schema carries the absence of triggers on `agent_*` tables
+  (D3); review of runtime architecture carries the absence of a process
+  isolation boundary (D5).

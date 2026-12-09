@@ -13,7 +13,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-17
-- **Scope:** Ops-runbook workflow actions, native-run evidence, partial outcomes; issue #174
+- **Scope:** Retained native-run reports and evidence; issue #174
 - **Approval:** Operator selected attributed outcome records on 2026-08-17
 - **Related:** CD-0006, CD-0013, CD-0036 D4, TS1 AJ8, TS4
   ([`agent-mutation-tool-contract.md`](../specs/agent-mutation-tool-contract.md)), TS5
@@ -39,7 +39,10 @@ evidence.
 
 ## Decision
 
-### D1. Concord records an attributed report
+### D1. Concord retains an attributed report
+
+Concord retains and reads recorded native-run reports. No live workflow action
+records a new native-run report.
 
 A native-run record means:
 
@@ -57,20 +60,23 @@ unqualified fact.
 
 ### D2. Reporting authority comes from authentication
 
-`reporting_authority_ref` is derived from the active trusted client's
-`client_ref` and its validated grant. It is never accepted from workflow fields,
-agent prose, or an `EvidenceRef.authority` string.
+The recorded `reporting_authority_ref` identifies the trusted client that
+reported the outcome. It is not a native provider or resource, an agent's
+claim of authority, or an `EvidenceRef.authority` string.
+If a reporting surface is implemented, it derives `reporting_authority_ref`
+from the active trusted client's `client_ref` and validated grant, never from
+workflow fields, agent prose, or an `EvidenceRef.authority` string.
 
 The native provider/resource being discussed is the report subject, not the
 source of Concord authority. It is named by an opaque, non-secret
 `native_subject_ref` and digest in the evidence.
 
-### D3. One typed report records the outcome
+### D3. The typed report carries the outcome
 
-The workflow records a typed native-run report, `workflow.native_run_recorded`.
-Per CD-0040, every native-run report also embeds the shared external-observation
-capture component before this surface is implemented. Its closed domain payload
-contains:
+The retained typed native-run report has the `workflow.native_run_recorded`
+shape. Per CD-0040, if a native-run reporting surface is implemented, every
+report must embed the shared external-observation capture component. The closed
+domain payload contains:
 
 ```text
 run_id                 # stable ID, 1–128 characters
@@ -85,11 +91,11 @@ reporting_authority_ref
 actor_ref
 ```
 
-`recorded_at` remains the core record time. `asserted_at` is the report's own
-time, must be RFC3339, and may not be more than two minutes after `recorded_at`.
+`recorded_at` is the core record time. `asserted_at` is the report's own
+time, is RFC3339, and may not be more than two minutes after `recorded_at`.
 The named two-minute native-report skew uses the existing authority clock-skew
-bound; a different value requires contract evidence. The record identity
-and accepted-input digest provide retry identity. The report is a current row written in one transaction ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
+bound; a different value requires contract evidence. Reports are retained as
+current rows, not rebuilt from an event log ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
 
 Phase controls the status vocabulary:
 
@@ -100,15 +106,15 @@ rollback:  rolled_back | partially_rolled_back | rollback_failed
 cleanup:   cleaned | cleanup_failed
 ```
 
-The action ID supplies the phase; callers do not choose it independently.
-Health reports require an observation reference and digest. Rollback reports
-require rollback evidence. Unknown statuses, missing required evidence, or a
-reused run ID with different subject/authority/content fail structurally.
+Health reports carry an observation reference and digest. Rollback reports
+carry rollback evidence. The report shape constrains phase and status. If a
+reporting surface is implemented, the action ID supplies the phase; unknown
+statuses, missing required evidence, and reuse of a run ID with different
+subject, authority, or content fail structurally.
 
 ### D4. The stored row preserves the claim, not a copied verdict
 
-`workflow_native_runs` keeps the latest phase/status for each
-`(work_id, run_id)` as current rows. The row is written in the report's one transaction ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)). It stores the report identity,
+`workflow_native_runs` keeps reports as current rows. Each stores the report identity,
 reporting authority, actor, subject, evidence, and both times alongside status.
 
 `native_change.status=rolled_back` in TS1 is a read projection over that row. The
@@ -120,46 +126,17 @@ keeps its existing completed-operation backing rule. A native-run report may be
 used as completion evidence only through the existing explicit evidence-binding
 action and its authority checks.
 
-### D7. Native failure uses the existing workflow-action durable operation
-
-The workflow-action claim already owns idempotency, attempt epochs, and replay.
-No provider executor or compaction-style composite operation is added.
-
-When a native report shows that the approved logical operation did not complete
-successfully, the action records the attributed report and completes its durable
-classification as `partial` or `failed` in the same transaction. The agent
-surface returns agent-result-envelope `partial` with:
-
-- the same workflow-action operation ID;
-- the workflow actions that actually completed;
-- the native failure and rollback result;
-- `effect_state=partial`; and
-- `operation_conflict` with `reconcile_operation`.
-
-For a health failure followed by a successful rollback, the archived
-`start_run`, `record_health`, and `rollback_run` actions were completed native
-steps, but the approved production change was not successful. `partial`
-describes that logical result; it does not claim rollback was incomplete.
-
-An identical retry returns the same durable operation and attributed records.
-A changed payload under the same idempotency key receives
-`idempotency_conflict`. Attempt epochs fence stale reports.
-
-### D8. `ok` is reserved for successful native predicates
-
-Returning `ok` while the recorded row says `failed` or `rolled_back` is forbidden.
-The adapter cannot synthesize `partial` from prose or provider output; the core
-derives it from the typed report committed with the durable operation.
+### D8. Unproved predicates do not authorize confirmation
 
 A workflow contract whose final predicate is not proved refuses premise
-confirmation with `missing_evidence`. Native-run partials use
-`operation_conflict` and reconciliation so the two error meanings do not drift.
+confirmation with `missing_evidence`.
 
 ### D9. The execution boundary does not move
 
 Concord does not call a routing provider, run health probes, wait on timers, or
 perform rollback. Context cancellation does not prove that any native effect
-stopped. The native authority supplies the report and evidence; Concord records it.
+stopped. A retained report attributes its claim and evidence to the native
+authority; it does not establish that Concord performed the operation.
 
 ## Rejected alternatives
 
@@ -186,14 +163,10 @@ and carries no phase/status invariants.
 
 ## Verification
 
-- `AJ8-health-failure-rollback` binds with no adapter-domain inference.
-- The record and every read carry reporter, subject, status, evidence, and time.
-- Agent-supplied authority names cannot change attribution.
-- Phase/status/evidence mismatches fail before the row is written.
-- The implementing change binds the current-state anchor: native-run rows read
-  back unchanged, with no event-log rebuild (CD-0242 D2).
-- Same-key replay returns the same partial operation and no duplicate report.
-- A successful predicate returns `ok`; failed health plus successful rollback
-  returns `partial` and durable `rolled_back` state.
-- No test or production path calls a provider, probes health, or fabricates
-  rollback from elapsed time.
+- **D1, D4:** `internal/store.TestQ3ItemScopedFullCarriesNativeRuns` checks that
+  an item-scoped full read includes native runs, while summary and broad full
+  reads do not. Review carries the absence of a live report-writing workflow action
+  and the attribution and execution-boundary obligations.
+- **D4:** `internal/store.TestNativeRunVerificationParticipationAndEvidenceGate`
+  checks that an unverified native-run observation cannot bind as completion
+  evidence, and that binding succeeds after verification.

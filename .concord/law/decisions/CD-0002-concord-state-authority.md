@@ -339,3 +339,13 @@ boundary. See [`../specs/canonical-git-note-placement.md`](../specs/canonical-gi
 **This record governs:** structured artifact placement (§2d — markdown as
 TEXT rows; PM8 excludes WIP byte storage), concurrency topology (§2b —
 library-in-process), and durable-knowledge storage (§2c — git, one-way, non-authoritative).
+
+## Verification
+
+- `internal/store.TestTenProcessAcceptanceConformance` exercises ten processes
+  against one SQLite database, including concurrent reads and writes, version
+  conflicts, idempotent retries, precommit termination, and online backup and
+  restore (§2b).
+- Architecture review carries §1 I1's single-authority judgment and §2c's
+  knowledge placement: the judgment spans authority boundaries rather than one
+  store operation. Host tools carry worktree isolation under CD-0088 D1.

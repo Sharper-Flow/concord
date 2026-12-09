@@ -75,3 +75,13 @@ dependency, law-authoring store write, or agent tool.
 - [`specs-as-laws.md`](../../docs/specs-as-laws.md)
 - [`workflow-engine-contract.md`](../specs/workflow-engine-contract.md)
 - GitHub issue [#44](https://github.com/Sharper-Flow/concord/issues/44)
+
+## Verification
+
+- `internal/store.TestMandatedLawBoundaryChecksUnknownConflictAndAmendmentSubset`
+  checks that an unknown mandated law, an unresolved conflict without its
+  declaring amendment endpoint, and a modification outside the mandate are
+  refused; the explicit amendment path is accepted.
+- Architecture review carries the Decision's absence of a runtime policy
+  engine and its ban on heuristic blocking decisions: those constraints concern
+  the design of the whole authority path.

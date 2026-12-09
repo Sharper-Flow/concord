@@ -67,5 +67,14 @@ No worker-failure record, combined worker acceptance or retry launcher exists.
 
 ## Verification
 
-- `go test ./internal/store ./internal/agent` checks diagnosis completeness and
-  fenced `start_execution` starts.
+- `internal/store.TestDiagnosisDocumentReadThrough` checks the retained
+  reproduction, root cause and note; `internal/store.TestRecordDiagnosisRecordsAllSectionsAtomically`
+  checks that a diagnosis advances the frontier; and
+  `internal/store.TestRecordDiagnosisRefusalsLeaveZeroWrites` checks malformed
+  sections refuse without advancing or changing the work version (D2).
+- `internal/store.TestOrdinaryDiagnosisReplacementRollback` checks diagnosis
+  correction, rollback after a failed replacement, and the retained attempt
+  note without an additional attempt (D2).
+- `internal/store.TestNativeExecutionStartFenceAndAtomicRefusals` checks the
+  implement start's epoch and actor fence and that refused starts leave them
+  unchanged (D3).

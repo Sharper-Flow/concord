@@ -89,3 +89,12 @@ measure host isolation. Every correctness failure fails the run independently.
 - Conformance evidence preserves population identity and exact-effect
   correctness without a write-latency verdict.
 - This decision does not authorize snapshots, a daemon, or distributed deployment.
+
+## Verification
+
+- `internal/store.TestTenProcessAcceptanceConformance` runs the ten-process
+  correctness scenarios and the 1000-write population, checks exact effects
+  and retries, and verifies online backup and restore.
+- Architecture review carries the Decision's SQLite retention and the Falsifier
+  interpretation's reopen judgment: workload and deployment changes require a
+  comparison, not a test of the present implementation alone.

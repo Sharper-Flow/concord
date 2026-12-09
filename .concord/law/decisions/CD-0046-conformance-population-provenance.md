@@ -86,10 +86,12 @@ identity. Neither outcome asserts measured host isolation.
 
 ## Verification
 
-- `internal/store/conformance_status_test.go` exercises the pure population
-  resolver and CI tripwire across their input combinations, and verifies the
-  accepted-population zero-escaped-busy policy.
-- `.github/workflows/ci.yml` sets `CONCORD_ACCEPTANCE_RUNNER: "1"` on the
-  acceptance-conformance step.
+- `internal/store.TestResolvePopulationAuthority` exercises the population
+  resolver (D2); `internal/store.TestResolveCIRunnerTripwire` exercises the CI
+  tripwire (D4).
+- `internal/store.TestConformanceCorrectnessGateScopesBusyEscapesToAcceptedPopulation`
+  checks the accepted-population zero-escaped-busy policy (D3).
+- Review of `.github/workflows/ci.yml` checks that the acceptance-conformance
+  step sets `CONCORD_ACCEPTANCE_RUNNER: "1"` (D1).
 - `python3 scripts/check-doc-links.py` and
   `python3 scripts/check-public-content.py` pass.

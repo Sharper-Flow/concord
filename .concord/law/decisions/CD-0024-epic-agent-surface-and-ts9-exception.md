@@ -91,11 +91,6 @@ reachable.
 
 ## Verification
 
-- Contract version/digest negotiation accepts 3.0.0 and refuses 2.x before grant
-  issuance.
-- Every Epic operation has generated schema fixtures and agent-boundary positive or
-  rejection coverage.
-- An ambiguous/multi-Product Epic create leaves no work item behind.
-- Entry mutation writes the typed parent relation and ordered `epic_entries`
-  provenance in one transaction.
-- `bin/oc-test full` and contract drift checks pass.
+- Review carries D3's one-time TS9 exception and its limits: the operator's
+  approval applies only to the stated surface change and is not model-trial
+  evidence or authority for another exception.

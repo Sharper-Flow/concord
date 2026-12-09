@@ -104,13 +104,10 @@ replaces the retired contract data.
 
 ## Verification
 
-- Approval and actions carry no persistent law or registry freshness hashes.
-- Law amendments, deletions and unrelated registry edits do not cause a
-  contract-freshness refusal.
-- Current-law identity, Domain scope and evidence dependencies retain their own
-  checks.
+- `internal/store.TestWorkflowApprovalStoresNoLawFreshnessPins` checks that
+  approval leaves no law-revision pin objects or registry-hash approval column.
+- `internal/store.TestWorkflowActionsSurviveLaterLawChanges` checks that a
+  review action proceeds after a law amendment, deletion or unrelated registry
+  edit without requiring a new contract.
 - `internal/store.TestFirstCallApproveContractAdmitsAddedDomainWithLaw` proves
   D6's added-Domain read representation before publication.
-- `cmd/concord.TestUpgradePreservesLivingEvidence`
-  proves an upgrade preserves a verified predecessor snapshot and
-  living evidence.

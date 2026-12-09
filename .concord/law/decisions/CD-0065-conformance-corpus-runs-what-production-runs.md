@@ -96,19 +96,19 @@ two corpora to keep in sync.
 
 ## Verification
 
-- `.concord/scenarios/workflow-engine.v1.json` holds four scenarios. Each
-  that selects a workflow type selects the current `change` type by reference
-  with no version pin.
+- Review of `.concord/scenarios/workflow-engine.v1.json` confirms that its four
+  scenarios select either the current `change` type without a version pin or
+  no type before selection (D2).
 - `internal/store.TestWorkflowScenarioCorpusExecutesExactProductionActions`
-  runs every case through the production action boundary over real SQLite and
-  asserts authoritative rows and events.
-- `internal/store.TestCorpusCurrentProofPreparationProfiles` proves each proof
-  case prepares its declared step and the production action returns the
-  expected outcome or the exact typed refusal.
+  checks each case's assertions over real SQLite; workflow actions use the
+  production transaction action boundary, while capture is observed after
+  fixture preparation (D4, D5).
+- `internal/store.TestCorpusCurrentProofPreparationProfiles` checks three proof
+  profiles prepare their declared steps and return the expected outcome or
+  typed refusal (D3, D4).
 - `internal/store.TestWorkflowScenarioCorpusMutationsRerunAgainstAuthoritativeState`
   and `internal/store.TestWorkflowScenarioAssertionInterpreterRejectsMutatedExpectation`
-  prove a mutated scenario or expectation fails.
+  check mutated assertions against observed state and reject an unknown event
+  kind in an absence assertion (D4).
 - `internal/store.TestOverlapBlocksRemovesWorkFromReady` proves a recorded
   `blocks` resolution removes the blocked work from the ready queue.
-- `python3 scripts/check-agent-contracts.py`,
-  `python3 scripts/check-json.py`, and `python3 scripts/check-doc-links.py` pass.

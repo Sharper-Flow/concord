@@ -131,7 +131,12 @@ Concord's own law carries no override.
 
 ## Verification
 
-- `python3 scripts/test-renumber-cd.py` proves the lineage guards treat records
-  the comparison ref gained after the merge base as upstream additions, and
-  records the merge base carried as durable law.
-- `go test ./internal/store/` proves the store reads the migrated corpus.
+- `internal/store.TestLawFolderSnapshotSuppliesKindAndAcceptancePerTier` checks
+  law classification and acceptance for each law folder, and
+  `internal/store.TestLawFolderSnapshotExcludesDocTreeLookalikes` checks that
+  documents outside the law folder do not resolve as law (D1).
+- Review validates the recorded override and its closed block against D2,
+  including the absence of law status outside `.concord/law/`. No repository
+  parser validates the block.
+- Review checks that the root knowledge trees and compatibility symlinks are
+  absent (D3).

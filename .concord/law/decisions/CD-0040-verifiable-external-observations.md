@@ -317,20 +317,12 @@ SSRF, and provider-semantics authority without a concrete accepted need.
 
 ## Verification
 
-- Deterministic tests cover verified match, stale verification, temporary
-  unreachable, permanently unverifiable, expected divergence, and unexpected
-  divergence.
-- Coverage tests include complete singleton, complete pinned collection,
-  truncated pagination, changing snapshot token, duplicate identities,
-  filtered/partial authorization, open provider query, and bounded stream.
-- Twelve observed items against an exact total of fifteen cannot validate as
-  complete; an unknown total cannot validate as complete.
-- Absence is impossible without D4's scope, anchor, completion, identity, and
-  omission checks.
-- Unverified records remain readable and visibly degraded; consequential use
-  refuses before any effect.
-- Operator exception is single-use/bounded and does not change verification
-  state.
-- Only accepted Git probes run inside Concord; non-Git reports remain attributed.
-- CD-0039 native-run reads always carry attribution and
-  verification/freshness state.
+- `internal/store.TestVerificationFoldCoversTheRequiredMatrix` checks matched,
+  unreachable, unavailable, expected-divergence, and unexpected-divergence
+  state folds (D6, D8). `internal/store.TestExternalObservationCaptureAndVerify`
+  checks reporter and verifier attribution and expected divergence (D6, D8).
+- `internal/store.TestObservedUniverseRejectsUnearnedCompleteness` refuses
+  missing anchors, twelve identities against an exact total of fifteen,
+  unknown totals, and omissions;
+  `internal/store.TestObservedUniverseAcceptsEarnedCompleteness`
+  accepts a witnessed, anchored collection and partial coverage (D4).

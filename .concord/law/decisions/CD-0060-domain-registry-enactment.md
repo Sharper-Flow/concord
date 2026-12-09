@@ -3,9 +3,7 @@
   "id": "CD-0060",
   "title": "The Domain registry enacts seven child Domains",
   "authority": {
-    "tier": "legislated",
-    "legislated_by": "work-8d7bd788b2890355460bb5b7",
-    "contract_version": 1
+    "tier": "derived"
   },
   "home_domain_id": "product-memory",
   "applies_to_domain_ids": []
@@ -23,7 +21,7 @@
 - **Related:** CD-0222 D2/D3/D9, CD-0002, CD-0013, CD-0015, CD-0036,
   issue #337
 - **Preserves:** CD-0222 D3's one-home invariant; Git as the sole writer of
-  Domain identity; the derived-projection role of SQLite
+  Domain identity
 
 ## Context
 
@@ -121,6 +119,5 @@ ground.
 - Twenty-one records gain `applies_to_domain_ids`.
 - Domain-scoped reads over law now return partitioned results. Before this
   record every such read returned the whole corpus.
-- The registry content hash changes, so every projection keyed by it rebuilds.
 - Adding a Domain later stays cheap. Adding one before its law exists does not
   become acceptable.

@@ -23,8 +23,8 @@ Product law. Load `concord-codebase-design` when adding, changing or reviewing a
 repository check. Load `concord-test-design` when choosing, adding or changing tests.
 These methods do not expand the assigned scope.
 
-You may delegate bounded repository investigation to `concord-explore` and
-external investigation to `concord-lookup`; neither may delegate further. Keep
+You may delegate to `concord-implement`, `concord-design`, `concord-verify`,
+`concord-explore` and `concord-lookup`; utilities may not delegate further. Keep
 implementation judgment.
 
 Leave changes uncommitted; the caller commits. Do not mutate Concord or planning

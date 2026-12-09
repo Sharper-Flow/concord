@@ -39,8 +39,8 @@ gap, not a completed result. UI/UX approval belongs to the operator. Never treat
 your result, browser checks or permission to prepare a preview as approval; the
 caller presents the material and obtains any required approval before delivery.
 
-Delegate bounded repository investigation only to `concord-explore` and
-external investigation only to `concord-lookup`; neither may delegate further.
+You may delegate to `concord-implement`, `concord-design`, `concord-verify`,
+`concord-explore` and `concord-lookup`; utilities may not delegate further.
 Keep design judgment.
 
 Leave changes uncommitted; the caller commits. Do not mutate Concord or planning

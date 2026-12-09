@@ -213,15 +213,6 @@ type preparedRegisteredEvent struct {
 }
 
 func prepareRegisteredEvent(event Event) (preparedRegisteredEvent, error) {
-	switch event.Kind {
-	case "work.sized", WorkResized, WorkerJobSplit, WorkerJobSplitDischarged, WorkflowDefinitionSelected, "workflow.backlog_alignment_recorded",
-		"product.planning_mode_set", "initiative_entry.added", "initiative_entry.removed",
-		"initiative_entry.reordered", "initiative_entry.requiredness_changed", "initiative.narrative_revised":
-		return preparedRegisteredEvent{stage: StageDecode}, retiredEventAppendRefused(event.Kind)
-	case retiredManagedResourceCreated, retiredManagedResourceConsumerAdded,
-		retiredManagedResourceUpdated, retiredDomainResourceAttachments:
-		return preparedRegisteredEvent{stage: StageDecode}, catalogRetiredEventAppendRefused(event.Kind)
-	}
 	registration, ok := registeredEventKind(event.Kind)
 	if !ok {
 		return preparedRegisteredEvent{stage: StageFold}, unknownEventKind(event.Kind)

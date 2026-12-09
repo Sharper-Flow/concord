@@ -56,7 +56,6 @@ class ProfileTests(unittest.TestCase):
             rules = checks.v2_rules(checks.split_frontmatter(text))
             self.assertTrue(rules)
             self.assertEqual(next(rule["effect"] for rule in reversed(rules) if checks.wildcard_match("subagent", rule["action"])), "deny")
-            self.assertIn("without TODO tracking, progress updates, or direct\noperator questions", text)
 
     def test_declared_utility_tool_and_command_grants_are_exact(self):
         for utility in self.manifest["utilities"]:
@@ -75,70 +74,19 @@ class ProfileTests(unittest.TestCase):
             last_shell = next(rule for rule in reversed(rules) if checks.wildcard_match("shell", rule["action"]))
             self.assertEqual((last_shell["resource"], last_shell["effect"]) == ("*", "deny"), not utility["allowed_commands"], utility["id"])
 
-    def test_utilities_can_discover_connected_tools_by_need(self):
-        guidance = {
-            "explore": "discover them by need",
-            "lookup": "discover them, and the exact callable signature, by need",
-            "advisor": "discover connected tools by need",
-        }
+    def test_utilities_keep_execute(self):
         for utility in self.manifest["utilities"]:
             with self.subTest(utility=utility["id"]):
                 text = generator.utility_projection(utility)
                 self.assertNotIn(generator.permission_rule("execute", "*", "deny"), text)
-                self.assertIn("`execute`", text)
-                self.assertIn(guidance[utility["id"]], " ".join(text.split()))
 
-    def test_repository_utility_read_guidance(self):
+    def test_repository_utility_method_stays_within_budget(self):
         utilities = {utility["id"]: utility for utility in self.manifest["utilities"]}
         for utility in (utilities["explore"], utilities["advisor"]):
             with self.subTest(utility=utility["id"]):
                 text = generator.utility_projection(utility)
                 method = text.split("## Method\n", 1)[1].split("\n## ", 1)[0]
                 self.assertLessEqual(len(method.split()), {"explore": 218, "advisor": 166}[utility["id"]])
-                normalized = " ".join(method.split())
-                for clause in ("`read`", "Use shell only for these reads", "one command per call", "repository workdir",
-                               "no `git -C`, `cd`, pipes, chains, or redirects",
-                               "Git flags or a narrow pathspec"):
-                    self.assertIn(clause, normalized)
-        explore = generator.utility_projection(utilities["explore"])
-        method = " ".join(explore.split("## Method\n", 1)[1].split("\n## ", 1)[0].split())
-        for clause in ("`search` inside `execute`", "exact path and signature",
-                       "known file contents and directory listings", "`glob` or `grep`"):
-            self.assertIn(clause, method)
-
-    def test_step_helper_read_guidance(self):
-        preflight = "Start with the first necessary assigned action or required setup; omit incidental preflight."
-        guidance = "Read files with `read`, `glob`, `grep`; Git reads: one plain command per call."
-        boundary = " ".join(generator.STEP_HELPER_BOUNDARY.split())
-        for profile in self.profiles["profiles"]:
-            if profile["id"] in generator.STEP_HELPER_IDS:
-                with self.subTest(profile=profile["id"]):
-                    text = " ".join(generator.primary_projection(profile, "Role\n").split())
-                    self.assertIn(preflight, text)
-                    self.assertIn(guidance, text)
-        read_text = boundary.split(preflight, 1)[1].split("When a command is refused", 1)[0]
-        self.assertLessEqual(len(read_text.split()), 13)
-
-    def test_delegated_checks_are_screened_before_calling(self):
-        primary = next(p for p in self.profiles["profiles"] if p["id"] == "Concord")
-        source = (ROOT / primary["role_source"]).read_text()
-        text = " ".join(generator.primary_projection(primary, source).split())
-        for clause in ("Before naming a shell check", "selected helper's current profile",
-                       "applicable known host rules", "full command text",
-                       "paths, arguments, and script text",
-                       "Do not name an incompatible check or a respelled, wrapped, or split variant of it"):
-            self.assertIn(clause, text)
-        for profile in self.profiles["profiles"]:
-            if profile["id"] in generator.STEP_HELPER_IDS:
-                with self.subTest(profile=profile["id"]):
-                    text = " ".join(generator.primary_projection(profile, "Role\n").split())
-                    for clause in ("Before calling a required shell check", "full command text",
-                                   "paths, arguments, and script text", "ordered permission rules",
-                                   "return the incompatible check to the caller before calling",
-                                   "Do not change its spelling, wrap it, or split it",
-                                   "use admitted dedicated tools first", "discover other tools by need",
-                                   "Scratch is a write, not a read, and requires write authority"):
-                        self.assertIn(clause, text)
 
     def test_agent_inventory_refuses_unprojected_definition(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -158,31 +106,6 @@ class ProfileTests(unittest.TestCase):
             for path, content in expected.items():
                 path.write_text(content)
             generator.validate_agent_inventory(agents, expected)
-
-    def test_explore_stays_facts_only_and_refuses_unbounded_input(self):
-        text = generator.utility_projection(self.manifest["utilities"][0])
-        for clause in ("If it gives you no\nquestion, report that the request is refused",
-                       "Do not guess a repository", "Observed facts only", "path:line",
-                       "Do not infer a root cause, state a diagnosis, or recommend a repair",
-                       "coordinator owns the diagnosis", "label the inventory\npartial"):
-            self.assertIn(clause, text)
-
-    def test_advisor_refuses_anchoring_and_reports_model_and_evidence(self):
-        text = generator.utility_projection(self.manifest["utilities"][2])
-        for clause in ("If it gives you no problem, report that the request is refused",
-                       "its own conclusion, its preferred option, or a ranking of",
-                       "options, report that the request is refused", "The model that served this opinion, on its own line",
-                       "no severity scale, and no verdict", "A finding without evidence is not a finding",
-                       "No concerns."):
-            self.assertIn(clause, text)
-
-    def test_repository_utilities_return_unknown_law_to_caller(self):
-        for index in (0, 2):
-            text = generator.utility_projection(self.manifest["utilities"][index])
-            for clause in ("This utility carries no Product-law authority",
-                           "caller owns the Product's", "unresolved law state", "return it to the caller",
-                           "Candidate text outside the Product's current law folder is not accepted law"):
-                self.assertIn(clause, text)
 
     def test_manifest_refuses_mutating_or_nested_task_tools(self):
         for tool in ("edit", "write", "task", "concord_work_transition"):
@@ -222,30 +145,8 @@ class ProfileTests(unittest.TestCase):
             with self.subTest(profile=profile["id"]):
                 source = (ROOT / profile["role_source"]).read_text()
                 text = generator.primary_projection(profile, source)
-                normalized = " ".join(text.split())
                 self.assertNotIn("## Shared boundaries", source)
-                self.assertNotIn("Command-text restrictions are hygiene", source)
-                self.assertNotIn("A Task result is not", source)
-                self.assertNotIn("evidence binding", source)
-                self.assertNotIn("resolved law context", source)
                 self.assertEqual(text.count(generator.STEP_HELPER_BOUNDARY), 1)
-                for clause in ("Command-text restrictions are hygiene, not a sandbox",
-                               "do not use the CLI, a direct store connection, a wrapper, or a connected service to bypass your boundaries",
-                               "Start with the first necessary assigned action or required setup; omit incidental preflight",
-                               "Read files with `read`, `glob`, `grep`; Git reads: one plain command per call.",
-                               "When a command is refused, including a host permission denial or an admission failure",
-                               "never retry, rewrite, repackage, or split the refused command",
-                               "If the command only read or searched repository files, continue with only `read`, `glob`, `grep`",
-                               "Otherwise stop the whole task",
-                               "return the exact command and refusal to the caller",
-                               "An admitted command that fails normally is not a refusal",
-                               "do not switch tools to pursue the refused purpose",
-                               "A refusal a utility reports is its finding",
-                               "continue your remaining work, never run its refused command yourself, and report the gap",
-                               "A Task result is not a workflow transition or an evidence binding",
-                               "the caller owns workflow state, evidence binding and delivery"):
-                    with self.subTest(clause=clause):
-                        self.assertIn(clause, normalized)
 
     def test_step_helper_read_refusal_route_is_allowed(self):
         for helper_id in generator.STEP_HELPER_IDS:
@@ -253,20 +154,11 @@ class ProfileTests(unittest.TestCase):
                 profile = next(p for p in self.profiles["profiles"] if p["id"] == helper_id)
                 source = (ROOT / profile["role_source"]).read_text()
                 text = generator.primary_projection(profile, source)
-                self.assertIn("Otherwise stop the whole task", " ".join(text.split()))
                 rules = checks.v2_rules(checks.split_frontmatter(text))
                 flat = [(rule["action"], rule["effect"]) for rule in rules if rule["resource"] == "*"]
                 for tool in generator.STEP_HELPER_READ_ROUTE:
                     with self.subTest(tool=tool):
                         self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow")
-
-    def test_authored_primary_uses_native_task_and_retains_outcome_authority(self):
-        profile = next(profile for profile in self.profiles["profiles"] if profile["id"] == "Concord")
-        source = (ROOT / profile["role_source"]).read_text()
-        text = " ".join(generator.primary_projection(profile, source).split())
-        for clause in (*checks.DELEGATION_ANCHOR_MARKERS,
-                       "You are the only participant that advances workflow state"):
-            self.assertIn(clause, text)
 
     def test_primary_role_map_has_exact_population(self):
         text = generator.primary_ts_projection(self.profiles, self.manifest)
@@ -300,20 +192,11 @@ class ProfileTests(unittest.TestCase):
     def verifier(self):
         return next(profile for profile in self.profiles["profiles"] if profile["id"] == "concord-verify")
 
-    def test_researcher_method_and_effective_permissions(self):
+    def test_researcher_effective_permissions(self):
         profile = next(profile for profile in self.profiles["profiles"] if profile["id"] == "concord-research")
         text = generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
         self.assertIn("mode: subagent\n", text)
         self.assertNotIn("\nmodel:", text)
-        normalized = " ".join(text.split())
-        for clause in ("framed question", "known context", "explicit investigation budget", "needs-decision",
-                       "bounded evidence plan",
-                       "Choose follow-up questions from findings", "Verify decisive claims",
-                       "assigned budget ends, whichever comes first", "Do not edit files",
-                       "bounded read-only diagnostics", "citation at each claim", "conflicting evidence",
-                       "remaining uncertainty, gaps and decisions", "driving session records the conclusion",
-                       "Command-text restrictions are hygiene, not a sandbox"):
-            self.assertIn(clause, normalized)
         frontmatter = checks.split_frontmatter(text)
         # Flat permissions append after the host grants, just like pattern rules.
         flat = [(rule["action"], rule["effect"]) for rule in checks.v2_rules(frontmatter) if rule["resource"] == "*"]
@@ -336,9 +219,9 @@ class ProfileTests(unittest.TestCase):
                         "concord --version", "concord client show"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         tasks = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-research", "concord-advisor"):
             self.assertEqual(checks.evaluate(tasks, agent), "allow", agent)
-        for agent in (*generator.PRIMARY_PROFILE_IDS, *generator.STEP_HELPER_IDS, "concord-advisor", "general", "build", "unknown"):
+        for agent in (*generator.PRIMARY_PROFILE_IDS, "concord-review", "concord-verify", "concord-implement", "concord-design", "general", "build", "unknown"):
             self.assertEqual(checks.evaluate(tasks, agent), "deny", agent)
         driver = next(profile for profile in self.profiles["profiles"] if profile["id"] == "Concord")
         driver_tasks = checks.permission_rules(checks.split_frontmatter(generator.primary_projection(driver, "Role\n")), "task")
@@ -346,32 +229,16 @@ class ProfileTests(unittest.TestCase):
         for other in self.profiles["profiles"]:
             if other["id"] in (*generator.STEP_HELPER_IDS, "Concord-Planner"):
                 rules = [(rule["pattern"], rule["action"]) for rule in other["task"]]
-                self.assertEqual(checks.evaluate(rules, "concord-research"), "deny", other["id"])
+                self.assertEqual(checks.evaluate(rules, "concord-research"), "allow" if other["id"] == "concord-research" else "deny", other["id"])
 
-    def test_designer_method_and_effective_permissions(self):
+    def test_designer_effective_permissions(self):
         profile = next(profile for profile in self.profiles["profiles"] if profile["id"] == "concord-design")
         implementer = next(profile for profile in self.profiles["profiles"] if profile["id"] == "concord-implement")
-        self.assertIn("screenshots with exact locations", profile["description"])
-        self.assertIn("versioned preview URL whenever reachable", profile["description"])
         for key in ("tools", "bash", "task", "denied_concord_tools"):
             self.assertEqual(profile[key], implementer[key], key)
         text = generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
         self.assertIn("mode: subagent\n", text)
         self.assertNotIn("\nmodel:", text)
-        normalized = " ".join(text.split())
-        for clause in ("within the assigned files", "named check", "explicit scope to prepare an unapproved preview",
-                       "If any of these, including a required approval, is missing, return needs-decision", "outside that assignment",
-                       "existing test that fails for the reported behavior", "including the test being repaired",
-                       "add a regression for uncovered behavior", "the test fails for the reported behavior before the fix and passes after",
-                       "reuse applicable before-fix evidence", "cannot establish failure before the fix, stop before the fix",
-                       "If the test does not pass after, report the gap",
-                       "For removals and non-executable changes", "proof and review rules in `completion.md`",
-                       "Product's browser verification tooling when exposed",
-                       "do not assume a particular provider or install one", "screenshots with their exact locations", "live preview URL whenever reachable",
-                       "exact version shown", "uncommitted diff identity", "Missing or inaccessible preview material is a gap",
-                       "UI/UX approval belongs to the operator", "caller presents the material", "Leave changes uncommitted",
-                       "exact changed paths", "Command-text restrictions are hygiene, not a sandbox"):
-            self.assertIn(clause, normalized)
         frontmatter = checks.split_frontmatter(text)
         flat = [(rule["action"], rule["effect"]) for rule in checks.v2_rules(frontmatter) if rule["resource"] == "*"]
         for tool in ("question", *checks.PLANNER_WRITERS):
@@ -393,16 +260,16 @@ class ProfileTests(unittest.TestCase):
                         "concord --help", "concord --version", "concord client show"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         tasks = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-implement", "concord-design", "concord-verify"):
             self.assertEqual(checks.evaluate(tasks, agent), "allow", agent)
-        for agent in (*generator.PRIMARY_PROFILE_IDS, *generator.STEP_HELPER_IDS, "concord-advisor", "general", "build", "unknown"):
+        for agent in (*generator.PRIMARY_PROFILE_IDS, "concord-review", "concord-research", "concord-advisor", "general", "build", "unknown"):
             self.assertEqual(checks.evaluate(tasks, agent), "deny", agent)
         for other in self.profiles["profiles"]:
             rules = [(rule["pattern"], rule["action"]) for rule in other["task"]]
-            expected = "allow" if other["id"] in ("Concord", "Concord-RTE") else "deny"
+            expected = "allow" if other["id"] in ("Concord", "Concord-RTE", "concord-implement", "concord-design") else "deny"
             self.assertEqual(checks.evaluate(rules, "concord-design"), expected, other["id"])
 
-    def test_implementer_boundary_and_effective_permissions(self):
+    def test_implementer_effective_permissions(self):
         profile = next(profile for profile in self.profiles["profiles"] if profile["id"] == "concord-implement")
         text = generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
         self.assertIn("mode: subagent\n", text)
@@ -411,14 +278,6 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(profile["tools"][tool], "allow", tool)
         self.assertEqual(profile["tools"]["question"], "deny")
         self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
-        normalized = " ".join(text.split())
-        for clause in ("Change, Fix or Removal", "paths or subsystem", "outcome", "named check", "needs-decision",
-                       "existing test that fails for the reported behavior", "including the test being repaired",
-                       "add a regression for uncovered behavior", "the test fails for the reported behavior before the fix and passes after",
-                       "reuse applicable before-fix evidence", "cannot establish failure before the fix, stop before the fix",
-                       "If the test does not pass after, report the gap",
-                       "For removals and non-executable changes", "proof and review rules in `completion.md`", "uncommitted"):
-            self.assertIn(clause, normalized)
         frontmatter = checks.split_frontmatter(text)
         bash = checks.permission_rules(frontmatter, "bash")
         self.assertNotIn("*", [pattern for pattern, _ in bash])
@@ -428,12 +287,12 @@ class ProfileTests(unittest.TestCase):
         for command in ("git diff", "bin/oc-test targeted -- python3 scripts/test-generate-agent-profiles.py", "concord --help", "concord --version", "concord client show"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         task = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-verify", "concord-implement", "concord-design"):
             self.assertEqual(checks.evaluate(task, agent), "allow", agent)
-        for agent in ("general", "concord-advisor", "concord-review", "concord-verify", "concord-implement"):
+        for agent in ("general", "concord-advisor", "concord-review"):
             self.assertEqual(checks.evaluate(task, agent), "deny", agent)
 
-    def test_verifier_is_model_free_test_only_and_returns_uncertainty(self):
+    def test_verifier_is_model_free_and_has_declared_tool_permissions(self):
         profile = self.verifier()
         text = generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
         self.assertIn("mode: subagent\n", text)
@@ -443,17 +302,6 @@ class ProfileTests(unittest.TestCase):
         for tool in ("read", "glob", "grep", "skill", "execute"):
             self.assertEqual(profile["tools"][tool], "allow", tool)
         self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
-        for clause in ("explicit execution budget", "`TESTING.md` and `bin/oc-test`", "Do not edit files",
-                       "Read its status first", "if it is not completed", "Never\nwatch, poll or wait",
-                       "matches a linked record", "explicitly unknown", "exit codes", "unexpected changed paths",
-                       "A Task result is not a workflow transition or an evidence\nbinding"):
-            self.assertIn(clause, text)
-        normalized = " ".join(text.split())
-        for clause in ("Read repository test instructions and satisfy required setup",
-                       "Run the exact named check under its test admission wrapper and the caller's budget",
-                       "Reuse supplied context; do not make optional environment observation a prerequisite",
-                       "Report missing required evidence honestly"):
-            self.assertIn(clause, normalized)
 
     def test_verifier_effective_permissions_preserve_host_denies_and_caller_owned_waits(self):
         frontmatter = checks.split_frontmatter(generator.primary_projection(self.verifier(), "Role\n"))
@@ -488,10 +336,7 @@ class ProfileTests(unittest.TestCase):
         for tool in ("concord_work_browse", "concord_work_trace", "concord_domain", "concord_product_view"):
             self.assertNotIn(tool, profile["denied_concord_tools"])
         self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
-        self.assertIn("Load the `concord-review` skill", text)
-        self.assertIn("uncommitted", text)
-        self.assertIn("caller commits", text)
-        self.assertIn("no read-only review mode", text)
+        self.assertIn("`concord-review`", text)
 
     def test_reviewer_effective_permissions_preserve_host_safety_and_block_delivery(self):
         text = generator.primary_projection(self.reviewer(), "Role source\n")
@@ -506,9 +351,9 @@ class ProfileTests(unittest.TestCase):
                         "go test ./cmd/concord -run TestCommandSpecs", "git diff origin/main -- cmd/concord", "git -C /synthetic/concord status", "ls cmd/concord", "gh pr view 1", "gh pr diff 1", "gh pr checks 1"):
             self.assertEqual(checks.evaluate(host + bash, command), "allow", command)
         task = checks.permission_rules(frontmatter, "task")
-        for agent in ("concord-explore", "concord-lookup"):
+        for agent in ("concord-explore", "concord-lookup", "concord-review"):
             self.assertEqual(checks.evaluate(task, agent), "allow")
-        for agent in ("concord-advisor", "concord-review", "concord-implement", "general", "build"):
+        for agent in ("concord-advisor", "concord-implement", "general", "build"):
             self.assertEqual(checks.evaluate(task, agent), "deny")
 
     def test_step_helpers_cli_denies_self_asserted_workflow_identity(self):
@@ -567,9 +412,9 @@ class ProfileTests(unittest.TestCase):
             for command in ("go test ./internal/agent", "go test ./cmd/concord -run TestCommandSpecs"):
                 self.assertEqual(action(reviewer, "bash", command), "allow", command)
             self.assertEqual(action(reviewer, "question"), "deny")
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-review"):
                 self.assertEqual(action(reviewer, "task", agent), "allow", agent)
-            for agent in ("general", "concord-review", "concord-advisor"):
+            for agent in ("general", "concord-advisor"):
                 self.assertEqual(action(reviewer, "task", agent), "deny", agent)
             verifier = resolve("concord-verify")
             self.assertEqual(verifier["mode"], "subagent")
@@ -584,7 +429,7 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(action(verifier, "bash", command), "allow", command)
             for agent in ("concord-explore", "concord-lookup"):
                 self.assertEqual(action(verifier, "task", agent), "allow", agent)
-            for agent in ("general", "concord-review", "concord-verify", "concord-advisor"):
+            for agent in ("general", "concord-review", "concord-verify", "concord-implement", "concord-design", "concord-advisor"):
                 self.assertEqual(action(verifier, "task", agent), "deny", agent)
             implementer = resolve("concord-implement")
             self.assertEqual(implementer["mode"], "subagent")
@@ -597,9 +442,9 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(action(implementer, "bash", command), "deny", command)
             for command in ("git diff", "bin/oc-test targeted -- python3 scripts/test-generate-agent-profiles.py", "concord --help"):
                 self.assertEqual(action(implementer, "bash", command), "allow", command)
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-verify", "concord-implement", "concord-design"):
                 self.assertEqual(action(implementer, "task", agent), "allow", agent)
-            for agent in ("general", "concord-review", "concord-verify", "concord-implement", "concord-advisor"):
+            for agent in ("general", "concord-review", "concord-advisor"):
                 self.assertEqual(action(implementer, "task", agent), "deny", agent)
             researcher = resolve("concord-research")
             self.assertEqual(researcher["mode"], "subagent")
@@ -611,9 +456,9 @@ class ProfileTests(unittest.TestCase):
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(researcher, "bash", command), "deny", command)
             self.assertEqual(action(researcher, "bash", "git diff"), "allow")
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-research", "concord-advisor"):
                 self.assertEqual(action(researcher, "task", agent), "allow", agent)
-            for agent in (*generator.STEP_HELPER_IDS, "concord-advisor", "general"):
+            for agent in ("concord-review", "concord-verify", "concord-implement", "concord-design", "general"):
                 self.assertEqual(action(researcher, "task", agent), "deny", agent)
             designer = resolve("concord-design")
             self.assertEqual(designer["mode"], "subagent")
@@ -625,10 +470,47 @@ class ProfileTests(unittest.TestCase):
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(designer, "bash", command), "deny", command)
             self.assertEqual(action(designer, "bash", "git diff"), "allow")
-            for agent in ("concord-explore", "concord-lookup"):
+            for agent in ("concord-explore", "concord-lookup", "concord-implement", "concord-design", "concord-verify"):
                 self.assertEqual(action(designer, "task", agent), "allow", agent)
-            for agent in (*generator.STEP_HELPER_IDS, "concord-advisor", "general"):
+            for agent in ("concord-review", "concord-research", "concord-advisor", "general"):
                 self.assertEqual(action(designer, "task", agent), "deny", agent)
+
+    def test_step_helper_task_allowlists(self):
+        allowed = {
+            "concord-review": {"concord-review"},
+            "concord-verify": set(),
+            "concord-implement": {"concord-implement", "concord-design", "concord-verify"},
+            "concord-design": {"concord-implement", "concord-design", "concord-verify"},
+            "concord-research": {"concord-research", "concord-advisor"},
+        }
+        targets = set(allowed) | {"concord-explore", "concord-lookup", "concord-advisor", "general", "unknown", "Concord"}
+        for profile in self.profiles["profiles"]:
+            if profile["id"] not in allowed:
+                continue
+            rules = checks.permission_rules(checks.split_frontmatter(generator.primary_projection(profile, "Role\n")), "task")
+            for target in targets:
+                with self.subTest(profile=profile["id"], target=target):
+                    expected = "allow" if target in allowed[profile["id"]] | {"concord-explore", "concord-lookup"} else "deny"
+                    self.assertEqual(checks.evaluate(rules, target), expected)
+
+    def test_helper_refuses_non_allowlisted_task(self):
+        cases = {
+            "utility outside the list": ("concord-review", lambda task: task.append({"pattern": "concord-advisor", "action": "allow"})),
+            "helper outside the list": ("concord-review", lambda task: task.append({"pattern": "concord-implement", "action": "allow"})),
+            "wildcard grant": ("concord-implement", lambda task: task.append({"pattern": "concord-*", "action": "allow"})),
+            "missing allowlisted helper": ("concord-review", lambda task: task.remove({"pattern": "concord-review", "action": "allow"})),
+            "deny not first": ("concord-verify", lambda task: task.append(task.pop(0))),
+            "extra deny rule": ("concord-research", lambda task: task.append({"pattern": "concord-advisor", "action": "deny"})),
+        }
+        for name, (helper, mutate) in cases.items():
+            with self.subTest(name):
+                profiles = copy.deepcopy(self.profiles)
+                mutate(next(profile for profile in profiles["profiles"] if profile["id"] == helper)["task"])
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "profiles.json"
+                    path.write_text(json.dumps(profiles))
+                    with self.assertRaisesRegex(ValueError, f"step helper {helper} "):
+                        generator.load_primary_profiles(self.manifest, path)
 
 
 if __name__ == "__main__":

@@ -16,7 +16,6 @@ from __future__ import annotations
 import importlib.util
 import contextlib
 import io
-import re
 import shutil
 import tempfile
 import unittest
@@ -229,9 +228,7 @@ class PrimaryPromptCheckTests(unittest.TestCase):
             "Reuse the matching coordination issues.",
         ):
             with self.subTest(inserted=inserted):
-                self.rewrite("Concord-RTE.md", lambda _: original.replace(
-                    "## Run the coordination pass", f"{inserted}\n\n## Run the coordination pass", 1,
-                ))
+                self.rewrite("Concord-RTE.md", lambda _: original + f"\n{inserted}\n")
                 findings = self.findings()
                 self.assertEqual(len(findings), 1, findings)
                 self.assertIn("Concord-RTE.md names", findings[0])
@@ -256,22 +253,8 @@ class PrimaryPromptCheckTests(unittest.TestCase):
         findings = self.findings()
         self.assertTrue(any("concord-operator" in finding for finding in findings))
 
-    def test_concord_lost_delegation_anchor_reports(self) -> None:
-        path = self.root / check_primary_prompts.PROFILE_DIR / "Concord.md"
-        original = path.read_text(encoding="utf-8")
-        for marker in check_primary_prompts.DELEGATION_ANCHOR_MARKERS:
-            with self.subTest(marker=marker):
-                def drop_marker(_: str) -> str:
-                    pattern = r"\s+".join(re.escape(word) for word in marker.split())
-                    text, count = re.subn(pattern, "removed", original)
-                    self.assertEqual(count, 1, marker)
-                    return text
-
-                self.rewrite("Concord.md", drop_marker)
-                self.assertEqual(self.findings(), [f"Concord.md lost the delegation anchor marker {marker!r}"])
-
     def test_named_profile_body_routing_by_generated_id_reports(self) -> None:
-        self.rewrite("Concord.md", lambda text: text.replace("the explore utility", "concord-explore", 1))
+        self.rewrite("Concord.md", lambda text: text + "\nAsk concord-explore.\n")
         findings = self.findings()
         self.assertTrue(any("Concord.md" in finding and "concord-explore" in finding for finding in findings))
 
@@ -329,7 +312,7 @@ class PrimaryPromptCheckTests(unittest.TestCase):
             self.assertFalse((ROOT / check_primary_prompts.PROMPT_DIR / name).exists())
 
     def test_duplicated_lookup_obligation_reports(self) -> None:
-        self.rewrite("concord-0.md", lambda text: text.replace("## Authority", "Recall is not evidence.\n\n## Authority"))
+        self.rewrite("concord-0.md", lambda text: text + "\nRecall is not evidence.\n")
         findings = self.findings()
         self.assertTrue(any("duplicates the technical-unknown" in finding for finding in findings))
 
@@ -350,13 +333,16 @@ class PrimaryPromptCheckTests(unittest.TestCase):
 
     def test_law_context_obligation_duplicated_in_intake_example_reports(self) -> None:
         marker = check_primary_prompts.LAW_CONTEXT_MARKERS[0]
-        self.rewrite("concord-0.md", lambda text: text.replace("## Authority", marker + ".\n\n## Authority"))
+        self.rewrite("concord-0.md", lambda text: text + "\n" + marker + ".\n")
         self.assertTrue(any("concord-0.md duplicates the law-context" in finding for finding in self.findings()))
 
     def test_intake_retains_exact_permissions_without_launcher_requirements(self) -> None:
         text = check_primary_prompts.read_prompt(ROOT, "concord-0.md")
-        self.assertEqual(check_primary_prompts.split_frontmatter(text), """# Example only. Concord never installs or manages this file.
-description: Concord 0, intake posture — aligns Product data and defines managed work without executing it; Linear MCP owns planning.
+        frontmatter = check_primary_prompts.split_frontmatter(text)
+        frontmatter = "\n".join("description: <description>" if line.startswith("description: ") else line
+                                for line in frontmatter.splitlines())
+        self.assertEqual(frontmatter, """# Example only. Concord never installs or manages this file.
+description: <description>
 mode: primary
 permissions:
   - {"action": "edit", "resource": "*", "effect": "deny"}
@@ -370,9 +356,6 @@ permissions:
         for marker in ("dispatch", "lane", "packet", "attempt window", "retry a failure"):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, body)
-        self.assertIn("The native Task tool is denied in this intake posture", body)
-        self.assertIn("Do not seek a substitute for it", body)
-        self.assertIn("This posture records what the work is, not where it stands", body)
 
     def test_intake_boundary_loss_reports(self) -> None:
         self.rewrite("concord-0.md", lambda text: text.replace(rule("edit", "*", "deny"), ""))

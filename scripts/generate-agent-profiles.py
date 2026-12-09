@@ -28,16 +28,19 @@ poll or sleep; you may end your turn, and the host wakes you with the next repor
 
 Shell rules match text anywhere in a command, including paths, search terms and
 quoted strings, not just the program run. For example, `grep -c "" .concord/docs/file.md`
-matches the `-c ... concord` deny, and `git diff -- .githooks/pre-push path`
-matches the `git ... push` deny. The host can cancel a helper on its first refused
+matches the `* -c *concord*` deny, and `git diff -- .githooks/pre-push path`
+matches the `*git *push *` deny. The host can cancel a helper on its first refused
 command, losing all findings for the caller.
 
 Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
 for every file read, listing, line count and content search, never shell commands
 such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
 `python -c` readers. Use shell Git reads only when no dedicated tool answers:
-one plain `git` command per call, without pipes, chains or redirects. Return a
-read to the caller if its search text or paths carry mutation words. Scratch is
+one plain `git` command per call, without pipes, chains or redirects. A word
+your rules deny after `git` or `gh`, such as `merge`, `push`, `tag` or `pr`,
+anywhere later in the command, including a search term or path, refuses it
+unless a later allow rule names that form: use a dedicated tool for that read
+or return it to the caller. Scratch is
 a write, not a read, and requires write authority.
 Use `gh` for GitHub reads only in the exact forms your rules allow; otherwise
 return the read to the caller.
@@ -81,14 +84,14 @@ When the answer depends on unresolved law state, flag that part as unresolved
 and return it to the caller; continue only work independent of that law state.
 Candidate text outside the Product's current law folder is not accepted law.
 Keep source-text observations separate from the caller's resolved law context."""
-UTILITY_GIT_READ_GUIDANCE = """For the whole task, shell admits only these reads, each a bare
-   `git <subcommand> ...`, one per call, with the repository workdir. Everything
-   else is refused: `git blame`, `cat`, `head`, `tail`, `wc`, `ls`, `find`,
-   `rg`, `git -C`, `cd`, pipes, chains and redirects. Refusal ends the task
-   with nothing returned to the parent.
-   Use `read` with offset/limit for files and directory listings; `glob`/`grep`
-   for files and text; `git log -L <start>,<end>:<path>` instead of `git blame`;
-   Git flags (`-n`, `--stat`) or a narrow pathspec instead of `head`."""
+UTILITY_GIT_READ_GUIDANCE = """Write each as a bare `git <subcommand> ...`, one per call, in the
+   repository workdir. Shell refuses everything else, including `git blame`,
+   `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
+   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   Instead use `read` with offset/limit for files and directory listings;
+   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
+   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`."""
 UTILITY_BODY_TEMPLATES = {
     "explore": """This is a read-only repository exploration utility. Return a facts packet as
 plain text for the parent. Do not edit files, write files, patch files, mutate

@@ -77,14 +77,14 @@ Keep source-text observations separate from the caller's resolved law context.
    and tests; read only what answers the question.
 4. The admitted shell commands are:
    `git diff`, `git log`, `git show`, `git status`, `git ls-files`, `git rev-parse`.
-   For the whole task, shell admits only these reads, each a bare
-   `git <subcommand> ...`, one per call, with the repository workdir. Everything
-   else is refused: `git blame`, `cat`, `head`, `tail`, `wc`, `ls`, `find`,
-   `rg`, `git -C`, `cd`, pipes, chains and redirects. Refusal ends the task
-   with nothing returned to the parent.
-   Use `read` with offset/limit for files and directory listings; `glob`/`grep`
-   for files and text; `git log -L <start>,<end>:<path>` instead of `git blame`;
-   Git flags (`-n`, `--stat`) or a narrow pathspec instead of `head`.
+   Write each as a bare `git <subcommand> ...`, one per call, in the
+   repository workdir. Shell refuses everything else, including `git blame`,
+   `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
+   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   Instead use `read` with offset/limit for files and directory listings;
+   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
+   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`.
 5. Stop when the question has a source-backed answer, or after 10 minutes of
    total wall time, whichever comes first. Report the facts you hold when the
    cap stops you.

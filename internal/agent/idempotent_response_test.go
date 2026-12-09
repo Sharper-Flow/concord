@@ -190,7 +190,7 @@ func TestIdempotentResponseKeepsCommittedSubjectWithoutHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runtime{Store: s, Authority: service, Envelope: mutationEnvelope(grant, scopeVersion), Tool: "concord_work_transition", Operation: "lifecycle"}
+	r := runtime{Store: s, Authority: service, Envelope: mutationEnvelope(grant, scopeVersion), Tool: "concord_work_transition", Operation: "lifecycle", Reader: grant}
 	op, _ := agentcontract.ValidateContractOperation(r.Tool, r.Operation)
 	retry := func() agentcontract.Envelope {
 		raw, _ := json.Marshal(input)

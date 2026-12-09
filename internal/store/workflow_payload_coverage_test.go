@@ -104,7 +104,7 @@ func TestDispatcherFieldReadsHaveActionPayloadDeclarations(t *testing.T) {
 	}
 
 	declared := map[string]map[string]bool{}
-	for id := range builtinWorkflowActionCatalog() {
+	for id := range builtinActionPolicies {
 		action, err := catalogAction(id)
 		if err != nil {
 			t.Fatal(err)

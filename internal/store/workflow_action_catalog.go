@@ -5,45 +5,15 @@ import (
 	"slices"
 )
 
-// A workflowActionRevision composes one action contract without mutating the
-// policy-table slices it receives.
-type workflowActionRevision func(WorkflowActionDefinition) WorkflowActionDefinition
-
-func withRequiredCapability(capability string) workflowActionRevision {
-	return func(action WorkflowActionDefinition) WorkflowActionDefinition {
-		action.RequiredCapability = capability
-		return action
-	}
-}
-
-var workTransitionAction = withRequiredCapability("work_transition")
-
-func withClosedPayload(fields func() []WorkflowPayloadField) workflowActionRevision {
-	return func(action WorkflowActionDefinition) WorkflowActionDefinition {
-		action.Payload = WorkflowPayloadDefinition{Closed: true, Fields: fields()}
-		return action
-	}
-}
-
-// workflowActionCatalog owns each action contract once: an
-// action's definition is its policy-table base with the catalog's revisions
-// for it applied in order. Workflow steps name action IDs whose definitions
-// come from this catalog.
-type workflowActionCatalog map[string][]workflowActionRevision
-
-func (catalog workflowActionCatalog) action(actionID string) (WorkflowActionDefinition, error) {
-	revisions, ok := catalog[actionID]
+func catalogAction(actionID string) (WorkflowActionDefinition, error) {
+	policy, ok := builtinActionPolicies[actionID]
 	if !ok {
 		return WorkflowActionDefinition{}, definitionFailure(KindDefinitionActionUnknown, fmt.Sprintf("action %s is not in the action catalog", actionID))
 	}
-	if _, ok := builtinActionPolicies[actionID]; !ok {
-		return WorkflowActionDefinition{}, definitionFailure(KindDefinitionActionUnknown, fmt.Sprintf("action %s has no policy", actionID))
-	}
-	action := cloneWorkflowAction(currentActionDefinition(actionID, true))
-	for _, revise := range revisions {
-		action = revise(action)
-	}
-	return action, nil
+	return cloneWorkflowAction(WorkflowActionDefinition{
+		ID: actionID, Consequence: policy.Consequence, ExecutionMode: policy.ExecutionMode,
+		RequiredCapability: policy.RequiredCapability, Payload: policy.Payload, PublicPayload: policy.PublicPayload,
+	}), nil
 }
 
 func cloneWorkflowAction(action WorkflowActionDefinition) WorkflowActionDefinition {
@@ -53,7 +23,7 @@ func cloneWorkflowAction(action WorkflowActionDefinition) WorkflowActionDefiniti
 			field := &payload.Fields[i]
 			field.Enum = slices.Clone(field.Enum)
 			field.Forbidden = slices.Clone(field.Forbidden)
-			for _, bound := range []**int64{&field.MinLength, &field.MaxLength, &field.MinItems, &field.MaxItems, &field.Minimum, &field.Maximum} {
+			for _, bound := range []**int64{&field.MinLength, &field.MaxLength, &field.MinItems, &field.MaxItems, &field.Minimum, &field.Maximum, &field.ItemMinCodePoints, &field.ItemMaxCodePoints} {
 				if *bound != nil {
 					value := **bound
 					*bound = &value
@@ -68,34 +38,4 @@ func cloneWorkflowAction(action WorkflowActionDefinition) WorkflowActionDefiniti
 		action.PublicPayload = &payload
 	}
 	return action
-}
-
-func catalogAction(actionID string) (WorkflowActionDefinition, error) {
-	return builtinWorkflowActionCatalog().action(actionID)
-}
-
-func builtinWorkflowActionCatalog() workflowActionCatalog {
-	return workflowActionCatalog{
-		"approve_contract":     nil,
-		"bind_evidence":        nil,
-		"checkpoint_execution": nil,
-		"complete":             nil,
-		"complete_step":        nil,
-		"confirm_premise":      {confirmPremisePayload},
-		"frame_research":       nil,
-		"insert_step":          nil,
-		"link_successor":       nil,
-		"pick_type":            nil,
-		"record_clarify":       nil,
-		"record_conclusion":    nil,
-		"record_delivery":      nil,
-		"record_diagnosis":     nil,
-		"record_finding":       nil,
-		"record_intake":        nil,
-		"record_plan":          nil,
-		"record_removal_scope": nil,
-		"record_report":        nil,
-		"record_review":        {workTransitionAction},
-		"start_execution":      nil,
-	}
 }

@@ -156,11 +156,12 @@ const (
 )
 
 type builtinActionPolicy struct {
-	Consequence   ActionConsequence
-	ExecutionMode ActionExecutionMode
-	EventShape    ActionEventShape
-	Payload       WorkflowPayloadDefinition
-	PublicPayload *WorkflowPayloadDefinition
+	Consequence        ActionConsequence
+	ExecutionMode      ActionExecutionMode
+	EventShape         ActionEventShape
+	RequiredCapability string
+	Payload            WorkflowPayloadDefinition
+	PublicPayload      *WorkflowPayloadDefinition
 }
 
 func actionPolicy(consequence ActionConsequence, mode ActionExecutionMode, shape ActionEventShape, fields ...WorkflowPayloadField) builtinActionPolicy {
@@ -168,6 +169,11 @@ func actionPolicy(consequence ActionConsequence, mode ActionExecutionMode, shape
 		fields = []WorkflowPayloadField{}
 	}
 	return builtinActionPolicy{Consequence: consequence, ExecutionMode: mode, EventShape: shape, Payload: WorkflowPayloadDefinition{Closed: true, Fields: fields}}
+}
+
+func requireActionCapability(policy builtinActionPolicy, capability string) builtinActionPolicy {
+	policy.RequiredCapability = capability
+	return policy
 }
 
 func actionStringField(name string, required bool, upper int64) WorkflowPayloadField {
@@ -319,26 +325,12 @@ var builtinActionPolicies = map[string]builtinActionPolicy{
 		actionLawListField("retiring_clauses", true),
 		WorkflowPayloadField{Name: "note", ValueType: PayloadString, Required: false, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 	),
-	"record_review": actionPolicy(ActionInternalSQLite, ActionHold, ActionEventTyped,
+	"record_review": requireActionCapability(actionPolicy(ActionInternalSQLite, ActionHold, ActionEventTyped,
 		actionRefField("step_id", true),
 		WorkflowPayloadField{Name: "note", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 		actionRefField("reviewer", true), actionEnumField("result", true, "pass", "fixed"),
 		actionRefField("commit", true), actionRefField("link", true),
-	),
-}
-
-func currentActionDefinition(id string, payloadContracts bool) WorkflowActionDefinition {
-	policy, ok := builtinActionPolicies[id]
-	if !ok {
-		panic("built-in workflow action policy is not declared: " + id)
-	}
-	payload := WorkflowPayloadDefinition{Fields: []WorkflowPayloadField{}}
-	var publicPayload *WorkflowPayloadDefinition
-	if payloadContracts {
-		payload = policy.Payload
-		publicPayload = policy.PublicPayload
-	}
-	return WorkflowActionDefinition{ID: id, Consequence: policy.Consequence, ExecutionMode: policy.ExecutionMode, Payload: payload, PublicPayload: publicPayload}
+	), "work_transition"),
 }
 
 func workflowInt(value int64) *int64 { return &value }

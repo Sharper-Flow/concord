@@ -54,9 +54,15 @@ Existing tooling and evidence-anchor validators uphold structural bindings. Focu
 
 ## Verification
 
-- [`python3 scripts/check-project-tooling.py`](../../../scripts/check-project-tooling.py)
-- [`python3 scripts/test-project-tooling.py`](../../../scripts/test-project-tooling.py)
-- [`python3 scripts/test-adapter-acceptance.py`](../../../scripts/test-adapter-acceptance.py)
+- `scripts/test-project-tooling.py` exercises structural bindings: its coverage
+  fixtures reject missing, unrelated and conflicting owners, deferred or
+  duplicate scenarios, and invocations that do not reach the owner. The
+  selected-Go-test case distinguishes a test result from a package result.
+- `scripts/test-adapter-acceptance.py` exercises clause 2's witness-result
+  reader: missing, ambiguous, skipped and failed expected cases refuse; an
+  exact passing case is accepted.
+- Independent Review and the applicable local or CI execution establish
+  scenario assertion adequacy and witness results for the change (clause 4).
 
 ## Related law
 

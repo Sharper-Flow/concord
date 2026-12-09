@@ -18,7 +18,7 @@
     },
     {
       "criterion": 3,
-      "scenario": "AJ3-spec-conflict"
+      "exemption": "AJ3-capture-work checks a successful capture and an idempotent replay against durable work state."
     },
     {
       "criterion": 4,
@@ -376,15 +376,18 @@ product-memory corpus pass unchanged.
 
 ## Verification
 
-All four criteria are proved by scenarios of `.concord/scenarios/agent-jobs.v1.json`,
-executed by `TestAgentJobsCorpus`
-(`internal/agent/agent_jobs_corpus_test.go`).
+`internal/agent.TestAgentJobsCorpus` executes the scenarios in
+`.concord/scenarios/agent-jobs.v1.json`.
 
-- Criterion 1 is proved by the bound `AJ1-ambient-ready-work` scenario, whose
-  authority assertion `stored_ready_flag_used=false` proves derivation.
-- Criterion 2 is proved by the bound `AJ2-blocker-explanation` scenario, whose
-  `stored_blocked_flag_used` assertion proves relation-derived blockage.
-- Criterion 3 is proved by the bound `AJ3-spec-conflict` scenario.
-- Criterion 4 is proved by the bound `AJ4-stale-version` and
-  `AJ4-complete-valid-work` scenarios, whose `version_increment` assertion
-  states the increment law structurally.
+- Criterion 1: scenario `AJ1-ambient-ready-work` checks selection of ready work
+  and probes the absence of a stored `ready` column. Scenario
+  `AJ1-cross-project-deduplication` checks one cross-Project item and unique IDs.
+- Criterion 2: scenario `AJ2-blocker-explanation` checks the returned blocker,
+  probes the absence of a stored `blocked` column, and queries an active relation
+  and its blocker's lifecycle.
+- Criterion 3: `AJ3-capture-work` checks a successful capture and replay against
+  durable work state.
+- Criterion 4: scenario `AJ4-stale-version` checks a version-conflict refusal
+  with unchanged lifecycle and version and zero transition receipts. Scenario
+  `AJ4-complete-valid-work` checks that completion increments the observed
+  version by one.

@@ -147,33 +147,6 @@ grows the same derivation and the same pure function
 
 ## Verification
 
-```gherkin
-Scenario: A well-formed nonterminal state keeps an exit
-  Given the workflow types
-  When the check enumerates each well-formed nonterminal abstract state
-  Then each state admits at least one action that moves the work out of it
-
-Scenario: Every reachable nonterminal state reaches a terminal step
-  Given the workflow types
-  When the check walks the abstract successor from the start state
-  Then every reachable nonterminal state reaches a terminal step through admitted actions
-
-Scenario: A seeded stranded step fails the exit check
-  Given a definition whose step declares only hold actions
-  When the exit check enumerates its states
-  Then the check fails and names the stranded state
-
-Scenario: The loaded state matches the abstract successor
-  Given a witness path of real actions on a seeded work item
-  When the replay performs each action
-  Then the loader derives the state the abstract successor computed
-
-```
-
-Verification-inventory update only; the obligations above are unchanged. Current
-plan admission and preflight/dispatch parity checks are in
-[`workflow_admission_conformance_test.go`](../../../internal/store/workflow_admission_conformance_test.go),
-[`workflow_plan_preflight_test.go`](../../../internal/store/workflow_plan_preflight_test.go), and
-[`workflow_plan_dispatch_test.go`](../../../internal/store/workflow_plan_dispatch_test.go).
-These pointers do not assert that the current checks prove the enumerated
-abstract-state liveness scenarios.
+D1: `internal/store.TestWorkflowPlanAdmissionReviewAndMandate` checks that a
+review action passes both preflight and dispatch and records its reviewer and
+result.

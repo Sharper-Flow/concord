@@ -10,15 +10,15 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The corpus scenarios are query-shaped and prove no physical-scope claim. The guarantee is proved by TestDefaultPathHonorsDataHome and TestDefaultPathFallsBackToHome (internal/store/store_test.go), which fix the per-user data home, and by TestDatabaseOverrideRefusesRepositoryLocalPath (cmd/concord/main_test.go), which refuses a repository-local authority."
+      "exemption": "See Verification for default-path and repository-local override checks."
     },
     {
       "criterion": 2,
-      "exemption": "The corpus scenarios are query-shaped and prove no configuration claim. The guarantee is proved by TestOpenAppliesRequiredPragmas (internal/store/store_test.go)."
+      "exemption": "See Verification for the connection pragma checks."
     },
     {
       "criterion": 3,
-      "exemption": "The corpus scenarios are query-shaped and prove no backup claim. The guarantee is proved by TestBackupAndRestoreRoundTripViaCLI (cmd/concord/main_test.go)."
+      "exemption": "See Verification for the CLI backup and restore inventory checks."
     }
   ]
 }
@@ -285,17 +285,11 @@ tradeoffs; SQLite's official documentation remains authoritative for behavior.
 
 ## Verification
 
-The corpus scenarios are query-shaped and prove no physical-scope claim, so
-every criterion carries a typed exemption in the record naming the store test
-that proves the guarantee.
-
-- Criterion 1 is proved by `TestDefaultPathHonorsDataHome` and
-  `TestDefaultPathFallsBackToHome` (`internal/store/store_test.go`), which
-  fix the per-user data home, and by
-  `TestDatabaseOverrideRefusesRepositoryLocalPath`
-  (`cmd/concord/main_test.go`), which refuses a repository-local authority.
-- Criterion 2 is proved by `TestOpenAppliesRequiredPragmas`
-  (`internal/store/store_test.go`).
-- Criterion 3 is proved by `TestBackupAndRestoreRoundTripViaCLI`
-  (`cmd/concord/main_test.go`). Section 6 records the falsifiers for each
-  guarantee.
+- Criterion 1: `internal/store.TestDefaultPathHonorsDataHome` and
+  `internal/store.TestDefaultPathFallsBackToHome` check default path selection.
+  `cmd/concord.TestDatabaseOverrideRefusesRepositoryLocalPath` checks refusal
+  of a repository-local override.
+- Criterion 2: `internal/store.TestOpenAppliesRequiredPragmas` reads the
+  required pragmas from the open connection.
+- Criterion 3: `cmd/concord.TestBackupAndRestoreRoundTripViaCLI` checks the
+   snapshot and restored database inventories.

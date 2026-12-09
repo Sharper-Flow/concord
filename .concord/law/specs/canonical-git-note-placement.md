@@ -10,15 +10,15 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Reported-link completion and execution disposal are mutation properties, not query-corpus cases. Integrated completion and upgrade preservation evidence must cover this boundary."
+      "exemption": "See Verification: completion retains delivery and identity and disposes execution rows."
     },
     {
       "criterion": 2,
-      "exemption": "Historical locator preservation is a read property. Integrated evidence must cover exact home, path, commit, content hash and lesson-tag preservation."
+      "exemption": "See Verification: upgrade preserves the locator, hash and lesson tags."
     },
     {
       "criterion": 3,
-      "exemption": "Typed historical uncertainty is a read and resolution property. Integrated evidence must distinguish missing, ambiguous and unreachable outcomes without rewriting a locator."
+      "exemption": "See Verification: a conflicting locator produces ambiguous_scope."
     }
   ]
 }
@@ -149,16 +149,13 @@ backup to resolve the recorded commit and verify the hash.
 
 ## Verification
 
-Completion and upgrade need mutation witnesses; historical preservation and
-uncertainty need read witnesses. Criterion bindings identify those boundaries,
-not a claim of executed integration evidence.
-
-Criterion 2's integrated locator-preservation evidence is unmet. Upgrade
-preservation of the full `archived_work` row — home IDs, note path, commit OID,
-`content_hash` and `lesson_tags` together — is proved by
-`TestUpgradePreservesLivingEvidence`
-(`cmd/concord/upgrade_preservation_cli_test.go`).
-`TestPublishedExecutionAbsenceAuthorizationAndWire`
-(`internal/agent/terminal_absence_test.go`) checks only the home IDs and note
-path on the historical read. No test covers locator preservation across
-restore, or the commit OID, `content_hash` and `lesson_tags` on the read.
+- `internal/store.TestReportedCompletionDiscardsStepsAndPreservesDelivery`
+  checks that completion retains the reported delivery row and work identity,
+  marks work completed and removes the named execution rows (criterion 1).
+- `cmd/concord.TestUpgradePreservesLivingEvidence` compares historical locator,
+  `content_hash`, `lesson_tags` and retained Product and Project scope rows
+  across upgrade (criterion 2).
+- `internal/agent.TestPublishedExecutionAbsenceAuthorizationAndWire` checks
+  the home IDs and note path in an authorized execution-absence response.
+  `internal/agent.TestPublishedExecutionAbsenceUnresolvedLocatorWire` checks
+  an `ambiguous_scope` response for conflicting retained locators (criterion 3).

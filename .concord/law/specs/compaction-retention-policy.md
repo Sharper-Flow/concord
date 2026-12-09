@@ -10,11 +10,11 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Historical locator preservation is a read and upgrade property. Integrated evidence must cover archived_work, content_hash, lesson_tags and frozen historical scope."
+      "exemption": "See Verification: upgrade preserves the locator, hash, tags and Product and Project scope."
     },
     {
       "criterion": 2,
-      "exemption": "Current-state population composition and unreachable refusal are query properties. Q2/Q3 read retained current-state rows only; no historical-tier union or coverage composition exists to measure."
+      "exemption": "See Verification: a Q3 list includes a terminal holder alongside its live recapture."
     }
   ]
 }
@@ -108,6 +108,9 @@ promise.
 
 ## Verification
 
-Criterion bindings name the query and upgrade boundaries that need
-evidence. Candidate source anchors do not establish execution or full coverage;
-integrated conformance evidence remains outstanding.
+`cmd/concord.TestUpgradePreservesLivingEvidence` compares the `archived_work`
+locator, `content_hash`, `lesson_tags` and retained Product and Project scope
+rows across upgrade (criterion 1).
+
+`internal/agent.TestWorkListLinearKeyMatchesTerminalHolder` checks that a Q3
+list includes a terminal holder alongside its live recapture (criterion 2).

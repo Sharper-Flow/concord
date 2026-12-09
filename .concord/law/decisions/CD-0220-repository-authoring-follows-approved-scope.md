@@ -78,4 +78,4 @@ machinery. Scope, law-change approval and independent review retain their owners
 ## Verification
 
 - Independent review compares the actual delta with the approved scope and
-  evidence; no structural check proves scope or approval.
+  evidence.

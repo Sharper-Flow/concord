@@ -10,19 +10,19 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The corpus asserts derived answers, not the closed state set itself. The guarantee is proved by TestLifecycleTransitionsAreClosedAndTyped (internal/store/lifecycle_relations_test.go)."
+      "exemption": "See Verification for lifecycle transition and derived-view checks."
     },
     {
       "criterion": 2,
-      "exemption": "Cycle refusal is proved by TestCycleCheckRejectsSimpleTwoNodeCycle (internal/store/lifecycle_relations_test.go)."
+      "exemption": "See Verification for parent and blocks cycle refusal checks."
     },
     {
       "criterion": 3,
-      "exemption": "Reopen is proved by TestLifecycleTransitionsAreClosedAndTyped (internal/store/lifecycle_relations_test.go)."
+      "exemption": "See Verification for completed and cancelled reopen checks."
     },
     {
       "criterion": 4,
-      "exemption": "List readiness and blocker release are proved by TestOverlapBlocksRemovesWorkFromReady (internal/store/planning_operation_retirement_test.go)."
+      "exemption": "See Verification for ready-ID and blocker relation checks."
     }
   ]
 }
@@ -316,13 +316,14 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
 
 ## Verification
 
-The criteria carry typed exemptions naming the tests that prove the guarantees.
-
-- Criterion 1 is proved by `TestLifecycleTransitionsAreClosedAndTyped`
-  (`internal/store/lifecycle_relations_test.go`).
-- Criterion 2 is proved by `TestCycleCheckRejectsSimpleTwoNodeCycle`
-  (`internal/store/lifecycle_relations_test.go`).
-- Criterion 3 is proved by `TestLifecycleTransitionsAreClosedAndTyped` (`internal/store/lifecycle_relations_test.go`).
-- Criterion 4 is proved by `TestOverlapBlocksRemovesWorkFromReady`
-  (`internal/store/planning_operation_retirement_test.go`). Section 10 records
-  the falsifiers for each guarantee.
+- Criterion 1: `internal/store.TestLifecycleTransitionsAreClosedAndTyped`
+  exercises transitions among four states.
+  `internal/store.TestBrowseLivenessParity` checks derived flags for those
+  states and a blocker.
+- Criterion 2: `internal/store.TestRelationKindsEnforceTheirOwnGraphRules`
+  checks that parent and blocks cycles are refused without an extra relation.
+  The test asserts `cycle_detected`.
+- Criterion 3: `internal/store.TestLifecycleTransitionsAreClosedAndTyped`
+  checks reopening completed and cancelled items to needed.
+- Criterion 4: `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks
+  ready IDs and the relation read's blocker.

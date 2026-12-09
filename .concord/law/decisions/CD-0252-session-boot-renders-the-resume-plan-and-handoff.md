@@ -80,18 +80,25 @@ Neither host placement nor packet preparation advances the workflow.
 
 ## Verification
 
-- `go test ./internal/store/ -run TestReadSessionResume` proves D1's single
-  revision, the explicit instance absence, unknown-work refusal and the
-  addressed, fallback and consumed handoff frontier.
-- `go test ./internal/sessionboot/` proves D2's closed packet, byte-exact inline
-  documents and instance absence, D3's deterministic references and D4's
-  identity, Product, manifest and read-pointer refusals.
-- `go test ./internal/agent/ -run 'TestSessionBoot(Resume|Handoff)Reconstruction'`
-  proves D3: each reference matches the document reconstructed through its
-  named public read, and drift or a consumed handoff requires a fresh packet.
-- `go test ./cmd/concord/ -run 'TestSessionPrepare(MultiProject|FitsPacketWithLongTask)'`
-  proves preparation renders the session-contract `2.0` packet with the
-  addressed handoff per Project and fits the serialized launch output,
-  including escaped task text.
-- The adapter test `boot reference documents survive the adapter JSON transport`
+- `internal/store.TestReadSessionResumeSnapshot` checks D1's single-revision
+  read; `internal/store.TestReadSessionResumeAbsentAndBounds` checks instance
+  absence and unknown-work refusal; `internal/store.TestReadSessionResumeHandoff`
+  checks addressed, fallback and consumed handoffs.
+- `internal/sessionboot.TestBuildMatchesPublicResumeDocument`,
+  `internal/sessionboot.TestBuildStatesWorkflowAbsenceForInstanceLessWork`
+  and `internal/sessionboot.TestBuildKeepsMidBandPacketInline` check D2's
+  packet identity, byte-exact documents and instance absence.
+- `internal/sessionboot.TestBuildReferencesLargeDocuments` checks D3's
+  deterministic references. `internal/sessionboot.TestBuildRejectsInconsistentSnapshot`,
+  `internal/sessionboot.TestValidateRejectsUnknownSessionIdentityAndManifest`
+  and `internal/sessionboot.TestValidateRejectsTamperedReferenceIdentity`
+  check identity, Product, manifest and read-pointer refusals (D4).
+- `internal/agent.TestSessionBootResumeReconstruction` and
+  `internal/agent.TestSessionBootHandoffReconstruction` check D3's public-read
+  reconstruction and the need for fresh references after drift or consumption.
+- `cmd/concord.TestSessionPrepareMultiProject` checks the session-contract
+  `2.0` packet, Project-addressed handoff and unchanged store revision.
+  `cmd/concord.TestSessionPrepareFitsPacketWithLongTask` checks serialized
+  output bounds and preserves escaped task text.
+- `adapter/opencode/concord.test.ts#boot reference documents survive the adapter JSON transport`
   proves inline-document escape restoration and byte-preserving fragments.

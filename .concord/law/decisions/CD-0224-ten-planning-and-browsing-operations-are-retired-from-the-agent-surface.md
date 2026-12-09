@@ -164,7 +164,8 @@ are, and relation changes write current rows in one transaction.
   no `domain_events` or fold-guard objects and writes a current row. `cmd/concord.TestManagedSnapshotRetentionCountAndAge`
   checks count and age pruning. `internal/store.TestRelationSchemaKindsMatchVocabulary`
   checks that the relation table's closed kinds match the stored vocabulary.
-- `internal/store.TestOverlapBlocksRemovesWorkFromReady` proves a
-  `resolve_overlap` `blocks` row holds the blocked item unready in the list.
-- `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` proves the
-  surviving relation kinds keep their own graph rules.
+- `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks that a
+  `resolve_overlap` `blocks` row holds the blocked item unready in the list,
+  appears in the blocker graph and releases readiness when the blocker terminates.
+- `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` checks cycle
+  refusal for `parent` and `blocks`, and accepts opposing `implements` edges.

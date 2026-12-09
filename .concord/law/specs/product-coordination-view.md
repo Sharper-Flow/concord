@@ -10,7 +10,7 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "No scenario covers coordination-view ordering. TestOverlapBlocksRemovesWorkFromReady (internal/store/planning_operation_retirement_test.go) proves the list readiness and relation facts, not a rendered view."
+      "exemption": "internal/store.TestOverlapBlocksRemovesWorkFromReady checks Q3 readiness and the Q8 blocker relation."
     }
   ]
 }
@@ -203,7 +203,9 @@ This contract must be revised or superseded when:
 
 ## Verification
 
-- Criterion 1 has no rendered-view proof. `TestOverlapBlocksRemovesWorkFromReady`
-  (`internal/store/planning_operation_retirement_test.go`) proves the list
-  readiness and relation facts, not the ordering of a rendered view. Section 10
-  records the falsifiers for each guarantee.
+- Criterion 1: `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks that a live
+  blocker removes the blocked item from Q3 readiness, Q8 identifies the blocker,
+  and a terminal blocker releases it.
+  `internal/store.TestAcceptedQ1ToQ8AndDomainCorpus` runs scenarios
+  `Q3-pagination-page1` and `Q3-pagination-page2`, which check ordered Q3 pages
+  for their fixture.

@@ -10,15 +10,15 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The absence of a store cannot be exercised by a positive scenario. The guarantee is proved structurally by the exhaustive BLOB column allow-list of TestPM8AndPM9DeclareNoEvidenceOrReceiptStore (internal/store/pm8_pm9_absence_test.go)."
+      "exemption": "internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore checks declared BLOB columns against an allow-list."
     },
     {
       "criterion": 2,
-      "exemption": "Bounded failure classification is a dispatch property. The guarantee is proved by the event-registry sweep of TestPM8AndPM9DeclareNoEvidenceOrReceiptStore (internal/store/pm8_pm9_absence_test.go) and TestRegressionDefect3_TerminalWithoutEvidenceReturnsMissingEvidence (internal/agent/agent_defects_regression_test.go)."
+      "exemption": "internal/store.TestFailureCarriesTypedClassification checks a typed failure's classification and recovery action."
     },
     {
       "criterion": 3,
-      "exemption": "Schema-boundary rejection is structural. The guarantee is proved by TestOpenAppliesSchemaManifest (internal/store/schema_test.go) and the BLOB allow-list of TestPM8AndPM9DeclareNoEvidenceOrReceiptStore (internal/store/pm8_pm9_absence_test.go)."
+      "exemption": "internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore checks declared BLOB columns against an allow-list."
     }
   ]
 }
@@ -234,20 +234,8 @@ direction control this decision.
 
 ## Verification
 
-No corpus scenario can exercise the absence of a store, so every criterion
-carries a typed exemption naming the structural proof.
-
-- Criterion 1 is proved by
-  `TestPM8AndPM9DeclareNoEvidenceOrReceiptStore`
-  (`internal/store/pm8_pm9_absence_test.go`), whose exhaustive binary large
-  object (BLOB) column allow-list admits fixed-size authority material and no
-  repository-check stream columns.
-- Criterion 2 is proved by the same absence test's record-kind
-  sweep, which admits no exhaust-retention record, together with
-  `TestRegressionDefect3_TerminalWithoutEvidenceReturnsMissingEvidence`
-  (`internal/agent/agent_defects_regression_test.go`), which fixes the
-  bounded terminal classification.
-- Criterion 3 is proved by the schema-manifest boundary of
-  `TestOpenAppliesSchemaManifest` (`internal/store/schema_test.go`) and the
-  allow-list above; a new BLOB column or exhaust field fails there. Section 9
-  records the reopen criteria for each guarantee.
+- `internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore` checks
+  declared BLOB columns against an allow-list and screens table and event-kind
+  names for receipt shapes (criteria 1 and 3).
+- `internal/store.TestFailureCarriesTypedClassification` checks the
+  classification and recovery action of a typed failure (criterion 2).

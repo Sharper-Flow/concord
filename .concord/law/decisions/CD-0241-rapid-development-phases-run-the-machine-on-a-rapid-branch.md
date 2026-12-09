@@ -75,6 +75,6 @@ selection.
 
 ## Verification
 
-- The operator approved the title wording and D1–D5 as written. The RTE review
+- The operator approved the title wording and D1–D5 as written. RTE review
   compares those bytes with the approved text and checks that the surrounding
   sections add no normative text.

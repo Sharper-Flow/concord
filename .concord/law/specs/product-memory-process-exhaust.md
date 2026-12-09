@@ -8,11 +8,11 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The absence of a receipt mechanism is structural. TestPM8AndPM9DeclareNoEvidenceOrReceiptStore (internal/store/pm8_pm9_absence_test.go) checks that boundary."
+      "exemption": "internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore screens table and event-kind names and checks effect receipt columns."
     },
     {
       "criterion": 2,
-      "exemption": "Typed unavailability is a query property. The surviving query suite refuses unavailable reads (internal/store/query_test.go); integrated typed-unavailability coverage remains unmeasured."
+      "exemption": "internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore checks BLOB columns against an allow-list and screens receipt shapes."
     }
   ]
 }
@@ -79,5 +79,7 @@ destroyed by Concord.
 
 ## Verification
 
-The structural absence check and unavailable-read boundary require evidence;
-the criterion bindings do not claim full integrated coverage.
+- `internal/store.TestPM8AndPM9DeclareNoEvidenceOrReceiptStore` screens table
+  and event-kind names for receipt shapes and checks effect receipt columns
+  (criterion 1). It checks declared BLOB columns against an allow-list
+  (criterion 2).

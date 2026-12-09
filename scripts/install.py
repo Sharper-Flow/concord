@@ -106,10 +106,6 @@ def derive_adapter_files(adapter_dir: Path) -> tuple[str, ...]:
 # copies this file to concord-installer.py and the operator downloads that one
 # file, so nothing else is on disk beside it.
 #
-# ADAPTER_FILES also constrains which paths a recorded manifest may name during
-# status and uninstall, when no bundle has been downloaded. It is therefore a
-# property of the installer, and cannot be derived from the archive it installs.
-#
 # derive_adapter_files remains the authority for this value; the function's
 # docstring carries the command that regenerates this literal.
 #
@@ -129,25 +125,6 @@ ADAPTER_FILES = (
     "mutation-result.ts",
     "primary-role.ts",
     "release-entry.ts",
-)
-# Adapter files an earlier release shipped and this installer no longer does.
-# A manifest an older installer wrote may still record them. A transaction
-# over such a manifest removes a recorded one from the tools directory, and the
-# install transaction removes the replaced release tree that holds one. Naming
-# them here keeps every other recorded name refused, so an unknown or
-# traversing key still cannot reach a delete. Append on retirement; never
-# remove an entry while an installation that records it may still exist.
-RETIRED_ADAPTER_FILES = (
-    "host-lease.ts", "manifest-pin.ts",
-    "host-prompt.ts", "move-session.ts", "turn-move-boundary.ts", "work-start-continuation.ts", "workflow-status.ts",
-    "project-link.ts",
-    "continuity-hook.ts",
-    "native-subtask-refusal.ts", "ci-watch.ts", "claimed-worktree.ts", "dispatch-window.ts", "dispatch.ts", "generated-agent-lanes.ts", "move-notice.ts",
-    "generated-lane-step-dispatch.ts", "lane_capabilities.ts", "lane_completion.ts", "lane_dispatch.ts",
-    "oracle-readiness.ts", "packet.ts", "task-result.ts", "worker-report-protocol.js", "worker_control.ts",
-    "worker_diff.ts", "worker_recovery.ts", "worker_source.ts", "worker_subject.ts",
-    "adapter-contract-defect.ts",
-    "session-directory.ts",
 )
 INSTRUCTION_FILES = (
     "asking.md",
@@ -188,7 +165,6 @@ class Paths:
     bin_dir: Path
     data_root: Path
     config_file: Path
-    tools_dir: Path
     agents_dir: Path
     launcher: Path
     stable_root: Path
@@ -236,7 +212,6 @@ def paths_for(root: Path | None) -> Paths:
         bin_dir=bin_dir,
         data_root=data_home / "concord",
         config_file=config_home / "opencode" / "opencode.jsonc",
-        tools_dir=config_home / "opencode" / "tools",
         agents_dir=config_home / "opencode" / "agents",
         launcher=bin_dir / "concord",
         stable_root=data_home / "concord" / STABLE_ROOT_NAME,
@@ -859,16 +834,17 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
         "managed_by",
         "version",
         "version_files",
-        "adapter_files",
         "agent_files",
         "skill_path",
         "stable_root",
         "launcher_target",
         "config_path",
     }
-    optional = {"retained_releases"}
+    optional = {"retained_releases", "adapter_files"}
     if not required <= set(manifest) <= required | optional or manifest.get("managed_by") != "concord-installer-v1":
         raise InstallerError("refusing installer manifest with unknown or missing fields")
+    if "adapter_files" in manifest and manifest["adapter_files"] != {}:
+        raise InstallerError("tools directory files are no longer managed by this installer")
     version = manifest.get("version")
     if not isinstance(version, str) or not VERSION_RE.fullmatch(version):
         raise InstallerError("installer manifest has an invalid version")
@@ -884,7 +860,6 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
     allowed_fixed = {
         "bin/concord",
         "fence-protocol",
-        *(f"adapter/opencode/{name}" for name in ADAPTER_FILES + RETIRED_ADAPTER_FILES),
     }
     for relative, digest in version_files.items():
         if not isinstance(relative, str) or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
@@ -892,6 +867,7 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
         safe_relative_target(version_root, relative, "version file")
         if (
             relative not in allowed_fixed
+            and not (relative.startswith("adapter/opencode/") and len(relative.split("/")) == 3 and relative.split("/")[2] not in ("", ".", ".."))
             and not relative.startswith("skills/")
             and not relative.startswith("instructions/")
             and not relative.startswith("agents/")
@@ -904,25 +880,9 @@ def validate_manifest(paths: Paths, manifest: dict[str, object]) -> None:
     if "bin/concord" not in version_files:
         raise InstallerError("installer manifest omits a required managed version file")
 
-    # The manifest records what a previous install managed. That differs from
-    # what this version installs whenever an adapter file has since been added
-    # or retired, so requiring equality would make either an upgrade-breaking
-    # change. Keys outside ADAPTER_FILES and RETIRED_ADAPTER_FILES stay
-    # refused, so an unknown or traversing key cannot reach a delete.
-    adapter_files = manifest.get("adapter_files")
-    if (
-        not isinstance(adapter_files, dict)
-        or not set(adapter_files).issubset(ADAPTER_FILES + RETIRED_ADAPTER_FILES)
-        or not all(isinstance(value, str) and SHA256_RE.fullmatch(value) for value in adapter_files.values())
-    ):
-        raise InstallerError("installer manifest has invalid adapter file records")
-    for name in adapter_files:
-        safe_relative_target(paths.tools_dir, name, "adapter")
-
     # Central agent definitions: filenames only (the path inside the version
-    # tree lives in version_files). The shape mirrors adapter_files: a dict of
-    # filename -> sha256, with the filename constrained so a manifest attack
-    # cannot reach a delete outside paths.agents_dir.
+    # tree lives in version_files). Each filename is constrained so a manifest
+    # attack cannot reach a delete outside paths.agents_dir.
     agent_files = manifest.get("agent_files")
     if (
         not isinstance(agent_files, dict)
@@ -1020,7 +980,6 @@ def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None
         f"refusing symlinked managed path {managed_parent}"
         for managed_parent in (
             paths.data_root,
-            paths.tools_dir,
             paths.agents_dir,
             paths.bin_dir,
             paths.config_file.parent,
@@ -1046,13 +1005,6 @@ def preflight(paths: Paths, version: str, old_manifest: dict[str, object] | None
         expected_launcher = old_manifest.get("launcher_target") if old_manifest else None
         if not old_manifest or not paths.launcher.is_symlink() or os.readlink(paths.launcher) != expected_launcher:
             failures.append(f"refusing to overwrite user-authored launcher {paths.launcher}")
-    adapter_records = managed_adapter_records(old_manifest)
-    for name in adapter_records:
-        destination = paths.tools_dir / name
-        if (destination.exists() or destination.is_symlink()) and (
-            not destination.is_file() or destination.is_symlink() or sha256(destination) != adapter_records[name]
-        ):
-            failures.append(f"refusing to remove modified managed adapter file {destination}")
     agent_records = managed_agent_records(old_manifest)
     for name in agent_records:
         destination = paths.agents_dir / name
@@ -1241,20 +1193,6 @@ def ensure_directory(path: Path, mode: int = 0o755) -> None:
         fsync_directory(created.parent)
 
 
-def managed_adapter_records(manifest: dict[str, object] | None) -> dict[str, str]:
-    if not manifest:
-        return {}
-    value = manifest.get("adapter_files", {})
-    if not isinstance(value, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in value.items()):
-        raise InstallerError("existing installer manifest has invalid adapter file records")
-    return value  # type: ignore[return-value]
-
-
-def journal_adapter_slots(journal: dict[str, object]) -> list[str]:
-    """Every adapter slot a validated journal captured."""
-    return sorted(journal["old_adapter"])  # type: ignore[arg-type]
-
-
 AGENT_CUSTOMIZATION_GUIDANCE = (
     "; keep machine agent overrides in ~/.opencode/opencode.json[c], "
     "project settings in .opencode/opencode.json[c], and extra instructions "
@@ -1301,7 +1239,6 @@ TRANSACTION_PHASES = (
     "candidate_upgrade_started",
     "version_activated",
     "agents_swapped",
-    "adapter_swapped",
     "launcher_swapped",
     "config_swapped",
     "manifest_committed",
@@ -1437,8 +1374,6 @@ def validate_transaction(journal: dict[str, object], transaction_root: Path, pat
         "cleanup_records",
         "old_version_records",
         "new_version_records",
-        "old_adapter",
-        "new_adapter",
         "old_agents",
         "new_agents",
         "old_config",
@@ -1496,23 +1431,6 @@ def validate_transaction(journal: dict[str, object], transaction_root: Path, pat
         for version, records in candidates.items():
             for relative in records:
                 safe_relative_target(paths.data_root / version, relative, "transaction file")
-    old_adapter = journal.get("old_adapter")
-    if not isinstance(old_adapter, dict) or not set(old_adapter) <= set(ADAPTER_FILES + RETIRED_ADAPTER_FILES):
-        raise InstallerError(f"refusing malformed transaction adapter records {journal_path(transaction_root)}")
-    for name, state in old_adapter.items():
-        if not isinstance(state, dict) or not isinstance(state.get("exists"), bool):
-            raise InstallerError(f"refusing malformed transaction adapter state {journal_path(transaction_root)}")
-        if state["exists"] and (state.get("kind") != "file" or not isinstance(state.get("sha256"), str) or not SHA256_RE.fullmatch(state["sha256"])):
-            raise InstallerError(f"refusing malformed transaction adapter state {journal_path(transaction_root)}")
-        if state["exists"] and state.get("backup") != f"{name}":
-            raise InstallerError(f"refusing malformed transaction adapter backup {journal_path(transaction_root)}")
-    new_adapter = journal.get("new_adapter")
-    if new_adapter is not None and (
-        not isinstance(new_adapter, dict)
-        or not set(new_adapter) <= set(old_adapter)
-        or not all(isinstance(value, str) and SHA256_RE.fullmatch(value) for value in new_adapter.values())
-    ):
-        raise InstallerError(f"refusing malformed transaction adapter targets {journal_path(transaction_root)}")
     old_agents = journal.get("old_agents")
     if not isinstance(old_agents, dict):
         raise InstallerError(f"refusing malformed transaction agent records {journal_path(transaction_root)}")
@@ -1536,7 +1454,7 @@ def validate_transaction(journal: dict[str, object], transaction_root: Path, pat
     for relative in ("stage", "backup"):
         safe_relative_target(transaction_root.parent, transaction_root.name + "/" + relative, "transaction")
     targets = journal.get("targets")
-    if not isinstance(targets, dict) or set(targets) != {"version", "adapters", "agents", "launcher", "config", "manifest", "stable_root"}:
+    if not isinstance(targets, dict) or set(targets) != {"version", "agents", "launcher", "config", "manifest", "stable_root"}:
         raise InstallerError(f"refusing malformed transaction targets {journal_path(transaction_root)}")
     if targets.get("config") != str(paths.config_file.resolve(strict=False)):
         raise InstallerError(f"refusing redirected transaction config target {journal_path(transaction_root)}")
@@ -1572,7 +1490,6 @@ def make_transaction(
     new_version: str | None,
     stage_source: Path | None,
     new_version_records: dict[str, str] | None,
-    new_adapter: dict[str, str] | None,
     new_agents: dict[str, str] | None,
     new_config: str | None,
     new_manifest_bytes: bytes | None,
@@ -1629,14 +1546,6 @@ def make_transaction(
     }
     for version, records in cleanup_candidates.items():
         validate_owned_tree(paths.data_root / version, records, allow_missing=True)
-    adapter_records = managed_adapter_records(old_manifest)
-    adapter_slots = sorted(adapter_records)
-    old_adapter: dict[str, object] = {}
-    for name in adapter_slots:
-        state = capture_file(paths.tools_dir / name, backup / "adapter" / name, f"adapter {name}")
-        if state.get("exists") and state.get("sha256") != adapter_records[name]:
-            raise InstallerError(f"refusing to remove modified managed adapter file {paths.tools_dir / name}")
-        old_adapter[name] = state
     # Capture only agent paths this transaction owns or will write. A broad
     # concord-*.md snapshot would give uninstall deletion authority over
     # operator-authored primary agents that the manifest never managed.
@@ -1697,8 +1606,6 @@ def make_transaction(
         "cleanup_records": old_records if operation in ("install", "repair") and old_version != new_version else None,
         "old_version_records": activation_old_records,
         "new_version_records": new_version_records,
-        "old_adapter": old_adapter,
-        "new_adapter": new_adapter,
         "old_agents": old_agents,
         "new_agents": new_agents,
         "old_config": old_config,
@@ -1715,7 +1622,6 @@ def make_transaction(
         "live_version_backup": "backup/live-version",
         "targets": {
             "version": str(activation_root.resolve(strict=False)),
-            "adapters": [str((paths.tools_dir / name).resolve(strict=False)) for name in adapter_slots],
             "agents": [str(paths.agents_dir)],
             "launcher": str(paths.launcher),
             "config": str(paths.config_file.resolve(strict=False)),
@@ -1812,8 +1718,6 @@ def apply_agents(transaction_root: Path, journal: dict[str, object], paths: Path
     Central visibility is the only mechanism projects have to invoke a Concord
     lane, which is why the file lives outside the version tree: a project
     dispatch reads ~/.config/opencode/agents/<name>.md, not a versioned path.
-    Apply mirrors apply_adapters so an upgrade leaves an existing project
-    pointing at the new file content without rewriting the project itself.
     The set is dynamic, so install iterates new_agents and uninstall iterates
     old_agents (the snapshot the transaction captured).
     """
@@ -1866,41 +1770,6 @@ def apply_agents(transaction_root: Path, journal: dict[str, object], paths: Path
                 touched = True
     if touched and paths.agents_dir.exists():
         fsync_directory(paths.agents_dir)
-
-
-def apply_adapters(transaction_root: Path, journal: dict[str, object], paths: Paths) -> None:
-    for name in journal_adapter_slots(journal):
-        target = paths.tools_dir / name
-        if target.exists() or target.is_symlink():
-            if not state_matches(target, journal["old_adapter"][name]):
-                raise InstallerError(f"transaction conflict at adapter {name}")
-            target.unlink()
-    if paths.tools_dir.exists():
-        fsync_directory(paths.tools_dir)
-
-
-def retire_legacy_adapters(journal: dict[str, object], paths: Paths) -> None:
-    """Converge an interrupted old activation without placing adapter files."""
-    new_adapter = journal.get("new_adapter")
-    if not isinstance(new_adapter, dict) or not new_adapter:
-        return
-    # The old swap could have stopped within its per-file writes, before
-    # advancing past agents_swapped. Earlier phases could not have placed one.
-    may_have_swapped = journal["phase"] not in {"staged", "version_activated"}
-    touched = False
-    for name in journal_adapter_slots(journal):
-        target = paths.tools_dir / name
-        if not target.exists() and not target.is_symlink():
-            continue
-        old = journal["old_adapter"][name]
-        digest = new_adapter.get(name) if may_have_swapped else None
-        new = {"exists": True, "kind": "file", "sha256": digest} if digest else {"exists": False}
-        if not state_matches(target, old) and not state_matches(target, new):
-            raise InstallerError(f"transaction conflict at adapter {name}")
-        target.unlink()
-        touched = True
-    if touched:
-        fsync_directory(paths.tools_dir)
 
 
 def apply_launcher(transaction_root: Path, journal: dict[str, object], paths: Paths) -> None:
@@ -2083,19 +1952,11 @@ def verify_states(journal: dict[str, object], paths: Paths, committed: bool) -> 
         cleanup_records = journal.get("cleanup_records")
         if isinstance(cleanup_version, str) and not version_matches(paths.data_root / cleanup_version, cleanup_records):
             raise InstallerError("transaction conflict: prior version data is not intact")
-        adapter_expected = journal["old_adapter"]
         agents_expected = journal.get("old_agents") or {}
         launcher_expected = journal["old_launcher"]
         config_expected = journal["old_config"]
         manifest_expected = journal["old_manifest"]
         stable_root_expected = journal.get("old_stable_root", {"exists": False})
-    for name in journal_adapter_slots(journal):
-        if committed:
-            expected = {"exists": False}
-        else:
-            expected = adapter_expected[name] if isinstance(adapter_expected, dict) and name in adapter_expected else {"exists": False}
-        if not state_matches(paths.tools_dir / name, expected):
-            raise InstallerError(f"transaction conflict at adapter {name}")
     # Agents are dynamic, so iterate over the union of expected names rather
     # than a static list. committed=True expects every name in new_agents;
     # committed=False expects every name in old_agents (the pre-transaction set).
@@ -2128,16 +1989,6 @@ def verify_states(journal: dict[str, object], paths: Paths, committed: bool) -> 
 
 def ensure_rollback_safe(journal: dict[str, object], paths: Paths) -> None:
     """Allow only states produced by this transaction or its original state."""
-    old_adapter = journal["old_adapter"]
-    new_adapter = journal["new_adapter"]
-    for name in journal_adapter_slots(journal):
-        old = old_adapter[name]
-        digest = new_adapter.get(name) if isinstance(new_adapter, dict) else None
-        new = {"exists": True, "kind": "file", "sha256": digest} if digest else {"exists": False}
-        path = paths.tools_dir / name
-        current = file_state(path)
-        if current.get("exists") and not state_matches(path, old) and not state_matches(path, new):
-            raise InstallerError(f"transaction conflict at adapter {name}; refusing rollback")
     old_agents = journal.get("old_agents") or {}
     new_agents = journal.get("new_agents") or {}
     if isinstance(old_agents, dict) and isinstance(new_agents, dict):
@@ -2211,7 +2062,7 @@ def cleanup_transaction(transaction_root: Path, journal: dict[str, object], path
         fsync_directory(transaction_root.parent.parent)
     except OSError:
         pass
-    for directory in (paths.tools_dir, paths.agents_dir, paths.bin_dir):
+    for directory in (paths.agents_dir, paths.bin_dir):
         try:
             directory.rmdir()
         except OSError:
@@ -2222,8 +2073,7 @@ def cleanup_transaction(transaction_root: Path, journal: dict[str, object], path
 # idempotent per file, so a crash inside a step re-runs it safely.
 FORWARD_PHASE_STEPS: tuple[tuple[str, str, str], ...] = (
     ("version_activated", "agents_swapped", "apply_agents"),
-    ("agents_swapped", "adapter_swapped", "apply_adapters"),
-    ("adapter_swapped", "launcher_swapped", "apply_launcher"),
+    ("agents_swapped", "launcher_swapped", "apply_launcher"),
     ("launcher_swapped", "config_swapped", "apply_config"),
     ("config_swapped", "manifest_committed", "apply_manifest"),
 )
@@ -2236,7 +2086,6 @@ def resume_forward(transaction_root: Path, journal: dict[str, object], paths: Pa
     Each remaining swap is idempotent, and the walk advances the journal
     after each one.
     """
-    retire_legacy_adapters(journal, paths)
     phase = journal["phase"]
     if phase in {"staged", "candidate_upgrade_started"}:
         apply_version(transaction_root, journal, paths)
@@ -2250,7 +2099,6 @@ def resume_forward(transaction_root: Path, journal: dict[str, object], paths: Pa
         apply_stable_root(transaction_root, journal, paths)
     applies = {
         "apply_agents": apply_agents,
-        "apply_adapters": apply_adapters,
         "apply_launcher": apply_launcher,
         "apply_config": apply_config,
         "apply_manifest": apply_manifest,
@@ -2354,7 +2202,6 @@ def recover_transaction(transaction_root: Path, paths: Paths) -> None:
         advance_phase(transaction_root, journal, "manifest_committed")
         phase = "manifest_committed"
     if phase in {"manifest_committed", "cleanup"}:
-        retire_legacy_adapters(journal, paths)
         if journal["operation"] in ("install", "repair") and paths.config_file.is_file() and config_registers_entry(paths.config_file.read_text(encoding="utf-8"), paths):
             converge_adapter_entry(paths, paths.data_root / str(journal["activation_version"]))
         verify_states(journal, paths, committed=True)
@@ -2369,9 +2216,6 @@ def recover_transaction(transaction_root: Path, paths: Paths) -> None:
         return
     ensure_rollback_safe(journal, paths)
     rollback_version(transaction_root, journal, paths)
-    for name in journal_adapter_slots(journal):
-        state = journal["old_adapter"][name]
-        restore_file(paths.tools_dir / name, state, transaction_root, f"adapter/{name}")
     old_agents = journal.get("old_agents") or {}
     if isinstance(old_agents, dict):
         for name, state in old_agents.items():
@@ -2432,19 +2276,13 @@ def install(args: argparse.Namespace) -> int:
     manifest = load_manifest(paths)
     runtime_preflight(paths)
     config_plan = preflight(paths, version, manifest)
-    if manifest and manifest.get("version") == version and (
-            managed_adapter_records(manifest) or not adapter_entry_intact(paths, paths.data_root / version)):
+    if manifest and manifest.get("version") == version and not adapter_entry_intact(paths, paths.data_root / version):
         return repair(args)
     if manifest and manifest.get("version") == version:
         records = manifest.get("version_files")
         if not isinstance(records, dict):
             raise InstallerError("existing installer manifest has invalid version file records")
         validate_owned_tree(paths.data_root / version, records)
-        adapter_records = managed_adapter_records(manifest)
-        for relative, expected in adapter_records.items():
-            destination = paths.tools_dir / relative
-            if not destination.is_file() or sha256(destination) != expected:
-                raise InstallerError(f"refusing to overwrite modified managed adapter file {destination}")
         agent_records = managed_agent_records(manifest)
         for name, expected in agent_records.items():
             destination = paths.agents_dir / name
@@ -2491,7 +2329,6 @@ def install(args: argparse.Namespace) -> int:
         fsync_tree(source_stage)
         managed_version_paths = [str(path.relative_to(source_stage)) for path in source_stage.rglob("*") if path.is_file()]
         version_records = file_records(source_stage, managed_version_paths)
-        adapter_stage_records: dict[str, str] = {}
         agent_stage_records = {
             path.name: sha256(path)
             for path in sorted((source_stage / "agents").glob(AGENT_GLOB))
@@ -2509,7 +2346,6 @@ def install(args: argparse.Namespace) -> int:
             "managed_by": "concord-installer-v1",
             "version": version,
             "version_files": version_records,
-            "adapter_files": adapter_stage_records,
             "agent_files": agent_stage_records,
             "skill_path": stable_skill_path(paths),
             "stable_root": str(paths.stable_root),
@@ -2524,7 +2360,6 @@ def install(args: argparse.Namespace) -> int:
             version,
             source_stage,
             version_records,
-            adapter_stage_records,
             agent_stage_records,
             config_plan.text,
             new_manifest_bytes,
@@ -2693,7 +2528,6 @@ def repair(args: argparse.Namespace) -> int:
         fsync_tree(source_stage)
         managed_version_paths = [str(path.relative_to(source_stage)) for path in source_stage.rglob("*") if path.is_file()]
         version_records = file_records(source_stage, managed_version_paths)
-        adapter_stage_records: dict[str, str] = {}
         agent_stage_records = {
             path.name: sha256(path)
             for path in sorted((source_stage / "agents").glob(AGENT_GLOB))
@@ -2705,7 +2539,6 @@ def repair(args: argparse.Namespace) -> int:
             "managed_by": "concord-installer-v1",
             "version": installed,
             "version_files": version_records,
-            "adapter_files": adapter_stage_records,
             "agent_files": agent_stage_records,
             "skill_path": stable_skill_path(paths),
             "stable_root": str(paths.stable_root),
@@ -2730,7 +2563,6 @@ def repair(args: argparse.Namespace) -> int:
             installed,
             source_stage,
             version_records,
-            adapter_stage_records,
             agent_stage_records,
             config_plan.text,
             new_manifest_bytes,
@@ -2739,8 +2571,6 @@ def repair(args: argparse.Namespace) -> int:
         advance_phase(transaction_root, journal, "version_activated")
         apply_agents(transaction_root, journal, paths)
         advance_phase(transaction_root, journal, "agents_swapped")
-        apply_adapters(transaction_root, journal, paths)
-        advance_phase(transaction_root, journal, "adapter_swapped")
         apply_launcher(transaction_root, journal, paths)
         advance_phase(transaction_root, journal, "launcher_swapped")
         apply_config(transaction_root, journal, paths)
@@ -2772,13 +2602,6 @@ def uninstall(args: argparse.Namespace) -> int:
     assert isinstance(version, str) and isinstance(records, dict)
     version_root = paths.data_root / version
     validate_owned_tree(version_root, records)
-    adapter_records = managed_adapter_records(manifest)
-    for relative, expected in adapter_records.items():
-        destination = paths.tools_dir / relative
-        if (destination.exists() or destination.is_symlink()) and (
-            not destination.is_file() or destination.is_symlink() or sha256(destination) != expected
-        ):
-            raise InstallerError(f"refusing to remove modified adapter file {destination}")
     agent_records = managed_agent_records(manifest)
     for name, expected in agent_records.items():
         destination = paths.agents_dir / name
@@ -2814,7 +2637,6 @@ def uninstall(args: argparse.Namespace) -> int:
         None,
         None,
         None,
-        None,
         new_config,
         None,
     )
@@ -2822,8 +2644,6 @@ def uninstall(args: argparse.Namespace) -> int:
     advance_phase(transaction_root, journal, "version_activated")
     apply_agents(transaction_root, journal, paths)
     advance_phase(transaction_root, journal, "agents_swapped")
-    apply_adapters(transaction_root, journal, paths)
-    advance_phase(transaction_root, journal, "adapter_swapped")
     apply_launcher(transaction_root, journal, paths)
     advance_phase(transaction_root, journal, "launcher_swapped")
     apply_config(transaction_root, journal, paths)
@@ -2836,7 +2656,7 @@ def uninstall(args: argparse.Namespace) -> int:
     # The data root is the maintenance lock's root and is retained: an
     # uninstall removes the intended installed content only, and no cleanup
     # may remove a directory a replacement holder could own.
-    for directory in (paths.tools_dir, paths.agents_dir, paths.bin_dir):
+    for directory in (paths.agents_dir, paths.bin_dir):
         try:
             directory.rmdir()
         except OSError:

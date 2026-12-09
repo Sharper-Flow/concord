@@ -211,9 +211,6 @@ set at the D5 boundary.
 - Criterion 2 keeps its diagnosis anchors:
   `go test ./internal/store/ -run TestRecordDiagnosisRefusalsLeaveZeroWrites`
   and `go test ./internal/store/ -run TestRecordDiagnosisRecordsAllSectionsAtomically`.
-- Criterion 3 keeps its retry anchors:
-  `go test ./internal/store/ -run TestCombinedRejectRetryDispatchesThroughTheDispatchOwner`
-  and `go test ./internal/store/ -run TestRetryLaunchFailureAfterCommittedIntentStaysTruthful`.
 - Criterion4 distinguishes retained-state readback from collected-state absence under CD-0242 D2 and D14.
   Retained actors, subjects and evidence are read as recorded, without replay or relabeling.
   Collected execution state returns typed absence and its canonical outcome locator.

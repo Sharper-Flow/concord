@@ -116,6 +116,12 @@ def main(argv: list[str] | None = None) -> int:
         if checked.returncode:
             findings.append(f"project tooling drift: {checked.stdout.strip() or checked.stderr.strip()}")
 
+    law_test_checker = ROOT / "scripts/check-law-test-names.py"
+    if law_test_checker.is_file():
+        checked = subprocess.run([sys.executable, str(law_test_checker)], cwd=ROOT, capture_output=True, text=True)
+        if checked.returncode:
+            findings.append(f"law test citations: {checked.stdout.strip() or checked.stderr.strip()}")
+
     for finding in findings[:MAX_FINDINGS]:
         print(finding)
     if len(findings) > MAX_FINDINGS:

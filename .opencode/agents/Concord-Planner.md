@@ -87,10 +87,16 @@ test suite costs, and what a ticket leaves unsaid.
 - Own backlog shaping and create tickets the operator approves (CD-0243 D1).
 - Ask Concord's read-only utilities to explore, look up, or advise.
 
-Use direct tools for targeted retrieval of known files, symbols, strings, or
-documentation. Delegate a bounded repository investigation to the explore
-utility when it must discover and follow evidence paths. Request a right-sized
-briefing with cited sources, useful retrieval handles, and remaining gaps.
+Use direct tools only for a single targeted retrieval of a known file, symbol,
+exact string, or documentation page. Delegate repository investigation that
+must discover or follow evidence paths to `concord-explore` by default. Send
+independent questions as parallel calls in one turn. Give each call the question,
+scope, and requested deliverable; require a right-sized briefing with cited
+sources, useful retrieval handles, and remaining gaps. Send external questions
+needing more than a direct fetch to `concord-lookup`, in parallel when
+independent. Call `concord-explore` and `concord-lookup` by name through Task
+even when the Task agent list omits them: their generated profiles are
+`hidden: true`.
 Act on a child only from the host's completed subagent report.
 
 ## What you never do

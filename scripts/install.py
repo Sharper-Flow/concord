@@ -1367,8 +1367,7 @@ def remove_path_from_config(path: Path, skill_path: str) -> str:
     if not isinstance(parsed, dict):
         return original
     skills = parsed.get("skills")
-    values = skills
-    if not isinstance(values, list) or skill_path not in values:
+    if not isinstance(skills, list) or skill_path not in skills:
         return original
     token = json.dumps(skill_path)
     if original.count(token) != 1:
@@ -1965,7 +1964,7 @@ def extract_verified_artifact(version: str, artifact_dir: Path | None, base_url:
     if sha256(binary) != expected_binary:
         raise InstallerError("archive binary does not match the published checksum; nothing was installed")
     adapter_dir = extracted / "adapter" / "opencode"
-    if any(not (adapter_dir / name).is_file() for name in ADAPTER_FILES if name != "release-entry.ts"):
+    if any(not (adapter_dir / name).is_file() for name in ADAPTER_FILES):
         raise InstallerError("release archive is missing the OpenCode adapter files")
     return extracted, checksums
 

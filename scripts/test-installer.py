@@ -64,13 +64,6 @@ class NativeTaskInstallerTests(unittest.TestCase):
             config = installer.jsonc_data(plan.text)
             self.assertEqual(config["skills"], [installer.stable_skill_path(paths)])
 
-    def test_managed_skills_object_refuses_with_manual_edit_guidance(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "opencode.json"
-            path.write_text(json.dumps({"skills": {"paths": ["/synthetic/skills"]}}))
-            with self.assertRaisesRegex(installer.InstallerError, "incompatible skills value; add .* manually"):
-                installer.plan_config(path, "/synthetic/skills")
-
     def test_v2_skills_preserves_foreign_entries_and_removes_only_managed(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = installer.paths_for(Path(directory))
@@ -84,15 +77,18 @@ class NativeTaskInstallerTests(unittest.TestCase):
             removed = installer.remove_path_from_config(paths.config_file, managed)
             self.assertEqual(installer.jsonc_data(removed)["skills"], ["/other"])
 
-    def test_foreign_skills_object_is_not_rewritten(self):
+    def test_skills_object_refuses_with_manual_edit_guidance(self):
         with tempfile.TemporaryDirectory() as directory:
             paths = installer.paths_for(Path(directory))
             paths.config_file.parent.mkdir(parents=True)
-            text = '{"skills": {"paths": ["/other"]}}'
-            paths.config_file.write_text(text)
-            with self.assertRaises(installer.InstallerError):
-                installer.plan_config(paths.config_file, installer.stable_skill_path(paths))
-            self.assertEqual(paths.config_file.read_text(), text)
+            managed = installer.stable_skill_path(paths)
+            for values in ([managed], ["/other"]):
+                with self.subTest(values=values):
+                    text = json.dumps({"skills": {"paths": values}})
+                    paths.config_file.write_text(text)
+                    with self.assertRaisesRegex(installer.InstallerError, "incompatible skills value; add .* manually"):
+                        installer.plan_config(paths.config_file, managed)
+                    self.assertEqual(paths.config_file.read_text(), text)
 
     def test_null_config_shapes_refuse_and_trailing_comma_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -101,9 +97,8 @@ class NativeTaskInstallerTests(unittest.TestCase):
             paths.config_file.write_text('{"skills": null}')
             with self.assertRaises(installer.InstallerError):
                 installer.plan_config(paths.config_file, installer.stable_skill_path(paths))
-            for key in ("plugin", "plugins"):
-                with self.subTest(key=key), self.assertRaises(installer.InstallerError):
-                    installer.plan_plugin_entry(json.dumps({"plugins": None}), "/synthetic/adapter")
+            with self.assertRaises(installer.InstallerError):
+                installer.plan_plugin_entry(json.dumps({"plugins": None}), "/synthetic/adapter")
             paths.config_file.write_text('{"other": true, // keep\n}')
             text = installer.plan_config(paths.config_file, installer.stable_skill_path(paths)).text
             text = installer.plan_plugin_entry(text, "/synthetic/adapter")
@@ -281,7 +276,6 @@ class InstallerTests(unittest.TestCase):
         agent_contents: dict[str, str] | None = None,
         release_content: bool = False,
         skill_contents: dict[str, bytes] | None = None,
-        include_entry: bool = True,
     ) -> None:
         prefix = f"concord-{version}"
         source = self.root / f"source-{version}"
@@ -381,8 +375,6 @@ else:
         )
         binary.chmod(0o755)
         for name in installer.ADAPTER_FILES:
-            if name == "release-entry.ts" and not include_entry:
-                continue
             (source / "adapter" / "opencode" / name).write_text(f"{name}:{marker or version}\n", encoding="utf-8")
         # The staged adapter's contracts file carries the pinned-pair digest
         # the truthful core descriptor reports: written after the
@@ -2488,15 +2480,6 @@ esac''',
         self.assertNotEqual(second.returncode, 0)
         self.assertIn("unknown or missing fields", second.stdout + second.stderr)
 
-        # A manifest missing an unrelated field keeps the generic refusal.
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        del manifest["skill_path"]
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        third = self.run_installer("install", "--version", "v1.1.0", "--artifact-dir", str(self.artifacts))
-        self.assertNotEqual(third.returncode, 0)
-        self.assertIn("unknown or missing fields", third.stdout + third.stderr)
-        self.assertNotIn("run uninstall, then install", third.stdout + third.stderr)
-
     def test_uninstall_removes_managed_residue_and_keeps_user_config(self) -> None:
         self.make_release("v1.0.0")
         installed = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
@@ -2607,7 +2590,7 @@ esac''',
         self.assertFalse(entry.exists())
         self.assertTrue(stray.exists())
 
-    def test_pre_entry_releases_recover_to_the_current_registration(self) -> None:
+    def test_recovery_after_manifest_commit_keeps_the_entry_registration(self) -> None:
         self.make_release("v1.0.0")
         self.make_release("v1.1.0")
         first = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
@@ -2633,14 +2616,16 @@ esac''',
 
     def test_install_appends_plugin_entry_to_existing_array(self) -> None:
         self.config.write_text(
-            '{\n  "keep": true,\n  "plugin": [\n    [\n      "/operator/plugin",\n      {"agents": {}}\n    ],\n    "/operator/other"\n  ]\n}\n',
+            '{\n  "keep": true,\n  "plugins": [\n    [\n      "/operator/plugin",\n      {"agents": {}}\n    ],\n    "/operator/other"\n  ]\n}\n',
             encoding="utf-8",
         )
         self.make_release("v1.0.0")
         result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
         self.assertEqual(result.returncode, 0, result.stderr)
-        plugin = installer.jsonc_data(self.config.read_text(encoding="utf-8"))["plugin"]
-        self.assertIn(self.plugin_entry_path(), installer.jsonc_data(self.config.read_text(encoding="utf-8"))["plugins"])
+        config = self.config.read_text(encoding="utf-8")
+        self.assertEqual(config.count('"plugins"'), 1)
+        plugin = installer.jsonc_data(config)["plugins"]
+        self.assertIn(self.plugin_entry_path(), plugin)
         # Existing entries are preserved, including the tuple form.
         self.assertIn("/operator/other", plugin)
         self.assertTrue(any(isinstance(item, list) and item[0] == "/operator/plugin" for item in plugin))

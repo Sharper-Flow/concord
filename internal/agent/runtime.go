@@ -142,10 +142,12 @@ type historyInput struct {
 	Limit       int       `json:"limit,omitempty"`
 }
 type relationInput struct {
-	WorkID        string   `json:"work_id"`
-	RelationKinds []string `json:"relation_kinds"`
-	Direction     string   `json:"direction"`
-	Depth         int      `json:"depth"`
+	WorkID        string    `json:"work_id"`
+	RelationKinds []string  `json:"relation_kinds"`
+	Direction     string    `json:"direction"`
+	Depth         int       `json:"depth"`
+	Page          pageInput `json:"page"`
+	Limit         int       `json:"limit,omitempty"`
 }
 type workIDInput struct {
 	WorkID string `json:"work_id"`

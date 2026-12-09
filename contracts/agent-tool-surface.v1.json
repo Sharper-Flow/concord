@@ -175,7 +175,7 @@
       "metadata": {
         "context": "explicit",
         "idempotency": "request_id",
-        "pagination": "none",
+        "pagination": "cursor",
         "output_bytes": 51200,
         "versions": [
           "1.0"
@@ -680,6 +680,6 @@
       "digest"
     ]
   },
-  "payload_digest": "sha256:5e7e4e5447adee28b8a83b1c46f56760438650d6a6751546c6be3ed932f9fddf",
-  "digest": "sha256:1ce4a0bb44a1102967838d2e55a32dbcf71a9ffdd1e9373dd3efb55c7e5d893f"
+  "payload_digest": "sha256:be91b6bd848bf753383da978b31696d7ebd6a51445f933dcb530498c337291d1",
+  "digest": "sha256:55d94e8371d3cba46d500f28d4952d595b52759dd3e28db9d698a594c8990026"
 }

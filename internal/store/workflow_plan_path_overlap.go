@@ -31,9 +31,7 @@ func (s *Store) PlanPathOverlaps(ctx context.Context, projectID, workID, operati
 	}
 	var result PlannedPathOverlapResult
 	err = s.readSnapshot(ctx, func(q queryer) error {
-		var err error
-		result, err = planPathOverlapsSnapshot(ctx, q, touches, projectID, workID, operationID)
-		return err
+		return planPathOverlapsSnapshot(ctx, q, touches, projectID, workID, operationID, &result)
 	})
 	if err != nil {
 		return PlannedPathOverlapResult{}, err
@@ -51,14 +49,16 @@ func (s *Store) PlanPathOverlaps(ctx context.Context, projectID, workID, operati
 	return result, nil
 }
 
-func planPathOverlapsSnapshot(ctx context.Context, q queryer, touches WorkflowPayloadField, projectID, workID, operationID string) (PlannedPathOverlapResult, error) {
+// planPathOverlapsSnapshot sets *out to the unsorted, uncapped matches only
+// when the whole scan succeeds.
+func planPathOverlapsSnapshot(ctx context.Context, q queryer, touches WorkflowPayloadField, projectID, workID, operationID string, out *PlannedPathOverlapResult) error {
 	source, err := overlapSourcePaths(ctx, q, touches, projectID, workID, operationID)
 	if err != nil {
-		return PlannedPathOverlapResult{}, err
+		return err
 	}
 	peers, err := overlapPeerIDs(ctx, q, projectID, workID)
 	if err != nil {
-		return PlannedPathOverlapResult{}, err
+		return err
 	}
 	var result PlannedPathOverlapResult
 	if len(peers) > 100 {
@@ -68,7 +68,7 @@ func planPathOverlapsSnapshot(ctx context.Context, q queryer, touches WorkflowPa
 	for _, peer := range peers {
 		paths, incomplete, err := overlapPeerPaths(ctx, q, touches, peer)
 		if err != nil {
-			return PlannedPathOverlapResult{}, err
+			return err
 		}
 		result.Incomplete = result.Incomplete || incomplete
 		for path := range paths {
@@ -77,7 +77,8 @@ func planPathOverlapsSnapshot(ctx context.Context, q queryer, touches WorkflowPa
 			}
 		}
 	}
-	return result, nil
+	*out = result
+	return nil
 }
 
 func overlapSourcePaths(ctx context.Context, q queryer, touches WorkflowPayloadField, projectID, workID, operationID string) (map[string]bool, error) {

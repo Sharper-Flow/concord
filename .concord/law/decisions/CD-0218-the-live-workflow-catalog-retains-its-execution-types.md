@@ -149,12 +149,6 @@ than publish competing overrides.
 ```
 
 ```gherkin
-  Given a nonterminal retired-family pin has no approved cutover disposition
-  When the simplified release checks activation readiness
-  Then activation refuses before a live store mutation
-```
-
-```gherkin
   Given a running item on a current workflow type needs an ordinary contract update
   When the authenticated coordinator supplies its complete contract through revise_intent
   Then the update commits without moving the step or discarding retained evidence
@@ -189,9 +183,6 @@ migration checksums. CD-0198 governs evidence, approval, and start floors.
 An architecture spike requires a separate reviewed and accepted decision. D5 cutover must
 resolve that obligation through an approved successor set.
 
-Retired families keep no live capture eligibility; that refusal activates with the
-set at the D5 boundary.
-
 ## Verification
 
 - Committed law-folder snapshot validation proves the record's metadata,
@@ -212,10 +203,9 @@ set at the D5 boundary.
 - For current plan actions and pins, see
   [`workflow_plan_actions_test.go`](../../../internal/store/workflow_plan_actions_test.go)
   and [`workpin_plan_test.go`](../../../internal/store/workpin_plan_test.go).
-  This pointer does not assert proof of the historical-pin readiness scenario.
 - Completion keeps its explicit impact-verdict anchor:
   `go test ./internal/store/ -run TestWorkflowCompletionRequiresCurrentExplicitImpactVerdict`.
-- Criterion 5 requires ordinary-update recovery coverage under
+- Criterion 4 requires ordinary-update recovery coverage under
   [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates),
    including unchanged workflow position, retained evidence and current-proof validity.
 

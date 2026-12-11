@@ -46,13 +46,13 @@ reach host sessions. Merely storing its source does not load it.
 
 ### D1. Concord owns agent conduct, not agent methodology
 
-Conduct includes how an agent addresses the operator and what it must establish
+Conduct is how an agent addresses the operator and what it must establish
 before it asserts. Ask one question at a time; a ticket-frontend comment may
 carry one step's independent questions
 ([workflow-engine-contract §8.1](../specs/workflow-engine-contract.md#81-operator-decisions-stay-in-conversation)).
 Write so the question stands alone. Verify before claiming a thing is done.
-Remove now what an approved plan retires. These hold where the agent performs
-the relevant work, need no host tooling, and change rarely.
+Remove now what an approved plan retires. These hold for any project, need no
+host tooling, and change rarely.
 
 Methodology remains what CD-0043 D1 made it: how a reviewer chooses what to
 look at, how a verifier chooses which commands constitute proof. Procedure that
@@ -76,10 +76,6 @@ the machine.
 The three surfaces reach a session differently, and the difference is not
 cosmetic.
 
-The always-on corpus carries conduct every agent needs. Conduct only primary
-sessions perform ships in the generated primary profiles and loads for those
-agents unconditionally.
-
 Skills take a configured path list, so a pointer is native. They load on demand
 through the `skill` tool, with only a name and description in the prompt until
 an agent chooses the body, so a skill visible outside a Concord project costs
@@ -90,6 +86,10 @@ unconditionally, so this surface is registered per project rather than globally.
 A relative entry resolves by walking up from the project and yields nothing when
 absent; an absolute entry always loads. Only the project-scoped registration
 keeps an always-on corpus out of unrelated projects.
+
+The always-on corpus carries conduct every agent needs. Conduct only primary
+sessions perform ships in the generated primary profiles and loads for those
+agents unconditionally.
 
 Agents have no path key. They are discovered from fixed directories or
 redirected wholesale by environment, so no per-project pointer exists. The
@@ -222,3 +222,9 @@ private prior history and host tool coupling into a public release.
   checks user configuration, instruction bytes, and unrelated agents across
   those operations (D6). The host owns effective agent resolution; the test's
   optional real-host probe exercises that resolution when configured.
+- `scripts/test-generate-agent-profiles.py`
+  (`ProfileTests.test_primary_conduct_reaches_primary_profiles_only` and
+  `ProfileTests.test_profiles_retain_source_and_permissions`) checks that each
+  generated primary profile carries the primary conduct once and no step helper
+  or utility does (D2, D5). `scripts/generate-agent-profiles.py --check` holds
+  the generated profiles byte-equal to their role and conduct sources.

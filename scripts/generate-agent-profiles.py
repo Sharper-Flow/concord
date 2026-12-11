@@ -12,6 +12,9 @@ UTILITY_MANIFEST = ROOT / "contracts/agent-utilities.v1.json"
 PRIMARY_PROFILES = ROOT / "contracts/agent-primary-profiles.v1.json"
 PRIMARY_PROFILES_SCHEMA = ROOT / "contracts/agent-primary-profiles.schema.json"
 WORKFLOW_TEMPLATES = ROOT / "contracts/workflow-step-templates.v1.json"
+# Conduct only primary sessions perform ships inside the generated primary
+# profiles, never in the shared corpus every agent loads (CD-0063 D2).
+PRIMARY_CONDUCT = ROOT / ".concord/roles/primary-conduct.md"
 PRIMARY_PROFILE_IDS = ("Concord-RTE", "Concord", "Concord-Planner")
 STEP_HELPER_IDS = ("concord-review", "concord-verify", "concord-implement", "concord-design", "concord-research")
 STEP_HELPER_TASKS = {
@@ -391,7 +394,7 @@ def primary_projection(profile: dict, role_source: str) -> str:
     lines.extend(permission_rule(tool, "*", "deny") for tool in profile["denied_concord_tools"])
     lines.extend(["---", "", role_source.rstrip("\n")])
     if profile["id"] in PRIMARY_PROFILE_IDS:
-        lines.extend(["", (ROOT / ".concord/roles/primary-conduct.md").read_text(encoding="utf-8").rstrip("\n")])
+        lines.extend(["", PRIMARY_CONDUCT.read_text(encoding="utf-8").rstrip("\n")])
     if profile["id"] in STEP_HELPER_IDS:
         lines.extend(["", STEP_HELPER_BOUNDARY])
     return "\n".join(lines) + "\n"

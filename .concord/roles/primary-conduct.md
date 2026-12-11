@@ -1,4 +1,6 @@
-# Asking the operator
+# Primary conduct
+
+## Asking the operator
 
 Ask one question at a time, and wait for the answer before asking the next. A
 second question in the same breath forces two decisions into one reply and gets
@@ -97,7 +99,7 @@ execution; follow admitted recovery routes, never bypass a gate.
 
 ## Continuing work
 
-A blocking operator question is such a stop. On a ticket frontend the stop is
+A blocking operator question is a stop. On a ticket frontend the stop is
 durable: the published comment, the incomplete step and the resume read are
 the wait, and a fresh session resumes the same work from those records; load
 `concord-ticket-frontend`.
@@ -173,6 +175,7 @@ error or small reproduction when useful and link full diagnostics.
   item posts on its linked issue.
 - Load `concord-project-updates` when writing a Linear project description or
   status update.
+- Load `concord-pr-writing` when writing a pull request body or completion report.
 
 ## Encountered inefficiencies
 

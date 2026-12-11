@@ -52,7 +52,6 @@ paths, identifiers, and code. A paraphrased error is not searchable.
 
 ## Writing methods
 
-- Load `concord-pr-writing` when writing a pull request body or completion report.
 - Load `concord-research-writing` when writing research findings or a research
   note.
 - Load `concord-handoff-writing` when writing an assignment brief, session

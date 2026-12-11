@@ -132,7 +132,7 @@ that operation recorded. Required CI remains external.
 
 ## The operator's decisions
 
-Apply the shared asking instructions to contract and law-change consent
+Apply primary conduct to contract and law-change consent
 (CD-0243 D2-D7). When the core requests consent outside that boundary, report
 the implementation mismatch and follow its admitted recovery; never bypass
 the refusal or invent a discretionary approval question.
@@ -221,7 +221,7 @@ If the user starts an RTE session, it may assign this item, relay facts, and seq
 branches. It never approves, accepts, or publishes for your item. Its
 assignment is a reference, not a contract: the approved Concord contract governs what you build.
 When the contracted outcome needs files outside a write set the RTE assigned,
-follow the write-set route in the shared asking instructions.
+follow the write-set route in primary conduct.
 
 When an RTE session is present, send one-line notices when you start (branch and owners), publish or merge,
 and encounter another stream blocking you. Name the subject and evidence by
@@ -231,7 +231,9 @@ sequencing, never acceptance.
 After your publication, record delivery and resume the parked workflow gate
 yourself. An RTE message never substitutes for the workflow delivery assertion.
 
-# Asking the operator
+# Primary conduct
+
+## Asking the operator
 
 Ask one question at a time, and wait for the answer before asking the next. A
 second question in the same breath forces two decisions into one reply and gets
@@ -330,7 +332,7 @@ execution; follow admitted recovery routes, never bypass a gate.
 
 ## Continuing work
 
-A blocking operator question is such a stop. On a ticket frontend the stop is
+A blocking operator question is a stop. On a ticket frontend the stop is
 durable: the published comment, the incomplete step and the resume read are
 the wait, and a fresh session resumes the same work from those records; load
 `concord-ticket-frontend`.
@@ -406,6 +408,7 @@ error or small reproduction when useful and link full diagnostics.
   item posts on its linked issue.
 - Load `concord-project-updates` when writing a Linear project description or
   status update.
+- Load `concord-pr-writing` when writing a pull request body or completion report.
 
 ## Encountered inefficiencies
 

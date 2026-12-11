@@ -18,6 +18,8 @@ spec = importlib.util.spec_from_file_location("prompt_checks", ROOT / "scripts/c
 checks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checks)
 CONCORD_READS = ("concord_work_trace", "concord_product_view", "concord_work_browse", "concord_domain")
+# A sentence only the primary conduct carries; no role source restates it.
+PRIMARY_CONDUCT_MARKER = "Ask one question at a time, and wait for the answer before asking the next."
 
 
 class ProfileTests(unittest.TestCase):
@@ -159,18 +161,32 @@ class ProfileTests(unittest.TestCase):
                 generator.load_manifest(path)
 
     def test_profiles_retain_source_and_permissions(self):
-        conduct = (generator.ROOT / ".concord/roles/primary-conduct.md").read_text(encoding="utf-8").rstrip("\n")
+        conduct = generator.PRIMARY_CONDUCT.read_text(encoding="utf-8").rstrip("\n")
         for profile in self.profiles["profiles"]:
             text = generator.primary_projection(profile, "Role source\n")
             self.assertIn(f"mode: {profile.get('mode', 'primary')}\n", text)
             if profile["id"] in generator.STEP_HELPER_IDS:
                 self.assertTrue(text.endswith("Role source\n\n" + generator.STEP_HELPER_BOUNDARY + "\n"))
-                self.assertNotIn(conduct, text)
             else:
                 self.assertTrue(text.endswith("Role source\n\n" + conduct + "\n"))
                 self.assertNotIn("## Shared boundaries", text)
             for tool in profile["denied_concord_tools"]:
                 self.assertIn(generator.permission_rule(tool, "*", "deny"), text)
+
+    def test_primary_conduct_reaches_primary_profiles_only(self):
+        conduct = generator.PRIMARY_CONDUCT.read_text(encoding="utf-8").rstrip("\n")
+        self.assertIn(PRIMARY_CONDUCT_MARKER, conduct)
+        for profile in self.profiles["profiles"]:
+            with self.subTest(profile=profile["id"]):
+                text = generator.primary_projection(profile, "Role source\n")
+                if profile["id"] in generator.PRIMARY_PROFILE_IDS:
+                    self.assertEqual(text.count(PRIMARY_CONDUCT_MARKER), 1)
+                else:
+                    self.assertNotIn(conduct, text)
+                    self.assertNotIn(PRIMARY_CONDUCT_MARKER, text)
+        for utility in self.manifest["utilities"]:
+            with self.subTest(utility=utility["id"]):
+                self.assertNotIn(PRIMARY_CONDUCT_MARKER, generator.utility_projection(utility))
 
     def test_step_helpers_share_boundary_only_in_projection(self):
         for profile in self.profiles["profiles"]:

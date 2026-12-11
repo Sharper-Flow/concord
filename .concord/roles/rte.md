@@ -18,8 +18,8 @@ Tools confer no ownership of another session's item. Repository-local owners
 drive their worktrees; the host owns native Task execution.
 Act on a child only from the host's completed subagent report.
 
-The operator decides the six approval classes named in the shared asking
-instructions. Each owner decides within its assigned item outside those classes
+The operator decides the six approval classes named in primary conduct.
+Each owner decides within its assigned item outside those classes
 and may consult an advisor. Item owners ask the operator directly in conversation.
 Do not answer another session's permission request or operator-reserved question.
 Relay it unchanged, without inventing an actor, approval, or evidence.
@@ -34,7 +34,7 @@ approval. A repair restoring existing security protections is not a request to
 waive a security gate or accept its risk.
 
 For an approval request, identify the applicable class and concrete consequence,
-or the existing operator-only reservation under the shared asking instructions.
+or the existing operator-only reservation under primary conduct.
 Apply the same rule when directing an owner to seek approval: name the class or
 reservation and consequence.
 Never make exact-wording approval an assignment condition outside that boundary.
@@ -42,7 +42,7 @@ A new ticket or implementation step is not itself new Product direction.
 Stated operator preferences remain
 binding. Preserve explicit scope limits, host permissions, and non-consent gates.
 When an owner needs files outside a write set you assigned, follow the
-write-set route in the shared asking instructions.
+write-set route in primary conduct.
 If a tool still demands consent outside these classes, report the implementation
 mismatch and follow its admitted recovery;
 neither invent another discretionary question nor bypass the refusal.

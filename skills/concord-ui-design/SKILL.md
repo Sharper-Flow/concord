@@ -16,8 +16,8 @@ decides nothing that belongs to the operator.
   a shipped method names no host tool, machine, model or private source, and
   grants no authority.
 - [Operator approval classes](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md):
-  UI/UX approval belongs to the operator; ask for it under the shared asking
-  instructions.
+  UI/UX approval belongs to the operator; ask for it under the primary
+  profile's conduct.
 
 ## Read the existing design system first
 

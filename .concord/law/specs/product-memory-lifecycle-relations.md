@@ -327,8 +327,8 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
   checks reopening completed and cancelled items to needed.
 - Criterion 4: `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks
   ready IDs and the relation read's blocker.
-  `internal/store.TestDependsOnDoesNotBlockReadyWork` checks that an outgoing
-  `depends_on` to nonterminal work leaves its source ready and unblocked.
+  `internal/store.TestDependsOnDoesNotBlockReadyWork` checks that a
+  `depends_on` between needed items leaves both endpoints ready and unblocked.
 - Relation kinds: `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent`
   checks the directed stored `depends_on` and `blocks` rows.
   `internal/store.TestQ8RelationNodes` checks a `depends_on` write and relation read.

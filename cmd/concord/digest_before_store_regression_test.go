@@ -18,7 +18,7 @@ func TestManifestMismatchDoesNotCreateStore(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("manifest mismatch touched store: stat error %v; output %s; stderr %s", err, out.String(), errOut.String())
 	}
-	if !strings.Contains(out.String(), `"kind":"unauthorized"`) || !strings.Contains(out.String(), "manifest digest mismatch") {
+	if !strings.Contains(out.String(), `"kind":"unauthorized"`) || !strings.Contains(out.String(), "manifest digest mismatch") || !strings.Contains(out.String(), "restart the session") {
 		t.Fatalf("expected typed digest refusal: stdout=%q stderr=%q", out.String(), errOut.String())
 	}
 	var response struct {

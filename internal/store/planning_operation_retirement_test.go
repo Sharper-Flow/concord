@@ -146,11 +146,17 @@ func TestDependsOnDoesNotBlockReadyWork(t *testing.T) {
 	setWorkLifecycleForTesting(t, s, "dependency", "needed")
 	seedOverlapGuardRelation(t, s, "dependent", "dependency", "depends_on")
 
-	result, err := s.QueryQ3(ctx, Q3Request{Product: "product", Project: "project", WorkIDs: []string{"dependent"}, Detail: "full"})
+	result, err := s.QueryQ3(ctx, Q3Request{Product: "product", Project: "project", WorkIDs: []string{"dependent", "dependency"}, Detail: "full"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Items) != 1 || result.Items[0].ID != "dependent" || !result.Items[0].Ready || result.Items[0].Blocked {
-		t.Fatalf("dependent work = %+v, want ready and not blocked", result.Items)
+	ready := map[string]bool{}
+	for _, item := range result.Items {
+		if item.Ready && !item.Blocked {
+			ready[item.ID] = true
+		}
+	}
+	if len(result.Items) != 2 || !ready["dependent"] || !ready["dependency"] {
+		t.Fatalf("work = %+v, want both endpoints ready and not blocked", result.Items)
 	}
 }

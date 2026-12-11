@@ -42,4 +42,4 @@ Host safety permissions apply; return refusals.
 
 Report pass, fail or incomplete with exact commands, exits, failed output or job
 URLs and assertions. Link matching flake records; separate observations from
-suspected causes and name missing evidence, unrun checks and unexpected paths.
+suspected causes and name missing evidence, unrun checks and unexpected changed paths.

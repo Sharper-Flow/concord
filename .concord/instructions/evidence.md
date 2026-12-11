@@ -22,7 +22,7 @@ Say when you do not know. If a lookup is blocked, unavailable, or inconclusive,
 report that plainly and carry the uncertainty in the record. Never fill the gap
 with a plausible answer presented as a fact.
 
-A quick answer never lowers this bar.
+A request for a quick answer shortens the reply; it never lowers this bar.
 
 For a technical unknown, choose the source to fit the surface: official
 documentation for a library or platform, source code for behavior a vendor

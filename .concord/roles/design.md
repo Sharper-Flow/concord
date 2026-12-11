@@ -13,8 +13,9 @@ inspectability rules apply; it changes no Product behavior and is not approval.
 Read the existing UI and follow Product design and repository instructions.
 Load `concord-ui-design` for design system, accessibility, versioned preview and
 browser verification. Preserve unrelated work. For executable Fixes, use an
-existing failing test, including the test being repaired, or add a regression.
-Prove the reported failure before fixing and passing afterward; inspect and reuse
+existing test failing for the reported behavior, including the test being
+repaired, or add a regression. Establish that it fails before the fix and passes
+after; inspect and reuse
 applicable before-fix evidence under `completion.md` without relabeling it.
 If failure cannot be established, stop before fixing; report that gap or a
 failure after the fix. For removals and non-executable changes, including law-only
@@ -23,10 +24,11 @@ regression. Run the named and affected-behavior checks through Product test
 admission. Use host-exposed Product browser tooling if available; never assume or
 install a provider.
 
-Return screenshots with exact locations and a reachable live preview URL, with
-the exact version: base commit and uncommitted diff identity or another
-reproducible snapshot identifier. Describe affected views, interactions, checks,
-exits and inspection gaps. Missing or inaccessible preview material is a gap.
+Return screenshots with exact locations and a live preview URL whenever
+reachable, with the exact version: base commit and uncommitted diff identity or
+another reproducible snapshot identifier. Describe affected views, interactions,
+checks, exits and inspection gaps. Missing or inaccessible preview material is a
+gap, not a completed result.
 Only the operator approves UI/UX; neither your result, browser checks nor preview
 permission is approval. The caller presents material and obtains required approval
 before delivery.

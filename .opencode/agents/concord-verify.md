@@ -102,7 +102,7 @@ Host safety permissions apply; return refusals.
 
 Report pass, fail or incomplete with exact commands, exits, failed output or job
 URLs and assertions. Link matching flake records; separate observations from
-suspected causes and name missing evidence, unrun checks and unexpected paths.
+suspected causes and name missing evidence, unrun checks and unexpected changed paths.
 
 ## Shared boundaries
 
@@ -127,8 +127,8 @@ Integrate their results and return one result. A helper started by another helpe
 starts only the utilities its own role names. Nested results are never review or
 verification evidence; you record no workflow state.
 
-Shell rules match all command text, including paths, search terms and quoted
-strings, not just the program. The host can cancel a helper on its first refused
+Shell rules match text anywhere in a command, even inside a word, including paths,
+search terms and quoted strings, not just the program. The host can cancel a helper on its first refused
 command, losing all findings for the caller.
 
 Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need

@@ -257,11 +257,10 @@ class StandingLoadTest(unittest.TestCase):
         result = self.run_capture("plain", extra_env={"XDG_CACHE_HOME": cache, "EXPECT_CACHE": cache})
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_default_agents_follow_checkout_generator(self):
-        (self.checkout / "scripts").mkdir()
+    def test_default_agents_follow_checkout_contracts(self):
         (self.checkout / "contracts").mkdir()
-        (self.checkout / "scripts/generate-agent-profiles.py").write_text(
-            'PRIMARY_PROFILE_IDS = ("fixture-primary",)\nSTEP_HELPER_IDS = ("fixture-helper",)\n')
+        (self.checkout / "contracts/agent-primary-profiles.v1.json").write_text(
+            json.dumps({"profiles": [{"id": "fixture-primary"}, {"id": "fixture-helper"}]}))
         (self.checkout / "contracts/agent-utilities.v1.json").write_text(
             json.dumps({"utilities": [{"id": "fixture-utility"}]}))
         bwrap = self.root / "bwrap"
@@ -311,7 +310,13 @@ class StandingLoadTest(unittest.TestCase):
 
     def test_parent_signal_stops_sandbox_group(self):
         bwrap = self.root / "bwrap"
-        bwrap.write_text("#!/usr/bin/env python3\nimport os,sys,time\n"
+        stopped = self.root / "sandbox-stopped"
+        bwrap.write_text("#!/usr/bin/env python3\nimport os,signal,sys,time\n"
+                         "from pathlib import Path\n"
+                         "def stop(*_):\n"
+                         f"    Path({str(stopped)!r}).write_text('stopped')\n"
+                         "    sys.exit(0)\n"
+                         "signal.signal(signal.SIGTERM, stop)\n"
                          "print('ready:'+str(os.getpid()), flush=True)\n"
                          "time.sleep(30)\n")
         bwrap.chmod(0o755)
@@ -326,7 +331,8 @@ class StandingLoadTest(unittest.TestCase):
             pid = int(process.stdout.readline().strip().split(":")[1])
             process.send_signal(signal.SIGTERM)
             process.communicate(timeout=5)
-            self.assertNotEqual(process.returncode, 0)
+            self.assertEqual(process.returncode, 128 + signal.SIGTERM)
+            self.assertTrue(stopped.exists())
         finally:
             if pid is not None:
                 try:

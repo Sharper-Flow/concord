@@ -12,7 +12,6 @@ import hashlib
 import json
 import os
 import re
-import runpy
 import signal
 import subprocess
 import sys
@@ -161,10 +160,10 @@ def measure(value):
 
 
 def default_agents(checkout):
-    generator = runpy.run_path(str(checkout / "scripts/generate-agent-profiles.py"))
-    manifest = json.loads((checkout / "contracts/agent-utilities.v1.json").read_text(encoding="utf-8"))
-    return [*generator["PRIMARY_PROFILE_IDS"], *generator["STEP_HELPER_IDS"],
-            *("concord-" + entry["id"] for entry in manifest["utilities"])]
+    def contract(name):
+        return json.loads((checkout / "contracts" / name).read_text(encoding="utf-8"))
+    return [*(entry["id"] for entry in contract("agent-primary-profiles.v1.json")["profiles"]),
+            *("concord-" + entry["id"] for entry in contract("agent-utilities.v1.json")["utilities"])]
 
 
 SECTION_MARKERS = re.compile(

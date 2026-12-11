@@ -175,7 +175,8 @@ read names are part of the contract; callers never create mirrored rows.
 | Stored kind/direction | Inverse read | Meaning | Structural rule |
 |---|---|---|---|
 | `parent`: A parent-of B | B child-of A | Work hierarchy/containment | no self-edge, duplicate, or cycle |
-| `blocks`: A blocks B | B depends-on A (`blocked-by` display alias) | B is not ready while A is nonterminal | no self-edge, duplicate, or cycle |
+| `blocks`: A blocks B | B `blocked_by` A | B is not ready while A is nonterminal | no self-edge, duplicate, or cycle |
+| `depends_on`: A depends on B | none | A requires B; this is not a scheduling bar | no self-edge, duplicate, or cycle |
 | `implements`: A implements B | B implemented-by A | A fulfills another work item | no self-edge or duplicate; no lifecycle effect |
 | `raised_from`: B raised-from A | A raised B | B was raised while working on A | no self-edge, duplicate, or cycle; non-blocking |
 
@@ -194,7 +195,7 @@ link. Add it only through a future demonstrated query need.
 
 ### 5.1 Graph validity
 
-Before inserting `parent`, `blocks`, or `raised_from`, Concord evaluates the
+Before inserting `parent`, `blocks`, `depends_on`, or `raised_from`, Concord evaluates the
 **resulting graph** inside the same transaction. A cycle-creating operation fails
 closed with store kind `cycle_detected`, exposed as public `invalid_relation`;
 no row commits.
@@ -210,7 +211,7 @@ acceptance work at Concord's measured scale.
 2. **Derived status only:** blocked/ready/active/terminal are pure projections of
    lifecycle and relations, never independent mutation inputs.
 3. **One edge, two reads:** inverse relation labels never create mirrored rows.
-4. **Acyclic governing graphs:** parent, `blocks`, and `raised_from` cycles are
+4. **Acyclic governing graphs:** parent, `blocks`, `depends_on`, and `raised_from` cycles are
    rejected before commit.
 5. **Explainability:** every lifecycle/edge change is one recorded mutation with
    actor, reason, expected version, and resulting version
@@ -229,8 +230,8 @@ normalizes it as follows:
   edge; resolution is derived from the blocking work item's terminal lifecycle.
 
 This normalization belongs in the scenario adapter and must be tested explicitly.
-A caller using the accepted PM4 surface reads `depends_on` as an inverse view, not
-as a mutation kind.
+The fixture's provisional `depends_on` describes blocking; the stored `depends_on`
+kind instead expresses a requirement without a readiness effect.
 
 ## 8. Alternatives rejected
 
@@ -239,11 +240,6 @@ as a mutation kind.
 Rejected. It duplicates relation truth, can disagree with the graph, and directly
 violates the derived readiness rule. Every surveyed mature work system models blocking as a
 relation rather than a lifecycle status.
-
-### Separate `blocks` and `depends_on` rows
-
-Rejected. They are directional reads of one relation; storing both creates a
-reconciliation invariant with no additional meaning.
 
 ### Workflow-specific lifecycle states
 
@@ -331,3 +327,6 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
   checks reopening completed and cancelled items to needed.
 - Criterion 4: `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks
   ready IDs and the relation read's blocker.
+- Relation kinds: `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent`
+  checks the directed stored `depends_on` and `blocks` rows.
+  `internal/store.TestQ8RelationNodes` checks a `depends_on` write and relation read.

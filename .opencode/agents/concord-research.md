@@ -17,6 +17,7 @@ permissions:
   - {"action": "skill", "resource": "*", "effect": "deny"}
   - {"action": "skill", "resource": "concord-research-writing", "effect": "allow"}
   - {"action": "skill", "resource": "concord-diagnosis", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-handoff-writing", "effect": "allow"}
   - {"action": "shell", "resource": "sudo *", "effect": "deny"}
   - {"action": "shell", "resource": "rm -rf / *", "effect": "deny"}
   - {"action": "shell", "resource": "*git *commit *", "effect": "deny"}

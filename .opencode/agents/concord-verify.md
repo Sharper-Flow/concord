@@ -15,6 +15,7 @@ permissions:
   - {"action": "opencode_mcp_connect", "resource": "*", "effect": "deny"}
   - {"action": "opencode_mcp_disconnect", "resource": "*", "effect": "deny"}
   - {"action": "skill", "resource": "*", "effect": "deny"}
+  - {"action": "skill", "resource": "concord-handoff-writing", "effect": "allow"}
   - {"action": "shell", "resource": "sudo *", "effect": "deny"}
   - {"action": "shell", "resource": "rm -rf / *", "effect": "deny"}
   - {"action": "shell", "resource": "*git *commit *", "effect": "deny"}

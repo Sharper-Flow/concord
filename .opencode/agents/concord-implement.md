@@ -13,6 +13,9 @@ permissions:
   - {"action": "skill", "resource": "concord-codebase-design", "effect": "allow"}
   - {"action": "skill", "resource": "concord-law-writing", "effect": "allow"}
   - {"action": "skill", "resource": "concord-test-design", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-architecture-writing", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-instruction-writing", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-handoff-writing", "effect": "allow"}
   - {"action": "shell", "resource": "sudo *", "effect": "deny"}
   - {"action": "shell", "resource": "rm -rf / *", "effect": "deny"}
   - {"action": "shell", "resource": "*git *commit *", "effect": "deny"}

@@ -172,7 +172,7 @@
         {"pattern": "concord-lookup", "action": "allow"},
         {"pattern": "concord-review", "action": "allow"}
       ],
-      "skills": ["concord-review", "concord-law-writing", "concord-codebase-design", "concord-research-writing"],
+      "skills": ["concord-review", "concord-law-writing", "concord-codebase-design", "concord-research-writing", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -243,7 +243,7 @@
         {"pattern": "concord-explore", "action": "allow"},
         {"pattern": "concord-lookup", "action": "allow"}
       ],
-      "skills": [],
+      "skills": ["concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -309,7 +309,7 @@
         {"pattern": "concord-design", "action": "allow"},
         {"pattern": "concord-verify", "action": "allow"}
       ],
-      "skills": ["concord-codebase-design", "concord-law-writing", "concord-test-design"],
+      "skills": ["concord-codebase-design", "concord-law-writing", "concord-test-design", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -379,7 +379,7 @@
         {"pattern": "concord-design", "action": "allow"},
         {"pattern": "concord-verify", "action": "allow"}
       ],
-      "skills": ["concord-ui-design"],
+      "skills": ["concord-ui-design", "concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -454,7 +454,7 @@
         {"pattern": "concord-research", "action": "allow"},
         {"pattern": "concord-advisor", "action": "allow"}
       ],
-      "skills": ["concord-research-writing", "concord-diagnosis"],
+      "skills": ["concord-research-writing", "concord-diagnosis", "concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",

@@ -37,9 +37,9 @@ on an investigation the agent can settle.
 
 `confirm_premise` requires an active contract and an authenticated agent-class
 coordinator. An optional contract version must match the active version.
-Confirmation records that version and coordinator without an acceptance
-deliverables or final-predicate evidence gate, semantic choice, or human
-decision-context digest. Operator decisions follow CD-0243 in conversation;
+Confirmation records that version and coordinator. It checks no acceptance
+deliverables or final-predicate evidence and records no semantic choice or
+human decision-context digest. Operator decisions follow CD-0243 in conversation;
 the step machine projects no operator question or withholding.
 
 ### D4. Architecture stays where it already was

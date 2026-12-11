@@ -155,10 +155,11 @@ Relation operations remain singular because each edge has its own graph oracle a
 version conflict. `depends_on` is a stored relation distinct from `blocks`, not
 its inverse read. The inverse read of `blocks` is `blocked_by`. `resolve_overlap`
 writes either kind with its work-version, contract-version and scope checks. The
-store's `relation.added` event also accepts both kinds, and `raised_from` as a
-provenance relation, under its graph rules. No agent tool or CLI command emits
-that event; the agent mutation tool exposes no ordinary `link` operation. The
-workflow `link_successor` action writes `forward_link`.
+store's `relation.added` event also accepts both kinds, `parent`, `implements`,
+and `raised_from` as a provenance relation, under PM4's graph rules. No agent
+tool or CLI command emits that event; the agent mutation tool exposes no
+ordinary `link` operation. The workflow `link_successor` action writes
+`forward_link`.
 
 ## 3. Batch boundary
 

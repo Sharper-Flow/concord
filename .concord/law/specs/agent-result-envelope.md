@@ -416,7 +416,7 @@ compatibility treatment. Prose convenience is not sufficient evidence.
   When another operation, scope, or tampering attempt consumes it
   Then the core returns `invalid_cursor`.
 
-- Given an envelope using a retired publication outcome
+- Given an envelope whose outcome is `pending` or `partial`
   When it is validated
   Then it is rejected.
 

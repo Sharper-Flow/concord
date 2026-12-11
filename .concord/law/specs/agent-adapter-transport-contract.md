@@ -331,7 +331,7 @@ context, operation-bound authorization, same-key retries, and native-system owne
   missing client and other authority failures produce an unauthorized error
   (criterion 1).
 - `cmd/concord.TestInvokeRejectsUnknownFieldWithoutEcho` checks that a rejected
-   unknown field's value is absent from stdout and stderr (criterion 2).
+  unknown field's value is absent from stdout and stderr (criterion 2).
 - `adapter/opencode/concord.test.ts#a native subagent call preserves ordinary caller grants without an ancestry read`
   checks that the request envelope carries the client identifier (criterion 2).
   Review of the adapter transport and credential module carries the no-private-key

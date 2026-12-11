@@ -153,11 +153,11 @@ one exercises arithmetic the product never performs. Test fixtures write
 
 Relation operations remain singular because each edge has its own graph oracle and
 version conflict. `depends_on` is a stored relation distinct from `blocks`, not
-its inverse read. The inverse read of `blocks` is `blocked_by`. Both kinds can
-be written by `resolve_overlap` with its work-version, contract-version and scope
-checks, or by an ordinary `relation.added` store operation under that operation's
-authority and graph rules. The agent mutation tool exposes no ordinary `link`
-operation. Other relation kinds have their own writers outside this tool:
+its inverse read. The inverse read of `blocks` is `blocked_by`. `resolve_overlap`
+writes either kind with its work-version, contract-version and scope checks. The
+store's `relation.added` event also accepts both kinds under its graph rules, but
+no agent tool or CLI command emits that event; the agent mutation tool exposes no
+ordinary `link` operation. Other relation kinds have their own writers outside this tool:
 `raised_from` is an ordinary provenance relation, and the workflow
 `link_successor` action writes `forward_link`.
 

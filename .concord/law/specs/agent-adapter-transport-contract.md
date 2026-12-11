@@ -16,7 +16,7 @@
     },
     {
       "criterion": 2,
-      "exemption": "Key and envelope non-exposure is a transport invariant below scenario grain; see Verification."
+      "exemption": "Client identity and envelope non-exposure are transport properties below scenario grain; see Verification."
     },
     {
       "criterion": 3,
@@ -163,8 +163,8 @@ The TS5 envelope is not model-visible. Execute receives `agent`, `sessionID`,
 absent directory fails closed. It sends context beside domain input. Core resolves the worktree
 and stable Project/Product identity and rejects untrusted/stale assertions.
 
-The registered client key stays in the OS credential store and never enters
-model-visible arguments, logs, artifacts, or tool output. Correctness never
+The adapter reads and holds no private client key. It sends the registered
+`client_ref`, an identifier rather than a secret, to the core. Correctness never
 depends on restoring adapter state.
 
 ## 4. Consequential mutations
@@ -277,7 +277,7 @@ Before release, prove:
 - wrong-client, inactive-client, and wrong-worktree invocations fail closed;
   registered key rotation/revocation takes effect;
 - directory/worktree/session/agent reaches core scope correctly;
-- the registered client key never enters model args, logs, artifacts, or output;
+- the adapter holds no private client key and sends the registered client identifier;
 - changed-input and version-mismatch rejection;
 - cancellation before/after commit reports authoritative outcome;
 - malformed stdout/stderr, missing binary, timeout, and crash never report success;
@@ -306,9 +306,10 @@ context, operation-bound authorization, same-key retries, and native-system owne
   Then the client and its key must both be active, and an unknown client,
   inactive key, or unresolvable worktree fails closed.
 
-- Given a registered client key and its envelope
+- Given a registered client and its envelope
   When the model sends a tool call
-  Then the client key and the TS5 envelope never enter model-visible
+  Then the adapter reads and holds no private client key, sends the client
+  identifier to the core, and the TS5 envelope never enters model-visible
   arguments, logs, artifacts, or output.
 
 - Given a CLI invocation that completes
@@ -330,7 +331,11 @@ context, operation-bound authorization, same-key retries, and native-system owne
   missing client and other authority failures produce an unauthorized error
   (criterion 1).
 - `cmd/concord.TestInvokeRejectsUnknownFieldWithoutEcho` checks that a rejected
-  unknown field's value is absent from stdout and stderr (criterion 2).
+   unknown field's value is absent from stdout and stderr (criterion 2).
+- `adapter/opencode/concord.test.ts#a native subagent call preserves ordinary caller grants without an ancestry read`
+  checks that the request envelope carries the client identifier (criterion 2).
+  Review of the adapter transport and credential module carries the no-private-key
+  rule because the adapter has no private-key input to exercise in a test.
 - `adapter/opencode/concord.test.ts#I/O, malformed, timeout, and cancellation outcomes remain schema-valid`
   checks malformed read responses, including multiple JSON values, produce
   schema-valid error envelopes (criterion 3), and that I/O and malformed-response

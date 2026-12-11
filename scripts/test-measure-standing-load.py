@@ -105,7 +105,6 @@ class StandingLoadTest(unittest.TestCase):
                                      "model": {"providerID": "test-provider", "model": "configured-model"}}],
             "default_declarations": [{"source": "synthetic-config",
                                        "model": {"providerID": "default-provider", "model": "default-model"}}],
-            "effective_model": None,
         })
         self.assertEqual(result["exit_code"], 0)
         self.assertGreaterEqual(result["first_request_elapsed_seconds"], 0)
@@ -119,17 +118,18 @@ class StandingLoadTest(unittest.TestCase):
         self.assertIsNone(request["blocks"][0]["measurement"]["o200k_tokens"])
         self.assertEqual(request["blocks"][0]["measurement"]["o200k_error"],
                          "ImportError: disabled for test")
-        partition = request["wire_partition"]
-        self.assertEqual(partition["fields"], [
+        self.assertEqual([b["wire_bytes"] for b in request["blocks"]], [7, 42])
+        accounting = request["wire_accounting"]
+        self.assertEqual(accounting["fields"], [
             {"field": "model", "wire_bytes": 12},
             {"field": "messages", "wire_bytes": 106},
             {"field": "tools", "wire_bytes": 2},
             {"field": "stream", "wire_bytes": 5 if body == RAW else 4},
         ])
-        self.assertEqual(partition["body_bytes"], len(body))
-        self.assertEqual(partition["sum_bytes"], len(body))
-        self.assertEqual(partition["syntax_and_keys_bytes"], 52)
-        self.assertTrue(partition["matches"])
+        self.assertEqual(accounting["body_bytes"], len(body))
+        self.assertEqual(accounting["part_wire_bytes"], 49)
+        self.assertEqual(accounting["unmeasured_wire_bytes"], len(body) - 49)
+        self.assertTrue(accounting["verified"])
 
     def test_plain_request_and_reply(self):
         result = self.run_capture("plain")
@@ -173,7 +173,6 @@ class StandingLoadTest(unittest.TestCase):
         model = report["results"][0]["host_configured_model"]
         self.assertEqual(model["status"], "not observed")
         self.assertEqual(model["error"], "ValueError: configuration API exit 7")
-        self.assertIsNone(model["effective_model"])
 
     def test_reanalysis_preserves_original_request(self):
         result = self.run_capture("plain")
@@ -193,15 +192,16 @@ class StandingLoadTest(unittest.TestCase):
         self.assertEqual(measurement["o200k_error"], "ImportError: disabled for test")
 
     def test_tool_and_multiple_system_blocks(self):
+        tool = {"type": "function", "function": {"name": "execute", "parameters": {}}}
         body = json.dumps({
             "model": "test-model",
             "messages": [
-                {"role": "system", "content": [{"type": "text", "text": "first"},
-                                                 {"type": "text", "text": "second"}]},
+                {"role": "system", "content": [{"type": "text", "text": "first\nline"},
+                                                 {"type": "text", "text": "sécond"}]},
                 {"role": "user", "content": "Reply with exactly OK. Do not use tools."},
                 {"role": "user", "content": "ignore this"},
             ],
-            "tools": [{"type": "function", "function": {"name": "execute", "parameters": {}}}],
+            "tools": [tool],
         }).encode()
         result = self.run_capture("plain", body)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -209,9 +209,15 @@ class StandingLoadTest(unittest.TestCase):
         request = report["results"][0]["requests"][0]
         self.assertEqual([block["kind"] for block in request["blocks"]],
                          ["system", "system", "user", "tool"])
-        self.assertEqual(request["system_blocks_utf8_bytes"], 11)
+        self.assertEqual(request["system_blocks_utf8_bytes"], 17)
         self.assertTrue(request["execute_tool"]["present"])
-        self.assertTrue(request["wire_partition"]["matches"])
+        # Wire spans keep JSON escapes: "\n" is two bytes and "é" is a six-byte \u escape.
+        wire = [13, 13, 42, len(json.dumps(tool).encode())]
+        self.assertEqual([block["wire_bytes"] for block in request["blocks"]], wire)
+        accounting = request["wire_accounting"]
+        self.assertEqual(accounting["part_wire_bytes"], sum(wire))
+        self.assertEqual(accounting["unmeasured_wire_bytes"], len(body) - sum(wire))
+        self.assertTrue(accounting["verified"])
 
     def test_only_first_request_is_accepted(self):
         result = self.run_capture("wrong-first")
@@ -244,6 +250,8 @@ class StandingLoadTest(unittest.TestCase):
                         "--checkout", str(self.checkout), "--out", str(output),
                         "--agent", "synthetic"], env=env, capture_output=True, timeout=20)
         args = json.loads(args_file.read_text())
+        self.assertIn("--unshare-net", args)
+        self.assertEqual(args[args.index("--ro-bind"):args.index("--ro-bind") + 3], ["--ro-bind", "/", "/"])
         self.assertIn(["--overlay-src", str(cache), "--tmp-overlay", str(cache)],
                       [args[i:i + 4] for i in range(len(args) - 3)])
         self.assertIn(["--bind", str(output), str(output)],

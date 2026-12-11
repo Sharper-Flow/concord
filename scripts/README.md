@@ -43,8 +43,12 @@ boundary against untrusted plugins.
 `--candidate-checkout DIR` overlays candidate skills, instructions, adapter,
 and installed agent counterparts. This mapping follows the release workflow's
 packing step and must change with that step. `--reanalyze DIR` remeasures
-retained request bodies without running OpenCode. Token counts use an existing,
-hash-checked `o200k_base` cache; missing or invalid cache errors are reported.
+retained request bodies without running OpenCode. Token counts need the
+`tiktoken` package and an existing, hash-checked `o200k_base` cache named by
+`TIKTOKEN_CACHE_DIR` outside `/tmp`, which the sandbox masks; missing or invalid
+cache errors are reported. Each request's wire accounting locates every measured
+part in the body as sent and reports the remaining body bytes; a capture whose
+parts do not reconcile with its body is not counted as captured.
 Each capture also reads configuration documents through a private OpenCode
 server inside the sandbox. The report separates agent and default model
 declarations from the unknown effective runtime route.

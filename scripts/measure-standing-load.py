@@ -82,43 +82,74 @@ def json_bytes(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def top_level_spans(raw):
-    """Partition raw wire bytes into top-level JSON values and all other bytes."""
-    text = raw.decode("utf-8")
+def skip_space(text, pos):
+    while pos < len(text) and text[pos] in " \t\r\n":
+        pos += 1
+    return pos
+
+
+def members(text, pos):
+    """Return {key or index: (start, end)} character spans of the object or array at pos."""
     decoder = json.JSONDecoder()
-    pos = 0
-
-    def whitespace(i):
-        while i < len(text) and text[i] in " \t\r\n":
-            i += 1
-        return i
-
-    pos = whitespace(pos)
-    if text[pos] != "{":
-        raise ValueError("request is not an object")
-    pos += 1
-    spans = []
-    while True:
-        pos = whitespace(pos)
-        if text[pos] == "}":
-            break
-        key, pos = decoder.raw_decode(text, pos)
-        pos = whitespace(pos)
-        if text[pos] != ":":
-            raise ValueError("missing colon")
-        pos = whitespace(pos + 1)
-        start = pos
-        _, pos = decoder.raw_decode(text, pos)
-        spans.append({"field": key, "wire_bytes": len(text[start:pos].encode("utf-8"))})
-        pos = whitespace(pos)
+    closer = {"{": "}", "[": "]"}.get(text[pos])
+    if closer is None:
+        raise ValueError(f"expected an object or array at offset {pos}")
+    spans = {}
+    index = 0
+    pos = skip_space(text, pos + 1)
+    while text[pos] != closer:
+        key = index
+        if closer == "}":
+            key, pos = decoder.raw_decode(text, pos)
+            pos = skip_space(text, pos)
+            if text[pos] != ":":
+                raise ValueError(f"missing colon at offset {pos}")
+            pos = skip_space(text, pos + 1)
+        _, end = decoder.raw_decode(text, pos)
+        spans[key] = (pos, end)  # A repeated key keeps its last value, as json.loads does.
+        index += 1
+        pos = skip_space(text, end)
         if text[pos] == ",":
-            pos += 1
-        elif text[pos] != "}":
-            raise ValueError("missing comma")
-    overhead = len(raw) - sum(item["wire_bytes"] for item in spans)
-    return {"fields": spans, "syntax_and_keys_bytes": overhead,
-            "sum_bytes": overhead + sum(item["wire_bytes"] for item in spans),
-            "body_bytes": len(raw), "matches": overhead + sum(item["wire_bytes"] for item in spans) == len(raw)}
+            pos = skip_space(text, pos + 1)
+        elif text[pos] != closer:
+            raise ValueError(f"missing comma at offset {pos}")
+    return spans
+
+
+def wire_accounting(raw, items):
+    """Locate each measured part in the request body and account for the remaining bytes.
+
+    A part's wire bytes are its JSON-encoded span in the body. The accounting holds when the
+    spans are disjoint and each decodes to the measured content, so parts plus unmeasured
+    bytes equal the body.
+    """
+    text = raw.decode("utf-8")
+    fields = members(text, skip_space(text, 0))
+    messages = members(text, fields["messages"][0]) if "messages" in fields else {}
+    tools = members(text, fields["tools"][0]) if "tools" in fields else {}
+    spans = []
+    decodes = True
+    for item in items:
+        if item["kind"] == "tool":
+            span = tools[item["tool_index"]]
+        else:
+            span = members(text, messages[item["message_index"]][0])["content"]
+            if text[span[0]] == "[":
+                span = members(text, span[0])[item["block_index"]]
+                if text[span[0]] == "{":
+                    span = members(text, span[0]).get("text", span)
+        item["wire_bytes"] = len(text[span[0]:span[1]].encode("utf-8"))
+        decodes &= json.loads(text[span[0]:span[1]]) == item["content"]
+        spans.append(span)
+    ordered = sorted(spans)
+    disjoint = all(left[1] <= right[0] for left, right in zip(ordered, ordered[1:]))
+    part_bytes = sum(item["wire_bytes"] for item in items)
+    return {"body_bytes": len(raw), "part_wire_bytes": part_bytes,
+            "unmeasured_wire_bytes": len(raw) - part_bytes,
+            "fields": [{"field": key, "wire_bytes": len(text[start:end].encode("utf-8"))}
+                       for key, (start, end) in fields.items()],
+            "parts_disjoint": disjoint, "parts_decode_to_content": decodes,
+            "verified": disjoint and decodes}
 
 
 def measure(value):
@@ -167,7 +198,7 @@ def captured(raw, model_id):
                                       isinstance(x["content"], str) and PROMPT in x["content"]
                                       for x in items)}
     identity["verified"] = all(identity.values())
-    return {"wire_partition": top_level_spans(raw), "blocks": items,
+    return {"wire_accounting": wire_accounting(raw, items), "blocks": items,
             "request_identity": identity,
             "system_blocks_utf8_bytes": sum(x["measurement"]["utf8_bytes"] for x in system),
             "system_prompt_variant": {"status": "observed content; upstream variant name unknown",
@@ -177,8 +208,7 @@ def captured(raw, model_id):
 
 
 def configured_model(opencode, checkout, env, timeout, log_path, agent):
-    result = {"status": "not observed", "agent_declarations": [], "default_declarations": [],
-              "effective_model": None}
+    result = {"status": "not observed", "agent_declarations": [], "default_declarations": []}
     try:
         with log_path.open("wb") as log:
             process = subprocess.Popen([opencode, "api", "--standalone", "get", "/api/config"],
@@ -313,7 +343,9 @@ def inner(args):
                     result["requests"].append(captured(Path(path).read_bytes(), args.model_id))
                 except (ValueError, UnicodeError, KeyError, TypeError) as exc:
                     result["requests"].append({"parse_error": str(exc), "path": path})
-            if result["requests"] and result["requests"][0].get("request_identity", {}).get("verified"):
+            first = result["requests"][0] if result["requests"] else {}
+            if (first.get("request_identity", {}).get("verified")
+                    and first.get("wire_accounting", {}).get("verified")):
                 result["status"] = "captured"
             log_text = (out / f"agent-{index}.log").read_text(encoding="utf-8", errors="replace")
             result["loaded_sources"] = [line for line in log_text.splitlines()
@@ -327,40 +359,7 @@ def inner(args):
         server.shutdown()
         server.server_close()
         thread.join()
-    report = {"limitations": LIMITATIONS, "checkout": args.checkout,
-              "mounted_checkout": args.checkout, "config_source": str(out / "opencode.json"),
-              "profile_sources": "Checkout discovery is enabled alongside host configuration; "
-                                 "the actual source of each block is not exposed by the endpoint. "
-                                 "Paths mentioned in captured blocks are evidence, not proof of ownership.",
-              "config_probe": "observed" if any(r["status"] == "captured" for r in results) else "not observed",
-              "model_id": args.model_id, "results": results}
-    write_json(out / "report.json", report)
-    lines = ["# Standing load", "", "**Sensitive: contains full prompt and request bodies.**", "",
-             "## Limitations", *["- " + item for item in LIMITATIONS], "",
-             f"Provider config probe: {report['config_probe']}.", "",
-             "## Agents", "", "| Agent | Status | Requests | System UTF-8 bytes | Execute tool |",
-             "| --- | --- | ---: | ---: | --- |"]
-    largest = []
-    for result in results:
-        for index, request in enumerate(result["requests"]):
-            if not request.get("request_identity", {}).get("verified"):
-                continue
-            for block in request["blocks"]:
-                largest.append((block["measurement"]["utf8_bytes"], result["agent"], index,
-                                block["kind"], block.get("name", "")))
-        verified = [r for r in result["requests"] if r.get("request_identity", {}).get("verified")]
-        totals = ", ".join(str(r["system_blocks_utf8_bytes"]) for r in verified) or "unknown"
-        execute = ", ".join("yes" if r["execute_tool"]["present"] else "no" for r in verified) or "unknown"
-        safe_agent = result["agent"].replace("|", "\\|").replace("\n", " ")
-        lines.append(f"| {safe_agent} | {result['status']} | {len(result['raw_bodies'])} | {totals} | {execute} |")
-    lines += ["", "System totals are per verified request, not additive across retries.", "",
-              "## Ten largest blocks", "", "| UTF-8 bytes | Agent | Request | Kind | Tool |",
-              "| ---: | --- | ---: | --- | --- |"]
-    for size, agent, index, kind, name in sorted(largest, reverse=True)[:10]:
-        fields = [str(size), agent, str(index), kind, str(name)]
-        lines.append("| " + " | ".join(field.replace("|", "\\|").replace("\n", " ") for field in fields) + " |")
-    lines += ["", "Full blocks, source-path evidence, wire accounting and execute-tool measurements are in report.json."]
-    (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_json(out / "report.json", {"model_id": args.model_id, "results": results})
     return 0 if all(r["status"] == "captured" for r in results) else 1
 
 
@@ -369,8 +368,10 @@ def aggregate_report(out, report):
     write_json(out / "report.json", report)
     lines = ["# Standing load", "", "Sensitive: full requests and logs are private.", "",
              *["- " + item for item in LIMITATIONS], "",
-             "| Agent | Status | First request seconds | System bytes | System tokens | Total part bytes | Total part tokens |",
-             "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+             "Part bytes and tokens count decoded content; body bytes count the JSON request as sent.", "",
+             "| Agent | Status | First request seconds | System bytes | System tokens | Total part bytes "
+             "| Total part tokens | Body bytes | Unmeasured body bytes | Wire accounting |",
+             "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
     largest = []
     for result in results:
         first = result["requests"][0] if result["requests"] else {}
@@ -383,7 +384,11 @@ def aggregate_report(out, report):
         system_total = sum(part["measurement"]["utf8_bytes"] for part in system)
         elapsed = result.get("first_request_elapsed_seconds")
         elapsed_text = f"{elapsed:.3f}" if elapsed is not None else "unavailable"
-        lines.append(f"| {result['agent']} | {result['status']} | {elapsed_text} | {system_total} | {total_tokens(system)} | {byte_total} | {total_tokens(parts)} |")
+        wire = first.get("wire_accounting", {})
+        wire_text = "verified" if wire.get("verified") else "failed or unavailable"
+        lines.append(f"| {result['agent']} | {result['status']} | {elapsed_text} | {system_total} | {total_tokens(system)} "
+                     f"| {byte_total} | {total_tokens(parts)} | {wire.get('body_bytes', 'unavailable')} "
+                     f"| {wire.get('unmeasured_wire_bytes', 'unavailable')} | {wire_text} |")
         for part in parts:
             largest.append((part["measurement"]["utf8_bytes"], result["agent"], part["kind"], part.get("name", "")))
     lines += ["", "## Ten largest parts", "", "| Bytes | Agent | Kind | Name |", "| ---: | --- | --- | --- |"]
@@ -428,7 +433,6 @@ def main():
     parser.add_argument("--agent", action="append", help="Agent to measure; repeat to select multiple")
     parser.add_argument("--model-id", default="claude-opus-5-5")
     parser.add_argument("--timeout", type=int, default=180, help="Per-agent timeout in seconds")
-    parser.add_argument("--sandbox", choices=["bwrap"], default="bwrap")
     parser.add_argument("--probe-only", action="store_true", help="Run only the first selected agent to probe configuration")
     parser.add_argument("--capture-worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()

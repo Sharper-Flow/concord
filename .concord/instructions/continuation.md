@@ -23,7 +23,7 @@ A refusal stops only the refused route. Follow any admitted recovery action. Whe
 refusal reports `effect_state: none`, you may correct and resend within unchanged authority and
 approved scope, whatever its `recovery_action`; this replaces no required approval.
 If an effect is possible or unknown, reconcile it before resending; a later no-effect
-refusal does not clear uncertainty. Do not retry an identical refused request,
+refusal does not clear that uncertainty. Do not retry an identical refused request,
 bypass a refusal, invent approval, or use an unauthorized route. Never change
 arguments, split operations, or retry to evade an operator denial or authority
 boundary; a rejected operator decision stays rejected. Reconcile a possible

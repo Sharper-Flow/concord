@@ -3,6 +3,7 @@
 
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -165,6 +166,8 @@ class StandingLoadTest(unittest.TestCase):
     def test_no_request_fails(self):
         result = self.run_capture("no-request")
         self.assertNotEqual(result.returncode, 0)
+        report = json.loads((self.out / "report.json").read_text())
+        self.assertEqual(report["results"][0]["status"], "not captured")
 
     def test_configuration_failure_is_visible(self):
         result = self.run_capture("plain", extra_env={"STUB_API_FAIL": "1"})
@@ -222,12 +225,60 @@ class StandingLoadTest(unittest.TestCase):
     def test_only_first_request_is_accepted(self):
         result = self.run_capture("wrong-first")
         self.assertNotEqual(result.returncode, 0)
+        report = json.loads((self.out / "report.json").read_text())
+        self.assertEqual(report["results"][0]["status"], "not captured")
+        self.assertEqual(len(report["results"][0]["requests"]), 2)
+
+    def test_system_sections_are_lossless(self):
+        content = ("Profile café\n\n# Code Mode\nTools.\n"
+                   "<available_skills>\nskill\n</available_skills>\n"
+                   "Instructions from: /fixture/project/AGENTS.md\nrules\n"
+                   "<mcp_instructions>\nmcp\n</mcp_instructions>\n"
+                   "Here is some useful information about the environment you are running in:\nenv\n")
+        body = json.dumps({"model": "test-model", "messages": [
+            {"role": "system", "content": content},
+            {"role": "user", "content": "Reply with exactly OK. Do not use tools."}
+        ]}).encode()
+        result = self.run_capture("plain", body)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads((self.out / "report.json").read_text())
+        block = report["results"][0]["requests"][0]["blocks"][0]
+        sections = block["sections"]
+        self.assertEqual("".join(section["content"] for section in sections), content)
+        self.assertEqual(sum(section["measurement"]["utf8_bytes"] for section in sections), len(content.encode()))
+        self.assertEqual([section["kind"] for section in sections],
+                         ["agent_profile", "code_mode", "available_skills", "instruction",
+                          "mcp_instructions", "environment"])
+        self.assertEqual(sections[3]["source"], "/fixture/project/AGENTS.md")
 
     def test_capture_uses_host_cache_path(self):
         cache = str(self.root / "host-cache")
         Path(cache).mkdir()
         result = self.run_capture("plain", extra_env={"XDG_CACHE_HOME": cache, "EXPECT_CACHE": cache})
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_default_agents_follow_checkout_generator(self):
+        (self.checkout / "scripts").mkdir()
+        (self.checkout / "contracts").mkdir()
+        (self.checkout / "scripts/generate-agent-profiles.py").write_text(
+            'PRIMARY_PROFILE_IDS = ("fixture-primary",)\nSTEP_HELPER_IDS = ("fixture-helper",)\n')
+        (self.checkout / "contracts/agent-utilities.v1.json").write_text(
+            json.dumps({"utilities": [{"id": "fixture-utility"}]}))
+        bwrap = self.root / "bwrap"
+        bwrap.write_text("#!/usr/bin/env python3\nimport os,sys\n"
+                         "from pathlib import Path\n"
+                         "p=Path(os.environ['BWRAP_ARGS'])\n"
+                         "with p.open('a') as f: f.write(sys.argv[sys.argv.index('--agent')+1]+'\\n')\n"
+                         "sys.exit(1)\n")
+        bwrap.chmod(0o755)
+        log = self.root / "agents.txt"
+        env = os.environ.copy()
+        env.update(PATH=str(self.root) + os.pathsep + env["PATH"], BWRAP_ARGS=str(log))
+        subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                        "--checkout", str(self.checkout), "--out", str(self.root / "defaults")],
+                       env=env, capture_output=True, timeout=20)
+        self.assertEqual(log.read_text().splitlines(),
+                         ["fixture-primary", "fixture-helper", "concord-fixture-utility"])
 
     def test_sandbox_overlays_host_cache(self):
         cache = self.root / "host-cache"
@@ -251,11 +302,40 @@ class StandingLoadTest(unittest.TestCase):
                         "--agent", "synthetic"], env=env, capture_output=True, timeout=20)
         args = json.loads(args_file.read_text())
         self.assertIn("--unshare-net", args)
+        self.assertIn("--unshare-pid", args)
         self.assertEqual(args[args.index("--ro-bind"):args.index("--ro-bind") + 3], ["--ro-bind", "/", "/"])
         self.assertIn(["--overlay-src", str(cache), "--tmp-overlay", str(cache)],
                       [args[i:i + 4] for i in range(len(args) - 3)])
         self.assertIn(["--bind", str(output), str(output)],
                       [args[i:i + 3] for i in range(len(args) - 2)])
+
+    def test_parent_signal_stops_sandbox_group(self):
+        bwrap = self.root / "bwrap"
+        bwrap.write_text("#!/usr/bin/env python3\nimport os,sys,time\n"
+                         "print('ready:'+str(os.getpid()), flush=True)\n"
+                         "time.sleep(30)\n")
+        bwrap.chmod(0o755)
+        env = os.environ.copy()
+        env["PATH"] = str(self.root) + os.pathsep + env["PATH"]
+        process = subprocess.Popen(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                                    "--checkout", str(self.checkout), "--out", str(self.root / "signal-out"),
+                                    "--agent", "synthetic"], env=env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, text=True)
+        pid = None
+        try:
+            pid = int(process.stdout.readline().strip().split(":")[1])
+            process.send_signal(signal.SIGTERM)
+            process.communicate(timeout=5)
+            self.assertNotEqual(process.returncode, 0)
+        finally:
+            if pid is not None:
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            if process.poll() is None:
+                process.kill()
+                process.wait()
 
     def test_candidate_checkout_bind_paths(self):
         home = self.root / "home"

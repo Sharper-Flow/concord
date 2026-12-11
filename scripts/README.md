@@ -52,3 +52,7 @@ parts do not reconcile with its body is not counted as captured.
 Each capture also reads configuration documents through a private OpenCode
 server inside the sandbox. The report separates agent and default model
 declarations from the unknown effective runtime route.
+System blocks are split at observed OpenCode markers; section byte totals
+reconstruct each block. Owner labels use source-path roots, not proof that
+OpenCode loaded a particular file. Section tokens are counted separately.
+Each agent runs in its own PID namespace, and interruption stops its sandbox.

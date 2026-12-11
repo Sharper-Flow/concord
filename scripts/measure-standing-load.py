@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import signal
 import subprocess
 import sys
@@ -22,10 +23,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
-AGENTS = ["Concord", "Concord-RTE", "Concord-Planner", "concord-implement",
-          "concord-design", "concord-review", "concord-verify",
-          "concord-research", "concord-explore", "concord-lookup",
-          "concord-advisor"]
 LIMITATIONS = [
     "Filesystem Unix sockets remain reachable despite read-only mounts and network isolation; "
     "host services contacted through them can mutate host state. This is not a security boundary.",
@@ -163,7 +160,69 @@ def measure(value):
     return result
 
 
-def blocks(body):
+def default_agents(checkout):
+    generator = runpy.run_path(str(checkout / "scripts/generate-agent-profiles.py"))
+    manifest = json.loads((checkout / "contracts/agent-utilities.v1.json").read_text(encoding="utf-8"))
+    return [*generator["PRIMARY_PROFILE_IDS"], *generator["STEP_HELPER_IDS"],
+            *("concord-" + entry["id"] for entry in manifest["utilities"])]
+
+
+SECTION_MARKERS = re.compile(
+    r"(?m)^Instructions from: ([^\n]+)(?:\n|$)|^# Code Mode[^\n]*|"
+    r"^<available_skills>|^</available_skills>[ \t]*(?:\n|$)|^<mcp_instructions>|^</mcp_instructions>[ \t]*(?:\n|$)|"
+    r"^Here is some useful information about the environment you are running in:[^\n]*"
+)
+
+
+def system_sections(text, checkout=None, candidate=False):
+    sections = []
+    cursor = 0
+    kind = "agent_profile"
+    source = None
+    evidence = "opening system content; profile ownership is unverified"
+
+    def add(end):
+        if end <= cursor:
+            return
+        content = text[cursor:end]
+        owner = "unknown"
+        if source:
+            path = Path(source)
+            if checkout and (path == checkout or checkout in path.parents):
+                owner = "checkout"
+            elif path.is_relative_to(Path.home() / ".config/opencode"):
+                owner = "host config"
+            elif path.is_relative_to(Path.home() / ".local/share/concord"):
+                owner = "candidate Concord release" if candidate else "installed Concord release"
+        sections.append({"kind": kind, "source": source, "owner": owner, "evidence": evidence,
+                         "measurement": measure(content), "content": content})
+
+    for match in SECTION_MARKERS.finditer(text):
+        marker = match.group(0)
+        if marker.startswith("</"):
+            add(match.end())
+            cursor = match.end()
+            kind, source, evidence = "unattributed", None, "text after closing marker"
+            continue
+        add(match.start())
+        cursor = match.start()
+        source = match.group(1)
+        if source:
+            kind, evidence = "instruction", marker.rstrip("\n")
+        elif marker.startswith("# Code Mode"):
+            kind, evidence = "code_mode", marker
+        elif marker.startswith("<available_skills>"):
+            kind, evidence = "available_skills", marker
+        elif marker.startswith("<mcp_instructions>"):
+            kind, evidence = "mcp_instructions", marker
+        else:
+            kind, evidence = "environment", marker
+        source = source if kind == "instruction" else None
+    add(len(text))
+    return sections
+
+
+def blocks(body, checkout=None, candidate=False):
     items = []
     user_seen = False
     for index, message in enumerate(body.get("messages", [])):
@@ -177,9 +236,16 @@ def blocks(body):
             text = part.get("text", part) if isinstance(part, dict) else part
             evidence = re.findall(r"(?:^|\s)((?:/|~/)[^\s<>\"']+)", text) if isinstance(text, str) else []
             owner = "instruction or profile (path mentioned)" if evidence else "unknown"
-            items.append({"kind": role, "message_index": index, "block_index": number,
-                          "owner_guess": owner, "source_path_evidence": evidence,
-                          "measurement": measure(text), "content": text})
+            item = {"kind": role, "message_index": index, "block_index": number,
+                    "owner_guess": owner, "source_path_evidence": evidence,
+                    "measurement": measure(text), "content": text}
+            if role in ("system", "developer") and isinstance(text, str):
+                item["sections"] = system_sections(text, checkout, candidate)
+                item["section_bytes_match"] = (
+                    "".join(s["content"] for s in item["sections"]) == text
+                    and sum(s["measurement"]["utf8_bytes"] for s in item["sections"]) == item["measurement"]["utf8_bytes"]
+                )
+            items.append(item)
     for index, tool in enumerate(body.get("tools", [])):
         name = tool.get("function", {}).get("name", tool.get("name", "unknown"))
         items.append({"kind": "tool", "tool_index": index, "name": name,
@@ -188,9 +254,9 @@ def blocks(body):
     return items
 
 
-def captured(raw, model_id):
+def captured(raw, model_id, checkout=None, candidate=False):
     body = json.loads(raw)
-    items = blocks(body)
+    items = blocks(body, checkout, candidate)
     execute = [x for x in items if x["kind"] == "tool" and x["name"] == "execute"]
     system = [x for x in items if x["kind"] in ("system", "developer")]
     identity = {"model_matches": body.get("model") == model_id,
@@ -310,7 +376,7 @@ def inner(args):
     capture_env = dict(env, OPENCODE_CONFIG=str(out / "opencode.json"))
     results = []
     try:
-        agents = args.agent or AGENTS
+        agents = args.agent or default_agents(Path(args.checkout))
         if args.probe_only:
             agents = agents[:1]
         for index, agent in enumerate(agents):
@@ -340,7 +406,8 @@ def inner(args):
             result["requests"] = []
             for path in paths:
                 try:
-                    result["requests"].append(captured(Path(path).read_bytes(), args.model_id))
+                    result["requests"].append(captured(Path(path).read_bytes(), args.model_id,
+                                                       Path(args.checkout), bool(args.candidate_checkout)))
                 except (ValueError, UnicodeError, KeyError, TypeError) as exc:
                     result["requests"].append({"parse_error": str(exc), "path": path})
             first = result["requests"][0] if result["requests"] else {}
@@ -405,6 +472,32 @@ def aggregate_report(out, report):
             tokens = measurement["o200k_tokens"]
             name = str(part.get("name", "")).replace("|", "\\|").replace("\n", " ")
             lines.append(f"| {measurement['utf8_bytes']} | {tokens if tokens is not None else 'unavailable'} | {part['kind']} | {name} |")
+    lines += ["", "## Top sections and tools per agent by tokens",
+              "", "Section tokens are measured separately and are not additive across section boundaries."]
+    for result in results:
+        lines += ["", f"### {result['agent']}"]
+        first = result["requests"][0] if result["requests"] else {}
+        parts = first.get("blocks", [])
+        sections = [section for part in parts for section in part.get("sections", [])]
+        tools = [part for part in parts if part["kind"] == "tool"]
+        system = [part for part in parts if part["kind"] in ("system", "developer")]
+        matches = bool(system) and all(part.get("section_bytes_match", False) for part in system)
+        lines += [f"Section byte sums: {'verified' if matches else 'failed or unavailable'}."]
+        for label, entries in (("Sections", sections), ("Tools", tools)):
+            lines += ["", f"#### {label}", "", "| Tokens | Bytes | Kind | Source or name | Owner | Evidence |",
+                      "| ---: | ---: | --- | --- | --- | --- |"]
+            def token_key(item):
+                value = item["measurement"]["o200k_tokens"]
+                return value if value is not None else -1
+            for item in sorted(entries, key=token_key, reverse=True)[:10]:
+                measurement = item["measurement"]
+                tokens = measurement["o200k_tokens"]
+                values = [str(tokens) if tokens is not None else "unavailable",
+                          str(measurement["utf8_bytes"]), item["kind"],
+                          str(item.get("source") or item.get("name", "")),
+                          str(item.get("owner", item.get("owner_guess", "unknown"))),
+                          str(item.get("evidence", ""))]
+                lines.append("| " + " | ".join(value.replace("|", "\\|").replace("\n", " ") for value in values) + " |")
     lines += ["", "## Host configuration declarations", "",
               "Configuration documents are listed in discovery order; declarations do not prove effective runtime routing.",
               "", "| Agent | Agent model declarations | Default model declarations |",
@@ -446,7 +539,9 @@ def main():
         report = json.loads((source / "report.json").read_text(encoding="utf-8"))
         report["reanalyzed_from"] = str(source)
         for result in report["results"]:
-            result["requests"] = [captured(Path(path).read_bytes(), report["model_id"])
+            result["requests"] = [captured(Path(path).read_bytes(), report["model_id"],
+                                           Path(report["checkout"]) if report.get("checkout") else None,
+                                           bool(report.get("candidate_checkout")))
                                   for path in result["raw_bodies"]]
         aggregate_report(out, report)
         return 0
@@ -502,7 +597,7 @@ def main():
                 parser.error(f"candidate mount source or target missing: {source} -> {target}")
             candidate_binds.extend(["--ro-bind", str(source), str(target)])
     results = []
-    agents = args.agent or AGENTS
+    agents = args.agent or default_agents(checkout)
     if args.probe_only:
         agents = agents[:1]
     for index, agent in enumerate(agents):
@@ -513,12 +608,17 @@ def main():
         forwarded = ["--capture-worker", "--opencode", str(executable), "--checkout", str(checkout),
                      "--out", str(agent_out), "--model-id", args.model_id,
                      "--timeout", str(args.timeout), "--agent", agent]
-        command = ["bwrap", "--die-with-parent", "--unshare-net", "--ro-bind", "/", "/",
+        if args.candidate_checkout:
+            forwarded += ["--candidate-checkout", str(candidate)]
+        command = ["bwrap", "--die-with-parent", "--unshare-net", "--unshare-pid", "--ro-bind", "/", "/",
                    "--dev", "/dev", "--proc", "/proc", *masks,
                    "--overlay-src", str(cache), "--tmp-overlay", str(cache),
                    "--bind", str(out), str(out),
                    *candidate_binds,
                    "--chdir", str(checkout), sys.executable, str(Path(__file__).resolve()), *forwarded]
+        def interrupted(signum, _frame):
+            raise SystemExit(128 + signum)
+        previous = {sig: signal.signal(sig, interrupted) for sig in (signal.SIGINT, signal.SIGTERM)}
         try:
             process = subprocess.Popen(command, start_new_session=True)
             try:
@@ -530,6 +630,9 @@ def main():
         except OSError as exc:
             print(f"sandbox failed: {exc}", file=sys.stderr)
             exit_code = 1
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
         report_path = agent_out / "report.json"
         if report_path.exists():
             result = json.loads(report_path.read_text(encoding="utf-8"))["results"][0]

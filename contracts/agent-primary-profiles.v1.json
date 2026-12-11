@@ -176,11 +176,7 @@
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
-        "concord_work_transition",
-        "concord_work_trace",
-        "concord_product_view",
-        "concord_work_browse",
-        "concord_domain"
+        "concord_work_transition"
       ]
     },
     {
@@ -313,11 +309,7 @@
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
-        "concord_work_transition",
-        "concord_work_trace",
-        "concord_product_view",
-        "concord_work_browse",
-        "concord_domain"
+        "concord_work_transition"
       ]
     },
     {
@@ -383,11 +375,7 @@
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
-        "concord_work_transition",
-        "concord_work_trace",
-        "concord_product_view",
-        "concord_work_browse",
-        "concord_domain"
+        "concord_work_transition"
       ]
     },
     {
@@ -458,11 +446,7 @@
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
-        "concord_work_transition",
-        "concord_work_trace",
-        "concord_product_view",
-        "concord_work_browse",
-        "concord_domain"
+        "concord_work_transition"
       ]
     }
   ]

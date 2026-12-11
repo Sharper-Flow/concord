@@ -233,11 +233,11 @@ class ProfileTests(unittest.TestCase):
         # Flat permissions append after the host grants, just like pattern rules.
         flat = [(rule["action"], rule["effect"]) for rule in checks.v2_rules(frontmatter) if rule["resource"] == "*"]
         for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "question", "todowrite", "ci_watch",
-                     "opencode_mcp_connect", "opencode_mcp_disconnect", *checks.PLANNER_WRITERS, *CONCORD_READS):
+                     "opencode_mcp_connect", "opencode_mcp_disconnect", *checks.PLANNER_WRITERS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "deny", tool)
-        for tool in ("read", "glob", "grep", "execute", "webfetch"):
+        for tool in ("read", "glob", "grep", "execute", "webfetch", *CONCORD_READS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow", tool)
-        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS) | set(CONCORD_READS))
+        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
         bash = checks.permission_rules(frontmatter, "bash")
         self.assertNotIn("*", [pattern for pattern, _ in bash])
         host = [("*", "allow"), ("ps *", "deny"), ("kill *", "deny"), ("pkill *", "deny")]
@@ -272,12 +272,12 @@ class ProfileTests(unittest.TestCase):
         self.assertNotIn("\nmodel:", text)
         frontmatter = checks.split_frontmatter(text)
         flat = [(rule["action"], rule["effect"]) for rule in checks.v2_rules(frontmatter) if rule["resource"] == "*"]
-        for tool in ("question", *checks.PLANNER_WRITERS, *CONCORD_READS):
+        for tool in ("question", *checks.PLANNER_WRITERS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "deny", tool)
-        for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "execute", "read", "webfetch",
+        for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "execute", "read", "webfetch", *CONCORD_READS,
                      "playwright_browser_snapshot", "playwright_browser_take_screenshot"):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow", tool)
-        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS) | set(CONCORD_READS))
+        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
         bash = checks.permission_rules(frontmatter, "bash")
         self.assertNotIn("*", [pattern for pattern, _ in bash])
         host = [("*", "allow"), ("ps *", "deny"), ("kill *", "deny"), ("pkill *", "deny")]
@@ -307,7 +307,7 @@ class ProfileTests(unittest.TestCase):
         for tool in ("edit", "write", "patch", "read", "skill", "execute"):
             self.assertEqual(profile["tools"][tool], "allow", tool)
         self.assertEqual(profile["tools"]["question"], "deny")
-        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS) | set(CONCORD_READS))
+        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
         frontmatter = checks.split_frontmatter(text)
         bash = checks.permission_rules(frontmatter, "bash")
         self.assertNotIn("*", [pattern for pattern, _ in bash])
@@ -364,8 +364,8 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(profile["tools"][tool], "allow")
         self.assertEqual(profile["tools"]["question"], "deny")
         for tool in CONCORD_READS:
-            self.assertIn(tool, profile["denied_concord_tools"])
-        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS) | set(CONCORD_READS))
+            self.assertNotIn(tool, profile["denied_concord_tools"])
+        self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
         self.assertIn("`concord-review`", text)
 
     def test_reviewer_effective_permissions_preserve_host_safety_and_block_delivery(self):
@@ -433,9 +433,9 @@ class ProfileTests(unittest.TestCase):
             driver, reviewer = resolve("Concord"), resolve("concord-review")
             self.assertEqual(reviewer["mode"], "subagent")
             self.assertEqual(action(driver, "task", "concord-review"), "allow")
-            for tool in (*checks.PLANNER_WRITERS, *CONCORD_READS):
+            for tool in checks.PLANNER_WRITERS:
                 self.assertEqual(action(reviewer, tool), "deny", tool)
-            for tool in ("edit", "write"):
+            for tool in (*CONCORD_READS, "edit", "write"):
                 self.assertEqual(action(reviewer, tool), "allow", tool)
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "/synthetic/bin/concord invoke", "env concord invoke", "concord client register", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(reviewer, "bash", command), "deny", command)
@@ -464,9 +464,9 @@ class ProfileTests(unittest.TestCase):
             implementer = resolve("concord-implement")
             self.assertEqual(implementer["mode"], "subagent")
             self.assertEqual(action(driver, "task", "concord-implement"), "allow")
-            for tool in (*checks.PLANNER_WRITERS, *CONCORD_READS, "question"):
+            for tool in (*checks.PLANNER_WRITERS, "question"):
                 self.assertEqual(action(implementer, tool), "deny", tool)
-            for tool in ("edit", "write"):
+            for tool in (*CONCORD_READS, "edit", "write"):
                 self.assertEqual(action(implementer, tool), "allow", tool)
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "/synthetic/bin/concord invoke", "env concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(implementer, "bash", command), "deny", command)
@@ -479,8 +479,10 @@ class ProfileTests(unittest.TestCase):
             researcher = resolve("concord-research")
             self.assertEqual(researcher["mode"], "subagent")
             self.assertEqual(action(driver, "task", "concord-research"), "allow")
-            for tool in (*checks.PLANNER_WRITERS, *CONCORD_READS, "edit", "write", "patch", "apply_patch", "morph_edit", "question"):
+            for tool in (*checks.PLANNER_WRITERS, "edit", "write", "patch", "apply_patch", "morph_edit", "question"):
                 self.assertEqual(action(researcher, tool), "deny", tool)
+            for tool in CONCORD_READS:
+                self.assertEqual(action(researcher, tool), "allow", tool)
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(researcher, "bash", command), "deny", command)
             self.assertEqual(action(researcher, "bash", "git diff"), "allow")
@@ -491,9 +493,9 @@ class ProfileTests(unittest.TestCase):
             designer = resolve("concord-design")
             self.assertEqual(designer["mode"], "subagent")
             self.assertEqual(action(driver, "task", "concord-design"), "allow")
-            for tool in (*checks.PLANNER_WRITERS, *CONCORD_READS, "question"):
+            for tool in (*checks.PLANNER_WRITERS, "question"):
                 self.assertEqual(action(designer, tool), "deny", tool)
-            for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "playwright_browser_snapshot"):
+            for tool in (*CONCORD_READS, "edit", "write", "patch", "apply_patch", "morph_edit", "playwright_browser_snapshot"):
                 self.assertEqual(action(designer, tool), "allow", tool)
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(designer, "bash", command), "deny", command)

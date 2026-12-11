@@ -87,7 +87,7 @@ describe("primary role guard", () => {
     }
   })
 
-  for (const agent of ["concord-review", "concord-verify", "concord-implement", "concord-research", "concord-design"]) test(`${agent} enforces its Concord tool boundary before transport`, async () => {
+  for (const agent of ["concord-review", "concord-verify", "concord-implement", "concord-research", "concord-design"]) test(`${agent} keeps law reads and refuses every workflow write before transport`, async () => {
     for (const toolID of MUTATING) {
       const { calls, definition } = recording()
       await expect(guardPrimaryRole(toolID, definition).execute({}, context(agent))).rejects.toBeInstanceOf(PrimaryRoleRefusal)
@@ -95,13 +95,8 @@ describe("primary role guard", () => {
     }
     for (const toolID of READS) {
       const { calls, definition } = recording()
-      if (agent === "concord-verify") {
-        expect(await guardPrimaryRole(toolID, definition).execute({}, context(agent))).toBe("ran")
-        expect(calls).toEqual([{}])
-      } else {
-        await expect(guardPrimaryRole(toolID, definition).execute({}, context(agent))).rejects.toBeInstanceOf(PrimaryRoleRefusal)
-        expect(calls).toEqual([])
-      }
+      expect(await guardPrimaryRole(toolID, definition).execute({}, context(agent))).toBe("ran")
+      expect(calls).toEqual([{}])
     }
   })
 

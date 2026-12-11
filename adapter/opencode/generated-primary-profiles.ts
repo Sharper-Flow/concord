@@ -21,11 +21,7 @@ export const roleDeniedConcordTools: Readonly<Record<string, { readonly boundary
     "tools": [
       "concord_work_define",
       "concord_work_relate",
-      "concord_work_transition",
-      "concord_work_trace",
-      "concord_product_view",
-      "concord_work_browse",
-      "concord_domain"
+      "concord_work_transition"
     ]
   },
   "concord-verify": {
@@ -41,11 +37,7 @@ export const roleDeniedConcordTools: Readonly<Record<string, { readonly boundary
     "tools": [
       "concord_work_define",
       "concord_work_relate",
-      "concord_work_transition",
-      "concord_work_trace",
-      "concord_product_view",
-      "concord_work_browse",
-      "concord_domain"
+      "concord_work_transition"
     ]
   },
   "concord-design": {
@@ -53,11 +45,7 @@ export const roleDeniedConcordTools: Readonly<Record<string, { readonly boundary
     "tools": [
       "concord_work_define",
       "concord_work_relate",
-      "concord_work_transition",
-      "concord_work_trace",
-      "concord_product_view",
-      "concord_work_browse",
-      "concord_domain"
+      "concord_work_transition"
     ]
   },
   "concord-research": {
@@ -65,11 +53,7 @@ export const roleDeniedConcordTools: Readonly<Record<string, { readonly boundary
     "tools": [
       "concord_work_define",
       "concord_work_relate",
-      "concord_work_transition",
-      "concord_work_trace",
-      "concord_product_view",
-      "concord_work_browse",
-      "concord_domain"
+      "concord_work_transition"
     ]
   },
   "concord-explore": {

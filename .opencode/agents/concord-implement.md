@@ -61,10 +61,6 @@ permissions:
   - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
-  - {"action": "concord_work_trace", "resource": "*", "effect": "deny"}
-  - {"action": "concord_product_view", "resource": "*", "effect": "deny"}
-  - {"action": "concord_work_browse", "resource": "*", "effect": "deny"}
-  - {"action": "concord_domain", "resource": "*", "effect": "deny"}
 ---
 
 # concord-implement

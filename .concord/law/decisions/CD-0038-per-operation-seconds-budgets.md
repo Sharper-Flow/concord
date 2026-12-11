@@ -115,8 +115,6 @@ Omission is not a request for the maximum.
 - If commit may have occurred, the response is not `timeout`. It returns
   `operation_conflict` with reconciliation so cancellation cannot erase a
   possible effect.
-- Core-owned cross-authority work returns its durable `pending` or `partial`
-  operation and the same operation ID.
 - Native-owned work records what the native authority reported. Context
   cancellation is not proof that an external effect stopped or rolled back.
 
@@ -163,6 +161,8 @@ false after a commit or an external step may have occurred.
 
 ## Verification
 
+- `internal/agentcontract.TestEnvelopeRejectsRetiredPublicationVariants` checks
+  that the decoder and published schema reject retired envelope outcomes (D5).
 - `AJ8-budget-refused` checks that a 60-second workflow action is refused
   without changing the work version and that a retry at 30 seconds with the
   same idempotency key executes.

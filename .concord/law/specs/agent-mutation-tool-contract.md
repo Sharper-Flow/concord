@@ -100,8 +100,8 @@ or terminal-note changes.
 
 The mutable intent block is closed: title, task, and kind hint. Identity, lifecycle,
 memberships, relations, evidence, versions, authority, and historical locator cannot
-appear in it. A governing-law conflict returns a typed conflict and no mutation;
-the agent cannot silently shrink the accepted scope.
+appear in it. Independent review under CD-0230 catches work scope that conflicts
+with governing law; the agent cannot silently shrink the accepted scope.
 
 The optional `contract` is separate from the intent block. Its validation,
 version-addressed provenance, retained evidence, and current-proof requirements
@@ -152,10 +152,14 @@ one exercises arithmetic the product never performs. Test fixtures write
 `work.memberships_replaced` for that reason.
 
 Relation operations remain singular because each edge has its own graph oracle and
-version conflict. `depends_on` is an inverse read; `blocks` is written only by
-`resolve_overlap`. The other relation kinds have their own writers outside this
-tool: `raised_from` is an ordinary provenance relation, and the workflow
-`link_successor` action writes `forward_link`.
+version conflict. `depends_on` is a stored relation distinct from `blocks`, not
+its inverse read. The inverse read of `blocks` is `blocked_by`. `resolve_overlap`
+writes either kind with its work-version, contract-version and scope checks. The
+store's `relation.added` event also accepts both kinds, `parent`, `implements`,
+and `raised_from` as a provenance relation, under PM4's graph rules. No agent
+tool or CLI command emits that event; the agent mutation tool exposes no
+ordinary `link` operation. The workflow `link_successor` action writes
+`forward_link`.
 
 ## 3. Batch boundary
 
@@ -179,20 +183,16 @@ typed outcomes; reducing calls alone is insufficient.
 - External ops execute through their native tools. Concord's corresponding work
   transition completes only after native evidence is supplied; Concord never
   returns success merely because a provider call was launched.
-- A durable operation reference is not a generic job queue ID. It names one typed
-  operation, authority step, work item, and recovery contract.
-
 The [agent result envelope](agent-result-envelope.md) owns the common result/error fields.
 
-TS4 requires that routine inline success
-include changed references/new versions/next valid intents and that nonterminal
-durable results include current step and a safe next action—never a bare "started."
+Routine mutation success includes changed references, new versions and next valid
+intents under the agent result envelope, including its oversized-result transport.
 
 ## 5. Scenario mapping
 
 | Tool | TS1 scenarios |
 |---|---|
-| `concord_work_define` | AJ3 capture and spec conflict |
+| `concord_work_define` | AJ3 capture |
 | `concord_work_transition` | AJ4 start, complete, missing evidence, stale version; AJ8 budget refusal and native execution |
 | `concord_work_relate` | AJ5 Domain-overlap resolution |
 
@@ -290,7 +290,10 @@ or storage method is not sufficient evidence.
 - Criterion 4: scenario `AJ5-resolve-domain-overlap` checks a directed
   `depends_on` resolution and its linked relation and endpoint versions.
   `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent`
-  also checks the directed `blocks` resolution. `internal/agent.TestRegressionDefect5_CycleRefusalCarriesTypedViolations`
+  also checks the directed `blocks` resolution.
+  `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` exercises ordinary
+  `blocks` writes; `internal/store.TestQ8RelationNodes` exercises ordinary
+  `depends_on` writes. `internal/agent.TestRegressionDefect5_CycleRefusalCarriesTypedViolations`
   checks cycle refusal without a partial resolution or endpoint version change.
   `internal/store.TestOverlapResolutionVersionConflictNamesTheStaleEndpoint`
   checks stale work-version refusal for each endpoint at the store seam.

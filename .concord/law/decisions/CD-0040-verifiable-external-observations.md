@@ -249,7 +249,7 @@ operator-approved exception bound to the exact operation digest, subject, scope,
 and versions. The exception authorizes that one action despite missing proof; it
 never changes the record to verified or hides the omission.
 
-### D11. CD-0039 is amended before implementation
+### D11. Native-run reports carry the shared capture component
 
 Every CD-0039 native-run report embeds the shared capture component. Its
 `reporting_authority_ref`, native subject, evidence, asserted time, and status
@@ -260,11 +260,6 @@ A native status may be read as an attributed report while unverified.
 Any later completion, safety conclusion, or consequential action that consumes
 it follows D9. Reads never present `rolled_back` without its reporter and
 verification/freshness state.
-
-CD-0039 has no implementation or in-flight consumers, so this is a compatible
-law amendment at the cheapest point in its lifetime. CD-0039 and CD-0040 land in
-the same TS8 major implementation rather than adding verification in a second
-migration.
 
 ### D12. Surface and existing-record obligations
 

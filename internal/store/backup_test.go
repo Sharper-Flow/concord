@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -69,6 +70,62 @@ func TestInterruptedBackupRemovesPartialSnapshotAndManifest(t *testing.T) {
 	}
 	if _, err := os.Stat(manifestPath(destination)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("partial manifest stat error = %v", err)
+	}
+}
+
+func TestBackupCancellationAfterCopyStepRemovesStaging(t *testing.T) {
+	t.Parallel()
+	s := openTemp(t)
+	defer s.Close()
+	ctx := context.Background()
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE backup_source (value BLOB NOT NULL);
+		INSERT INTO backup_source VALUES (randomblob(2097152))`); err != nil {
+		t.Fatal(err)
+	}
+	var pageCount int
+	if err := s.db.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pageCount); err != nil {
+		t.Fatal(err)
+	}
+	if pageCount <= int(backupStepPages) {
+		t.Fatalf("source has %d pages, want more than one backup step", pageCount)
+	}
+	var before []byte
+	if err := s.db.QueryRowContext(ctx, `SELECT value FROM backup_source`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "snapshot.db")
+	backupCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	completedSteps := 0
+	backupCtx = context.WithValue(backupCtx, backupStartedContextKey{}, func(steps int) {
+		if steps > 0 {
+			completedSteps = steps
+			cancel()
+		}
+	})
+	_, err := Backup(backupCtx, s, destination)
+	if !errors.Is(err, context.Canceled) || completedSteps != 1 {
+		t.Fatalf("backup error = %v, completed steps = %d; want cancellation after one step", err, completedSteps)
+	}
+	for _, path := range []string{destination, manifestPath(destination)} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("unexpected published file %s: %v", path, err)
+		}
+	}
+	staging, err := filepath.Glob(filepath.Join(dir, ".concord-backup-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(staging) != 0 {
+		t.Errorf("backup staging files remain: %v", staging)
+	}
+	var after []byte
+	if err := s.db.QueryRowContext(ctx, `SELECT value FROM backup_source`).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(after, before) {
+		t.Error("backup changed the source row")
 	}
 }
 

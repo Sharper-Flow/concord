@@ -68,9 +68,8 @@ source of Concord authority. It is named by an opaque, non-secret
 ### D3. The typed report carries the outcome
 
 The retained typed native-run report has the `workflow.native_run_recorded`
-shape. Per CD-0040, if a native-run reporting surface is implemented, every
-report must embed the shared external-observation capture component. The closed
-domain payload contains:
+shape. Per CD-0040, every report embeds the shared external-observation capture
+component. The closed domain payload contains:
 
 ```text
 run_id                 # stable ID, 1–128 characters
@@ -86,10 +85,7 @@ actor_ref
 ```
 
 `recorded_at` is the core record time. `asserted_at` is the report's own
-RFC3339 time. If a reporting surface is implemented, it refuses an
-`asserted_at` more than two minutes after `recorded_at`; that skew uses the
-existing authority clock-skew bound, and a different value requires contract
-evidence. Reports are retained as
+RFC3339 time. Reports are retained as
 current rows, not rebuilt from an event log ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
 
 Phase controls the status vocabulary:
@@ -116,11 +112,6 @@ No second generic evidence authority is created. `workflow.evidence_bound`
 keeps its existing completed-operation backing rule. A native-run report may be
 used as completion evidence only through the existing explicit evidence-binding
 action and its authority checks.
-
-### D8. Unproved predicates do not authorize confirmation
-
-A workflow contract whose final predicate is not proved refuses premise
-confirmation with `missing_evidence`.
 
 ### D9. The execution boundary does not move
 
@@ -162,6 +153,8 @@ and carries no phase/status invariants.
   checks every declared phase and status pair builds a valid report, and
   `internal/store.TestNativeRunStatusVocabularyRejectsWrongPhaseAndUnknownStatus`
   checks a status from another phase and an unknown status are refused.
+  `internal/store.TestNativeRunVerificationParticipationAndEvidenceGate`
+  checks the report's shared observation binding and verification participation.
 - **D4:** `internal/store.TestNativeRunVerificationParticipationAndEvidenceGate`
   checks that an unverified native-run observation cannot bind as completion
   evidence, and that binding succeeds after verification.

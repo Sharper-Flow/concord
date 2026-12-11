@@ -493,8 +493,8 @@ func workflowPlanActionOwnerTx(ctx context.Context, tx *sql.Tx, workID, actionID
 }
 
 // workflowPlanStepAttemptAdmissionTx adds the tx-scoped contract-step rule to
-// the pure attempt admission: a step that declares approve_contract closes
-// only through the approval it hosts (CD-0203 D1).
+// the pure attempt admission: a step that declares approve_contract requires
+// its approval record before completion advances the step (CD-0203 D1).
 func workflowPlanStepAttemptAdmissionTx(ctx context.Context, q queryer, workID string, plan *WorkflowStepPlan, step, actionID string) error {
 	if err := workflowPlanStepAttemptAdmission(plan, step, actionID); err != nil {
 		return err

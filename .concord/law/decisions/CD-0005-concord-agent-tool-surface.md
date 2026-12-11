@@ -108,7 +108,7 @@ Binding: [`../specs/agent-adapter-transport-contract.md`](../specs/agent-adapter
 
 ### D7. Result/error/evidence envelope
 
-Every tool returns strict `ok|pending|partial|error`. Core and adapter origins are
+Every tool returns strict `ok|error`. Core and adapter origins are
 disjoint. Pagination, omissions, warnings, effect certainty, and recovery are
 structural. Source versions bind cursors internally; required evidence stays bound
 to the store or appears in typed operation payloads. No success boolean or raw
@@ -195,6 +195,8 @@ operator acceptance.
 
 ## Verification
 
+- `internal/agentcontract.TestEnvelopeRejectsRetiredPublicationVariants` checks
+  that the decoder and published schema reject retired envelope outcomes (D7).
 - `internal/agent.TestGeneratedOperationsCarryManifestOwnedBoundaries` checks
   that every generated operation carries consequence, input-schema, and
   result-schema metadata (D8).

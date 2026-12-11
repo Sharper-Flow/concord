@@ -14,7 +14,7 @@
     },
     {
       "criterion": 2,
-      "exemption": "internal/store.TestInterruptedBackupVerificationDiscardsSnapshotAndStaging checks cancellation after verification staging begins."
+      "exemption": "internal/store.TestBackupCancellationAfterCopyStepRemovesStaging checks cancellation after a copy step, cleanup, and unchanged source."
     },
     {
       "criterion": 3,
@@ -234,8 +234,10 @@ restore proof before introducing a daemon, remote store, or blob mechanism.
 
 - `internal/store.TestBackupUsesOnlineSnapshotAndPM10Manifest` checks manifest
   fields and verification (criterion 1).
-- `internal/store.TestInterruptedBackupVerificationDiscardsSnapshotAndStaging`
-  checks cleanup after cancellation during verification staging (criterion 2).
+- `internal/store.TestBackupCancellationAfterCopyStepRemovesStaging` checks
+  cancellation after a copy step, cleanup, and unchanged source (criterion 2);
+  `internal/store.TestInterruptedBackupVerificationDiscardsSnapshotAndStaging`
+  checks cleanup after cancellation during verification staging.
 - `internal/store.TestBackupDeletesForeignKeyCorruptCandidate` checks FK-only
   refusal and candidate and manifest cleanup (criterion 3).
 - `internal/store.TestRestoreStageRejectsCurrentStateTampering` checks the

@@ -286,7 +286,7 @@ func TestParentRelationRemovalRequiresBothEndpoints(t *testing.T) {
 
 func TestRelationKindsEnforceTheirOwnGraphRules(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"parent", "blocks"} {
+	for _, kind := range []string{"parent", "blocks", "depends_on"} {
 		t.Run(kind+" cycle", func(t *testing.T) {
 			s := openTemp(t)
 			for _, id := range []string{"a", "b", "c"} {

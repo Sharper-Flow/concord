@@ -29,7 +29,7 @@
     },
     {
       "criterion": 5,
-      "exemption": "Durable-outcome classification is an envelope property. See Verification for a schema rejection case."
+      "exemption": "Outcome classification is an envelope property. See Verification for schema rejection cases."
     }
   ]
 }
@@ -45,16 +45,15 @@
 ## Context
 
 Every tool call needs one shared result law. This record fixes the strict JSON envelope with exactly one
-outcome per call, its universal fields, the durable outcomes, the typed error
+outcome per call, its universal fields, the typed error
 contract, pagination and output bounds, and adapter transport failures.
 ## Contract
 
 Recovery reconciles current state and names a caller action; no replay exists
 ([CD-0242](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) D2 and D12).
 
-The binding contract is sections 1 through 9: the four-outcome decision,
-universal fields, the `ok` payload forms, durable `pending` and `partial`
-outcomes, the closed error contract with recovery actions, omission semantics,
+The binding contract is sections 1 through 9: the two-outcome decision,
+universal fields, the `ok` payload forms, the closed error contract with recovery actions, omission semantics,
 pagination and output bounds with the producer-side completeness obligation,
 and adapter transport failures. Sections 10 through 12 record scenario requirements, rejected
 alternatives, and falsifiers, and carry no obligation.
@@ -65,13 +64,10 @@ Every Concord tool returns one strict JSON envelope with exactly one outcome:
 | Outcome | Meaning |
 |---|---|
 | `ok` | The requested logical operation completed. For mutations, all claimed effects are authoritative and attributable. |
-| `pending` | One durable typed operation exists and has not reached a final state. This is not success. |
-| `partial` | At least one cross-authority step occurred, but the logical operation did not complete. Completed/failed steps and recovery are explicit. This is not success. |
 | `error` | The request did not produce a successful logical result. Retry and recovery semantics are typed. |
 
 No `success` boolean exists. A committed-but-incomplete operation cannot hide under
-`ok`; a transport timeout cannot imply failure if the core has a durable pending or
-partial operation; and prose never owns result classification.
+`ok`; a transport timeout does not establish that no effect occurred; and prose never owns result classification.
 
 ## 2. Universal fields
 
@@ -81,9 +77,9 @@ Every outcome carries:
 |---|---|
 | `schema_version` | Envelope schema version. |
 | `manifest_digest` | Exact generated current-manifest digest bound to this client, session, invocation, and result. |
-| `origin` | `core` for a schema-valid core response. `adapter` only when no core envelope exists, for a fail-closed transport error or a pre-dispatch input refusal with no effect. |
+| `origin` | `core` for a schema-valid core response. `adapter` for a fail-closed transport error or a pre-dispatch input refusal. |
 | `tool`, `operation` | One accepted TS3/TS4 pair. A pre-dispatch wrapper refusal uses an empty `operation` if no accepted pair can be resolved. |
-| `outcome` | `ok|pending|partial|error`. |
+| `outcome` | `ok|error`. |
 | `next_cursor` | Opaque continuation token or `null`; always present, so absent never means silently truncated. |
 | `omissions` | Typed known omissions; empty when complete. |
 | `warnings` | Typed non-fatal warnings; empty when none. |
@@ -110,27 +106,11 @@ separate status/show tool merely to learn the resulting version, canonical refer
 or next valid intent. The oversized-result transport in [§8.2](#82-lossless-oversized-result-transport)
 is the exception.
 
-## 4. Durable outcomes
+## 4. Effect uncertainty
 
-### `pending`
-
-Returns one `operation_ref` with stable operation ID, kind, version, current state,
-current step, update time, and safe `next_action`. The reference is the TS4 recovery
-authority, not a generic queue ID.
-
-### `partial`
-
-Returns:
-
-- the same versioned `operation_ref`;
-- ordered `completed_steps`;
-- optional `failed_step`;
-- typed `error`; and
-- one structural `recovery_action`.
-
-`partial` never includes `success` or starts a second operation on retry.
-Reconciliation uses the same operation ID,
-expected operation version, and idempotency identity.
+An error's `effect_state` reports whether effects are absent or possible. The
+caller reconciles possible effects before retrying and does not treat a
+transport timeout as proof that no effect occurred.
 
 ## 5. Error contract
 
@@ -140,7 +120,7 @@ Every error contains:
 kind
 retry_safe
 recovery_action
-effect_state         # none | possible; `partial` outcomes require partial
+effect_state         # none | possible
 message?             # human aid only; agents branch on kind/action
 current_versions[]?
 candidates[]?
@@ -282,8 +262,7 @@ closed `malformed_response`/`invalid_input`, `limit_exceeded`, or
 
 Consumers reject malformed or oversized structured output. They never replace a
 rejected result with a head, tail, middle, or other excerpt; legitimate partial
-coverage uses only the existing `partial`, `omissions`, and pagination
-mechanisms.
+coverage uses omissions and pagination.
 
 ### 8.2 Lossless oversized-result transport
 
@@ -301,14 +280,15 @@ Tests prove both inline and reconstructed results meet the same completeness, ve
 
 ## 9. Adapter failures and local refusals
 
-When no valid core envelope is available, TS6's adapter may construct a minimal
+When no valid core envelope is available, or a core envelope carries a different
+manifest digest, TS6's adapter may construct a minimal
 `error` envelope with `origin=adapter`. Adapter origin includes
 transport failures, pre-dispatch input refusals,
 and native host failures. It never claims core authority.
 
 The [canonical envelope schema](../../../contracts/agent-tool-envelope.schema.json)
 owns the machine vocabulary. [Section 5](#5-error-contract) constrains recovery for each kind.
-Adapter errors admit effect `none` or `possible`, never `partial`.
+Adapter errors admit effect `none` or `possible`.
 The schema admits these adapter-origin kinds:
 
 | Kind | Meaning | Effect | Recovery |
@@ -436,10 +416,9 @@ compatibility treatment. Prose convenience is not sufficient evidence.
   When another operation, scope, or tampering attempt consumes it
   Then the core returns `invalid_cursor`.
 
-- Given a committed-but-incomplete cross-authority operation
-  When the caller inspects it
-  Then the outcome is `pending` or `partial` with a versioned operation
-  reference and recovery action, never `ok`.
+- Given an envelope whose outcome is `pending` or `partial`
+  When it is validated
+  Then it is rejected.
 
 ## Verification
 

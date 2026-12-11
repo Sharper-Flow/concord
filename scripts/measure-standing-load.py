@@ -1,0 +1,546 @@
+#!/usr/bin/env python3
+"""Capture OpenCode's first provider request in an isolated network namespace.
+
+Artifacts contain complete prompts and may contain secrets. Keep them private.
+The sandbox does not isolate filesystem Unix sockets or host services reached
+through them; read-only mounts are not a complete security boundary.
+"""
+
+import argparse
+import functools
+import hashlib
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import tempfile
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+
+AGENTS = ["Concord", "Concord-RTE", "Concord-Planner", "concord-implement",
+          "concord-design", "concord-review", "concord-verify",
+          "concord-research", "concord-explore", "concord-lookup",
+          "concord-advisor"]
+LIMITATIONS = [
+    "Filesystem Unix sockets remain reachable despite read-only mounts and network isolation; "
+    "host services contacted through them can mutate host state. This is not a security boundary.",
+    "Local MCP processes may run; remote MCP servers are unreachable by design. "
+    "A missing capture is not proof of an MCP failure.",
+    "Read-only host paths can prevent plugins from starting.",
+    "Candidate mounts mirror the release workflow packaging paths and must change when packaging changes.",
+    "Temporary and runtime socket directories are masked, but sockets elsewhere remain reachable.",
+    "The selected OpenAI-compatible provider may select a different system prompt "
+    "than the agent's ordinary provider. Source attribution is heuristic.",
+    "Raw request bodies, logs, and reports can contain sensitive data; keep the output private.",
+]
+PROMPT = "Reply with exactly OK. Do not use tools."
+LOOPBACK = ".".join(("127", "0", "0", "1"))
+ENCODING_URL = "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
+ENCODING_SHA256 = "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
+
+
+def tokenizer_cache():
+    return (os.environ.get("TIKTOKEN_CACHE_DIR") or os.environ.get("DATA_GYM_CACHE_DIR")
+            or str(Path(tempfile.gettempdir()) / "data-gym-cache"))
+
+
+@functools.lru_cache(maxsize=1)
+def encoding():
+    import tiktoken
+    cache = Path(tokenizer_cache()) / hashlib.sha1(ENCODING_URL.encode()).hexdigest()
+    data = cache.read_bytes()
+    if hashlib.sha256(data).hexdigest() != ENCODING_SHA256:
+        raise ValueError(f"invalid o200k_base cache hash: {cache}")
+    return tiktoken.get_encoding("o200k_base")
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def stop_group(process):
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        process.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
+
+
+def json_bytes(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def top_level_spans(raw):
+    """Partition raw wire bytes into top-level JSON values and all other bytes."""
+    text = raw.decode("utf-8")
+    decoder = json.JSONDecoder()
+    pos = 0
+
+    def whitespace(i):
+        while i < len(text) and text[i] in " \t\r\n":
+            i += 1
+        return i
+
+    pos = whitespace(pos)
+    if text[pos] != "{":
+        raise ValueError("request is not an object")
+    pos += 1
+    spans = []
+    while True:
+        pos = whitespace(pos)
+        if text[pos] == "}":
+            break
+        key, pos = decoder.raw_decode(text, pos)
+        pos = whitespace(pos)
+        if text[pos] != ":":
+            raise ValueError("missing colon")
+        pos = whitespace(pos + 1)
+        start = pos
+        _, pos = decoder.raw_decode(text, pos)
+        spans.append({"field": key, "wire_bytes": len(text[start:pos].encode("utf-8"))})
+        pos = whitespace(pos)
+        if text[pos] == ",":
+            pos += 1
+        elif text[pos] != "}":
+            raise ValueError("missing comma")
+    overhead = len(raw) - sum(item["wire_bytes"] for item in spans)
+    return {"fields": spans, "syntax_and_keys_bytes": overhead,
+            "sum_bytes": overhead + sum(item["wire_bytes"] for item in spans),
+            "body_bytes": len(raw), "matches": overhead + sum(item["wire_bytes"] for item in spans) == len(raw)}
+
+
+def measure(value):
+    encoded = value.encode("utf-8") if isinstance(value, str) else json_bytes(value)
+    result = {"utf8_bytes": len(encoded), "sha256": hashlib.sha256(encoded).hexdigest()}
+    try:
+        result["o200k_tokens"] = len(encoding().encode(encoded.decode("utf-8"), disallowed_special=()))
+    except Exception as exc:
+        result["o200k_tokens"] = None
+        result["o200k_error"] = f"{type(exc).__name__}: {exc}"
+    return result
+
+
+def blocks(body):
+    items = []
+    user_seen = False
+    for index, message in enumerate(body.get("messages", [])):
+        role = message.get("role")
+        if role not in ("system", "developer") and not (role == "user" and not user_seen):
+            continue
+        user_seen |= role == "user"
+        content = message.get("content", "")
+        parts = content if isinstance(content, list) else [content]
+        for number, part in enumerate(parts):
+            text = part.get("text", part) if isinstance(part, dict) else part
+            evidence = re.findall(r"(?:^|\s)((?:/|~/)[^\s<>\"']+)", text) if isinstance(text, str) else []
+            owner = "instruction or profile (path mentioned)" if evidence else "unknown"
+            items.append({"kind": role, "message_index": index, "block_index": number,
+                          "owner_guess": owner, "source_path_evidence": evidence,
+                          "measurement": measure(text), "content": text})
+    for index, tool in enumerate(body.get("tools", [])):
+        name = tool.get("function", {}).get("name", tool.get("name", "unknown"))
+        items.append({"kind": "tool", "tool_index": index, "name": name,
+                      "owner_guess": "unknown", "source_path_evidence": [],
+                      "measurement": measure(tool), "content": tool})
+    return items
+
+
+def captured(raw, model_id):
+    body = json.loads(raw)
+    items = blocks(body)
+    execute = [x for x in items if x["kind"] == "tool" and x["name"] == "execute"]
+    system = [x for x in items if x["kind"] in ("system", "developer")]
+    identity = {"model_matches": body.get("model") == model_id,
+                "prompt_matches": any(x["kind"] == "user" and
+                                      isinstance(x["content"], str) and PROMPT in x["content"]
+                                      for x in items)}
+    identity["verified"] = all(identity.values())
+    return {"wire_partition": top_level_spans(raw), "blocks": items,
+            "request_identity": identity,
+            "system_blocks_utf8_bytes": sum(x["measurement"]["utf8_bytes"] for x in system),
+            "system_prompt_variant": {"status": "observed content; upstream variant name unknown",
+                                      "block_sha256": [x["measurement"]["sha256"] for x in system],
+                                      "source_paths": sorted({p for x in system for p in x["source_path_evidence"]})},
+             "execute_tool": {"present": bool(execute), "definitions": [x["measurement"] for x in execute]}}
+
+
+def configured_model(opencode, checkout, env, timeout, log_path, agent):
+    result = {"status": "not observed", "agent_declarations": [], "default_declarations": [],
+              "effective_model": None}
+    try:
+        with log_path.open("wb") as log:
+            process = subprocess.Popen([opencode, "api", "--standalone", "get", "/api/config"],
+                                       cwd=checkout, env=env, stdout=subprocess.PIPE,
+                                       stderr=log, start_new_session=True)
+            try:
+                output, _ = process.communicate(timeout=min(timeout, 20))
+                if process.returncode:
+                    raise ValueError(f"configuration API exit {process.returncode}")
+            finally:
+                stop_group(process)
+        documents = json.loads(output)
+        if not isinstance(documents, list):
+            raise ValueError("configuration API returned a non-list")
+        for document in documents:
+            if document.get("type") != "document":
+                continue
+            info = document.get("info", {})
+            source = document.get("path")
+            if "model" in info:
+                result["default_declarations"].append({"source": source, "model": info["model"]})
+            agent_info = info.get("agents", {}).get(agent, {})
+            if "model" in agent_info:
+                result["agent_declarations"].append({"source": source, "model": agent_info["model"]})
+        result["status"] = "declarations observed; runtime routing unknown"
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.TimeoutExpired) as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    return result
+
+
+def inner(args):
+    out = Path(args.out)
+    os.environ.setdefault("TIKTOKEN_CACHE_DIR", tokenizer_cache())
+    for name, directory in (("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state"),
+                            ("XDG_RUNTIME_DIR", "runtime"),
+                            ("TMPDIR", "tmp"), ("TMP", "tmp"), ("TEMP", "tmp")):
+        os.environ[name] = str(out / directory)
+    for name in list(os.environ):
+        if name.startswith(("HC_", "HERDR_", "OC_RUN_")) or name in ("OPENCODE_SERVER", "OPENCODE_SERVER_URL"):
+            del os.environ[name]
+    current = {"index": None, "started": None}
+    lock = threading.Lock()
+    captures = {}
+    first_elapsed = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *unused):
+            pass
+
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            if self.path != "/v1/chat/completions":
+                self.send_error(404)
+                return
+            with lock:
+                index = current["index"]
+                first_elapsed.setdefault(index, time.monotonic() - current["started"])
+                number = len(captures.setdefault(index, []))
+                path = out / f"request-{index}-{number}.json"
+                path.write_bytes(raw)
+                captures[index].append(str(path))
+            try:
+                request = json.loads(raw)
+            except ValueError:
+                self.send_error(400)
+                return
+            common = {"id": "capture", "created": 1, "model": args.model_id}
+            if request.get("stream"):
+                chunk = dict(common, object="chat.completion.chunk", choices=[
+                    {"index": 0, "delta": {"role": "assistant", "content": "OK"}, "finish_reason": None}])
+                end = dict(common, object="chat.completion.chunk", choices=[
+                    {"index": 0, "delta": {}, "finish_reason": "stop"}])
+                data = ("data: " + json.dumps(chunk) + "\n\ndata: " + json.dumps(end) +
+                        "\n\ndata: [DONE]\n\n").encode()
+                content_type = "text/event-stream"
+            else:
+                data = json_bytes(dict(common, object="chat.completion", choices=[
+                    {"index": 0, "message": {"role": "assistant", "content": "OK"}, "finish_reason": "stop"}]))
+                content_type = "application/json"
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    server = ThreadingHTTPServer((LOOPBACK, 0), Handler)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    config = {"providers": {"standing-load": {
+        "name": "Standing load capture",
+        "package": "@opencode/ai/providers/openai-compatible",
+        "settings": {"baseURL": f"http://{LOOPBACK}:{server.server_port}/v1", "apiKey": "synthetic"},
+        "models": {args.model_id: {"name": args.model_id, "capabilities": {"tools": True},
+                                    "limit": {"context": 1000000, "output": 4096}}}}}}
+    write_json(out / "opencode.json", config)
+    env = os.environ.copy()
+    env["OPENCODE_DISABLE_MODELS_FETCH"] = "true"
+    capture_env = dict(env, OPENCODE_CONFIG=str(out / "opencode.json"))
+    results = []
+    try:
+        agents = args.agent or AGENTS
+        if args.probe_only:
+            agents = agents[:1]
+        for index, agent in enumerate(agents):
+            current["index"] = index
+            command = [args.opencode, "run", "--standalone", "--print-logs", "--log-level", "debug", "--agent", agent,
+                       "--model", "standing-load/" + args.model_id, PROMPT]
+            result = {"agent": agent, "command": command, "status": "not captured",
+                      "mcp": "remote MCP unreachable by design; actual MCP state not observed",
+                      "host_configured_model": configured_model(
+                          args.opencode, args.checkout, env, args.timeout, out / f"config-{index}.log", agent)}
+            with (out / f"agent-{index}.log").open("wb") as log:
+                try:
+                    current["started"] = time.monotonic()
+                    process = subprocess.Popen(command, cwd=args.checkout, env=capture_env,
+                                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                    try:
+                        result["exit_code"] = process.wait(timeout=args.timeout)
+                    finally:
+                        stop_group(process)
+                except subprocess.TimeoutExpired:
+                    result["timeout"] = True
+                except OSError as exc:
+                    result["error"] = str(exc)
+            paths = captures.get(index, [])
+            result["raw_bodies"] = paths
+            result["first_request_elapsed_seconds"] = first_elapsed.get(index)
+            result["requests"] = []
+            for path in paths:
+                try:
+                    result["requests"].append(captured(Path(path).read_bytes(), args.model_id))
+                except (ValueError, UnicodeError, KeyError, TypeError) as exc:
+                    result["requests"].append({"parse_error": str(exc), "path": path})
+            if result["requests"] and result["requests"][0].get("request_identity", {}).get("verified"):
+                result["status"] = "captured"
+            log_text = (out / f"agent-{index}.log").read_text(encoding="utf-8", errors="replace")
+            result["loaded_sources"] = [line for line in log_text.splitlines()
+                                        if re.search(r"(instruction|agent|profile)", line, re.I)
+                                        and re.search(r"[/\\].*\.(?:md|jsonc?)", line, re.I)]
+            result["plugin_errors"] = [line for line in log_text.splitlines()
+                                       if re.search(r"plugin", line, re.I)
+                                       and re.search(r"error|read.only|failed|eacces|erofs", line, re.I)]
+            results.append(result)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+    report = {"limitations": LIMITATIONS, "checkout": args.checkout,
+              "mounted_checkout": args.checkout, "config_source": str(out / "opencode.json"),
+              "profile_sources": "Checkout discovery is enabled alongside host configuration; "
+                                 "the actual source of each block is not exposed by the endpoint. "
+                                 "Paths mentioned in captured blocks are evidence, not proof of ownership.",
+              "config_probe": "observed" if any(r["status"] == "captured" for r in results) else "not observed",
+              "model_id": args.model_id, "results": results}
+    write_json(out / "report.json", report)
+    lines = ["# Standing load", "", "**Sensitive: contains full prompt and request bodies.**", "",
+             "## Limitations", *["- " + item for item in LIMITATIONS], "",
+             f"Provider config probe: {report['config_probe']}.", "",
+             "## Agents", "", "| Agent | Status | Requests | System UTF-8 bytes | Execute tool |",
+             "| --- | --- | ---: | ---: | --- |"]
+    largest = []
+    for result in results:
+        for index, request in enumerate(result["requests"]):
+            if not request.get("request_identity", {}).get("verified"):
+                continue
+            for block in request["blocks"]:
+                largest.append((block["measurement"]["utf8_bytes"], result["agent"], index,
+                                block["kind"], block.get("name", "")))
+        verified = [r for r in result["requests"] if r.get("request_identity", {}).get("verified")]
+        totals = ", ".join(str(r["system_blocks_utf8_bytes"]) for r in verified) or "unknown"
+        execute = ", ".join("yes" if r["execute_tool"]["present"] else "no" for r in verified) or "unknown"
+        safe_agent = result["agent"].replace("|", "\\|").replace("\n", " ")
+        lines.append(f"| {safe_agent} | {result['status']} | {len(result['raw_bodies'])} | {totals} | {execute} |")
+    lines += ["", "System totals are per verified request, not additive across retries.", "",
+              "## Ten largest blocks", "", "| UTF-8 bytes | Agent | Request | Kind | Tool |",
+              "| ---: | --- | ---: | --- | --- |"]
+    for size, agent, index, kind, name in sorted(largest, reverse=True)[:10]:
+        fields = [str(size), agent, str(index), kind, str(name)]
+        lines.append("| " + " | ".join(field.replace("|", "\\|").replace("\n", " ") for field in fields) + " |")
+    lines += ["", "Full blocks, source-path evidence, wire accounting and execute-tool measurements are in report.json."]
+    (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return 0 if all(r["status"] == "captured" for r in results) else 1
+
+
+def aggregate_report(out, report):
+    results = report["results"]
+    write_json(out / "report.json", report)
+    lines = ["# Standing load", "", "Sensitive: full requests and logs are private.", "",
+             *["- " + item for item in LIMITATIONS], "",
+             "| Agent | Status | First request seconds | System bytes | System tokens | Total part bytes | Total part tokens |",
+             "| --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+    largest = []
+    for result in results:
+        first = result["requests"][0] if result["requests"] else {}
+        parts = first.get("blocks", [])
+        system = [part for part in parts if part["kind"] in ("system", "developer")]
+        def total_tokens(items):
+            values = [part["measurement"]["o200k_tokens"] for part in items]
+            return str(sum(values)) if values and all(value is not None for value in values) else "unavailable"
+        byte_total = sum(part["measurement"]["utf8_bytes"] for part in parts)
+        system_total = sum(part["measurement"]["utf8_bytes"] for part in system)
+        elapsed = result.get("first_request_elapsed_seconds")
+        elapsed_text = f"{elapsed:.3f}" if elapsed is not None else "unavailable"
+        lines.append(f"| {result['agent']} | {result['status']} | {elapsed_text} | {system_total} | {total_tokens(system)} | {byte_total} | {total_tokens(parts)} |")
+        for part in parts:
+            largest.append((part["measurement"]["utf8_bytes"], result["agent"], part["kind"], part.get("name", "")))
+    lines += ["", "## Ten largest parts", "", "| Bytes | Agent | Kind | Name |", "| ---: | --- | --- | --- |"]
+    for size, agent, kind, name in sorted(largest, reverse=True)[:10]:
+        lines.append(f"| {size} | {agent} | {kind} | {name} |")
+    lines += ["", "## Largest parts by agent"]
+    for result in results:
+        lines += ["", f"### {result['agent']}", "", "| Bytes | Tokens | Kind | Name |",
+                  "| ---: | ---: | --- | --- |"]
+        first = result["requests"][0] if result["requests"] else {}
+        parts = sorted(first.get("blocks", []), key=lambda part: part["measurement"]["utf8_bytes"], reverse=True)
+        for part in parts[:10]:
+            measurement = part["measurement"]
+            tokens = measurement["o200k_tokens"]
+            name = str(part.get("name", "")).replace("|", "\\|").replace("\n", " ")
+            lines.append(f"| {measurement['utf8_bytes']} | {tokens if tokens is not None else 'unavailable'} | {part['kind']} | {name} |")
+    lines += ["", "## Host configuration declarations", "",
+              "Configuration documents are listed in discovery order; declarations do not prove effective runtime routing.",
+              "", "| Agent | Agent model declarations | Default model declarations |",
+              "| --- | --- | --- |"]
+    for result in results:
+        models = result.get("host_configured_model", {})
+        agent_models = json.dumps(models.get("agent_declarations", []), ensure_ascii=False)
+        defaults = json.dumps(models.get("default_declarations", []), ensure_ascii=False)
+        if models.get("status") != "declarations observed; runtime routing unknown":
+            agent_models = "not observed: " + str(models.get("error", "not recorded"))
+            defaults = "not observed"
+        def safe(value):
+            return value.replace("|", "\\|").replace("\n", " ")
+        lines.append(f"| {safe(result['agent'])} | {safe(agent_models)} | {safe(defaults)} |")
+    lines += ["", "Source evidence, errors, wire accounting, and full blocks are in report.json and per-agent logs."]
+    (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--opencode", help="Absolute path to the OpenCode executable")
+    parser.add_argument("--checkout", help="Checkout whose configuration and profiles to load")
+    parser.add_argument("--out", required=True, help="New private output directory (all captures are sensitive)")
+    parser.add_argument("--candidate-checkout", help="Mount candidate shipped files over the installed release")
+    parser.add_argument("--reanalyze", help="Re-analyze raw bodies from a retained report")
+    parser.add_argument("--agent", action="append", help="Agent to measure; repeat to select multiple")
+    parser.add_argument("--model-id", default="claude-opus-5-5")
+    parser.add_argument("--timeout", type=int, default=180, help="Per-agent timeout in seconds")
+    parser.add_argument("--sandbox", choices=["bwrap"], default="bwrap")
+    parser.add_argument("--probe-only", action="store_true", help="Run only the first selected agent to probe configuration")
+    parser.add_argument("--capture-worker", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.capture_worker:
+        return inner(args)
+    if args.reanalyze:
+        out = Path(args.out).resolve()
+        os.umask(0o077)
+        out.mkdir(mode=0o700, parents=False, exist_ok=False)
+        source = Path(args.reanalyze).resolve(strict=True)
+        report = json.loads((source / "report.json").read_text(encoding="utf-8"))
+        report["reanalyzed_from"] = str(source)
+        for result in report["results"]:
+            result["requests"] = [captured(Path(path).read_bytes(), report["model_id"])
+                                  for path in result["raw_bodies"]]
+        aggregate_report(out, report)
+        return 0
+    if not args.checkout or not args.opencode:
+        parser.error("--checkout and --opencode are required for capture")
+    checkout = Path(args.checkout).resolve(strict=True)
+    executable = Path(args.opencode).resolve(strict=True)
+    out = Path(args.out).resolve()
+    if not checkout.is_dir() or not executable.is_file() or args.timeout <= 0:
+        parser.error("checkout and executable must exist and timeout must be positive")
+    if out == checkout or checkout in out.parents:
+        parser.error("output must be outside the checkout")
+    os.umask(0o077)
+    out.mkdir(mode=0o700, parents=False, exist_ok=False)
+    runtime_paths = {Path("/tmp")}
+    configured_runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if configured_runtime:
+        runtime_paths.add(Path(configured_runtime).resolve())
+    runtime_paths.add(Path(f"/run/user/{os.getuid()}"))
+    protected = (out, checkout, executable, Path(__file__).resolve(), Path(sys.executable).resolve())
+    for path in runtime_paths:
+        if any(path == target or path in target.parents for target in protected):
+            parser.error("masked temporary/runtime directories cannot contain the output, checkout, or executables")
+    masks = []
+    for path in sorted(runtime_paths, key=lambda item: len(item.parts)):
+        if path.is_dir():
+            masks.extend(["--tmpfs", str(path)])
+    print("WARNING: filesystem Unix socket IPC can bypass containment; see report limitations.", file=sys.stderr)
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache").resolve()
+    if not cache.is_dir():
+        parser.error("host cache directory must exist for the temporary overlay")
+    candidate_binds = []
+    missing = []
+    if args.candidate_checkout:
+        candidate = Path(args.candidate_checkout).resolve(strict=True)
+        installed = (Path.home() / ".local/share/concord/current").resolve(strict=True)
+        # This mapping mirrors the release workflow packing step; update it when packaging changes.
+        mappings = [(candidate / "skills", installed / "skills"),
+                    (candidate / ".concord/instructions", installed / "instructions"),
+                    (candidate / "adapter/opencode", installed / "adapter/opencode")]
+        for source in sorted((candidate / ".opencode/agents").glob("*oncord*.md")):
+            for target in (installed / "agents" / source.name,
+                           Path.home() / ".config/opencode/agents" / source.name):
+                if target.exists():
+                    mappings.append((source, target))
+                else:
+                    missing.append({"candidate": str(source), "missing_target": str(target)})
+            checkout_agent = checkout / ".opencode/agents" / source.name
+            if checkout_agent.exists() and source != checkout_agent:
+                mappings.append((source, checkout_agent))
+        for source, target in mappings:
+            if not source.exists() or not target.exists():
+                parser.error(f"candidate mount source or target missing: {source} -> {target}")
+            candidate_binds.extend(["--ro-bind", str(source), str(target)])
+    results = []
+    agents = args.agent or AGENTS
+    if args.probe_only:
+        agents = agents[:1]
+    for index, agent in enumerate(agents):
+        agent_out = out / f"agent-{index}"
+        agent_out.mkdir(mode=0o700)
+        for name in ("data", "state", "cache", "tmp", "runtime"):
+            (agent_out / name).mkdir(mode=0o700)
+        forwarded = ["--capture-worker", "--opencode", str(executable), "--checkout", str(checkout),
+                     "--out", str(agent_out), "--model-id", args.model_id,
+                     "--timeout", str(args.timeout), "--agent", agent]
+        command = ["bwrap", "--die-with-parent", "--unshare-net", "--ro-bind", "/", "/",
+                   "--dev", "/dev", "--proc", "/proc", *masks,
+                   "--overlay-src", str(cache), "--tmp-overlay", str(cache),
+                   "--bind", str(out), str(out),
+                   *candidate_binds,
+                   "--chdir", str(checkout), sys.executable, str(Path(__file__).resolve()), *forwarded]
+        try:
+            process = subprocess.Popen(command, start_new_session=True)
+            try:
+                exit_code = process.wait(timeout=args.timeout + 30)
+            finally:
+                stop_group(process)
+        except subprocess.TimeoutExpired:
+            exit_code = 1
+        except OSError as exc:
+            print(f"sandbox failed: {exc}", file=sys.stderr)
+            exit_code = 1
+        report_path = agent_out / "report.json"
+        if report_path.exists():
+            result = json.loads(report_path.read_text(encoding="utf-8"))["results"][0]
+        else:
+            result = {"agent": agent, "status": "not captured", "requests": [],
+                      "raw_bodies": [], "error": "sandbox did not produce a report"}
+        result["sandbox_exit_code"] = exit_code
+        results.append(result)
+    report = {"limitations": LIMITATIONS, "checkout": str(checkout), "model_id": args.model_id,
+              "prompt": PROMPT, "candidate_checkout": args.candidate_checkout,
+              "candidate_missing_targets": missing, "candidate_bind_args": candidate_binds,
+              "results": results}
+    aggregate_report(out, report)
+    return 0 if all(r["status"] == "captured" and r["sandbox_exit_code"] == 0 for r in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

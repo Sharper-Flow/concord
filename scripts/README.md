@@ -26,3 +26,25 @@ user Secret Service after artifact verification and before activation. `status` 
 without changing the requested installation state. `test-release.py` and
 `test-installer.py` exercise release and installation behavior entirely in
 temporary repositories/roots.
+
+`measure-standing-load.py` captures the initial model request for each Concord
+agent through a loopback provider. It writes request bodies and reports under
+the selected output directory; these can contain private instructions and
+should not be committed. Bubblewrap isolates the run from external networks
+and mounts the filesystem read-only except for the output directory and an
+ephemeral overlay over the host cache. The overlay reads cached plugins without
+copying the cache or persisting cache writes. Remote
+MCP servers are unreachable in that network namespace, so their tool
+definitions are not measured. Plugin failures caused by the read-only mount
+also limit the result. The sandbox does not isolate all filesystem sockets or
+host processes exposed through `/proc`; do not treat it as a complete security
+boundary against untrusted plugins.
+
+`--candidate-checkout DIR` overlays candidate skills, instructions, adapter,
+and installed agent counterparts. This mapping follows the release workflow's
+packing step and must change with that step. `--reanalyze DIR` remeasures
+retained request bodies without running OpenCode. Token counts use an existing,
+hash-checked `o200k_base` cache; missing or invalid cache errors are reported.
+Each capture also reads configuration documents through a private OpenCode
+server inside the sandbox. The report separates agent and default model
+declarations from the unknown effective runtime route.

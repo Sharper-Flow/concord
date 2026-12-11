@@ -192,9 +192,8 @@ capabilities. `manifest_digest` must equal the core's generated manifest digest,
 so a stale or forged surface is refused.
 
 `client_ref` identifies the calling integration for audit and is not
-independent authority. The registered client key is never exposed to the model,
-logged, or persisted in Product artifacts. Model name, prompt text, or an
-agent-asserted role confers no authority.
+independent authority. Model name, prompt text, or an agent-asserted role
+confers no authority.
 
 ### 4.2 Core-owned policy
 

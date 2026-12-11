@@ -15,11 +15,12 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Scope:** Placement of Concord's agent tool guide
-- **Related:** [CD-0194 D2](CD-0194-product-knowledge-lives-under-concord.md#d2-the-only-escape-is-a-recorded-operator-override), [CD-0159 D3](CD-0159-authority-tier-for-product-law.md)
+- **Related:** [CD-0194 D2](CD-0194-product-knowledge-lives-under-concord.md#d2-the-only-escape-is-a-recorded-operator-override), [CD-0159 D2](CD-0159-authority-tier-for-product-law.md#d2-the-deliverable-sets-the-tier-not-the-presence-of-an-approval)
 - **Approval:** The operator chose root placement with a recorded override on
   2026-12-10 on work item `work-07d18d7d172f56639563d91e`, linked to
   [CON-2071](https://linear.app/sharper-flow/issue/CON-2071/no-guide-says-what-each-concord-agent-tool-is-for).
-  This decision is `derived` under CD-0159 D3.
+  This decision is `derived` under CD-0159 D2: no operator-approved
+  contract names it.
 
 ## Context
 
@@ -48,6 +49,6 @@ subject to CD-0194.
 ## Verification
 
 `python3 scripts/check-doc-links.py` checks links and
-`python3 scripts/check-domain-registry.py` checks law metadata. Independent
-review checks the block and the path, Product, instruction record and reason
-against CD-0194 D2. No repository script reads the override block.
+`python3 scripts/check-domain-registry.py` checks the Domain homing.
+Independent review checks the block and the path, Product, instruction record
+and reason against CD-0194 D2. No repository script reads the override block.

@@ -1,6 +1,6 @@
 # Concord agent tools
 
-This page guides people through the tools Concord exposes to its agents; for command-line commands, run `concord --help`. This guide is not law. The [generated agent tool surface](.concord/docs/generated-agent-tool-surface.md) is the authority for the operation list.
+This guide explains what each of Concord's agent tools does and why it exists. It is not law: the [generated agent tool surface](.concord/docs/generated-agent-tool-surface.md) is the authority for the operation list. For command-line commands, run `concord --help`.
 
 ## Why these tools exist
 
@@ -19,7 +19,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 
 ### `concord_product_view`
 
-**Value:** Serves goal D, Programmed tools over prose instructions, and AJ1, orient to a Product and choose work, by resolving Product context and a bounded snapshot.
+**Value:** Goal D (programmed tools over prose instructions): the tool resolves Product scope and returns a bounded overview of its work. It serves job AJ1 (orient to a Product and choose work).
 
 | Operation | What it does | Why it exists |
 |---|---|---|
@@ -28,7 +28,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 
 ### `concord_work_browse`
 
-**Value:** Serves goal D, Programmed tools over prose instructions, and AJ1, orient to a Product and choose work, by browsing current work.
+**Value:** Goal D (programmed tools over prose instructions): the tool lists current work with readiness derived at read time. It serves job AJ1 (orient to a Product and choose work).
 
 | Operation | What it does | Why it exists |
 |---|---|---|
@@ -36,7 +36,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 
 ### `concord_work_trace`
 
-**Value:** Serves goal D, Programmed tools over prose instructions, and AJ2, explain blockage, and AJ4, transition work with evidence, by tracing work and recovering current context.
+**Value:** Goal D (programmed tools over prose instructions): the tool explains one item from stored records and recovers its current plan in a new session. It serves jobs AJ2 (explain why work is blocked) and AJ4 (transition work with evidence).
 
 | Operation | What it does | Why it exists |
 |---|---|---|
@@ -48,7 +48,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 
 ### `concord_domain`
 
-**Value:** Serves goal A, Formal product law and domain architecture, and AJ1, orient to a Product and choose work, by navigating Product Domains and their current law.
+**Value:** Goal A (formal product law and domain architecture): the tool makes a Product's Domains and their current law retrievable. [TS2](.concord/law/specs/agent-tool-surface-budget.md) gives it the Domain navigation and detail intents.
 
 | Operation | What it does | Why it exists |
 |---|---|---|
@@ -59,7 +59,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 
 ### `concord_work_define`
 
-**Value:** Serves goal D, Programmed tools over prose instructions, and AJ3, capture needed work without silently cutting scope, by recording one work intent.
+**Value:** Goal D (programmed tools over prose instructions): one typed call records one work intent. Goal A (formal product law and domain architecture): for Product-changing work, a revised contract names the affected Domains, the governing law and the intended law changes, and Concord checks them against the Domain registry and current law ([CD-0222](.concord/law/decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md) D5 and D7). It serves job AJ3 (capture needed work without silently cutting scope).
 
 | Operation | What it does | Why it exists |
 |---|---|---|
@@ -69,7 +69,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 
 ### `concord_work_transition`
 
-**Value:** Serves goal C, Plain workflow definitions and reusable implementations, and AJ4, transition work with evidence, and AJ8, execute operational work with consequence controls, by recording admitted transitions.
+**Value:** Goal C (plain workflow definitions and reusable implementations): shared workflow machinery advances each item's stored plan. Goal B (fast, right-sized delivery) says no change ships with zero proof: the tool refuses completion without its required verification evidence. It serves jobs AJ4 (transition work with evidence) and AJ8 (execute operational work with consequence controls).
 
 | Operation | What it does | Why it exists |
 |---|---|---|
@@ -81,7 +81,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 
 ### `concord_work_relate`
 
-**Value:** Serves goal A, Formal product law and domain architecture, and AJ5, relate and scope work, by changing membership and recording coordination between items.
+**Value:** Goal A (formal product law and domain architecture): when two items change the same law or Domain, an agent can sequence them with both contract versions pinned ([CD-0222](.concord/law/decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md) D6). The tool also replaces an item's Project membership as one complete set. It serves job AJ5 (relate and scope work).
 
 | Operation | What it does | Why it exists |
 |---|---|---|

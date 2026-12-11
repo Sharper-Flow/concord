@@ -127,7 +127,8 @@ path. A Product that needs knowledge outside `.concord/` records an override
 in an accepted decision first. The anchor decision
 carries the `concord-operator-override` block, and repository review
 validates it. No override makes a file outside `.concord/law/` law.
-Concord's own law carries one override, admitting `concord-commands.md` under [CD-0258](CD-0258-root-tool-guide-placement-override.md).
+Concord's own law carries one override, admitting `concord-commands.md` under
+[CD-0258](CD-0258-root-tool-guide-placement-override.md).
 
 ## Verification
 

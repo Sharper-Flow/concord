@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,5 +20,19 @@ func TestManifestMismatchDoesNotCreateStore(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), `"kind":"unauthorized"`) || !strings.Contains(out.String(), "manifest digest mismatch") {
 		t.Fatalf("expected typed digest refusal: stdout=%q stderr=%q", out.String(), errOut.String())
+	}
+	var response struct {
+		Error struct {
+			EffectState    string `json:"effect_state"`
+			RecoveryAction struct {
+				Kind string `json:"kind"`
+			} `json:"recovery_action"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Error.EffectState != "none" || response.Error.RecoveryAction.Kind != "contact_operator" {
+		t.Fatalf("refusal effect and recovery = %+v, want none and contact_operator", response.Error)
 	}
 }

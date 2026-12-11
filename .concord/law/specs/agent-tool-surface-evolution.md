@@ -182,8 +182,8 @@ fail-closed authority.
 ## Verification
 
 - `cmd/concord.TestManifestMismatchDoesNotCreateStore` checks that a
-  mismatched invocation returns an unauthorized error and does not create the
-  store (criteria 1 and 3).
+  mismatched invocation returns an unauthorized error with effect `none` and
+  recovery `contact_operator`, and does not create the store (criteria 1 and 3).
 - `scripts/check-json.py` runs the generated-artifact drift check. Review
   decides whether hand-maintained copies claim authority (criterion 2).
 - `adapter/opencode/concord.test.ts#a read answered by a newer core contract is typed as version skew`

@@ -319,7 +319,7 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
   `internal/store.TestBrowseLivenessParity` checks derived flags for those
   states and a blocker.
 - Criterion 2: `internal/store.TestRelationKindsEnforceTheirOwnGraphRules`
-  checks that parent and blocks cycles are refused with a typed
+  checks that parent, blocks and depends_on cycles are refused with a typed
   `cycle_detected` store failure and no added relation.
   `internal/agent.TestRegressionDefect5_CycleRefusalCarriesTypedViolations`
   checks the public `invalid_relation` and no partial resolution.
@@ -327,6 +327,8 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
   checks reopening completed and cancelled items to needed.
 - Criterion 4: `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks
   ready IDs and the relation read's blocker.
+  `internal/store.TestDependsOnDoesNotBlockReadyWork` checks that an outgoing
+  `depends_on` to nonterminal work leaves its source ready and unblocked.
 - Relation kinds: `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent`
   checks the directed stored `depends_on` and `blocks` rows.
   `internal/store.TestQ8RelationNodes` checks a `depends_on` write and relation read.

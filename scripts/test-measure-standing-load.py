@@ -230,13 +230,19 @@ class StandingLoadTest(unittest.TestCase):
         self.assertEqual(len(report["results"][0]["requests"]), 2)
 
     def test_system_sections_are_lossless(self):
-        content = ("Profile café\n\n# Code Mode\nTools.\n"
+        checkout = self.out / "checkout"
+        profile = checkout / ".opencode/agents/synthetic.md"
+        profile.parent.mkdir(parents=True)
+        profile.write_text("---\ndescription: synthetic\n---\nProfile café\n")
+        instruction = checkout / "AGENTS.md"
+        content = ("Host preface\nProfile café\nHost remainder\n# Code Mode\nTools.\n"
                    "<available_skills>\nskill\n</available_skills>\n"
-                   "Instructions from: /fixture/project/AGENTS.md\nrules\n"
+                   f"Instructions from: {instruction}\nrules\n"
                    "<mcp_instructions>\nmcp\n</mcp_instructions>\n"
                    "Here is some useful information about the environment you are running in:\nenv\n")
         body = json.dumps({"model": "test-model", "messages": [
             {"role": "system", "content": content},
+            {"role": "developer", "content": "Unmatched opening\n"},
             {"role": "user", "content": "Reply with exactly OK. Do not use tools."}
         ]}).encode()
         result = self.run_capture("plain", body)
@@ -247,9 +253,18 @@ class StandingLoadTest(unittest.TestCase):
         self.assertEqual("".join(section["content"] for section in sections), content)
         self.assertEqual(sum(section["measurement"]["utf8_bytes"] for section in sections), len(content.encode()))
         self.assertEqual([section["kind"] for section in sections],
-                         ["agent_profile", "code_mode", "available_skills", "instruction",
+                         ["opening", "agent_profile", "opening", "code_mode", "available_skills", "instruction",
                           "mcp_instructions", "environment"])
-        self.assertEqual(sections[3]["source"], "/fixture/project/AGENTS.md")
+        self.assertEqual([section["content"] for section in sections[:3]],
+                         ["Host preface\n", "Profile café\n", "Host remainder\n"])
+        self.assertEqual([section["owner"] for section in sections[:3]],
+                         ["unknown", "Concord", "unknown"])
+        self.assertEqual(sections[1]["source"], str(profile))
+        self.assertEqual(sections[5]["source"], str(instruction))
+        self.assertEqual(sections[5]["owner"], "checkout")
+        unmatched = report["results"][0]["requests"][0]["blocks"][1]["sections"]
+        self.assertEqual([(s["kind"], s["owner"], s["content"]) for s in unmatched],
+                         [("opening", "unknown", "Unmatched opening\n")])
 
     def test_capture_uses_host_cache_path(self):
         cache = str(self.root / "host-cache")

@@ -7,7 +7,6 @@ permissions:
   - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
-  - {"action": "skill", "resource": "*", "effect": "allow"}
   - {"action": "execute", "resource": "*", "effect": "allow"}
   - {"action": "webfetch", "resource": "*", "effect": "allow"}
   - {"action": "question", "resource": "*", "effect": "deny"}
@@ -15,6 +14,9 @@ permissions:
   - {"action": "ci_watch", "resource": "*", "effect": "deny"}
   - {"action": "opencode_mcp_connect", "resource": "*", "effect": "deny"}
   - {"action": "opencode_mcp_disconnect", "resource": "*", "effect": "deny"}
+  - {"action": "skill", "resource": "*", "effect": "deny"}
+  - {"action": "skill", "resource": "concord-research-writing", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-diagnosis", "effect": "allow"}
   - {"action": "shell", "resource": "sudo *", "effect": "deny"}
   - {"action": "shell", "resource": "rm -rf / *", "effect": "deny"}
   - {"action": "shell", "resource": "*git *commit *", "effect": "deny"}
@@ -59,6 +61,10 @@ permissions:
   - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
   - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
+  - {"action": "concord_work_trace", "resource": "*", "effect": "deny"}
+  - {"action": "concord_product_view", "resource": "*", "effect": "deny"}
+  - {"action": "concord_work_browse", "resource": "*", "effect": "deny"}
+  - {"action": "concord_domain", "resource": "*", "effect": "deny"}
 ---
 
 # concord-research

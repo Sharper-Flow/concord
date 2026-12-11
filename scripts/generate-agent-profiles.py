@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UTILITY_MANIFEST = ROOT / "contracts/agent-utilities.v1.json"
 PRIMARY_PROFILES = ROOT / "contracts/agent-primary-profiles.v1.json"
 PRIMARY_PROFILES_SCHEMA = ROOT / "contracts/agent-primary-profiles.schema.json"
+WORKFLOW_TEMPLATES = ROOT / "contracts/workflow-step-templates.v1.json"
 PRIMARY_PROFILE_IDS = ("Concord-RTE", "Concord", "Concord-Planner")
 STEP_HELPER_IDS = ("concord-review", "concord-verify", "concord-implement", "concord-design", "concord-research")
 STEP_HELPER_TASKS = {
@@ -316,6 +317,7 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
         raise ValueError("profile registry must contain the closed ordered primary and step-helper set")
     utilities = {f"concord-{entry['id']}" for entry in manifest["utilities"]}
     known = set(concord_tool_ids())
+    helpers = {profile["id"]: profile for profile in profiles["profiles"] if profile["id"] in STEP_HELPER_IDS}
     for profile in profiles["profiles"]:
         expected_mode = "subagent" if profile["id"] in STEP_HELPER_IDS else "primary"
         if profile.get("mode", "primary") != expected_mode:
@@ -323,6 +325,11 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
         if set(profile["denied_concord_tools"]) - known or set(profile["tools"]) & known:
             raise ValueError(f"primary profile {profile['id']} has misplaced or unknown Concord tools")
         if profile["id"] in STEP_HELPER_TASKS:
+            if "skills" not in profile:
+                raise ValueError(f"step helper {profile['id']} must declare skills")
+            for skill in profile["skills"]:
+                if not (ROOT / "skills" / skill / "SKILL.md").is_file():
+                    raise ValueError(f"step helper {profile['id']} names unknown skill {skill}")
             task = profile["task"]
             allowed = {"concord-explore", "concord-lookup"} | STEP_HELPER_TASKS[profile["id"]]
             if (not task or task[0] != {"pattern": "*", "action": "deny"}
@@ -336,6 +343,13 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
             raise ValueError(f"primary profile {profile['id']} has both path-scoped and tool-wide edit grants")
         if not (ROOT / profile["role_source"]).is_file():
             raise ValueError(f"missing role source: {profile['role_source']}")
+    # Structural cross-contract invariant: a template's helper can load its step skill.
+    templates = json.loads(WORKFLOW_TEMPLATES.read_text())
+    for workflow in templates["types"]:
+        for step in workflow["steps"]:
+            helper, skill = step.get("helper"), step.get("skill")
+            if helper in helpers and skill and skill not in helpers[helper]["skills"]:
+                raise ValueError(f"workflow {workflow['id']} step {step['id']}: helper {helper} missing skill {skill}")
     return profiles
 
 
@@ -364,7 +378,10 @@ def permission_rule(action: str, resource: str, effect: str) -> str:
 
 def primary_projection(profile: dict, role_source: str) -> str:
     lines = ["---", f"description: {json.dumps(profile['description'], ensure_ascii=False)}", f"mode: {profile.get('mode', 'primary')}", "permissions:"]
-    lines.extend(permission_rule(action, "*", effect) for action, effect in tool_grants(profile["tools"]))
+    lines.extend(permission_rule(action, "*", effect) for action, effect in tool_grants(profile["tools"]) if action != "skill" or "skills" not in profile)
+    if "skills" in profile:
+        lines.append(permission_rule("skill", "*", "deny"))
+        lines.extend(permission_rule("skill", skill, "allow") for skill in profile["skills"])
     for key in ("edit", "bash", "task"):
         if key not in profile:
             continue

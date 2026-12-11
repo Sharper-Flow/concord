@@ -98,11 +98,11 @@ test("per-role no-overlay byte budgets match the complete parameter roots", () =
   const WRITERS = ["concord_work_define", "concord_work_relate", "concord_work_transition"]
   const writerBytes = WRITERS.reduce((sum, tool) => sum + (registeredBytes.get(tool) ?? Number.NaN), 0)
   expect(projectedBytes("Concord-Planner")).toEqual({ allowed: CATALOG.filter((tool) => !WRITERS.includes(tool)), bytes: PRIMARY_BUDGET.bytes - writerBytes })
-  expect(projectedBytes("concord-review")).toEqual(projectedBytes("Concord-Planner"))
+  expect(projectedBytes("concord-review")).toEqual(EMPTY_BUDGET)
   expect(projectedBytes("concord-verify")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-implement")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-research")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-design")).toEqual(projectedBytes("Concord-Planner"))
+  expect(projectedBytes("concord-implement")).toEqual(EMPTY_BUDGET)
+  expect(projectedBytes("concord-research")).toEqual(EMPTY_BUDGET)
+  expect(projectedBytes("concord-design")).toEqual(EMPTY_BUDGET)
   for (const role of UTILITY_AGENTS) {
     expect(projectedBytes(role), role).toEqual(EMPTY_BUDGET)
   }

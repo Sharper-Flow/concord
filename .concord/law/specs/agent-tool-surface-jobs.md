@@ -18,10 +18,6 @@
     },
     {
       "criterion": 3,
-      "exemption": "Independent review applies CD-0230's conflict rules to a capture's scope because no executable check decides whether scope contradicts law."
-    },
-    {
-      "criterion": 4,
       "scenario": "AJ4-stale-version"
     }
   ]
@@ -81,7 +77,7 @@ by Concord. No Q-number implies a separate tool.
 |---|---|---|
 | **AJ1** | **Orient to a Product and choose work.** Resolve ambient Product/Project context; inspect needed, in-progress, blocked, and terminal work; understand cross-Project scope; select a ready item. | Scope is explicit and unambiguous; one canonical work item appears once even when it spans Projects; blocked work is excluded from ready work; incomplete coverage is named through omissions and unavailable authority refuses. |
 | **AJ2** | **Explain why work is blocked.** Trace canonical blockers and state what must change. | Blockage is derived from relations and blocker terminality, never a competing stored state; resolved blockers disappear; graph depth and output stay bounded. |
-| **AJ3** | **Capture needed work without silently cutting scope.** Record a bounded idea, defect, investigation, implementation, or operational need with value, kind, and Project membership. | One canonical work item is created in the resolved scope. Ambiguity or conflict with governing law is surfaced for human direction rather than guessed or omitted. |
+| **AJ3** | **Capture needed work without silently cutting scope.** Record a bounded idea, defect, investigation, implementation, or operational need with value, kind, and Project membership. | One canonical work item is created in the resolved scope. Ambiguity is surfaced for human direction rather than guessed or omitted. Independent review applies [CD-0230](../decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md) to captured scope that conflicts with governing law. |
 | **AJ4** | **Transition work with evidence.** Move work through its accepted lifecycle, including completion, while satisfying evidence and version requirements. | One atomic domain transition occurs, evidence and actor are attributable, invalid or stale transitions fail structurally, and a retry cannot duplicate the effect. |
 | **AJ5** | **Relate and scope work.** Add or remove Project membership; create typed relations; and resolve concurrent Product-changing Domain overlap. | Graph and membership invariants hold; cycles and duplicate authority are rejected; overlap resolution is pinned to both current contract versions. |
 | **AJ8** | **Execute operational work with consequence controls.** Carry an ops item through plan, budgeted execution, health verification, rollback when needed, and cleanup—including ground-truth reclamation of derived resources. | Native authority executes the operation; Concord preserves intent, status, and evidence. A refused budget blocks consequences, health failure triggers the declared recovery path, cleanup uses native facts rather than stale bookkeeping, and partial completion is explicit. |
@@ -104,7 +100,7 @@ later choose their concrete request/result schemas.
    move commits as one SQLite domain transaction; no observer sees half its state.
 4. **Evidence and consequence authority:** required evidence and CD-0243's consent classes
    are checked by the core before the consequential effect.
-5. **Honest recovery:** partial success, stale versions, invalid relations,
+5. **Honest recovery:** uncertain effects, stale versions, invalid relations,
    exhausted budgets, and recovery actions are structural outcomes—not prose hidden
    beneath `success`.
 6. **Retry safety:** replaying the same intent does not duplicate work, relations,
@@ -118,7 +114,7 @@ later choose their concrete request/result schemas.
    process, or native-system facts rather than a potentially stale projection flag.
 10. **Ordered cross-authority proof:** git and external native operations are not
     falsely presented as one transaction with SQLite. Steps are ordered, attributed,
-    retry-safe, and expose partial outcomes with an idempotent reconciliation path.
+    retry-safe, and expose incomplete effects with an idempotent reconciliation path.
 11. **Stable authority:** active work remains interpretable under the one
     generated current definition and its record formats
     ([CD-0242 D14](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d14-generated-contracts-derive-from-one-source));
@@ -358,11 +354,6 @@ product-memory corpus pass unchanged.
   Then the answer derives blockage from relations and blocker terminality and
   is proved not to use a stored blocked flag.
 
-- Given a capture whose scope conflicts with governing law
-  When AJ3 records the work
-  Then the core returns a typed conflict and no mutation, never a silent
-  scope reduction.
-
 - Given a transition carrying a stale expected version
   When AJ4 attempts it
   Then the core refuses before any effect, and a valid transition increments
@@ -379,10 +370,8 @@ product-memory corpus pass unchanged.
 - Criterion 2: scenario `AJ2-blocker-explanation` checks the returned blocker,
   probes the absence of a stored `blocked` column, and queries an active relation
   and its blocker's lifecycle.
-- Criterion 3: independent review applies CD-0230's conflict rules to a
-  capture's scope, because no executable check decides whether scope
-  contradicts law.
-- Criterion 4: scenario `AJ4-stale-version` checks a version-conflict refusal
+- Independent review applies CD-0230's conflict rules to captured scope.
+- Criterion 3: scenario `AJ4-stale-version` checks a version-conflict refusal
   with unchanged lifecycle and version and zero transition receipts. Scenario
   `AJ4-complete-valid-work` checks that completion increments the observed
   version by one.

@@ -114,9 +114,9 @@ the call consumes no stored approval.
 
 The adapter sends the digest from its generated manifest. Core accepts only an
 exact match with its generated current manifest. Unknown or mismatched digests
-produce a typed fail-closed result before any domain call. The adapter reports a
-transport/bootstrap failure only when no valid core envelope exists; it never
-guesses a contract, accepts unknown variants, or claims a domain effect.
+produce a typed fail-closed result before any domain call. The adapter also
+reports a transport failure when a core envelope carries a different manifest
+digest; it never guesses a contract or accepts unknown variants.
 
 OpenCode loads the generated static exports when a session starts. A changed
 manifest therefore requires regenerating the adapter and starting a session with
@@ -164,11 +164,14 @@ fail-closed authority.
   Then the canonical manifest and every generated artifact update together,
   and hand-maintained copies hold no authority.
 
-- Given an adapter digest that does not match the core's current manifest
+- Given an invocation digest that does not match the core's current manifest
   When a call arrives
-  Then the core fails closed with the typed `manifest_mismatch` before any
-  domain call, and recovery is `contact_operator` with both digests, never
-  parsing unknown variants. The message tells the session to restart (CD-0257 D3).
+  Then the core refuses with `unauthorized` before any domain call, with effect
+  `none` and recovery `contact_operator`; the message tells the session to restart.
+  When the adapter receives a valid core envelope with a different manifest digest,
+  it returns `transport_failure` with adapter reason `manifest_mismatch`, effect
+  `none`, and recovery `contact_operator`; the message names both digests and
+  tells the session to restart (CD-0257 D3).
 
 - Given a domain-overlap resolution request through an ordinary relation
   When the agent attempts it

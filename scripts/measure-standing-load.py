@@ -173,24 +173,45 @@ SECTION_MARKERS = re.compile(
 )
 
 
-def agent_profile(agent, checkout):
+def path_owner(path, checkout, candidate):
+    """Name the owner a source path proves; a path outside the known roots stays unknown."""
+    path = Path(path)
+    if candidate and (path == candidate or candidate in path.parents):
+        return "candidate checkout"
+    if checkout and (path == checkout or checkout in path.parents):
+        return "checkout"
+    if path.is_relative_to(Path.home() / ".config/opencode"):
+        return "host config"
+    if path.is_relative_to(Path.home() / ".local/share/concord"):
+        return "candidate Concord release" if candidate else "installed Concord release"
+    return "unknown"
+
+
+def agent_profile(agent, checkout, candidate=None):
+    """Return (path, body) for each readable profile file in load precedence order.
+
+    A candidate run loads the candidate's profile; otherwise a project profile overrides the
+    host one. OpenCode sends the body trimmed.
+    """
     if not agent or Path(agent).name != agent:
-        return None
-    paths = ([checkout / ".opencode/agents" / f"{agent}.md"] if checkout else [])
+        return []
+    paths = [root / ".opencode/agents" / f"{agent}.md" for root in (candidate, checkout) if root]
     paths += [Path.home() / ".config/opencode/agents" / f"{agent}.md",
               Path.home() / ".local/share/concord/current/agents" / f"{agent}.md"]
+    profiles = []
     for path in paths:
         try:
             content = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             continue
         match = re.match(r"\A---\r?\n.*?^---\r?\n", content, re.MULTILINE | re.DOTALL)
-        if match:
-            return path, content[match.end():]
-    return None
+        body = content[match.end():].strip() if match else ""
+        if body:
+            profiles.append((path, body))
+    return profiles
 
 
-def system_sections(text, checkout=None, candidate=False, profile=None):
+def system_sections(text, checkout=None, candidate=None, profiles=()):
     sections = []
     cursor = 0
     kind = "opening"
@@ -201,28 +222,21 @@ def system_sections(text, checkout=None, candidate=False, profile=None):
         if end <= cursor:
             return
         content = text[cursor:end]
-        if kind == "opening" and profile and profile[1]:
-            start = content.find(profile[1])
-            if start >= 0:
-                before, matched, after = content[:start], profile[1], content[start + len(profile[1]):]
-                for part, part_kind, part_source, owner, proof in (
-                    (before, "opening", None, "unknown", evidence),
-                    (matched, "agent_profile", str(profile[0]), "Concord", "exact profile body match"),
-                    (after, "opening", None, "unknown", evidence),
-                ):
-                    if part:
-                        sections.append({"kind": part_kind, "source": part_source, "owner": owner,
-                                         "evidence": proof, "measurement": measure(part), "content": part})
-                return
-        owner = "unknown"
-        if source:
-            path = Path(source)
-            if checkout and (path == checkout or checkout in path.parents):
-                owner = "checkout"
-            elif path.is_relative_to(Path.home() / ".config/opencode"):
-                owner = "host config"
-            elif path.is_relative_to(Path.home() / ".local/share/concord"):
-                owner = "candidate Concord release" if candidate else "installed Concord release"
+        found = next(((path, body, content.find(body)) for path, body in profiles
+                      if kind == "opening" and body in content), None)
+        if found:
+            path, body, start = found
+            for part, part_kind, part_source, owner, proof in (
+                (content[:start], "opening", None, "unknown", evidence),
+                (body, "agent_profile", str(path), path_owner(path, checkout, candidate),
+                 "exact match of the trimmed profile body"),
+                (content[start + len(body):], "opening", None, "unknown", evidence),
+            ):
+                if part:
+                    sections.append({"kind": part_kind, "source": part_source, "owner": owner,
+                                     "evidence": proof, "measurement": measure(part), "content": part})
+            return
+        owner = path_owner(source, checkout, candidate) if source else "unknown"
         sections.append({"kind": kind, "source": source, "owner": owner, "evidence": evidence,
                          "measurement": measure(content), "content": content})
 
@@ -251,10 +265,10 @@ def system_sections(text, checkout=None, candidate=False, profile=None):
     return sections
 
 
-def blocks(body, checkout=None, candidate=False, agent=None):
+def blocks(body, checkout=None, candidate=None, agent=None):
     items = []
     user_seen = False
-    profile = agent_profile(agent, checkout)
+    profiles = agent_profile(agent, checkout, candidate)
     for index, message in enumerate(body.get("messages", [])):
         role = message.get("role")
         if role not in ("system", "developer") and not (role == "user" and not user_seen):
@@ -270,7 +284,7 @@ def blocks(body, checkout=None, candidate=False, agent=None):
                     "owner_guess": owner, "source_path_evidence": evidence,
                     "measurement": measure(text), "content": text}
             if role in ("system", "developer") and isinstance(text, str):
-                item["sections"] = system_sections(text, checkout, candidate, profile)
+                item["sections"] = system_sections(text, checkout, candidate, profiles)
                 item["section_bytes_match"] = (
                     "".join(s["content"] for s in item["sections"]) == text
                     and sum(s["measurement"]["utf8_bytes"] for s in item["sections"]) == item["measurement"]["utf8_bytes"]
@@ -284,7 +298,7 @@ def blocks(body, checkout=None, candidate=False, agent=None):
     return items
 
 
-def captured(raw, model_id, checkout=None, candidate=False, agent=None):
+def captured(raw, model_id, checkout=None, candidate=None, agent=None):
     body = json.loads(raw)
     items = blocks(body, checkout, candidate, agent)
     execute = [x for x in items if x["kind"] == "tool" and x["name"] == "execute"]
@@ -437,7 +451,9 @@ def inner(args):
             for path in paths:
                 try:
                     result["requests"].append(captured(Path(path).read_bytes(), args.model_id,
-                                                       Path(args.checkout), bool(args.candidate_checkout), agent))
+                                                       Path(args.checkout),
+                                                       Path(args.candidate_checkout) if args.candidate_checkout else None,
+                                                       agent))
                 except (ValueError, UnicodeError, KeyError, TypeError) as exc:
                     result["requests"].append({"parse_error": str(exc), "path": path})
             first = result["requests"][0] if result["requests"] else {}
@@ -571,7 +587,8 @@ def main():
         for result in report["results"]:
             result["requests"] = [captured(Path(path).read_bytes(), report["model_id"],
                                            Path(report["checkout"]) if report.get("checkout") else None,
-                                           bool(report.get("candidate_checkout")), result["agent"])
+                                           Path(report["candidate_checkout"]) if report.get("candidate_checkout") else None,
+                                           result["agent"])
                                   for path in result["raw_bodies"]]
         aggregate_report(out, report)
         return 0
@@ -672,7 +689,7 @@ def main():
         result["sandbox_exit_code"] = exit_code
         results.append(result)
     report = {"limitations": LIMITATIONS, "checkout": str(checkout), "model_id": args.model_id,
-              "prompt": PROMPT, "candidate_checkout": args.candidate_checkout,
+              "prompt": PROMPT, "candidate_checkout": str(candidate) if args.candidate_checkout else None,
               "candidate_missing_targets": missing, "candidate_bind_args": candidate_binds,
               "results": results}
     aggregate_report(out, report)

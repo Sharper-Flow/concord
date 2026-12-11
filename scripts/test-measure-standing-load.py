@@ -82,7 +82,7 @@ class StandingLoadTest(unittest.TestCase):
         for name in ("checkout", "data", "state", "cache", "tmp", "runtime"):
             (self.out / name).mkdir()
 
-    def run_capture(self, mode, body=RAW, timeout=10, extra_env=None):
+    def run_capture(self, mode, body=RAW, timeout=10, extra_env=None, extra_args=()):
         env = os.environ.copy()
         env.update(STUB_MODE=mode, STUB_BODY=body.hex(), PYTHONPATH=str(self.root))
         env.update(extra_env or {})
@@ -90,7 +90,7 @@ class StandingLoadTest(unittest.TestCase):
             ["python3", str(SCRIPT), "--opencode", str(self.stub),
              "--checkout", str(self.out / "checkout"), "--out", str(self.out),
              "--agent", "synthetic", "--model-id", "test-model",
-             "--timeout", str(timeout), "--capture-worker"],
+             "--timeout", str(timeout), "--capture-worker", *extra_args],
             env=env, text=True, capture_output=True, timeout=30,
         )
 
@@ -233,7 +233,8 @@ class StandingLoadTest(unittest.TestCase):
         checkout = self.out / "checkout"
         profile = checkout / ".opencode/agents/synthetic.md"
         profile.parent.mkdir(parents=True)
-        profile.write_text("---\ndescription: synthetic\n---\nProfile café\n")
+        # Generated profiles leave a blank line after frontmatter; OpenCode sends the body trimmed.
+        profile.write_text("---\ndescription: synthetic\n---\n\nProfile café\n")
         instruction = checkout / "AGENTS.md"
         content = ("Host preface\nProfile café\nHost remainder\n# Code Mode\nTools.\n"
                    "<available_skills>\nskill\n</available_skills>\n"
@@ -256,15 +257,34 @@ class StandingLoadTest(unittest.TestCase):
                          ["opening", "agent_profile", "opening", "code_mode", "available_skills", "instruction",
                           "mcp_instructions", "environment"])
         self.assertEqual([section["content"] for section in sections[:3]],
-                         ["Host preface\n", "Profile café\n", "Host remainder\n"])
+                         ["Host preface\n", "Profile café", "\nHost remainder\n"])
         self.assertEqual([section["owner"] for section in sections[:3]],
-                         ["unknown", "Concord", "unknown"])
+                         ["unknown", "checkout", "unknown"])
         self.assertEqual(sections[1]["source"], str(profile))
         self.assertEqual(sections[5]["source"], str(instruction))
         self.assertEqual(sections[5]["owner"], "checkout")
         unmatched = report["results"][0]["requests"][0]["blocks"][1]["sections"]
         self.assertEqual([(s["kind"], s["owner"], s["content"]) for s in unmatched],
                          [("opening", "unknown", "Unmatched opening\n")])
+
+    def test_candidate_profile_takes_precedence(self):
+        checkout_profile = self.out / "checkout/.opencode/agents/synthetic.md"
+        checkout_profile.parent.mkdir(parents=True)
+        checkout_profile.write_text("---\ndescription: synthetic\n---\n\nShared\n")
+        candidate = self.root / "candidate"
+        candidate_profile = candidate / ".opencode/agents/synthetic.md"
+        candidate_profile.parent.mkdir(parents=True)
+        candidate_profile.write_text("---\ndescription: synthetic\n---\n\nShared\n")
+        body = json.dumps({"model": "test-model", "messages": [
+            {"role": "system", "content": "Shared\n"},
+            {"role": "user", "content": "Reply with exactly OK. Do not use tools."}
+        ]}).encode()
+        result = self.run_capture("plain", body, extra_args=("--candidate-checkout", str(candidate)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads((self.out / "report.json").read_text())
+        sections = report["results"][0]["requests"][0]["blocks"][0]["sections"]
+        self.assertEqual([(s["kind"], s["source"], s["owner"]) for s in sections[:1]],
+                         [("agent_profile", str(candidate_profile), "candidate checkout")])
 
     def test_capture_uses_host_cache_path(self):
         cache = str(self.root / "host-cache")

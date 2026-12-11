@@ -349,6 +349,121 @@ def configured_model(opencode, checkout, env, timeout, log_path, agent):
     return result
 
 
+def live_record(path, agent, configured):
+    try:
+        record = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+        if record["agent"] != agent:
+            raise ValueError("first meter record belongs to another agent")
+        provider, model = record["providerID"], record["modelID"]
+        values = [record["tokens"]["input"], record["cache"]["read"], record["cache"]["write"]]
+        if not all(type(value) is int and value >= 0 for value in values):
+            raise ValueError("invalid meter token counts")
+        declarations = configured.get("agent_declarations", [])
+        declared = declarations[-1]["model"] if declarations else None
+        if isinstance(declared, dict):
+            declared = declared.get("providerID", "") + "/" + declared.get("model", "")
+        prompt = measure(PROMPT)["o200k_tokens"]
+        if prompt is None:
+            raise ValueError("o200k_base prompt estimate unavailable")
+        total = sum(values)
+        return {"status": "measured", "provider": provider, "model": model,
+                "configured_model": declared, "model_matches": provider + "/" + model == declared if declared else None,
+                "input": values[0], "cache_read": values[1], "cache_write": values[2],
+                "total": total, "first_message_tokens": prompt,
+                "first_message_estimate": "o200k_base text only; excludes message framing",
+                "total_minus_first_message": total - prompt}
+    except (OSError, IndexError, ValueError, KeyError, TypeError) as exc:
+        return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+
+
+def plugin_errors(text):
+    return [line for line in text.splitlines()
+            if re.search(r"plugin", line, re.I)
+            and re.search(r"error|read.only|failed|eacces|erofs", line, re.I)]
+
+
+def live_log_status(directory):
+    connected, failed, errors, plugins = set(), set(), [], []
+    paths = sorted(directory.glob("*.log"))
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            errors.append(f"cannot read {path}: {exc}")
+            continue
+        plugins.extend(plugin_errors(text))
+        for line in text.splitlines():
+            if not re.search(r"\bmcp\b", line, re.I):
+                continue
+            failure = re.search(r"error|failed|failure|unable|timeout|timed out", line, re.I)
+            success = re.search(r"\bconnected\b", line, re.I) and not failure
+            if not failure and not success:
+                continue
+            name = re.search(r"\b(?:name|server|client)(?:ID)?[=:]\s*[\"']?([^\s\"',}]+)", line, re.I)
+            if failure:
+                errors.append(line)
+                failed.add(name.group(1) if name else "unknown")
+            elif name:
+                connected.add(name.group(1))
+    return {"mcp": {"connected": sorted(connected), "failed": sorted(failed),
+                    "status": "observed" if connected or failed else "connection status not observed",
+                    "errors": errors},
+            "plugin_errors": plugins}
+
+
+def live_inner(args):
+    if not args.candidate_checkout:
+        raise ValueError("live worker requires candidate mounts")
+    candidate = Path(args.candidate_checkout).resolve(strict=True)
+    installed = (Path.home() / ".local/share/concord/current").resolve(strict=True)
+    pairs = [(candidate / "skills", installed / "skills"),
+             (candidate / ".concord/instructions", installed / "instructions"),
+             (candidate / "adapter/opencode", installed / "adapter/opencode")]
+    source = candidate / ".opencode/agents" / (args.agent[0] + ".md")
+    pairs += [(source, installed / "agents" / source.name),
+              (source, Path.home() / ".config/opencode/agents" / source.name)]
+    mounts = Path("/proc/self/mountinfo").read_text().splitlines()
+    for source, target in pairs:
+        target = target.resolve(strict=True)
+        if not os.path.samestat(source.stat(), target.stat()) or not any(
+                line.split()[4].replace("\\040", " ") == str(target)
+                and "ro" in line.split()[5].split(",") for line in mounts):
+            raise ValueError(f"required read-only candidate mount missing: {target}")
+    out = Path(args.out)
+    os.environ.setdefault("TIKTOKEN_CACHE_DIR", tokenizer_cache())
+    for name, directory in (("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state"),
+                            ("XDG_RUNTIME_DIR", "runtime"), ("TMPDIR", "tmp"),
+                            ("TMP", "tmp"), ("TEMP", "tmp")):
+        os.environ[name] = str(out / directory)
+    for name in list(os.environ):
+        if name.startswith(("HC_", "HERDR_", "OC_RUN_")) or name in ("OPENCODE_SERVER", "OPENCODE_SERVER_URL"):
+            del os.environ[name]
+    agent = args.agent[0]
+    env = os.environ.copy()
+    configured = configured_model(args.opencode, args.checkout, env, args.timeout, out / "config-0.log", agent)
+    command = [args.opencode, "run", "--standalone", "--agent", agent, PROMPT]
+    result = {"agent": agent, "command": command, "host_configured_model": configured}
+    with (out / "agent-0.log").open("wb") as log:
+        try:
+            process = subprocess.Popen(command, cwd=args.checkout, env=env, stdout=log,
+                                       stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                result["exit_code"] = process.wait(timeout=args.timeout)
+            finally:
+                stop_group(process)
+        except subprocess.TimeoutExpired:
+            result["timeout"] = True
+        except OSError as exc:
+            result["error"] = str(exc)
+    result.update(live_record(out / "data/opencode-cache-meter/cache-stats.jsonl", agent, configured))
+    result.update(live_log_status(out / "data/opencode/log"))
+    if (result.get("exit_code") != 0 or result["mcp"]["errors"] or result["plugin_errors"]
+            or result["mcp"]["status"] == "connection status not observed"):
+        result["status"] = "error"
+    write_json(out / "report.json", {"results": [result]})
+    return 0 if result["status"] == "measured" else 1
+
+
 def inner(args):
     out = Path(args.out)
     os.environ.setdefault("TIKTOKEN_CACHE_DIR", tokenizer_cache())
@@ -464,9 +579,7 @@ def inner(args):
             result["loaded_sources"] = [line for line in log_text.splitlines()
                                         if re.search(r"(instruction|agent|profile)", line, re.I)
                                         and re.search(r"[/\\].*\.(?:md|jsonc?)", line, re.I)]
-            result["plugin_errors"] = [line for line in log_text.splitlines()
-                                       if re.search(r"plugin", line, re.I)
-                                       and re.search(r"error|read.only|failed|eacces|erofs", line, re.I)]
+            result["plugin_errors"] = plugin_errors(log_text)
             results.append(result)
     finally:
         server.shutdown()
@@ -573,10 +686,15 @@ def main():
     parser.add_argument("--model-id", default="claude-opus-5-5")
     parser.add_argument("--timeout", type=int, default=180, help="Per-agent timeout in seconds")
     parser.add_argument("--probe-only", action="store_true", help="Run only the first selected agent to probe configuration")
+    parser.add_argument("--live", action="store_true", help="Make real provider calls using configured models")
     parser.add_argument("--capture-worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.capture_worker:
-        return inner(args)
+        return live_inner(args) if args.live else inner(args)
+    if args.live and (not args.candidate_checkout or args.reanalyze or args.probe_only):
+        parser.error("--live requires --candidate-checkout and cannot be combined with --reanalyze or --probe-only")
+    if args.live:
+        print("WARNING: live mode makes real provider calls.", file=sys.stderr)
     if args.reanalyze:
         out = Path(args.out).resolve()
         os.umask(0o077)
@@ -643,6 +761,7 @@ def main():
             if not source.exists() or not target.exists():
                 parser.error(f"candidate mount source or target missing: {source} -> {target}")
             candidate_binds.extend(["--ro-bind", str(source), str(target)])
+    auth_dir = Path.home() / ".local/share/opencode"
     results = []
     agents = args.agent or default_agents(checkout)
     if args.probe_only:
@@ -653,15 +772,26 @@ def main():
         for name in ("data", "state", "cache", "tmp", "runtime"):
             (agent_out / name).mkdir(mode=0o700)
         forwarded = ["--capture-worker", "--opencode", str(executable), "--checkout", str(checkout),
-                     "--out", str(agent_out), "--model-id", args.model_id,
-                     "--timeout", str(args.timeout), "--agent", agent]
+                     "--out", str(agent_out), "--timeout", str(args.timeout), "--agent", agent]
+        if not args.live:
+            forwarded += ["--model-id", args.model_id]
         if args.candidate_checkout:
             forwarded += ["--candidate-checkout", str(candidate)]
-        command = ["bwrap", "--die-with-parent", "--unshare-net", "--unshare-pid", "--ro-bind", "/", "/",
+        auth_binds = []
+        if args.live:
+            forwarded.append("--live")
+            for name in ("auth.json", "account.json", "mcp-auth.json"):
+                source = auth_dir / name
+                if source.is_file():
+                    target = agent_out / "data/opencode" / name
+                    target.parent.mkdir(mode=0o700, exist_ok=True)
+                    target.touch(mode=0o600)
+                    auth_binds.extend(["--ro-bind", str(source.resolve(strict=True)), str(target)])
+        command = ["bwrap", "--die-with-parent", *([] if args.live else ["--unshare-net"]), "--unshare-pid", "--ro-bind", "/", "/",
                    "--dev", "/dev", "--proc", "/proc", *masks,
                    "--overlay-src", str(cache), "--tmp-overlay", str(cache),
                    "--bind", str(out), str(out),
-                   *candidate_binds,
+                   *candidate_binds, *auth_binds,
                    "--chdir", str(checkout), sys.executable, str(Path(__file__).resolve()), *forwarded]
         def interrupted(signum, _frame):
             raise SystemExit(128 + signum)
@@ -688,6 +818,25 @@ def main():
                       "raw_bodies": [], "error": "sandbox did not produce a report"}
         result["sandbox_exit_code"] = exit_code
         results.append(result)
+    if args.live:
+        report = {"mode": "live", "checkout": str(checkout), "prompt": PROMPT,
+                  "candidate_checkout": str(candidate), "candidate_missing_targets": missing,
+                  "candidate_bind_args": candidate_binds, "results": results,
+                  "limitations": ["Read-only mounts do not isolate filesystem sockets or prevent remote effects.",
+                                  "The fixed prompt token estimate excludes message framing and may differ from provider tokenization.",
+                                  "Read-only credentials cannot be refreshed by OpenCode."]}
+        write_json(out / "report.json", report)
+        print("Agent | Status | Provider/model | Configured match | Input | Cache read | Cache write | Total | Prompt estimate | Net")
+        for result in results:
+            identity = str(result.get("provider", "unavailable")) + "/" + str(result.get("model", "unavailable"))
+            print(" | ".join([str(result.get("agent")), str(result.get("status")), identity] +
+                             [str(result.get(key, "unavailable")) for key in
+                              ("model_matches", "input", "cache_read", "cache_write", "total", "first_message_tokens", "total_minus_first_message")]))
+            mcp = result.get("mcp", {})
+            print(f"  MCP: {mcp.get('status', 'connection status not observed')}; "
+                  f"connected={mcp.get('connected', [])}; failed={mcp.get('failed', [])}; "
+                  f"plugin errors={len(result.get('plugin_errors', []))}")
+        return 0 if all(r["status"] == "measured" and r["sandbox_exit_code"] == 0 for r in results) else 1
     report = {"limitations": LIMITATIONS, "checkout": str(checkout), "model_id": args.model_id,
               "prompt": PROMPT, "candidate_checkout": str(candidate) if args.candidate_checkout else None,
               "candidate_missing_targets": missing, "candidate_bind_args": candidate_binds,

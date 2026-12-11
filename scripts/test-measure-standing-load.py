@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the capture CLI with a synthetic OpenCode executable."""
 
+import importlib.util
 import json
 import os
 import signal
@@ -9,6 +10,8 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
+from types import SimpleNamespace
 
 
 SCRIPT = Path(__file__).with_name("measure-standing-load.py")
@@ -378,6 +381,75 @@ class StandingLoadTest(unittest.TestCase):
                 process.kill()
                 process.wait()
 
+    def test_live_meter_first_record_and_model_mismatch(self):
+        spec = importlib.util.spec_from_file_location("standing_load", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        meter = self.root / "meter.jsonl"
+        record = {"agent": "synthetic", "providerID": "provider", "modelID": "actual",
+                  "tokens": {"input": 100}, "cache": {"read": 20, "write": 5}}
+        meter.write_text(json.dumps(record) + "\n" + json.dumps({**record, "modelID": "configured"}) + "\n")
+        configured = {"agent_declarations": [{"model": "provider/configured"}]}
+        with mock.patch.object(module, "measure", return_value={"o200k_tokens": 10}):
+            result = module.live_record(meter, "synthetic", configured)
+        self.assertEqual(result["model"], "actual")
+        self.assertFalse(result["model_matches"])
+        self.assertEqual(result["total"], 125)
+        self.assertEqual(result["total_minus_first_message"], 115)
+        self.assertEqual(module.live_record(self.root / "missing", "synthetic", configured)["status"], "error")
+
+    def test_live_requires_candidate(self):
+        result = subprocess.run(["python3", str(SCRIPT), "--live", "--out", str(self.root / "live")],
+                                capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires --candidate-checkout", result.stderr)
+
+    def test_live_mcp_failure_marks_agent_error(self):
+        spec = importlib.util.spec_from_file_location("standing_load", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        home = self.root / "home"
+        installed = home / ".local/share/concord/current"
+        candidate = self.root / "candidate"
+        for root, dirs in ((installed, ("skills", "instructions", "adapter/opencode", "agents")),
+                           (candidate, ("skills", ".concord/instructions", "adapter/opencode", ".opencode/agents")),
+                           (home, (".config/opencode/agents",))):
+            for directory in dirs:
+                (root / directory).mkdir(parents=True, exist_ok=True)
+        for profile in (installed / "agents/synthetic.md", candidate / ".opencode/agents/synthetic.md",
+                        home / ".config/opencode/agents/synthetic.md"):
+            profile.write_text("profile")
+        log_dir = self.out / "data/opencode/log"
+        log_dir.mkdir(parents=True)
+        (log_dir / "run.log").write_text(
+            "INFO service=mcp name=good connected\n"
+            "ERROR service=mcp name=broken failed to list tools\n"
+            "ERROR service=plugin failed to load plugin example\n")
+        args = SimpleNamespace(candidate_checkout=str(candidate), agent=["synthetic"],
+                               out=str(self.out), opencode=str(self.stub), checkout=str(self.checkout), timeout=10)
+        original_read = Path.read_text
+        def read_text(path, *args, **kwargs):
+            if str(path) == "/proc/self/mountinfo":
+                targets = [installed / "skills", installed / "instructions", installed / "adapter/opencode",
+                           installed / "agents/synthetic.md", home / ".config/opencode/agents/synthetic.md"]
+                return "\n".join(f"0 0 0:0 / {target} ro - bind x ro" for target in targets)
+            return original_read(path, *args, **kwargs)
+        process = mock.Mock()
+        process.wait.return_value = 0
+        with mock.patch.object(Path, "home", return_value=home), \
+             mock.patch.object(Path, "read_text", read_text), \
+             mock.patch.object(module.os.path, "samestat", return_value=True), \
+             mock.patch.object(module, "configured_model", return_value={}), \
+             mock.patch.object(module, "live_record", return_value={"status": "measured"}), \
+             mock.patch.object(module.subprocess, "Popen", return_value=process), \
+             mock.patch.object(module, "stop_group"), mock.patch.dict(os.environ):
+            self.assertEqual(module.live_inner(args), 1)
+        result = json.loads((self.out / "report.json").read_text())["results"][0]
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["mcp"]["connected"], ["good"])
+        self.assertEqual(result["mcp"]["failed"], ["broken"])
+        self.assertTrue(result["plugin_errors"])
+
     def test_candidate_checkout_bind_paths(self):
         home = self.root / "home"
         installed = home / ".local/share/concord/v-test"
@@ -423,6 +495,46 @@ class StandingLoadTest(unittest.TestCase):
             (source, home / ".config/opencode/agents/concord-implement.md"),
             (source, checkout_agent),
         ]
+        for source, target in expected:
+            self.assertIn(["--ro-bind", str(source), str(target)],
+                          [args[i:i + 3] for i in range(len(args) - 2)])
+        auth = home / ".local/share/opencode/auth.json"
+        auth.parent.mkdir(parents=True)
+        auth.write_text("secret fixture")
+        account = auth.parent / "account.json"
+        account.write_text("secret fixture")
+        mcp = auth.parent / "mcp-auth.json"
+        mcp.symlink_to(account)
+        env["XDG_DATA_HOME"] = str(self.root / "project-data")
+        live_out = self.root / "live-output"
+        result = subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                                 "--checkout", str(self.checkout), "--out", str(live_out),
+                                 "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live"],
+                                env=env, capture_output=True, text=True, timeout=20)
+        args = json.loads(args_file.read_text())
+        self.assertNotIn("--unshare-net", args)
+        self.assertNotIn("--model", args)
+        self.assertIn(["--ro-bind", str(auth), str(live_out / "agent-0/data/opencode/auth.json")],
+                      [args[i:i + 3] for i in range(len(args) - 2)])
+        self.assertEqual((live_out / "agent-0/data/opencode/auth.json").read_text(), "")
+        for name, source in (("account.json", account), ("mcp-auth.json", account)):
+            self.assertIn(["--ro-bind", str(source), str(live_out / "agent-0/data/opencode" / name)],
+                          [args[i:i + 3] for i in range(len(args) - 2)])
+        account.unlink()
+        result = subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                                 "--checkout", str(self.checkout), "--out", str(self.root / "missing-auth-output"),
+                                 "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live"],
+                                env=env, capture_output=True, text=True, timeout=20)
+        args = json.loads(args_file.read_text())
+        self.assertNotIn(str(self.root / "missing-auth-output/agent-0/data/opencode/account.json"), args)
+        self.assertNotIn(str(self.root / "missing-auth-output/agent-0/data/opencode/mcp-auth.json"), args)
+        auth.unlink()
+        subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                        "--checkout", str(self.checkout), "--out", str(self.root / "no-auth-output"),
+                        "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live"],
+                       env=env, capture_output=True, text=True, timeout=20)
+        args = json.loads(args_file.read_text())
+        self.assertNotIn(str(self.root / "no-auth-output/agent-0/data/opencode/auth.json"), args)
         for source, target in expected:
             self.assertIn(["--ro-bind", str(source), str(target)],
                           [args[i:i + 3] for i in range(len(args) - 2)])

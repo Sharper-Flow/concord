@@ -53,8 +53,8 @@ decisions follow CD-0243 in conversation.
 
 An advancing action with no active contract refuses at the contract step,
 except `approve_contract`. The refusal kind is an illegal lifecycle
-transition. A work item leaves the contract step only through the approval
-it hosts.
+transition. Approval records the contract without advancing the step; an
+admitted step-completion action advances it.
 
 ### D2. Premise confirmation uses the authenticated coordinator
 
@@ -93,4 +93,7 @@ strands any workflow type fails the widened checks with a witness.
 
 `internal/agent.TestResearchFramingRequiresContractApprovalBeforeInvestigate`
 checks that framing holds the research step, investigation refuses before
-approval, and completion after approval reaches investigation (D1).
+approval, approval leaves the step at frame, and `complete_step` reaches
+investigation. `internal/store.TestContractStepRefusesWithoutApproval`
+checks contractless step-completion refusal across change, removal and research
+(D1).

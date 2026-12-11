@@ -196,7 +196,8 @@ link. Add it only through a future demonstrated query need.
 
 Before inserting `parent`, `blocks`, or `raised_from`, Concord evaluates the
 **resulting graph** inside the same transaction. A cycle-creating operation fails
-closed with typed `invariant_violation`; no row commits.
+closed with store kind `cycle_detected`, exposed as public `invalid_relation`;
+no row commits.
 
 Evaluating the resulting graph—not only the incremental edge—allows an accepted
 operation to reverse a dependency without falsely detecting the outgoing edge that
@@ -304,7 +305,8 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
 
 - Given a relation insertion that would create a cycle
   When the operation is attempted
-  Then it fails closed with typed invariant_violation and no record commits.
+  Then it fails closed with store kind `cycle_detected`, exposed as public
+  `invalid_relation`, and no record commits.
 
 - Given a completed or cancelled item whose Linear issue has no other live holder
   When it is reopened with a reason
@@ -323,6 +325,8 @@ jobs/oracles, CD-0002 invariants, and the falsifiers above remain controlling.
 - Criterion 2: `internal/store.TestRelationKindsEnforceTheirOwnGraphRules`
   checks that parent and blocks cycles are refused with a typed
   `cycle_detected` store failure and no added relation.
+  `internal/agent.TestRegressionDefect5_CycleRefusalCarriesTypedViolations`
+  checks the public `invalid_relation` and no partial resolution.
 - Criterion 3: `internal/store.TestLifecycleTransitionsAreClosedAndTyped`
   checks reopening completed and cancelled items to needed.
 - Criterion 4: `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks

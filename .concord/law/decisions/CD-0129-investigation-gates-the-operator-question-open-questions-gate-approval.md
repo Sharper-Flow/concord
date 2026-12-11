@@ -33,12 +33,14 @@ on an investigation the agent can settle.
 
 ## Decision
 
-### D1. Premise confirmation requires acceptance deliverables
+### D1. Premise confirmation records the active contract
 
-`confirm_premise` requires the acceptance
-deliverables. It records the authenticated coordinator, with no semantic choice
-or human decision-context digest. Operator decisions follow CD-0243 in
-conversation; the step machine projects no operator question or withholding.
+`confirm_premise` requires an active contract and an authenticated agent-class
+coordinator. An optional contract version must match the active version.
+Confirmation records that version and coordinator without an acceptance
+deliverables or final-predicate evidence gate, semantic choice, or human
+decision-context digest. Operator decisions follow CD-0243 in conversation;
+the step machine projects no operator question or withholding.
 
 ### D4. Architecture stays where it already was
 
@@ -50,6 +52,8 @@ This record adds no approval gate for architecture.
 
 - `internal/store.TestEngineeringConfirmation` checks the recorded coordinator
   and rejects an operator-class invoker (D1).
+- `internal/store.TestConfirmPremiseRecordsActiveContractWithoutEvidenceGate`
+  checks that confirmation records the active contract without an evidence gate (D1).
 - `internal/agent.TestConfirmPremiseEnvelopeKeepsThePublishedWireFormat`
   checks that confirmation has no choice or decision-context digest input (D1).
 - `internal/store.TestWorkPinEngineeringConfirmPremiseOmitsDigest` checks

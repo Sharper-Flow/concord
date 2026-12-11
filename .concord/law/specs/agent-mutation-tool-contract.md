@@ -152,9 +152,13 @@ one exercises arithmetic the product never performs. Test fixtures write
 `work.memberships_replaced` for that reason.
 
 Relation operations remain singular because each edge has its own graph oracle and
-version conflict. `depends_on` is an inverse read; `blocks` is written only by
-`resolve_overlap`. The other relation kinds have their own writers outside this
-tool: `raised_from` is an ordinary provenance relation, and the workflow
+version conflict. `depends_on` is a stored relation distinct from `blocks`, not
+its inverse read. The inverse read of `blocks` is `blocked_by`. Both kinds can
+be written by `resolve_overlap` with its work-version, contract-version and scope
+checks, or by an ordinary `relation.added` store operation under that operation's
+authority and graph rules. The agent mutation tool exposes no ordinary `link`
+operation. Other relation kinds have their own writers outside this tool:
+`raised_from` is an ordinary provenance relation, and the workflow
 `link_successor` action writes `forward_link`.
 
 ## 3. Batch boundary
@@ -290,7 +294,10 @@ or storage method is not sufficient evidence.
 - Criterion 4: scenario `AJ5-resolve-domain-overlap` checks a directed
   `depends_on` resolution and its linked relation and endpoint versions.
   `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent`
-  also checks the directed `blocks` resolution. `internal/agent.TestRegressionDefect5_CycleRefusalCarriesTypedViolations`
+  also checks the directed `blocks` resolution.
+  `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` exercises ordinary
+  `blocks` writes; `internal/store.TestQ8RelationNodes` exercises ordinary
+  `depends_on` writes. `internal/agent.TestRegressionDefect5_CycleRefusalCarriesTypedViolations`
   checks cycle refusal without a partial resolution or endpoint version change.
   `internal/store.TestOverlapResolutionVersionConflictNamesTheStaleEndpoint`
   checks stale work-version refusal for each endpoint at the store seam.

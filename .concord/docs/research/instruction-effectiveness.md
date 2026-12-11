@@ -34,7 +34,7 @@ of each repository row's cited line range; host rows have no size.
 | Source | UTF-8 bytes |
 |---|---:|
 | [Concord role](../../roles/concord.md) | 9,117 |
-| [asking](../../roles/primary-conduct.md) | 4,831 |
+| [asking](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/.concord/instructions/asking.md) | 4,831 |
 | [change](../../instructions/change.md) | 3,268 |
 | [completion](../../instructions/completion.md) | 3,006 |
 | [continuation](../../instructions/continuation.md) | 3,258 |
@@ -54,7 +54,7 @@ not convert characters to tokens by a fixed ratio.
 
 Installed runtime text and repository source can drift. The runtime asking
 instructions carried the Linear UI/UX approval screenshot paragraph
-([asking](../../roles/primary-conduct.md), lines 60–64) before that paragraph reached
+([asking](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/.concord/instructions/asking.md), lines 60–64) before that paragraph reached
 the source at the commit above. The installed shared instruction files on the
 observing host matched that commit's source when reviewed; that observation is
 not a pinned public snapshot, and plugin-injected text can still differ.
@@ -77,7 +77,7 @@ not evidence of effectiveness.
   the [role](../../roles/concord.md) (lines 62–68) specifies at most five changed lines
   in one file and at most three inline fixes per session. Clarify applicability;
   do not relax the narrower bound. These host observations need a pinned snapshot.
-- Shared [asking](../../roles/primary-conduct.md) (lines 7–14) distinguishes ticket and
+- Shared [asking](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/.concord/instructions/asking.md) (lines 7–14) distinguishes ticket and
   direct routes. A host question-tool rule needs an applicability clarification,
   not a weaker approval boundary. Move rare host MCP-onboarding and preview recipes
   into triggered methods only if secret-handling safety remains inline.

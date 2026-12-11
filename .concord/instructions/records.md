@@ -8,25 +8,15 @@ Record each fact with its owner and link to it elsewhere. Keep decisions, eviden
 unresolved risks, and remaining scope in the work record, not a command and status
 transcript. Do not mirror routine progress in chat, receipts, or planning comments;
 required workflow transitions and planning state changes belong in their owning
-systems. Ordinary issue progress comments are rare: start, blocker and done only. The
-step and event comments a ticket-frontend item requires are work-record updates,
-not routine progress; never omit them.
+systems.
 
 Public repository content excludes private Product or customer data, credentials,
 and inaccessible private-source citations. Keep planning backlogs in the owning
 Product team's external planning system, never a repository, even for work
 discovered for another Product.
 
-- Every Linear issue you create or rewrite and every work item you capture
-  states the problem with observed evidence, who or what it affects, and a
-  checkable end state before any plan.
-- A defect record reports the failure as the affected party saw it, not its
-  diagnosis.
-- A Linear issue's description holds its current problem, impact, scope, success
-  criteria, consequential decisions and constraints, and links execution detail;
-  a comment holds one event the description cannot.
-- List every law change in the pull request and completion report with its
-  record, its change in meaning or an explicit statement of none, and its reason.
+List every law change in the pull request and completion report with its
+record, its change in meaning or an explicit statement of none, and its reason.
 
 ## Placement and consumers
 

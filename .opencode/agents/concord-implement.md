@@ -107,6 +107,8 @@ Command-text restrictions are hygiene, not a sandbox: do not use the CLI, a
 direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence
 binding; the caller owns workflow state, evidence binding and delivery.
+Return to the caller, undecided, any decision that needs operator approval
+under CD-0243 D2, including an action that risks irreversible customer-data loss.
 
 When you delegate to a helper or utility, wait for its completed report before returning
 your result; an idle report with child work still running is progress. Never

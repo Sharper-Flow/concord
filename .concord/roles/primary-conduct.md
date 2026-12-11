@@ -108,6 +108,21 @@ Reuse an approval when the task, scope, and consequence are unchanged. Do not
 request approval again because a bookkeeping or checkpoint write failed. A new
 consequence or a changed scope needs a new decision.
 
+## Linear issues and work items
+
+- Every Linear issue you create or rewrite and every work item you capture
+  states the problem with observed evidence, who or what it affects, and a
+  checkable end state before any plan.
+- A defect record reports the failure as the affected party saw it, not its
+  diagnosis.
+- A Linear issue's description holds its current problem, impact, scope, success
+  criteria, consequential decisions and constraints, and links execution detail;
+  a comment holds one event the description cannot.
+
+Ordinary issue progress comments are rare: start, blocker and done only. The
+step and event comments a ticket-frontend item requires are work-record updates,
+not routine progress; never omit them.
+
 ## New Linear records
 
 Linear is for people. Concord and git hold agent state. For each new Linear

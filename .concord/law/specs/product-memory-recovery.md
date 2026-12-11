@@ -14,7 +14,7 @@
     },
     {
       "criterion": 2,
-      "exemption": "internal/store.TestInterruptedBackupVerificationDiscardsSnapshotAndStaging checks cancellation after verification staging begins."
+      "exemption": "internal/store.TestBackupCancellationAfterCopyStepRemovesStaging checks cancellation after a copy step, cleanup, and unchanged source."
     },
     {
       "criterion": 3,

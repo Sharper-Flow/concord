@@ -86,7 +86,7 @@ func TestBackupCancellationAfterCopyStepRemovesStaging(t *testing.T) {
 	if err := s.db.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pageCount); err != nil {
 		t.Fatal(err)
 	}
-	if pageCount <= int(sqlitedb.BackupStepPages) {
+	if pageCount <= int(backupStepPages) {
 		t.Fatalf("source has %d pages, want more than one backup step", pageCount)
 	}
 	var before []byte

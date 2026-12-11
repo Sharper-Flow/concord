@@ -370,8 +370,10 @@ product-memory corpus pass unchanged.
 - Criterion 2: scenario `AJ2-blocker-explanation` checks the returned blocker,
   probes the absence of a stored `blocked` column, and queries an active relation
   and its blocker's lifecycle.
-- Independent review applies CD-0230's conflict rules to captured scope.
 - Criterion 3: scenario `AJ4-stale-version` checks a version-conflict refusal
   with unchanged lifecycle and version and zero transition receipts. Scenario
   `AJ4-complete-valid-work` checks that completion increments the observed
   version by one.
+- AJ3's law-conflict clause: independent review applies CD-0230's conflict
+  rules to captured scope, because no executable check decides whether scope
+  contradicts law.

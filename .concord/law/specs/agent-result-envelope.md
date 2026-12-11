@@ -108,8 +108,9 @@ is the exception.
 
 ## 4. Effect uncertainty
 
-An error reports whether effects are absent or possible. The caller reconciles
-possible effects before retrying; it does not infer failure from a timeout.
+An error's `effect_state` reports whether effects are absent or possible. The
+caller reconciles possible effects before retrying and does not treat a
+transport timeout as proof that no effect occurred.
 
 ## 5. Error contract
 

@@ -192,7 +192,7 @@ durable results include current step and a safe next action—never a bare "star
 
 | Tool | TS1 scenarios |
 |---|---|
-| `concord_work_define` | AJ3 capture and spec conflict |
+| `concord_work_define` | AJ3 capture |
 | `concord_work_transition` | AJ4 start, complete, missing evidence, stale version; AJ8 budget refusal and native execution |
 | `concord_work_relate` | AJ5 Domain-overlap resolution |
 

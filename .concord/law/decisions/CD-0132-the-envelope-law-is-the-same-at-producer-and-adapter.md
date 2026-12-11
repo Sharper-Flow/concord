@@ -28,7 +28,7 @@
 
 ## Context
 
-The agent result envelope schema expresses its closed-world rule on `ok`, `partial`, and
+The agent result envelope schema expresses its closed-world rule on `ok` and
 `errorOutcome` through `unevaluatedProperties: false`. The Go validator
 implemented only `additionalProperties: false`, so it accepted envelopes
 the adapter refused. `auditReclaimPostCommitFailure` attached

@@ -127,7 +127,6 @@ path. A Product that needs knowledge outside `.concord/` records an override
 in an accepted decision first. The anchor decision
 carries the `concord-operator-override` block, and repository review
 validates it. No override makes a file outside `.concord/law/` law.
-Concord's own law carries no override.
 
 ## Verification
 

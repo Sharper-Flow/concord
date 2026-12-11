@@ -89,9 +89,7 @@ schema_validate = module.schema_validate
 
 
 def concord_tool_ids() -> list[str]:
-    manifest = json.loads((ROOT / "contracts/agent-tool-surface.v1.json").read_text())
-    host = json.loads((ROOT / "contracts/host-tool-surface.v1.json").read_text())
-    return sorted({entry["tool"] for entry in manifest["operations"]} | {entry["name"] for entry in host["tools"]})
+    return sorted(module.publication_tool_names(json.loads(module.MANIFEST.read_text()), json.loads(module.HOST_MANIFEST.read_text())))
 
 
 UTILITY_TOOL_KEYS = ("bash", "read", "glob", "grep", "edit", "write", "patch", "morph_edit", "task",

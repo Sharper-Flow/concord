@@ -353,11 +353,13 @@ work_kinds_generator = _load_cli_module("cli_safety_work_kinds", "generate-work-
 native_run_statuses_generator = _load_cli_module("cli_safety_native_run_statuses", "generate-native-run-statuses.py")
 relation_vocabulary_generator = _load_cli_module("cli_safety_relation_vocabulary", "generate-relation-vocabulary.py")
 class PublicationPinGenerationTests(unittest.TestCase):
+    NAMES = generator.publication_tool_names(json.loads(generator.MANIFEST.read_text()), json.loads(generator.HOST_MANIFEST.read_text()))
+
     def test_pin_measures_the_production_publication(self):
         with unittest.mock.patch.object(generator.subprocess, "run") as run:
-            names = {entry["tool"] for entry in json.loads(generator.MANIFEST.read_text())["operations"]}
+            names = self.NAMES
             run.return_value.stdout = json.dumps({"total": 135199, "tools": {name: 10 for name in names}})
-            projection, table = generator.ts_publication_pin_projection()
+            projection, table = generator.ts_publication_pin_projection(names)
         self.assertIn("export const PINNED_PUBLISHED_TOTAL_BYTES = 135199;", projection)
         self.assertEqual(set(json.loads(table)["tools"]), names)
         argv = run.call_args.args[0]
@@ -369,18 +371,18 @@ class PublicationPinGenerationTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["cwd"], ROOT)
 
     def test_pin_refuses_invalid_measurements(self):
-        for measurement in ["0", "-1", "true", "1.5", '"135199"', "{}", "noise"]:
+        for measurement in ["0", "-1", "true", "1.5", '"135199"', "{}", "noise", '{"total": 1, "tools": {}}']:
             with self.subTest(measurement=measurement):
                 with unittest.mock.patch.object(generator.subprocess, "run") as run:
                     run.return_value.stdout = measurement
                     with self.assertRaises(ValueError):
-                        generator.ts_publication_pin_projection()
+                        generator.ts_publication_pin_projection(self.NAMES)
 
     def test_measurement_failure_is_not_a_pin(self):
         with unittest.mock.patch.object(generator.subprocess, "run") as run:
             run.side_effect = subprocess.CalledProcessError(1, "bun")
             with self.assertRaises(subprocess.CalledProcessError):
-                generator.ts_publication_pin_projection()
+                generator.ts_publication_pin_projection(self.NAMES)
 
 
 class GeneratorWithoutBunTests(unittest.TestCase):

@@ -733,12 +733,16 @@ def main():
     parser.add_argument("--timeout", type=int, default=180, help="Per-agent timeout in seconds")
     parser.add_argument("--probe-only", action="store_true", help="Run only the first selected agent to probe configuration")
     parser.add_argument("--live", action="store_true", help="Make real provider calls using configured models")
+    parser.add_argument("--live-writable", action="append", metavar="DIR",
+                        help="Bind an existing host directory read-write inside the live sandbox; repeat to name several")
     parser.add_argument("--capture-worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.capture_worker:
         return live_inner(args) if args.live else inner(args)
     if args.live and (not args.candidate_checkout or args.reanalyze or args.probe_only):
         parser.error("--live requires --candidate-checkout and cannot be combined with --reanalyze or --probe-only")
+    if args.live_writable and not args.live:
+        parser.error("--live-writable requires --live")
     if args.live:
         print("WARNING: live mode makes real provider calls.", file=sys.stderr)
     if args.reanalyze:
@@ -765,6 +769,23 @@ def main():
         parser.error("checkout and executable must exist and timeout must be positive")
     if out == checkout or checkout in out.parents:
         parser.error("output must be outside the checkout")
+    candidate = Path(args.candidate_checkout).resolve(strict=True) if args.candidate_checkout else None
+    installed = (Path.home() / ".local/share/concord/current").resolve(strict=True) if candidate else None
+    writables = []
+    for item in args.live_writable or []:
+        path = Path(item)
+        if not path.is_absolute():
+            parser.error(f"--live-writable requires an absolute directory path: {item}")
+        try:
+            path = path.resolve(strict=True)
+        except (OSError, RuntimeError):
+            parser.error(f"--live-writable directory does not exist: {item}")
+        if not path.is_dir():
+            parser.error(f"--live-writable path is not a directory: {item}")
+        for root in (candidate, installed, out):
+            if path == root or path in root.parents or root in path.parents:
+                parser.error(f"--live-writable path contains or lies inside {root}: {path}")
+        writables.append(path)
     os.umask(0o077)
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
     runtime_paths = {Path("/tmp")}
@@ -786,9 +807,7 @@ def main():
         parser.error("host cache directory must exist for the temporary overlay")
     candidate_binds = []
     missing = []
-    if args.candidate_checkout:
-        candidate = Path(args.candidate_checkout).resolve(strict=True)
-        installed = (Path.home() / ".local/share/concord/current").resolve(strict=True)
+    if candidate:
         mappings = release_mappings(candidate, installed)
         for source in sorted((candidate / ".opencode/agents").glob("*oncord*.md")):
             for target in (installed / "agents" / source.name,
@@ -804,7 +823,17 @@ def main():
             if not source.exists() or not target.exists():
                 parser.error(f"candidate mount source or target missing: {source} -> {target}")
             candidate_binds.extend(["--ro-bind", str(source), str(target)])
-    auth_dir = Path.home() / ".local/share/opencode"
+    host_data = (Path.home() / ".local/share/opencode").resolve()
+    needed = (*protected, candidate, Path(tokenizer_cache()).resolve())
+    host_data_mask = []
+    if not args.live and host_data.is_dir() and host_data not in needed:
+        # Capture needs no host credential. OpenCode and its plugins keep credential stores in the
+        # host data directory by absolute home path, whatever XDG_DATA_HOME says, so the sandbox
+        # sees an empty directory there. Only a subtree holding a path the run needs stays visible.
+        host_data_mask = ["--tmpfs", str(host_data)]
+        for subtree in sorted({host_data / path.relative_to(host_data).parts[0]
+                               for path in needed if path and host_data in path.parents}):
+            host_data_mask += ["--ro-bind", str(subtree), str(subtree)]
     results = []
     agents = args.agent or default_agents(checkout)
     if args.probe_only:
@@ -820,23 +849,25 @@ def main():
             forwarded += ["--model-id", args.model_id]
         if args.candidate_checkout:
             forwarded += ["--candidate-checkout", str(candidate)]
-        live_binds = []
         if args.live:
             forwarded.append("--live")
-            # OpenCode imports mounted credentials into its data store, so that store lives on a
-            # sandbox tmpfs; only its log directory persists under the output.
-            store = agent_out / "data/opencode"
-            (store / "log").mkdir(mode=0o700, parents=True)
-            live_binds += ["--tmpfs", str(store), "--bind", str(store / "log"), str(store / "log")]
+        # OpenCode and its plugins write credentials into the data store, so that store lives on a
+        # sandbox tmpfs; only its log directory persists under the output.
+        store = agent_out / "data/opencode"
+        (store / "log").mkdir(mode=0o700, parents=True)
+        sandbox_binds = ["--tmpfs", str(store), "--bind", str(store / "log"), str(store / "log")]
+        if args.live:
             for name in ("auth.json", "account.json", "mcp-auth.json"):
-                source = auth_dir / name
+                source = host_data / name
                 if source.is_file():
-                    live_binds.extend(["--ro-bind", str(source.resolve(strict=True)), str(store / name)])
+                    sandbox_binds.extend(["--ro-bind", str(source.resolve(strict=True)), str(store / name)])
         command = ["bwrap", "--die-with-parent", *([] if args.live else ["--unshare-net"]), "--unshare-pid", "--ro-bind", "/", "/",
-                   "--dev", "/dev", "--proc", "/proc", *masks,
+                   "--dev", "/dev", "--proc", "/proc", *masks, *host_data_mask,
                    "--overlay-src", str(cache), "--tmp-overlay", str(cache),
                    "--bind", str(out), str(out),
-                   *candidate_binds, *live_binds,
+                   *candidate_binds,
+                   *[argument for path in writables for argument in ("--bind", str(path), str(path))],
+                   *sandbox_binds,
                    "--chdir", str(checkout), sys.executable, str(Path(__file__).resolve()), *forwarded]
         def interrupted(signum, _frame):
             raise SystemExit(128 + signum)
@@ -866,7 +897,8 @@ def main():
     if args.live:
         report = {"mode": "live", "checkout": str(checkout), "prompt": PROMPT,
                   "candidate_checkout": str(candidate), "candidate_missing_targets": missing,
-                  "candidate_bind_args": candidate_binds, "results": results,
+                  "candidate_bind_args": candidate_binds,
+                  "live_writable": [str(path) for path in writables], "results": results,
                   "limitations": ["Read-only mounts do not isolate filesystem sockets or prevent remote effects.",
                                   "The fixed prompt token estimate excludes message framing and may differ from provider tokenization.",
                                   "Read-only credentials cannot be refreshed by OpenCode.",

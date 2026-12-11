@@ -345,6 +345,72 @@ class StandingLoadTest(unittest.TestCase):
                       [args[i:i + 4] for i in range(len(args) - 3)])
         self.assertIn(["--bind", str(output), str(output)],
                       [args[i:i + 3] for i in range(len(args) - 2)])
+        store = output / "agent-0/data/opencode"
+        self.assertIn(["--tmpfs", str(store)], [args[i:i + 2] for i in range(len(args) - 1)])
+        self.assertIn(["--bind", str(store / "log"), str(store / "log")],
+                      [args[i:i + 3] for i in range(len(args) - 2)])
+
+    def sandbox_recorder(self, home):
+        """Return (env, args file) for a bwrap stand-in that records its arguments and starts nothing."""
+        bwrap = self.root / "bwrap"
+        bwrap.write_text("#!/usr/bin/env python3\nimport json, os, sys\n"
+                         "from pathlib import Path\n"
+                         "Path(os.environ['BWRAP_ARGS']).write_text(json.dumps(sys.argv[1:]))\n"
+                         "sys.exit(1)\n")
+        bwrap.chmod(0o755)
+        args_file = self.root / "args.json"
+        env = os.environ.copy()
+        env.update(HOME=str(home), XDG_CACHE_HOME=str(home / ".cache"),
+                   PATH=str(self.root) + os.pathsep + env["PATH"], BWRAP_ARGS=str(args_file))
+        return env, args_file
+
+    def test_capture_sandbox_keeps_store_off_disk_and_hides_host_credentials(self):
+        home = self.root / "home"
+        host_data = home / ".local/share/opencode"
+        (home / ".cache").mkdir(parents=True)
+        (host_data / "captures").mkdir(parents=True)
+        checkout = host_data / "worktrees/project"
+        checkout.mkdir(parents=True)
+        credentials = [host_data / name for name in ("auth.json", "plugin-store.json", "opencode.db")]
+        for path in credentials:
+            path.write_text("secret fixture")
+        (host_data / "tokenizer").mkdir()
+        output = host_data / "captures/outer"
+        env, args_file = self.sandbox_recorder(home)
+        env["TIKTOKEN_CACHE_DIR"] = str(host_data / "tokenizer")
+        subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                        "--checkout", str(checkout), "--out", str(output), "--agent", "synthetic"],
+                       env=env, capture_output=True, text=True, timeout=20)
+        args = json.loads(args_file.read_text())
+        tmpfs = [args[i + 1] for i in range(len(args) - 1) if args[i] == "--tmpfs"]
+        binds = [args[i:i + 3] for i in range(len(args) - 2) if args[i] in ("--bind", "--ro-bind")]
+
+        def within(root, target):
+            return root == Path(target) or root in Path(target).parents
+
+        def below(root, target):
+            return root in Path(target).parents
+
+        # A session writes credentials into its OpenCode data store, so that store is a sandbox
+        # tmpfs and only its log directory persists under the output.
+        store = output / "agent-0/data/opencode"
+        self.assertIn(str(store), tmpfs)
+        self.assertEqual([target for _option, _source, target in binds if within(store, target)],
+                         [str(store / "log")])
+        # A host plugin reads its credential store from the host data directory by absolute home
+        # path. Capture needs no credential, so the sandbox sees that directory empty, except for
+        # the subtrees holding the checkout, the output and the tokenizer cache.
+        subtrees = [str(host_data / "captures"), str(host_data / "tokenizer"), str(host_data / "worktrees")]
+        self.assertIn(str(host_data), tmpfs)
+        self.assertEqual([target for _option, _source, target in binds if Path(target).parent == host_data],
+                         subtrees)
+        self.assertTrue(all(any(within(Path(subtree), target) for subtree in subtrees)
+                            for _option, _source, target in binds if below(host_data, target)))
+        self.assertLess(args.index(str(host_data)), args.index(subtrees[0]))
+        self.assertLess(args.index(subtrees[0]), args.index(str(output)))
+        for path in credentials:
+            self.assertNotIn(str(path), args)
+        self.assertEqual(args[args.index("--chdir") + 1], str(checkout))
 
     def test_parent_signal_stops_sandbox_group(self):
         bwrap = self.root / "bwrap"
@@ -418,6 +484,62 @@ class StandingLoadTest(unittest.TestCase):
                                 capture_output=True, text=True, timeout=20)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requires --candidate-checkout", result.stderr)
+
+    def test_live_writable_requires_live(self):
+        result = subprocess.run(["python3", str(SCRIPT), "--out", str(self.root / "result"),
+                                 "--live-writable", str(self.root)],
+                                capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--live-writable requires --live", result.stderr)
+        self.assertFalse((self.root / "result").exists())
+
+    def test_live_writable_validation_and_mount(self):
+        home = self.root / "home"
+        installed = home / ".local/share/concord/current"
+        candidate = self.root / "candidate"
+        for root, dirs in ((installed, ("skills", "instructions", "adapter/opencode", "agents")),
+                           (candidate, ("skills", ".concord/instructions", "adapter/opencode", ".opencode/agents")),
+                           (home, (".cache",))):
+            for directory in dirs:
+                (root / directory).mkdir(parents=True, exist_ok=True)
+        env, args_file = self.sandbox_recorder(home)
+        command = ["python3", str(SCRIPT), "--opencode", str(self.stub),
+                   "--checkout", str(self.checkout), "--agent", "synthetic",
+                   "--candidate-checkout", str(candidate), "--live"]
+        # Validation precedes every write, so one existing output serves each refused path.
+        output = self.root / "refused"
+        (output / "child").mkdir(parents=True)
+        (self.root / "file").write_text("not a directory")
+        refused = [("relative", "absolute"),
+                   (str(self.root / "missing"), "does not exist"),
+                   (str(self.root / "file"), "not a directory"),
+                   (str(candidate), "contains or lies inside"),
+                   (str(candidate / "skills"), "contains or lies inside"),
+                   (str(installed / "skills"), "contains or lies inside"),
+                   (str(output / "child"), "contains or lies inside"),
+                   (str(home), "contains or lies inside"),
+                   (str(self.root), "contains or lies inside")]
+        for path, reason in refused:
+            with self.subTest(path=path):
+                result = subprocess.run([*command, "--out", str(output), "--live-writable", path],
+                                        env=env, capture_output=True, text=True, timeout=20)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("--live-writable", result.stderr)
+                self.assertIn(reason, result.stderr)
+                self.assertFalse(args_file.exists())
+        first, second = self.root / "plugin-state", self.root / "plugin-state-2"
+        for path in (first, second):
+            path.mkdir()
+        output = self.root / "live-output"
+        subprocess.run([*command, "--out", str(output),
+                        "--live-writable", str(first), "--live-writable", str(second)],
+                       env=env, capture_output=True, text=True, timeout=20)
+        args = json.loads(args_file.read_text())
+        for path in (first, second):
+            self.assertIn(["--bind", str(path), str(path)],
+                          [args[i:i + 3] for i in range(len(args) - 2)])
+        self.assertEqual(json.loads((output / "report.json").read_text())["live_writable"],
+                         [str(first), str(second)])
 
     def run_live_worker(self, config_log, run_log, servers):
         """Run the live worker with mounts verified and OpenCode replaced by log writes.
@@ -582,6 +704,9 @@ class StandingLoadTest(unittest.TestCase):
                        env=env, capture_output=True, text=True, timeout=20)
         args = json.loads(args_file.read_text())
         self.assertNotIn(str(self.root / "no-auth-output/agent-0/data/opencode/auth.json"), args)
+        # Live mode runs on the host's real state, so the host data directory stays visible.
+        self.assertNotIn(["--tmpfs", str(auth.parent)],
+                         [args[i:i + 2] for i in range(len(args) - 1)])
         for source, target in expected:
             self.assertIn(["--ro-bind", str(source), str(target)],
                           [args[i:i + 3] for i in range(len(args) - 2)])

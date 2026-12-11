@@ -27,6 +27,8 @@ without changing the requested installation state. `test-release.py` and
 `test-installer.py` exercise release and installation behavior entirely in
 temporary repositories/roots.
 
+`generate-agent-profiles.py` enforces per-agent standing-byte budgets; `--report-load` prints the breakdown.
+
 `measure-standing-load.py` captures the initial model request for each Concord
 agent through a loopback provider. It writes request bodies and reports under
 the selected output directory; these can contain private instructions and

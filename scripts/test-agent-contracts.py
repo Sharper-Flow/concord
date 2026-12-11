@@ -355,12 +355,16 @@ relation_vocabulary_generator = _load_cli_module("cli_safety_relation_vocabulary
 class PublicationPinGenerationTests(unittest.TestCase):
     def test_pin_measures_the_production_publication(self):
         with unittest.mock.patch.object(generator.subprocess, "run") as run:
-            run.return_value.stdout = "135199\n"
-            projection = generator.ts_publication_pin_projection()
+            names = {entry["tool"] for entry in json.loads(generator.MANIFEST.read_text())["operations"]}
+            run.return_value.stdout = json.dumps({"total": 135199, "tools": {name: 10 for name in names}})
+            projection, table = generator.ts_publication_pin_projection()
         self.assertIn("export const PINNED_PUBLISHED_TOTAL_BYTES = 135199;", projection)
+        self.assertEqual(set(json.loads(table)["tools"]), names)
         argv = run.call_args.args[0]
         self.assertEqual(argv[:2], ["bun", "-e"])
         self.assertIn("publishedRequestSchema(tool)", argv[2])
+        self.assertIn("definition.description", argv[2])
+        self.assertIn("definition.input", argv[2])
         self.assertIn("Buffer.byteLength", argv[2])
         self.assertEqual(run.call_args.kwargs["cwd"], ROOT)
 
@@ -416,7 +420,7 @@ class GeneratorWithoutBunTests(unittest.TestCase):
         assert separator, "fixture lost the publication pin declaration"
         return head + separator + replacement.replace("{n}", tail.split(";", 1)[0]) + "\n"
 
-    def _main(self, *, check=True, require_bun=False, bun_present=False, mutate_read=None):
+    def _main(self, *, check=True, require_bun=False, bun_present=False, mutate_read=None, mutate_publication=None):
         attempts: list[list[str]] = []
         real_read_text = Path.read_text
         patches = [
@@ -427,10 +431,14 @@ class GeneratorWithoutBunTests(unittest.TestCase):
             unittest.mock.patch("shutil.which", self._which_with_bun if bun_present else self._which_without_bun),
             unittest.mock.patch.dict(os.environ, {"CONCORD_REQUIRE_BUN": "1"} if require_bun else {}),
         ]
-        if mutate_read is not None:
+        if mutate_read is not None or mutate_publication is not None:
             def intercepted(path, *args, **kwargs):
                 text = real_read_text(path, *args, **kwargs)
-                return mutate_read(text) if path.name == "generated-contract-tests.ts" else text
+                if path.name == "generated-contract-tests.ts" and mutate_read:
+                    return mutate_read(text)
+                if path.name == "agent-tool-publication-bytes.v1.json" and mutate_publication:
+                    return mutate_publication(text)
+                return text
             patches.append(unittest.mock.patch.object(Path, "read_text", intercepted))
         if not bun_present:
             for target in ("pathlib.Path.write_text", "pathlib.Path.mkdir"):
@@ -475,6 +483,22 @@ class GeneratorWithoutBunTests(unittest.TestCase):
             with self.subTest(pin=name):
                 code, _, _, err = self._main(mutate_read=mutate)
                 self._assert_no_bun_refusal(code, err)
+
+    def test_check_without_bun_refuses_malformed_or_stale_publication_table(self):
+        def missing_tool(text):
+            data = json.loads(text)
+            data["tools"].pop(next(iter(data["tools"])))
+            return json.dumps(data)
+        def stale_source(text):
+            data = json.loads(text)
+            data["source_digest"] = "sha256:" + "0" * 64
+            return json.dumps(data)
+        for mutate in (lambda text: "{}", missing_tool, stale_source):
+            with self.subTest(mutate=mutate):
+                code, attempts, _, err = self._main(mutate_publication=mutate)
+                self.assertEqual(code, 1, err)
+                self.assertEqual(attempts, [])
+                self.assertIn("agent-tool-publication-bytes", err)
 
     def test_check_without_bun_accepts_no_content_after_the_pin(self):
         code, _, _, err = self._main(mutate_read=lambda text: self._replace_pin(text, "{n};\n// content after the pin\n"))

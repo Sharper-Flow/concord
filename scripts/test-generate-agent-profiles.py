@@ -2,12 +2,14 @@
 """Primary and native-utility projections retain their declared boundaries."""
 import copy
 import importlib.util
+import io
 import json
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +28,39 @@ class ProfileTests(unittest.TestCase):
     def setUp(self):
         self.manifest = generator.load_manifest()
         self.profiles = generator.load_primary_profiles(self.manifest)
+
+    def test_over_budget_refuses_generation_and_check_without_writes(self):
+        profiles = copy.deepcopy(self.profiles)
+        profiles["profiles"][0]["standing_load_budget_bytes"] = 1
+        for args in ([], ["--check"]):
+            with self.subTest(args=args), \
+                 mock.patch.object(generator, "load_primary_profiles", return_value=profiles), \
+                 mock.patch("sys.argv", ["generate-agent-profiles.py", *args]), \
+                 mock.patch.object(Path, "write_text") as write, \
+                 mock.patch("sys.stderr", new_callable=io.StringIO) as errors:
+                with self.assertRaises(SystemExit) as exit:
+                    generator.main()
+                self.assertEqual(exit.exception.code, 1)
+                self.assertIn(profiles["profiles"][0]["id"], errors.getvalue())
+                self.assertIn("budget", errors.getvalue())
+                write.assert_not_called()
+
+    def test_standing_load_counts_exposed_tool_and_excludes_denied_tool(self):
+        profiles = copy.deepcopy(self.profiles)
+        profile = next(p for p in profiles["profiles"] if p["id"] == "concord-implement")
+        outputs = {ROOT / f".opencode/agents/{p['id']}.md":
+                   generator.primary_projection(p, (ROOT / p["role_source"]).read_text())
+                   for p in profiles["profiles"]}
+        outputs.update({ROOT / f".opencode/agents/concord-{u['id']}.md": generator.utility_projection(u)
+                        for u in self.manifest["utilities"]})
+        before = generator.standing_loads(profiles, self.manifest, outputs)["concord-implement"]
+        table = json.loads(generator.module.PUBLICATION_BYTES.read_text())["tools"]
+        self.assertEqual(before["contributors"]["tool/concord_domain"], table["concord_domain"])
+        self.assertNotIn("tool/concord_work_transition", before["contributors"])
+        profile["denied_concord_tools"].append("concord_domain")
+        after = generator.standing_loads(profiles, self.manifest, outputs)["concord-implement"]
+        self.assertNotIn("tool/concord_domain", after["contributors"])
+        self.assertEqual(before["bytes"] - after["bytes"], table["concord_domain"])
 
     def test_v2_permissions_are_ordered_and_deny_unlisted_children(self):
         profile = next(p for p in self.profiles["profiles"] if p["id"] == "concord-implement")

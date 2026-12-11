@@ -6,6 +6,7 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import install
 
 ROOT = Path(__file__).resolve().parents[1]
 UTILITY_MANIFEST = ROOT / "contracts/agent-utilities.v1.json"
@@ -430,9 +431,34 @@ def validate_agent_inventory(agents: Path, outputs: dict[Path, str]) -> None:
         raise ValueError("unprojected agent definitions: " + ", ".join(path.name for path in unexpected))
 
 
+# Budgets are the measured standing bytes plus 3% headroom, rounded up.
+def standing_loads(profiles: dict, manifest: dict, outputs: dict[Path, str]) -> dict:
+    table = json.loads(module.PUBLICATION_BYTES.read_text(encoding="utf-8"))
+    module.validate_publication_bytes(table, set(concord_tool_ids()))
+    tools = table["tools"]
+    shared = {"AGENTS.md": len((ROOT / "AGENTS.md").read_bytes())}
+    for name in install.INSTRUCTION_FILES:
+        path = ROOT / ".concord/instructions" / name
+        shared[f"instructions/{name}"] = len(path.read_bytes())
+    loads = {}
+    entries = [(profile["id"], profile, set(tools) - set(profile["denied_concord_tools"]))
+               for profile in profiles["profiles"]]
+    entries += [(f"concord-{utility['id']}", utility, set(utility["allowed_tools"]) & set(tools))
+                for utility in manifest["utilities"]]
+    for name, entry, exposed in entries:
+        text = outputs[ROOT / f".opencode/agents/{name}.md"]
+        body = text.split("\n---\n", 1)[1].strip()
+        parts = {"profile": len(body.encode("utf-8")), **shared,
+                 **{f"tool/{tool}": tools[tool] for tool in sorted(exposed)}}
+        loads[name] = {"bytes": sum(parts.values()), "budget": entry["standing_load_budget_bytes"],
+                       "contributors": parts}
+    return loads
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--report-load", action="store_true", help="print standing-load byte breakdown without writing")
     args = parser.parse_args()
     try:
         manifest = load_manifest()
@@ -443,6 +469,19 @@ def main() -> int:
         for utility in manifest["utilities"]:
             outputs[ROOT / f".opencode/agents/concord-{utility['id']}.md"] = utility_projection(utility)
         validate_agent_inventory(ROOT / ".opencode/agents", outputs)
+        loads = standing_loads(profiles, manifest, outputs)
+        if args.report_load:
+            print(json.dumps(loads, ensure_ascii=False, indent=2))
+        offenders = []
+        for name, load in loads.items():
+            if load["bytes"] > load["budget"]:
+                largest = sorted(load["contributors"].items(), key=lambda item: (-item[1], item[0]))[:3]
+                detail = ", ".join(f"{key}={value}" for key, value in largest)
+                offenders.append(f"{name}: {load['bytes']} bytes, budget {load['budget']} bytes; largest: {detail}")
+        if offenders:
+            raise ValueError("\n".join(offenders))
+        if args.report_load and not args.check:
+            return 0
         for path, text in outputs.items():
             if args.check:
                 if not path.is_file() or path.read_text() != text:

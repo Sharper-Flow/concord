@@ -27,8 +27,8 @@ A clear bounded change gets a short pass, not an interview.
 3. Investigate facts from available evidence first. Do not ask the operator for
    a fact you can establish. Decide agent-owned choices within your authority
    and assigned scope, recording the reason and consequences.
-4. For necessary operator decisions, follow `asking.md` and `records.md` in the
-   shared instructions for authority, approval, question route, pacing and
+4. For necessary operator decisions, follow primary conduct for authority,
+   approval, question route, pacing and
    evidence. Give your recommendation and the consequences.
 5. Recompute the dependency map after each resolution. Continue while a material
    decision remains unresolved; stop when settled, without blanket confirmation.

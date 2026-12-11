@@ -159,13 +159,15 @@ class ProfileTests(unittest.TestCase):
                 generator.load_manifest(path)
 
     def test_profiles_retain_source_and_permissions(self):
+        conduct = (generator.ROOT / ".concord/roles/primary-conduct.md").read_text(encoding="utf-8").rstrip("\n")
         for profile in self.profiles["profiles"]:
             text = generator.primary_projection(profile, "Role source\n")
             self.assertIn(f"mode: {profile.get('mode', 'primary')}\n", text)
             if profile["id"] in generator.STEP_HELPER_IDS:
                 self.assertTrue(text.endswith("Role source\n\n" + generator.STEP_HELPER_BOUNDARY + "\n"))
+                self.assertNotIn(conduct, text)
             else:
-                self.assertTrue(text.endswith("Role source\n"))
+                self.assertTrue(text.endswith("Role source\n\n" + conduct + "\n"))
                 self.assertNotIn("## Shared boundaries", text)
             for tool in profile["denied_concord_tools"]:
                 self.assertIn(generator.permission_rule(tool, "*", "deny"), text)

@@ -21,9 +21,9 @@ comment, incomplete step, and resume read (`concord_work_trace.resume`) are
 the durable wait. The operator's
 answer plus a retrigger resumes the same work, assigned through the RTE.
 
-For Linear question comments, follow `asking.md` in the shared instructions,
+For Linear question comments, follow the primary profile's conduct,
 including its screenshot and preview rule for UI/UX approvals.
-Follow the new Linear record standard and question-comment format in `records.md`.
+Follow the new Linear record standard and question-comment format in primary conduct.
 
 Each question comment @mentions every person whose answer it needs: the
 requester of the work, and the operator for a reserved-approval question. If

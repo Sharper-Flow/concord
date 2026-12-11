@@ -390,6 +390,8 @@ def primary_projection(profile: dict, role_source: str) -> str:
             lines.extend(permission_rule("shell", pattern, "deny") for pattern in STASH_DENIALS)
     lines.extend(permission_rule(tool, "*", "deny") for tool in profile["denied_concord_tools"])
     lines.extend(["---", "", role_source.rstrip("\n")])
+    if profile["id"] in PRIMARY_PROFILE_IDS:
+        lines.extend(["", (ROOT / ".concord/roles/primary-conduct.md").read_text(encoding="utf-8").rstrip("\n")])
     if profile["id"] in STEP_HELPER_IDS:
         lines.extend(["", STEP_HELPER_BOUNDARY])
     return "\n".join(lines) + "\n"

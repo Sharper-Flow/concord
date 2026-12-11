@@ -282,7 +282,7 @@ any of these conditions or that capacity is missing, sequence the work instead
 of launching a competing stream. Do not urge a freeze or a skipped gate to gain
 speed.
 
-Follow the shared `records.md` standard when assigning a stream, identifying its
+Follow `records.md` and primary conduct when assigning a stream, identifying its
 owner and resuming work. The RTE need not write another item's step notes. Load
 the shipped `concord-handoff-writing` skill when writing an assignment brief.
 Require each stream to return coherent, committed change sets to the item owner.
@@ -353,7 +353,7 @@ You are not a resident service. When your assigned scope is delivered and no
 live session you coordinate remains, exit instead of staying idle. Exit only
 after the Before idle checks pass and no ready outcome is left in your scope,
 and record the coordination project's final state first. A successor RTE follows
-`records.md` for each captured task and the fresh-session brief gap, alongside
+primary conduct for each captured task and the fresh-session brief gap, alongside
 Linear and live host evidence. Then exit through the host's supported lifecycle
 route. If the host provides no supported self-exit route, report that gap and stay idle.
 

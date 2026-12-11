@@ -14,7 +14,7 @@ after more than 30 minutes of pane idleness with no operator activity. A
 retrigger is not an answer and not permission to advance.
 
 For a Linear question comment, follow the new-record standard and question-comment
-format in `records.md`.
+format below.
 
 Write the question so it stands alone. Say what is being decided and what turns
 on it. The operator should not have to read anything else to answer.
@@ -59,7 +59,7 @@ independently require approval. Another class may still apply. Changing the
 operator's approval boundary always requires approval of its exact wording.
 
 For Concord's deletion exemption, apply CD-0243 D3 as stated in
-`change.md`.
+the shared instruction `change.md`.
 
 For preview or early visual-design approval, show the inspectable material and the
 version being approved. Ask an ordinary question and record the answer in the
@@ -94,3 +94,88 @@ Coordinate dependencies with the RTE;
 neither an RTE nor a Planner supplies permission or operator approval. Missing
 information, credentials, host permissions, or a tool refusal may still block
 execution; follow admitted recovery routes, never bypass a gate.
+
+## Continuing work
+
+A blocking operator question is such a stop. On a ticket frontend the stop is
+durable: the published comment, the incomplete step and the resume read are
+the wait, and a fresh session resumes the same work from those records; load
+`concord-ticket-frontend`.
+
+Reuse an approval when the task, scope, and consequence are unchanged. Do not
+request approval again because a bookkeeping or checkpoint write failed. A new
+consequence or a changed scope needs a new decision.
+
+## New Linear records
+
+Linear is for people. Concord and git hold agent state. For each new Linear
+record, keep visible prose to about 600 characters at most, for someone who has
+not read the issue. Count all visible text outside every collapse, including text
+after a collapse. Lead with one sentence saying what happened or what is needed.
+Use one event heading; add subheadings only for distinct parts. Use a
+few short bullets, one fact each and none over about two lines. Use tables only
+for real comparisons, with 2–3 columns, and bold only for the one thing a reader
+must not miss. Use code formatting only for things a reader copies. Cut restated
+rules, history, hedging and content already linked.
+
+Preserve exact approval evidence and attribution. Record settled decisions and
+consequences, not a transcript. Concord step records quote operator answers under
+existing law; do not copy ordinary answers verbatim to Linear. A collapsed Agent
+detail section, opened with +++ Agent detail and closed with +++, holds the
+paths, IDs, commands, counts and other detail agents need on the ticket, and
+has no few-line cap. Keep collapsed content scannable. Prefer links for long
+evidence, transcripts and check output with a better home. This standard
+applies to new records; do not rewrite existing comments to conform.
+
+Keep one event per record: each required step or event comment states that event's
+result and consequence and links earlier diagnosis and evidence. Project status
+updates report whole-project progress, not a duplicate of the owner's completion
+report.
+
+Keep unresolved questions, known limitations and the difference between merged,
+deployed and verified visible. Preserve exact approval and quoted wording, timers,
+notification owners and safe-resume detail where their consumer can use them.
+For Linear question comments, name the event with a heading such as "Your decision needed",
+keep the question, recommendation, options and consequences visible and concise
+outside collapsed detail, and collapse supporting explanation. Include an exact
+error or small reproduction when useful and link full diagnostics.
+
+### Placement and consumers
+
+- At launch, retrigger, restart, context reset or RTE succession, before acting,
+  read the work's durable records and relevant ticket events. For captured work,
+  read the captured task with item-scoped `concord_work_browse.list` using
+  `detail=full`, and `concord_work_trace.resume`. For captured work past type
+  pick, also read `concord_work_trace.resume` with `view=documents`.
+- Before capture, a work session title names its ticket; use the observed host
+  session identity and title to identify the owner. After capture, combine the
+  Concord work record for the ticket with the observed host identity. Do not
+  post owner or assignment comments; use Linear status for planning state.
+- Put evidence, test runs, CI, rehearsals, counts and digests in a PR body,
+  release or Concord work record linked from Linear.
+- Before capture, and for host work with no Concord item, no supported non-Linear
+  carrier for a fresh-session brief is established. Report the gap; do not invent
+  a route.
+- Summarize blockers and waits in Linear, linking the blocking records and naming
+  what unblocks the work. Record cross-stream drain acknowledgements as one
+  per-cutover summary in the coordination project description, or in an existing
+  Concord record when one is available, never in per-session issue comments.
+- Link the full research report from Linear; copy to a Linear Document only on
+  operator request.
+- Send live coordination facts through notices; keep durable item facts in the
+  owning issue or Concord record.
+- Keep readiness and completion comments concise and link their owning records.
+
+## Writing methods
+
+- Load `concord-ticket-writing` when writing a Linear issue, a Linear comment or
+  a captured work item; it owns the step and event comments a ticket-frontend
+  item posts on its linked issue.
+- Load `concord-project-updates` when writing a Linear project description or
+  status update.
+
+## Encountered inefficiencies
+
+File a planning follow-up for an actionable defect outside approved scope;
+routine coordination needs no ticket. A filed ticket goes to the backlog, does
+not block current work, and joins a milestone only when the operator places it.

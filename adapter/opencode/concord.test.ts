@@ -16,7 +16,7 @@ async function mkdtemp(prefix: string): Promise<string> {
 
 
 const source = await Bun.file(new URL("./concord.ts", import.meta.url)).text()
-const askingSource = await Bun.file(new URL("../../.concord/instructions/asking.md", import.meta.url)).text()
+const askingSource = await Bun.file(new URL("../../.concord/roles/primary-conduct.md", import.meta.url)).text()
 const continuationSource = await Bun.file(new URL("../../.concord/instructions/continuation.md", import.meta.url)).text()
 const recordsSource = (await Bun.file(new URL("../../.concord/instructions/records.md", import.meta.url)).text()).replace(/\s+/g, " ")
 const voiceSource = (await Bun.file(new URL("../../.concord/instructions/voice.md", import.meta.url)).text()).replace(/\s+/g, " ")
@@ -1201,8 +1201,7 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(continuationSource.match(/When you stop,/g)?.length).toBe(1)
   expect(continuationSource).toContain("Context size alone does not justify a stop, handoff, or restart.")
   expect(continuationSource).toContain("through commits, checkpoints, reports, and logs")
-  const continuationText = continuationSource.replace(/\s+/g, " ")
-  expect(continuationText).toContain("`records.md` for durable-record resume reads and fresh-session brief placement")
+  expect(askingSource.replace(/\s+/g, " ")).toContain("read the work's durable records and relevant ticket events")
   expect(continuationSource).not.toContain("assignment comment")
   expect(continuationSource).not.toContain("receipt")
   expect(continuationSource).toContain("A summary does not replace durable records or carry authority")
@@ -1234,14 +1233,14 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(recordsSource).toContain("the problem with observed evidence")
   expect(recordsSource).toContain("who or what it affects")
   expect(recordsSource).toContain("checkable end state before any plan")
-  expect(recordsSource).toContain("Linear is for people. Concord and git hold agent state.")
-  expect(recordsSource).toContain("visible prose to about 600 characters at most")
-  expect(recordsSource).toContain("exact approval evidence")
-  expect(recordsSource).not.toContain("operator answers word-for-word in Linear")
-  expect(recordsSource).toContain("has no few-line cap")
-  expect(recordsSource).toContain("applies to new records; do not rewrite existing comments")
-  expect(askingSource.replace(/\s+/g, " ")).toContain("new-record standard and question-comment format in `records.md`")
-  expect(recordsText).toContain("question, recommendation, options and consequences visible and concise outside collapsed detail")
+  expect(askingSource).toContain("Linear is for people. Concord and git hold agent state.")
+  expect(askingSource).toContain("visible prose to about 600 characters at most")
+  expect(askingSource).toContain("exact approval evidence")
+  expect(askingSource).not.toContain("operator answers word-for-word in Linear")
+  expect(askingSource).toContain("has no few-line cap")
+  expect(askingSource).toContain("applies to new records; do not rewrite existing comments")
+  expect(askingSource.replace(/\s+/g, " ")).toContain("new-record standard and question-comment format below")
+  expect(askingSource.replace(/\s+/g, " ")).toContain("question, recommendation, options and consequences visible and concise outside collapsed detail")
   const sharedRules = [
     /Name each thing specifically/g,
     /one name throughout/g,

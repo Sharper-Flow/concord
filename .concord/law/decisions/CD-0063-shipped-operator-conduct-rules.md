@@ -39,20 +39,20 @@ no negation, so a project can add instruction but never remove it. Agent
 definitions carry no instruction field, so an agent cannot scope what reaches
 it either.
 
-Concord-authored conduct needs an explicit installed instruction path to reach
-host sessions. Merely storing its source does not load it.
+Shared Concord-authored conduct needs an explicit installed instruction path to
+reach host sessions. Merely storing its source does not load it.
 
 ## Decision
 
 ### D1. Concord owns agent conduct, not agent methodology
 
-Conduct is how an agent addresses the operator and what it must establish
+Conduct includes how an agent addresses the operator and what it must establish
 before it asserts. Ask one question at a time; a ticket-frontend comment may
 carry one step's independent questions
 ([workflow-engine-contract §8.1](../specs/workflow-engine-contract.md#81-operator-decisions-stay-in-conversation)).
 Write so the question stands alone. Verify before claiming a thing is done.
-Remove now what an approved plan retires. These hold for any project, need no
-host tooling, and change rarely.
+Remove now what an approved plan retires. These hold where the agent performs
+the relevant work, need no host tooling, and change rarely.
 
 Methodology remains what CD-0043 D1 made it: how a reviewer chooses what to
 look at, how a verifier chooses which commands constitute proof. Procedure that
@@ -75,6 +75,10 @@ the machine.
 
 The three surfaces reach a session differently, and the difference is not
 cosmetic.
+
+The always-on corpus carries conduct every agent needs. Conduct only primary
+sessions perform ships in the generated primary profiles and loads for those
+agents unconditionally.
 
 Skills take a configured path list, so a pointer is native. They load on demand
 through the `skill` tool, with only a name and description in the prompt until
@@ -121,8 +125,9 @@ restate repository law. One rule has one home.
 ### D5. The host loads conduct
 
 The installed conduct corpus reaches agents through the host's instruction
-loading path. Concord records no dispatch provenance manifest and does not
-attest which conduct a native Task subagent loaded (CD-0242 D6).
+loading path. Primary-only conduct reaches primary sessions through their
+generated profiles. Concord records no dispatch provenance manifest and does
+not attest which conduct a native Task subagent loaded (CD-0242 D6).
 
 ### D6. User customization stays outside shipped definitions
 
@@ -161,8 +166,9 @@ the user layer and restores the shipped definition before retrying.
 
 - A Concord project receives the corpus by reference. Upgrading the installation
   changes every project at once, with no per-project edit.
-- A project that is not a Concord project receives no conduct instruction,
+- A project that is not a Concord project receives no corpus instruction,
   because the always-on surface is registered per project rather than globally.
+  Invoking a centrally installed primary profile loads its primary-only conduct.
 - Corpus content is fixed per release under the data root and reproducible from
   the artifact.
 - Pointers must survive an upgrade. Referencing a version-pinned path would

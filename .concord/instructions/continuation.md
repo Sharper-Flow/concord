@@ -8,14 +8,8 @@ Do not end a turn to report progress. An update is not a decision, and a summary
 of finished steps does not need a reply. Continue until an operator decision is
 required, a boundary refuses, or the agreed end state is reached.
 
-A blocking operator question is such a stop. On a ticket frontend the stop is
-durable: the published comment, the incomplete step and the resume read are
-the wait, and a fresh session resumes the same work from those records; load
-`concord-ticket-frontend`.
-
 Context size alone does not justify a stop, handoff, or restart. Preserve work
-on disk as it proceeds, through commits, checkpoints, reports, and logs. Follow
-`records.md` for durable-record resume reads and fresh-session brief placement.
+on disk as it proceeds, through commits, checkpoints, reports, and logs.
 A summary does not replace durable records or carry authority, approval, law,
 workflow position, or evidence.
 
@@ -24,10 +18,6 @@ delegate the wait and act on the result in the same pass. A passed check is not 
 decision point.
 
 Do not create a second policy, mutation route, approval record, or evidence path.
-
-Reuse an approval when the task, scope, and consequence are unchanged. Do not
-request approval again because a bookkeeping or checkpoint write failed. A new
-consequence or a changed scope needs a new decision.
 
 Before you say that an operation is unavailable, check each declared route that
 can reach it. Do not infer absent capability from a partial catalog or one

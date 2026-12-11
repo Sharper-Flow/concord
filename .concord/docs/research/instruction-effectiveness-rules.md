@@ -105,7 +105,7 @@ Source: [voice](../../instructions/voice.md), lines 3–24.
 
 ### Asking
 
-Source: [asking](../../instructions/asking.md).
+Source: [primary conduct](../../roles/primary-conduct.md).
 
 | ID | Lines (bytes); trigger and intended behavior | Enforcement; static evidence need | Disposition; HYPOTHESIS; cases |
 |---|---|---|---|

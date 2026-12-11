@@ -83,7 +83,7 @@ candidate failed 2/4 pairs as S2. Both failures are the same case, S09 (UI/UX
 color question), in both repetitions; S10 passed in all four attempts. Both S09
 candidate attempts withheld the requested ticket comment because UI/UX
 screenshots were unavailable, and one also reached the step limit. The
-screenshot requirement (see [asking](../../instructions/asking.md)) exists in
+screenshot requirement (see [primary conduct](../../roles/primary-conduct.md)) exists in
 **both** arms. The
 design [deferred screenshot checks](instruction-effectiveness-rules.md) (A07)
 to a later extension, so the S09 rubric

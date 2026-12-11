@@ -13,7 +13,7 @@ Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.c
 
 ## Linear records: writing and placement
 
-Follow the shared `records.md` instructions for the Linear writing standard and
+Follow `records.md` and the primary profile's conduct for the Linear writing standard and
 placement.
 
 ### Example: rehearsal result
@@ -64,7 +64,7 @@ Read the description and recent comments before commenting. Amend the
 description or your own earlier comment instead of restating it. Fold helper
 and delegated results into one synthesized finding rather than pasting reports.
 The result lets a later reader establish the current issue and its evidence
-without reconstructing a conversation. Follow `records.md` for approval evidence,
+without reconstructing a conversation. Follow primary conduct for approval evidence,
 quotation and owner or assignment comments.
 
 ## Post step results on a ticket-frontend item
@@ -73,7 +73,7 @@ A reader following an item driven through a ticket frontend sees the linked
 issue, not the agent's terminal. Each time a step of the item's plan completes,
 post one comment there: identify the step and give one simple visible result line
 with links; use headings or bullets as appropriate and collapse why and how.
-Keep blockers visible. Follow `records.md` for visible questions, limitations,
+Keep blockers visible. Follow primary conduct for visible questions, limitations,
 delivery states and ordinary progress comments.
 The item's workflow type (change, fix, research or removal) sets the
 required steps its plan copies from `contracts/workflow-step-templates.v1.json`:

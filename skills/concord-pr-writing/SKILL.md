@@ -13,7 +13,7 @@ Apply [the operator boundary and Concord deletion exemption](https://github.com/
 
 ## Linear records: writing and placement
 
-Follow the shared `records.md` instructions for the Linear writing standard and
+Primary agents follow their profile's conduct for the Linear writing standard and
 placement.
 
 ### Example: Linear completion report

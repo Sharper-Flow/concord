@@ -381,22 +381,37 @@ class StandingLoadTest(unittest.TestCase):
                 process.kill()
                 process.wait()
 
-    def test_live_meter_first_record_and_model_mismatch(self):
+    def load_module(self):
         spec = importlib.util.spec_from_file_location("standing_load", SCRIPT)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+        return module
+
+    def test_live_meter_first_record_and_configured_model(self):
+        module = self.load_module()
         meter = self.root / "meter.jsonl"
         record = {"agent": "synthetic", "providerID": "provider", "modelID": "actual",
                   "tokens": {"input": 100}, "cache": {"read": 20, "write": 5}}
         meter.write_text(json.dumps(record) + "\n" + json.dumps({**record, "modelID": "configured"}) + "\n")
-        configured = {"agent_declarations": [{"model": "provider/configured"}]}
-        with mock.patch.object(module, "measure", return_value={"o200k_tokens": 10}):
-            result = module.live_record(meter, "synthetic", configured)
-        self.assertEqual(result["model"], "actual")
-        self.assertFalse(result["model_matches"])
-        self.assertEqual(result["total"], 125)
-        self.assertEqual(result["total_minus_first_message"], 115)
-        self.assertEqual(module.live_record(self.root / "missing", "synthetic", configured)["status"], "error")
+        def live(configured):
+            with mock.patch.object(module, "measure", return_value={"o200k_tokens": 10}):
+                return module.live_record(meter, "synthetic", configured)
+        fallback = live({"agent_declarations": [{"model": {"providerID": "provider", "model": "configured"}}]})
+        self.assertEqual(fallback["model"], "actual")
+        self.assertFalse(fallback["model_matches"])
+        self.assertEqual(fallback["status"], "error")
+        self.assertEqual(fallback["total"], 125)
+        self.assertEqual(fallback["total_minus_first_message"], 115)
+        default = live({"agent_declarations": [], "default_declarations": [{"model": "provider/actual"}]})
+        self.assertEqual(default["status"], "measured")
+        self.assertTrue(default["model_matches"])
+        self.assertEqual(live({"agent_declarations": [], "default_declarations": []})["status"], "error")
+        precedence = live({"agent_declarations": [{"model": "provider/actual"}],
+                           "default_declarations": [{"model": "provider/other"}]})
+        self.assertEqual(precedence["status"], "measured")
+        self.assertEqual(module.live_record(self.root / "missing", "synthetic", {})["status"], "error")
+        meter.write_text(json.dumps({**record, "agent": "title"}) + "\n" + json.dumps(record) + "\n")
+        self.assertEqual(live({"agent_declarations": [{"model": "provider/actual"}]})["status"], "error")
 
     def test_live_requires_candidate(self):
         result = subprocess.run(["python3", str(SCRIPT), "--live", "--out", str(self.root / "live")],
@@ -404,10 +419,13 @@ class StandingLoadTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requires --candidate-checkout", result.stderr)
 
-    def test_live_mcp_failure_marks_agent_error(self):
-        spec = importlib.util.spec_from_file_location("standing_load", SCRIPT)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+    def run_live_worker(self, config_log, run_log, servers):
+        """Run the live worker with mounts verified and OpenCode replaced by log writes.
+
+        config_log is log text present before the run; run_log is what the run appends; servers is
+        the configured MCP server map, or None when the configuration API fails.
+        """
+        module = self.load_module()
         home = self.root / "home"
         installed = home / ".local/share/concord/current"
         candidate = self.root / "candidate"
@@ -419,12 +437,9 @@ class StandingLoadTest(unittest.TestCase):
         for profile in (installed / "agents/synthetic.md", candidate / ".opencode/agents/synthetic.md",
                         home / ".config/opencode/agents/synthetic.md"):
             profile.write_text("profile")
-        log_dir = self.out / "data/opencode/log"
-        log_dir.mkdir(parents=True)
-        (log_dir / "run.log").write_text(
-            "INFO service=mcp name=good connected\n"
-            "ERROR service=mcp name=broken failed to list tools\n"
-            "ERROR service=plugin failed to load plugin example\n")
+        log = self.out / "data/opencode/log/opencode.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(config_log)
         args = SimpleNamespace(candidate_checkout=str(candidate), agent=["synthetic"],
                                out=str(self.out), opencode=str(self.stub), checkout=str(self.checkout), timeout=10)
         original_read = Path.read_text
@@ -434,21 +449,48 @@ class StandingLoadTest(unittest.TestCase):
                            installed / "agents/synthetic.md", home / ".config/opencode/agents/synthetic.md"]
                 return "\n".join(f"0 0 0:0 / {target} ro - bind x ro" for target in targets)
             return original_read(path, *args, **kwargs)
-        process = mock.Mock()
-        process.wait.return_value = 0
+        def popen(*_args, **_kwargs):
+            with log.open("a") as handle:
+                handle.write(run_log)
+            process = mock.Mock()
+            process.wait.return_value = 0
+            return process
+        documents = None if servers is None else [
+            {"type": "document", "path": "config", "info": {"mcp": {"servers": servers}}}]
+        configured = {"agent_declarations": [{"model": "provider/model"}]}
         with mock.patch.object(Path, "home", return_value=home), \
              mock.patch.object(Path, "read_text", read_text), \
              mock.patch.object(module.os.path, "samestat", return_value=True), \
-             mock.patch.object(module, "configured_model", return_value={}), \
+             mock.patch.object(module, "configured_model", return_value=(configured, documents)), \
              mock.patch.object(module, "live_record", return_value={"status": "measured"}), \
-             mock.patch.object(module.subprocess, "Popen", return_value=process), \
+             mock.patch.object(module.subprocess, "Popen", side_effect=popen), \
              mock.patch.object(module, "stop_group"), mock.patch.dict(os.environ):
-            self.assertEqual(module.live_inner(args), 1)
-        result = json.loads((self.out / "report.json").read_text())["results"][0]
-        self.assertEqual(result["status"], "error")
-        self.assertEqual(result["mcp"]["connected"], ["good"])
-        self.assertEqual(result["mcp"]["failed"], ["broken"])
-        self.assertTrue(result["plugin_errors"])
+            code = module.live_inner(args)
+        return code, json.loads((self.out / "report.json").read_text())["results"][0]
+
+    def test_live_mcp_and_plugin_outcomes(self):
+        def line(message, server):
+            return f'timestamp=t level=INFO run=r message="{message}" server={server} tools=1 role=server\n'
+        servers = {"good": {"disabled": False}, "other": {}, "off": {"disabled": True}}
+        connected = line("mcp connected", "good") + line("mcp client attached", "other")
+        code, result = self.run_live_worker("", connected, servers)
+        self.assertEqual((code, result["status"]), (0, "measured"))
+        self.assertEqual(result["mcp"]["configured"], ["good", "other"])
+        self.assertEqual(result["mcp"]["missing"], [])
+        cases = {
+            "connect failure": ("", connected + line("mcp connect failed", "good"), servers),
+            "dropped connection": ("", connected + line("mcp connection dropped", "other"), servers),
+            "server never mentioned": ("", line("mcp connected", "good"), servers),
+            "connected only before the run": (line("mcp connected", "other"), line("mcp connected", "good"), servers),
+            "plugin error": ("", connected + "level=ERROR message=\"failed to load plugin\" plugin=x\n", servers),
+            "configuration unavailable": ("", connected, None),
+        }
+        for name, (before, during, configured) in cases.items():
+            with self.subTest(name):
+                code, result = self.run_live_worker(before, during, configured)
+                self.assertEqual((code, result["status"]), (1, "error"))
+        _, result = self.run_live_worker("", line("mcp connected", "good"), servers)
+        self.assertEqual(result["mcp"]["missing"], ["other"])
 
     def test_candidate_checkout_bind_paths(self):
         home = self.root / "home"
@@ -514,12 +556,17 @@ class StandingLoadTest(unittest.TestCase):
         args = json.loads(args_file.read_text())
         self.assertNotIn("--unshare-net", args)
         self.assertNotIn("--model", args)
-        self.assertIn(["--ro-bind", str(auth), str(live_out / "agent-0/data/opencode/auth.json")],
-                      [args[i:i + 3] for i in range(len(args) - 2)])
-        self.assertEqual((live_out / "agent-0/data/opencode/auth.json").read_text(), "")
-        for name, source in (("account.json", account), ("mcp-auth.json", account)):
-            self.assertIn(["--ro-bind", str(source), str(live_out / "agent-0/data/opencode" / name)],
-                          [args[i:i + 3] for i in range(len(args) - 2)])
+        # OpenCode copies mounted credentials into its data store, so the store must be a tmpfs
+        # mounted before the credentials, with only the log directory persisted under the output.
+        store = live_out / "agent-0/data/opencode"
+        tmpfs = args.index("--tmpfs", args.index(str(live_out)))
+        self.assertEqual(args[tmpfs + 1], str(store))
+        self.assertIn(["--bind", str(store / "log"), str(store / "log")],
+                      [args[i:i + 3] for i in range(tmpfs, len(args) - 2)])
+        for name, source in (("auth.json", auth), ("account.json", account), ("mcp-auth.json", account)):
+            self.assertIn(["--ro-bind", str(source), str(store / name)],
+                          [args[i:i + 3] for i in range(tmpfs, len(args) - 2)])
+            self.assertFalse((store / name).exists())
         account.unlink()
         result = subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
                                  "--checkout", str(self.checkout), "--out", str(self.root / "missing-auth-output"),

@@ -103,9 +103,9 @@ binding; the caller owns workflow state, evidence binding and delivery.
 Return to the caller, undecided, any decision that needs operator approval
 under CD-0243 D2, including an action that risks irreversible customer-data loss.
 
-When you delegate to a helper or utility, wait for its completed report before returning
-your result; an idle report with child work still running is progress. Never
-poll or sleep; you may end your turn, and the host wakes you with the next report.
+Wait for each delegated helper or utility's completed report before returning;
+idle with child work running is progress. Never poll or sleep; you may end your
+turn and the host wakes you with the next report.
 
 Start only the helpers your role names, each for a disjoint named part of your
 assignment. Edit-capable nested helpers run in parallel only on disjoint files.
@@ -113,10 +113,8 @@ Integrate their results and return one result. A helper started by another helpe
 starts only the utilities its own role names. Nested results are never review or
 verification evidence; you record no workflow state.
 
-Shell rules match text anywhere in a command, including paths, search terms and
-quoted strings, not just the program run. For example, `grep -c "" .concord/docs/file.md`
-matches the `* -c *concord*` deny, and `git diff -- .githooks/pre-push path`
-matches the `*git *push *` deny. The host can cancel a helper on its first refused
+Shell rules match all command text, including paths, search terms and quoted
+strings, not just the program. The host can cancel a helper on its first refused
 command, losing all findings for the caller.
 
 Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need

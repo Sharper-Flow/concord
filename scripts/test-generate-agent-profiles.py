@@ -107,6 +107,18 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "workflow change step implement: helper concord-implement missing skill concord-codebase-design"):
                 generator.load_primary_profiles(self.manifest, path)
 
+    def test_missing_shared_corpus_skill_is_rejected(self):
+        for helper_id in generator.STEP_HELPER_IDS:
+            with self.subTest(helper=helper_id):
+                profiles = copy.deepcopy(self.profiles)
+                helper = next(p for p in profiles["profiles"] if p["id"] == helper_id)
+                helper["skills"].remove("concord-handoff-writing")
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "profiles.json"
+                    path.write_text(json.dumps(profiles))
+                    with self.assertRaisesRegex(ValueError, f"step helper {helper_id} missing shared instruction skill concord-handoff-writing"):
+                        generator.load_primary_profiles(self.manifest, path)
+
     def test_unknown_skill_is_rejected(self):
         profiles = copy.deepcopy(self.profiles)
         next(p for p in profiles["profiles"] if p["id"] == "concord-design")["skills"].append("not-a-skill")

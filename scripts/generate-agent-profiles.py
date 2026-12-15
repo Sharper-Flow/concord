@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 from pathlib import Path
 import install
 
@@ -345,6 +346,16 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
             raise ValueError(f"primary profile {profile['id']} has both path-scoped and tool-wide edit grants")
         if not (ROOT / profile["role_source"]).is_file():
             raise ValueError(f"missing role source: {profile['role_source']}")
+    # Every step helper can load skills named by shared instructions.
+    corpus_skills = {
+        skill
+        for name in install.INSTRUCTION_FILES
+        for skill in re.findall(r"`(concord-[a-z0-9-]+)`", (ROOT / ".concord/instructions" / name).read_text(encoding="utf-8"))
+        if (ROOT / "skills" / skill / "SKILL.md").is_file()
+    }
+    for helper, profile in helpers.items():
+        for skill in sorted(corpus_skills - set(profile["skills"])):
+            raise ValueError(f"step helper {helper} missing shared instruction skill {skill}")
     # Structural cross-contract invariant: a template's helper can load its step skill.
     templates = json.loads(WORKFLOW_TEMPLATES.read_text())
     for workflow in templates["types"]:

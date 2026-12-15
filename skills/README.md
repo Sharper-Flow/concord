@@ -52,7 +52,7 @@ safe workflow recording or execution of your own managed item.
 
 ## Portable engineering methods
 
-- [Ad-hoc run](concord-adhoc-run/SKILL.md): run a build or fix request through the workflow's steps outside the engine when the repository's Product has no Linear backlog; the pull request is the record.
+- [Ad-hoc run](concord-adhoc-run/SKILL.md): run a build or fix request through the workflow's steps outside the engine when the repository's Product has no Linear team; the pull request is the record.
 - [Diagram writing](concord-diagram-writing/SKILL.md): decide when to draw a
   diagram and write or review readable Mermaid.
 - [Instruction writing](concord-instruction-writing/SKILL.md): write, edit, or

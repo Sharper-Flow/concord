@@ -244,7 +244,7 @@
         {"pattern": "concord-explore", "action": "allow"},
         {"pattern": "concord-lookup", "action": "allow"}
       ],
-      "skills": ["concord-handoff-writing"],
+      "skills": ["concord-handoff-writing", "concord-research-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -311,7 +311,7 @@
         {"pattern": "concord-design", "action": "allow"},
         {"pattern": "concord-verify", "action": "allow"}
       ],
-      "skills": ["concord-codebase-design", "concord-law-writing", "concord-test-design", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing"],
+      "skills": ["concord-codebase-design", "concord-law-writing", "concord-test-design", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing", "concord-research-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -378,7 +378,7 @@
         {"pattern": "concord-design", "action": "allow"},
         {"pattern": "concord-verify", "action": "allow"}
       ],
-      "skills": ["concord-ui-design", "concord-handoff-writing"],
+      "skills": ["concord-ui-design", "concord-handoff-writing", "concord-research-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",

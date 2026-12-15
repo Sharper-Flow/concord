@@ -459,14 +459,15 @@ def release_mappings(candidate, installed):
             (candidate / "adapter/opencode", installed / "adapter/opencode")]
 
 
-def worker_environment(out):
+def worker_environment(out, strip_env_prefixes):
     os.environ.setdefault("TIKTOKEN_CACHE_DIR", tokenizer_cache())
     for name, directory in (("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state"),
                             ("XDG_RUNTIME_DIR", "runtime"), ("TMPDIR", "tmp"),
                             ("TMP", "tmp"), ("TEMP", "tmp")):
         os.environ[name] = str(out / directory)
+    # Disconnect the worker from a host server; caller-selected prefixes remove host session identity.
     for name in list(os.environ):
-        if name.startswith(("HC_", "HERDR_", "OC_RUN_")) or name in ("OPENCODE_SERVER", "OPENCODE_SERVER_URL"):
+        if name.startswith(tuple(strip_env_prefixes)) or name in ("OPENCODE_SERVER", "OPENCODE_SERVER_URL"):
             del os.environ[name]
 
 
@@ -505,7 +506,11 @@ def live_inner(args):
                 and "ro" in line.split()[5].split(",") for line in mounts):
             raise ValueError(f"required read-only candidate mount missing: {target}")
     out = Path(args.out)
-    worker_environment(out)
+    worker_environment(out, args.strip_env_prefix or [])
+    data = (out / "data").resolve()
+    meter = (data / args.meter_file).resolve()
+    if not meter.is_relative_to(data):
+        raise ValueError("meter file must remain under the redirected data home")
     agent = args.agent[0]
     env = os.environ.copy()
     configured, documents = configured_model(args.opencode, args.checkout, env, args.timeout,
@@ -519,7 +524,7 @@ def live_inner(args):
     command = [args.opencode, "run", "--standalone", "--agent", agent, PROMPT]
     result = {"agent": agent, "command": command, "host_configured_model": configured}
     result.update(run_logged(command, args.checkout, env, out / "agent-0.log", args.timeout))
-    result.update(live_record(out / "data/opencode-cache-meter/cache-stats.jsonl", agent, configured))
+    result.update(live_record(meter, agent, configured))
     result.update(live_log_status(log_dir, expected, offsets))
     if (result.get("exit_code") != 0 or result["mcp"]["errors"] or result["plugin_errors"]
             or result["mcp"]["status"] != "observed"):
@@ -530,7 +535,7 @@ def live_inner(args):
 
 def inner(args):
     out = Path(args.out)
-    worker_environment(out)
+    worker_environment(out, args.strip_env_prefix or [])
     current = {"index": None, "started": None}
     lock = threading.Lock()
     captures = {}
@@ -733,14 +738,24 @@ def main():
     parser.add_argument("--timeout", type=int, default=180, help="Per-agent timeout in seconds")
     parser.add_argument("--probe-only", action="store_true", help="Run only the first selected agent to probe configuration")
     parser.add_argument("--live", action="store_true", help="Make real provider calls using configured models")
+    parser.add_argument("--meter-file", metavar="RELPATH", help="Live provider meter JSONL path under redirected data home")
+    parser.add_argument("--strip-env-prefix", action="append", metavar="PREFIX",
+                        help="Strip environment names starting with PREFIX from workers; repeat as needed")
     parser.add_argument("--live-writable", action="append", metavar="DIR",
                         help="Bind an existing host directory read-write inside the live sandbox; repeat to name several")
     parser.add_argument("--capture-worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.capture_worker:
-        return live_inner(args) if args.live else inner(args)
     if args.live and (not args.candidate_checkout or args.reanalyze or args.probe_only):
         parser.error("--live requires --candidate-checkout and cannot be combined with --reanalyze or --probe-only")
+    if args.live and not args.meter_file:
+        parser.error("--live requires --meter-file")
+    if args.meter_file and (not args.live or Path(args.meter_file).is_absolute()
+                            or ".." in Path(args.meter_file).parts or args.meter_file == "."):
+        parser.error("--meter-file requires --live and a relative path under the redirected data home")
+    if args.strip_env_prefix and any(not prefix for prefix in args.strip_env_prefix):
+        parser.error("--strip-env-prefix cannot be empty")
+    if args.capture_worker:
+        return live_inner(args) if args.live else inner(args)
     if args.live_writable and not args.live:
         parser.error("--live-writable requires --live")
     if args.live:
@@ -852,7 +867,9 @@ def main():
         if args.candidate_checkout:
             forwarded += ["--candidate-checkout", str(candidate)]
         if args.live:
-            forwarded.append("--live")
+            forwarded += ["--live", "--meter-file", args.meter_file]
+        for prefix in args.strip_env_prefix or []:
+            forwarded += ["--strip-env-prefix", prefix]
         # OpenCode and its plugins can write credentials into the per-agent data, state, temporary
         # and runtime directories, so those live on sandbox tmpfs; only OpenCode's log directory
         # persists under the output.
@@ -907,9 +924,9 @@ def main():
                   "limitations": ["Read-only mounts do not isolate filesystem sockets or prevent remote effects.",
                                   "The fixed prompt token estimate excludes message framing and may differ from provider tokenization.",
                                   "Read-only credentials cannot be refreshed by OpenCode.",
-                                  "Provider and model are the session's selected model as the cache meter records it; "
+                                  "Provider and model are the session's selected model as the meter records it; "
                                   "a provider-side model substitution is not observed.",
-                                  "The cache meter records a token field the provider omits as zero."]}
+                                  "The meter's treatment of fields the provider omits depends on its producer."]}
         write_json(out / "report.json", report)
         print("Agent | Status | Provider/model | Configured match | Input | Cache read | Cache write | Total | Prompt estimate | Net")
         for result in results:

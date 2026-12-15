@@ -67,7 +67,18 @@ and capture refuses a run path that is that directory itself.
 
 `--live` makes real provider calls with the configured models. It requires
 `--candidate-checkout`, mounts the host OpenCode credential files read-only and
-keeps the host data directory visible. `--live-writable DIR`, repeatable and
+keeps the host data directory visible. It also requires `--meter-file RELPATH`:
+an independently configured provider meter must write JSONL at that path under
+each agent's redirected data home. The first line must be an object with string
+`agent`, `providerID`, and `modelID` fields, nonnegative integer `tokens.input`,
+`cache.read`, and `cache.write` fields. The first line must describe the measured
+agent's first request; missing or empty files are errors. No meter is supplied
+by this script.
+
+`--strip-env-prefix PREFIX` is repeatable and defaults to no prefixes. Supply
+the prefixes used by local session integrations to prevent workers and plugins
+from inheriting an operator's live session identity. The script always removes
+OpenCode server connection variables. `--live-writable DIR`, repeatable and
 live-only, binds an existing absolute directory read-write for plugin state.
 After resolving symlinks it refuses a directory that contains or lies inside the
 checkout, candidate checkout, installed release, output, or executables.

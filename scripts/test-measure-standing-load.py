@@ -497,6 +497,8 @@ class StandingLoadTest(unittest.TestCase):
                            "default_declarations": [{"model": "provider/other"}]})
         self.assertEqual(precedence["status"], "measured")
         self.assertEqual(module.live_record(self.root / "missing", "synthetic", {})["status"], "error")
+        meter.write_text("")
+        self.assertEqual(live({"agent_declarations": [{"model": "provider/actual"}]})["status"], "error")
         meter.write_text(json.dumps({**record, "agent": "title"}) + "\n" + json.dumps(record) + "\n")
         self.assertEqual(live({"agent_declarations": [{"model": "provider/actual"}]})["status"], "error")
 
@@ -505,6 +507,35 @@ class StandingLoadTest(unittest.TestCase):
                                 capture_output=True, text=True, timeout=20)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requires --candidate-checkout", result.stderr)
+
+    def test_live_requires_meter_file(self):
+        output = self.root / "live"
+        result = subprocess.run(["python3", str(SCRIPT), "--live", "--candidate-checkout", str(self.root),
+                                 "--out", str(output)], capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--live requires --meter-file", result.stderr)
+        self.assertFalse(output.exists())
+
+    def test_worker_strips_only_requested_prefixes_and_server(self):
+        module = self.load_module()
+        with mock.patch.dict(os.environ, {"FIRST_ID": "1", "SECOND_ID": "2",
+                                         "KEEP_ID": "3", "OPENCODE_SERVER": "server"}, clear=True):
+            module.worker_environment(self.out, [])
+            self.assertEqual(os.environ["FIRST_ID"], "1")
+            module.worker_environment(self.out, ["FIRST_", "SECOND_"])
+            self.assertNotIn("FIRST_ID", os.environ)
+            self.assertNotIn("SECOND_ID", os.environ)
+            self.assertEqual(os.environ["KEEP_ID"], "3")
+            self.assertNotIn("OPENCODE_SERVER", os.environ)
+
+    def test_live_rejects_meter_paths_outside_data_home(self):
+        for path in ("/absolute", "../outside", "inside/../../outside", "."):
+            with self.subTest(path=path):
+                result = subprocess.run(["python3", str(SCRIPT), "--live", "--candidate-checkout", str(self.root),
+                                         "--meter-file", path, "--out", str(self.root / "live")],
+                                        capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("relative path under the redirected data home", result.stderr)
 
     def test_live_writable_requires_live(self):
         result = subprocess.run(["python3", str(SCRIPT), "--out", str(self.root / "result"),
@@ -526,7 +557,8 @@ class StandingLoadTest(unittest.TestCase):
         env, args_file = self.sandbox_recorder(home)
         command = ["python3", str(SCRIPT), "--opencode", str(self.stub),
                    "--checkout", str(self.checkout), "--agent", "synthetic",
-                   "--candidate-checkout", str(candidate), "--live"]
+                   "--candidate-checkout", str(candidate), "--live", "--meter-file", "meter/usage.jsonl",
+                   "--strip-env-prefix", "FIRST_", "--strip-env-prefix", "SECOND_"]
         # Validation precedes every write, so one existing output serves each refused path.
         output = self.root / "refused"
         (output / "child").mkdir(parents=True)
@@ -559,6 +591,9 @@ class StandingLoadTest(unittest.TestCase):
                         "--live-writable", str(first), "--live-writable", str(second)],
                        env=env, capture_output=True, text=True, timeout=20)
         args = json.loads(args_file.read_text())
+        self.assertIn(["--meter-file", "meter/usage.jsonl"], [args[i:i + 2] for i in range(len(args) - 1)])
+        self.assertEqual([args[i + 1] for i in range(len(args) - 1) if args[i] == "--strip-env-prefix"],
+                         ["FIRST_", "SECOND_"])
         for path in (first, second):
             self.assertIn(["--bind", str(path), str(path)],
                           [args[i:i + 3] for i in range(len(args) - 2)])
@@ -590,7 +625,8 @@ class StandingLoadTest(unittest.TestCase):
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text(config_log)
         args = SimpleNamespace(candidate_checkout=str(candidate), agent=["synthetic"],
-                               out=str(self.out), opencode=str(self.stub), checkout=str(self.checkout), timeout=10)
+                               out=str(self.out), opencode=str(self.stub), checkout=str(self.checkout), timeout=10,
+                               meter_file="meter/usage.jsonl", strip_env_prefix=[])
         original_read = Path.read_text
         def read_text(path, *args, **kwargs):
             if str(path) == "/proc/self/mountinfo":
@@ -611,10 +647,11 @@ class StandingLoadTest(unittest.TestCase):
              mock.patch.object(Path, "read_text", read_text), \
              mock.patch.object(module.os.path, "samestat", return_value=True), \
              mock.patch.object(module, "configured_model", return_value=(configured, documents)), \
-             mock.patch.object(module, "live_record", return_value={"status": "measured"}), \
+             mock.patch.object(module, "live_record", return_value={"status": "measured"}) as meter, \
              mock.patch.object(module.subprocess, "Popen", side_effect=popen), \
              mock.patch.object(module, "stop_group"), mock.patch.dict(os.environ):
             code = module.live_inner(args)
+        self.assertEqual(meter.call_args.args[0], self.out / "data/meter/usage.jsonl")
         return code, json.loads((self.out / "report.json").read_text())["results"][0]
 
     def test_live_mcp_and_plugin_outcomes(self):
@@ -700,7 +737,8 @@ class StandingLoadTest(unittest.TestCase):
         live_out = self.root / "live-output"
         result = subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
                                  "--checkout", str(self.checkout), "--out", str(live_out),
-                                 "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live"],
+                                 "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live",
+                                 "--meter-file", "meter/usage.jsonl"],
                                 env=env, capture_output=True, text=True, timeout=20)
         args = json.loads(args_file.read_text())
         self.assertNotIn("--unshare-net", args)
@@ -719,7 +757,8 @@ class StandingLoadTest(unittest.TestCase):
         account.unlink()
         result = subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
                                  "--checkout", str(self.checkout), "--out", str(self.root / "missing-auth-output"),
-                                 "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live"],
+                                 "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live",
+                                 "--meter-file", "meter/usage.jsonl"],
                                 env=env, capture_output=True, text=True, timeout=20)
         args = json.loads(args_file.read_text())
         self.assertNotIn(str(self.root / "missing-auth-output/agent-0/data/opencode/account.json"), args)
@@ -727,7 +766,8 @@ class StandingLoadTest(unittest.TestCase):
         auth.unlink()
         subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
                         "--checkout", str(self.checkout), "--out", str(self.root / "no-auth-output"),
-                        "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live"],
+                         "--agent", "concord-implement", "--candidate-checkout", str(candidate), "--live",
+                         "--meter-file", "meter/usage.jsonl"],
                        env=env, capture_output=True, text=True, timeout=20)
         args = json.loads(args_file.read_text())
         self.assertNotIn(str(self.root / "no-auth-output/agent-0/data/opencode/auth.json"), args)

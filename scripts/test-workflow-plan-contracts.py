@@ -89,7 +89,30 @@ class WorkflowPlanProjectionTest(unittest.TestCase):
         resume = defs["resume_read_document"]
         source = templates["plan_schema"]
         self.assertEqual(resume["properties"]["type"]["enum"], source["properties"]["type"]["enum"])
-        self.assertEqual(resume["properties"]["steps"]["items"]["$ref"], "#/$defs/workflow_plan_step")
+        choices = resume["properties"]["steps"]["items"]["anyOf"]
+        self.assertCountEqual(choices, [
+            {"$ref": "#/$defs/resume_step_summary"},
+            {"$ref": "#/$defs/workflow_plan_step"},
+        ])
+        step = source["$defs"]["step"]
+        step_properties = step["properties"]
+        summary = defs["resume_step_summary"]
+        self.assertCountEqual(summary["required"], step["required"])
+        self.assertIs(summary["additionalProperties"], False)
+        self.assertNotIn("attempts", summary["properties"])
+        expected_summary = {name: value for name, value in step_properties.items() if name != "attempts"}
+        expected_summary["completed"] = {"type": "boolean"}
+        actual_summary = dict(summary["properties"])
+        actual_completed = dict(actual_summary["completed"])
+        actual_completed.pop("description", None)
+        actual_summary["completed"] = actual_completed
+        self.assertEqual(actual_summary, expected_summary)
+        expected_plan_properties = dict(step_properties)
+        expected_plan_properties["attempts"] = {
+            **step_properties["attempts"],
+            "items": {**step_properties["attempts"]["items"], "$ref": "#/$defs/workflow_plan_attempt"},
+        }
+        self.assertEqual(defs["workflow_plan_step"]["properties"], expected_plan_properties)
         self.assertEqual(defs["workflow_plan_step"]["properties"]["attempts"]["items"]["$ref"], "#/$defs/workflow_plan_attempt")
         self.assertEqual(defs["workflow_plan_attempt"]["required"], source["$defs"]["attempt"]["required"])
 

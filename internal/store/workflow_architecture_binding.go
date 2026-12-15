@@ -463,10 +463,10 @@ func validateArchitectureBindingLawModifiesTx(snapshot *lawFolderSnapshot, affec
 	for _, lawID := range lawModifies {
 		record, ok := snapshot.Law(bareLawID(lawID))
 		if !ok {
-			return newFailure(KindProjectionNotFound, "workflow_architecture_binding", "law_modifies names a law without a committed law folder file", false, "name a current law in the Product mandate")
+			return newFailure(KindProjectionNotFound, "workflow_architecture_binding", "law_modifies names a law without a committed law folder file: "+lawID, false, "name a current law in the Product mandate")
 		}
 		if _, ok := affected[record.HomeDomainID]; !ok {
-			return newFailure(KindInvalidPayload, "workflow_architecture_binding", "modified law home Domain is outside architecture_binding.affected_domain_ids", false, "include each modified law home Domain")
+			return newFailure(KindInvalidPayload, "workflow_architecture_binding", "modified law home Domain is outside architecture_binding.affected_domain_ids: "+lawID+"/"+record.HomeDomainID, false, "include each modified law home Domain")
 		}
 	}
 	return nil

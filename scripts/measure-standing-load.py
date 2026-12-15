@@ -806,8 +806,6 @@ def main():
     needed = (*protected, candidate, Path(tokenizer_cache()).resolve())
     if not args.live and host_data in needed:
         parser.error(f"capture masks the host OpenCode data directory, so no run path may be that directory: {host_data}")
-    os.umask(0o077)
-    out.mkdir(mode=0o700, parents=False, exist_ok=False)
     runtime_paths = {Path("/tmp")}
     configured_runtime = os.environ.get("XDG_RUNTIME_DIR")
     if configured_runtime:
@@ -842,6 +840,8 @@ def main():
             if not source.exists() or not target.exists():
                 parser.error(f"candidate mount source or target missing: {source} -> {target}")
             candidate_binds.extend(["--ro-bind", str(source), str(target)])
+    os.umask(0o077)
+    out.mkdir(mode=0o700, parents=False, exist_ok=False)
     host_data_mask = []
     if not args.live and host_data.is_dir():
         # Capture needs no host credential. OpenCode and its plugins keep credential stores in the

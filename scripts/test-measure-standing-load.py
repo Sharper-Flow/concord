@@ -458,6 +458,7 @@ class StandingLoadTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertIn("masked temporary/runtime directories cannot contain", result.stderr)
                 self.assertFalse(args_file.exists())
+                self.assertFalse(output.exists())
 
     def test_parent_signal_stops_sandbox_group(self):
         bwrap = self.root / "bwrap"

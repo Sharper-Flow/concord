@@ -415,7 +415,7 @@ Every retained workflow record names its reader. The plan and removal-scope
 documents gate their owning step's completion (`requireWorkflowPlanDocumentTx`);
 the clarify document gates the Clarify step through the same gate; the gate requires the current document and that it is a JSON object, and validation at recording owns its shape;
 `concord_work_trace.resume` with `view=documents` reads the retained plan,
-Clarify and diagnosis documents and their recorded work versions; the delivery
+Clarify, diagnosis and removal-scope documents and their recorded work versions; the delivery
 assertion gates completion and the retained `record_delivery` admission
 (`requireWorkflowCompletionFactsTx`, `workflowPlanTerminalAdmissionTx`); the
 recorded diagnosis exit, not the diagnosis document, gates the diagnose step;

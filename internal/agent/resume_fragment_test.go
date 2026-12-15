@@ -19,6 +19,51 @@ import (
 	"github.com/sharper-flow/concord/internal/store"
 )
 
+func TestResumeRemovalScopeDocumentsDispatch(t *testing.T) {
+	fx := seedReadPopulationFixture(t)
+	seedAgentPlanFrontier(t, fx.store, fx.workID, store.WorkflowStepPlanRemoval, "list")
+	seedAgentPlanFrontier(t, fx.store, readPopulationPeer, store.WorkflowStepPlanChange, "implement")
+	db := fx.store.DatabaseForTesting()
+	const document = `{"removed":["file:one"]}`
+	if _, err := db.Exec(`INSERT INTO write_guard(active) VALUES(1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO workflow_removal_scopes(work_id,work_version,payload,recorded_at,actor,event_ref) SELECT ?,2,?,'now',actor_ref,'event:scope' FROM workflow_actors LIMIT 1`, fx.workID, document); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DELETE FROM write_guard`); err != nil {
+		t.Fatal(err)
+	}
+	read := func(workID string) map[string]json.RawMessage {
+		t.Helper()
+		response := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": workID, "view": "documents"})}, fx.envelope(t))
+		if response.Outcome != agentcontract.OutcomeOK {
+			t.Fatalf("documents read refused: %+v", response.Error)
+		}
+		var result struct {
+			Documents map[string]json.RawMessage `json:"documents"`
+		}
+		if err := json.Unmarshal(response.Result, &result); err != nil {
+			t.Fatal(err)
+		}
+		return result.Documents
+	}
+	docs := read(fx.workID)
+	var scope struct {
+		RecordedVersion int64  `json:"recorded_work_version"`
+		Document        string `json:"document"`
+	}
+	if err := json.Unmarshal(docs["removal_scope"], &scope); err != nil {
+		t.Fatalf("removal_scope missing or invalid: %s, error: %v", docs["removal_scope"], err)
+	}
+	if scope.RecordedVersion != 2 || scope.Document != document {
+		t.Fatalf("removal_scope = %+v, want version 2 and %q", scope, document)
+	}
+	if _, ok := read(readPopulationPeer)["removal_scope"]; ok {
+		t.Fatal("Change item without scope returned removal_scope")
+	}
+}
+
 func TestResumeRetainedDocumentsDispatch(t *testing.T) {
 	fx := seedReadPopulationFixture(t)
 	request := func(view string) agentcontract.Envelope {

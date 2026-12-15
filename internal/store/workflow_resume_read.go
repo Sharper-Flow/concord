@@ -12,9 +12,10 @@ type WorkflowRetainedDocument struct {
 }
 
 type WorkflowDocuments struct {
-	Plan      *WorkflowRetainedDocument `json:"plan,omitempty"`
-	Clarify   *WorkflowRetainedDocument `json:"clarify,omitempty"`
-	Diagnosis *WorkflowRetainedDocument `json:"diagnosis,omitempty"`
+	Plan         *WorkflowRetainedDocument `json:"plan,omitempty"`
+	Clarify      *WorkflowRetainedDocument `json:"clarify,omitempty"`
+	Diagnosis    *WorkflowRetainedDocument `json:"diagnosis,omitempty"`
+	RemovalScope *WorkflowRetainedDocument `json:"removal_scope,omitempty"`
 }
 
 type WorkflowDocumentsRead struct {
@@ -59,6 +60,7 @@ func ReadWorkflowDocuments(ctx context.Context, s *Store, workID string) (Workfl
 		{`SELECT work_version,payload FROM workflow_plan_records WHERE work_id=?`, &out.Documents.Plan},
 		{`SELECT work_version,payload FROM workflow_clarify_records WHERE work_id=?`, &out.Documents.Clarify},
 		{`SELECT work_version,payload FROM workflow_diagnosis_records WHERE work_id=?`, &out.Documents.Diagnosis},
+		{`SELECT work_version,payload FROM workflow_removal_scopes WHERE work_id=?`, &out.Documents.RemovalScope},
 	} {
 		var record WorkflowRetainedDocument
 		err := tx.QueryRowContext(ctx, item.query, workID).Scan(&record.RecordedWorkVersion, &record.Document)

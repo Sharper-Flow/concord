@@ -158,3 +158,26 @@ func TestWorkflowDocumentsInvalidOrUnreadableRefuses(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkflowDocumentsRemovalScopeInvalidRefuses(t *testing.T) {
+	const work = "documents-invalid-removal"
+	f := seedWorkflowReturnRouteFixture(t, work, WorkflowStepPlanRemoval, "list")
+	db := f.store.DatabaseForTesting()
+	if _, err := db.Exec(`INSERT INTO write_guard(active) VALUES(1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`PRAGMA ignore_check_constraints=ON`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO workflow_removal_scopes(work_id,work_version,payload,recorded_at,actor,event_ref) SELECT ?,1,'[]','now',actor_ref,'event:scope' FROM workflow_actors LIMIT 1`, work); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`PRAGMA ignore_check_constraints=OFF`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DELETE FROM write_guard`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ReadWorkflowDocuments(t.Context(), f.store, work)
+	assertFailureKind(t, err, KindInvariantViolation)
+}

@@ -13,7 +13,7 @@ Respect the [workflow contract](https://github.com/Sharper-Flow/concord/tree/mai
 
 ## Linear records: writing and placement
 
-Primary agents follow their profile's conduct for the Linear writing standard and
+Follow `records.md` and the primary profile's conduct for the Linear writing standard and
 placement.
 
 ### Example: pending timer handoff

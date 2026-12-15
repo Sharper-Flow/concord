@@ -1993,7 +1993,7 @@
             "attempts",
             "documents"
           ],
-          "description": "Omit view for the step summary without attempts. attempts returns the stored plan with every attempt; documents returns the retained plan, Clarify and diagnosis documents."
+          "description": "Omit view for step summary. attempts returns the plan with attempts; documents returns retained plan, Clarify, diagnosis and removal scope documents."
         },
         "page": {
           "$ref": "#/$defs/page"
@@ -2069,6 +2069,9 @@
               "$ref": "#/$defs/resume_retained_document"
             },
             "diagnosis": {
+              "$ref": "#/$defs/resume_retained_document"
+            },
+            "removal_scope": {
               "$ref": "#/$defs/resume_retained_document"
             }
           }

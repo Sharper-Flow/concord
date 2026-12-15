@@ -128,7 +128,7 @@ enforce that approval order.
 The default `concord_work_trace.resume` view summarizes each stored step,
 including derived `completed` and `reviewed` flags, without attempts.
 `view=attempts` reads the stored step plan including attempts.
-`view=documents` reads the retained plan, Clarify and diagnosis text with the
+`view=documents` reads the retained plan, Clarify, diagnosis and removal-scope text with the
 work version at which each was recorded. Any view can use lossless fragments. These documents are read on
 demand, never injected at session boot
 ([CD-0016](../law/decisions/CD-0016-context-continuity.md)).

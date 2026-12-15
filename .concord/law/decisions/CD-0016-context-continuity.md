@@ -41,7 +41,7 @@ snapshot and authenticated projection-page transport, `checkpoint_context`,
 replacement or compatibility path remains for these retired surfaces.
 `concord_work_trace.resume` supplies a step summary without attempts by default,
 the stored step plan including attempts with `view=attempts`, and retained
-plan, Clarify and diagnosis documents with `view=documents`. Each view supports lossless resume fragments when needed.
+plan, Clarify, diagnosis and removal-scope documents with `view=documents`. Each view supports lossless resume fragments when needed.
 Item-scoped `concord_work_browse.list` with `detail=full` supplies law context,
 pending handoff and native runs. Mutation results retain the WorkPin and
 derived `next_valid_intents` under CD-0113 D1–D3; refresh intents that require

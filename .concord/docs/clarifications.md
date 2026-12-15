@@ -266,7 +266,7 @@ re-litigate them silently.
 - **Direction:** Explicit current-state reads, not summaries, supply authority.
   `concord_work_trace.resume` defaults to the step summary without attempts;
   `view=attempts` reads the stored step plan including attempts. `view=documents` reads the retained plan,
-  Clarify and diagnosis rows from SQLite on demand, outside session boot.
+  Clarify, diagnosis and removal-scope rows from SQLite on demand, outside session boot.
   Any view can use lossless fragment transport. Item-scoped
   `concord_work_browse.list` with full detail supplies law context, pending
   handoff and native runs.

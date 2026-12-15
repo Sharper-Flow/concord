@@ -183,9 +183,15 @@ func Dispatch(ctx context.Context, s *store.Store, authority *Service, request I
 	// results publish pins too. Attach disclosure before size admission and
 	// replay, not after a mutation has committed its response.
 	if operationUsesCurrentLaw(op) {
+		home := "the Product's designated Git knowledge home"
+		if env.SelectedProductID != "" && s != nil {
+			if resolved, err := s.ResolveKnowledgeQueryHome(ctx, env.SelectedProductID); err == nil && resolved.RepoPath != "" {
+				home += " at " + resolved.RepoPath
+			}
+		}
 		base.Warnings = append(base.Warnings, agentcontract.Notice{
 			Kind: "law_remote_freshness_unchecked", SourceID: "origin/HEAD",
-			Details: map[string]any{"message": "Current law uses locally fetched origin/HEAD; remote freshness is unchecked. At the designated Git home, run git fetch origin and retry; no checkout advance is required."},
+			Details: map[string]any{"message": fmt.Sprintf("For this result, remote freshness is unchecked; this disclosure appears on every law-dependent call using locally fetched origin/HEAD. An owner can run git fetch origin at %s and retry: fetch updates the local law reference a later call resolves; no checkout advance is required.", home)},
 		})
 	}
 	if err := agentcontract.ValidateOperationPayload(request.Tool, request.Operation, request.Input, false); err != nil {

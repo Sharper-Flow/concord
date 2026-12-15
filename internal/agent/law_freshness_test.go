@@ -83,7 +83,7 @@ func TestLawFreshnessDisclosureThroughInvoke(t *testing.T) {
 					input["domain_id"] = pm1fixture.FixtureRootDomainID
 				}
 				response := invoke("concord_domain", operation, input)
-				requireLawFreshnessNotice(t, response)
+				requireLawFreshnessNotice(t, response, home.RepoPath)
 				var payload struct {
 					Registry store.DomainRegistryView `json:"registry"`
 				}
@@ -94,7 +94,7 @@ func TestLawFreshnessDisclosureThroughInvoke(t *testing.T) {
 			scopeVersion := env.ScopeVersion
 			env.ScopeVersion = "stale"
 			refreshed := invoke("concord_domain", "list", map[string]any{"product_id": "product-1"})
-			requireLawFreshnessNotice(t, refreshed)
+			requireLawFreshnessNotice(t, refreshed, home.RepoPath)
 			if len(refreshed.Warnings) != 2 {
 				t.Fatalf("context refresh dropped or duplicated warnings: %+v", refreshed.Warnings)
 			}
@@ -104,7 +104,7 @@ func TestLawFreshnessDisclosureThroughInvoke(t *testing.T) {
 				"human_key": "ZZ-123", "remote_issue_uuid": "freshness-issue", "url": "https://linear.app/example/issue/ZZ-123",
 				"project_ids": []string{"project-1"}, "idempotency_key": "freshness-capture",
 			})
-			requireLawFreshnessNotice(t, capture)
+			requireLawFreshnessNotice(t, capture, home.RepoPath)
 			workID := (*capture.ChangedRefs)[0].ID
 			actionInput := map[string]any{
 				"work_id": workID, "expected_version": agentCompositionWorkVersion(t, s, workID), "action_id": "record_intake", "idempotency_key": "freshness-action",
@@ -113,7 +113,7 @@ func TestLawFreshnessDisclosureThroughInvoke(t *testing.T) {
 			var original string
 			for attempt := range 2 {
 				action := invoke("concord_work_transition", "workflow_action", actionInput)
-				requireLawFreshnessNotice(t, action)
+				requireLawFreshnessNotice(t, action, home.RepoPath)
 				if attempt == 0 {
 					original = string(action.Result)
 				} else if string(action.Result) != original {
@@ -128,11 +128,11 @@ func TestLawFreshnessDisclosureThroughInvoke(t *testing.T) {
 				}
 			}
 			for _, operation := range []string{"history"} {
-				requireLawFreshnessNotice(t, invoke("concord_work_trace", operation, map[string]any{"work_id": workID}))
+				requireLawFreshnessNotice(t, invoke("concord_work_trace", operation, map[string]any{"work_id": workID}), home.RepoPath)
 			}
-			requireLawFreshnessNotice(t, invoke("concord_work_browse", "list", map[string]any{"product_id": "product-1", "work_ids": []string{workID}, "detail": "full"}))
-			requireLawFreshnessNotice(t, invoke("concord_work_browse", "list", map[string]any{"product_id": "product-1"}))
-			requireLawFreshnessNotice(t, invoke("concord_product_view", "snapshot", map[string]any{"product_id": "product-1"}))
+			requireLawFreshnessNotice(t, invoke("concord_work_browse", "list", map[string]any{"product_id": "product-1", "work_ids": []string{workID}, "detail": "full"}), home.RepoPath)
+			requireLawFreshnessNotice(t, invoke("concord_work_browse", "list", map[string]any{"product_id": "product-1"}), home.RepoPath)
+			requireLawFreshnessNotice(t, invoke("concord_product_view", "snapshot", map[string]any{"product_id": "product-1"}), home.RepoPath)
 			for _, response := range []agentcontract.Envelope{
 				invoke("concord_product_view", "resolve", map[string]any{"product_id": "product-1"}),
 				invoke("concord_work_trace", "relations", map[string]any{"work_id": workID}),
@@ -152,7 +152,30 @@ func TestLawFreshnessDisclosureThroughInvoke(t *testing.T) {
 	}
 }
 
-func requireLawFreshnessNotice(t *testing.T, response agentcontract.Envelope) {
+func TestLawFreshnessDisclosureWithoutResolvedHome(t *testing.T) {
+	s, service, _, _ := mutationDispatchFixture(t, []agentcontract.Capability{"product_read"})
+	for _, tc := range []struct {
+		name    string
+		store   *store.Store
+		product string
+	}{
+		{name: "unselected", store: s},
+		{name: "unknown", store: s, product: "unknown-product"},
+		{name: "unavailable", product: "product-1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response, err := Dispatch(t.Context(), tc.store, service, InvokeRequest{
+				Tool: "concord_domain", Operation: "list", Input: json.RawMessage(`{}`),
+			}, CallEnvelope{SelectedProductID: tc.product})
+			if err != nil {
+				t.Fatal(err)
+			}
+			requireLawFreshnessNotice(t, response, "the Product's designated Git knowledge home")
+		})
+	}
+}
+
+func requireLawFreshnessNotice(t *testing.T, response agentcontract.Envelope, home string) {
 	t.Helper()
 	count := 0
 	for _, warning := range response.Warnings {
@@ -164,7 +187,7 @@ func requireLawFreshnessNotice(t *testing.T, response agentcontract.Envelope) {
 			t.Errorf("law source=%q, want origin/HEAD", warning.SourceID)
 		}
 		message, _ := warning.Details["message"].(string)
-		for _, required := range []string{"locally fetched origin/HEAD", "remote freshness is unchecked", "git fetch origin", "retry", "no checkout advance"} {
+		for _, required := range []string{"locally fetched origin/HEAD", "remote freshness is unchecked", "git fetch origin", "retry", "no checkout advance", home, "this result", "every law-dependent call", "owner", "updates the local law reference", "later call resolves"} {
 			if !strings.Contains(message, required) {
 				t.Errorf("%s.%s notice lacks %q: %+v", response.Tool, response.Operation, required, warning)
 			}

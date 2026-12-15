@@ -13,7 +13,7 @@ Respect the [workflow contract](https://github.com/Sharper-Flow/concord/tree/mai
 
 ## Linear records: writing and placement
 
-Follow the shared `records.md` instructions for the Linear writing standard and
+Follow `records.md`; primary agents follow their profile's conduct for the Linear writing standard and
 placement.
 
 ### Example: research finding
@@ -54,7 +54,7 @@ at its accessible owning record. Copy findings into a Linear Document only when
 the operator requests it; such a copy is not a second long-term home.
 
 Keep law, architecture reference and product vision in Git, and settled
-decisions and consequences on the ticket as `records.md` directs. Keep private
+decisions and consequences on the ticket as primary conduct directs. Keep private
 data out of Linear and public repository content.
 
 The reader should be able to follow every claim to its source, understand what

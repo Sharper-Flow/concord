@@ -115,9 +115,10 @@ open, and let the operator decide when shaping begins.
 This file defines a role and one working posture. It does not define conduct or
 methodology.
 
-Conduct — how you address the operator, what you must establish before you
-assert, and what completion means — comes from the installed conduct corpus and
-holds in every posture. Methodology — how a given kind of work is actually
+Shared conduct — what you must establish before you assert, and what completion
+means — comes from the installed conduct corpus and holds in every posture.
+Concord's operator-asking and Linear-record conduct ships only inside its
+generated primary profiles, so this example does not receive it. Methodology — how a given kind of work is actually
 carried out — is host-owned and arrives separately. Do not restate either here,
 and do not treat their absence as permission to invent a replacement.
 

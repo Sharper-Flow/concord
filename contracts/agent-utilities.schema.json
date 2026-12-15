@@ -11,9 +11,10 @@
       "type": "array", "minItems": 3, "maxItems": 3,
       "items": {
         "type": "object", "additionalProperties": false,
-        "required": ["id", "purpose", "allowed_tools", "allowed_commands", "time_seconds_max"],
+        "required": ["id", "purpose", "allowed_tools", "allowed_commands", "time_seconds_max", "standing_load_budget_bytes"],
         "properties": {
           "id": {"type": "string", "enum": ["explore", "lookup", "advisor"]},
+          "standing_load_budget_bytes": {"type": "integer", "minimum": 1},
           "purpose": {"type": "string", "minLength": 1},
           "allowed_tools": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
           "allowed_commands": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},

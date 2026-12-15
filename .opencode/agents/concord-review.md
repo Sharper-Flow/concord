@@ -6,10 +6,17 @@ permissions:
   - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
-  - {"action": "skill", "resource": "*", "effect": "allow"}
   - {"action": "execute", "resource": "*", "effect": "allow"}
   - {"action": "webfetch", "resource": "*", "effect": "allow"}
   - {"action": "question", "resource": "*", "effect": "deny"}
+  - {"action": "skill", "resource": "*", "effect": "deny"}
+  - {"action": "skill", "resource": "concord-review", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-law-writing", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-codebase-design", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-research-writing", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-architecture-writing", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-instruction-writing", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-handoff-writing", "effect": "allow"}
   - {"action": "shell", "resource": "sudo *", "effect": "deny"}
   - {"action": "shell", "resource": "rm -rf / *", "effect": "deny"}
   - {"action": "shell", "resource": "*git *commit *", "effect": "deny"}
@@ -87,10 +94,12 @@ Command-text restrictions are hygiene, not a sandbox: do not use the CLI, a
 direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence
 binding; the caller owns workflow state, evidence binding and delivery.
+Return to the caller, undecided, any decision that needs operator approval
+under CD-0243 D2, including an action that risks irreversible customer-data loss.
 
-When you delegate to a helper or utility, wait for its completed report before returning
-your result; an idle report with child work still running is progress. Never
-poll or sleep; you may end your turn, and the host wakes you with the next report.
+Wait for each delegated helper or utility's completed report before returning;
+idle with child work running is progress. Never poll or sleep; you may end your
+turn and the host wakes you with the next report.
 
 Start only the helpers your role names, each for a disjoint named part of your
 assignment. Edit-capable nested helpers run in parallel only on disjoint files.
@@ -98,10 +107,8 @@ Integrate their results and return one result. A helper started by another helpe
 starts only the utilities its own role names. Nested results are never review or
 verification evidence; you record no workflow state.
 
-Shell rules match text anywhere in a command, including paths, search terms and
-quoted strings, not just the program run. For example, `grep -c "" .concord/docs/file.md`
-matches the `* -c *concord*` deny, and `git diff -- .githooks/pre-push path`
-matches the `*git *push *` deny. The host can cancel a helper on its first refused
+Shell rules match text anywhere in a command, even inside a word, including paths,
+search terms and quoted strings, not just the program. The host can cancel a helper on its first refused
 command, losing all findings for the caller.
 
 Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need

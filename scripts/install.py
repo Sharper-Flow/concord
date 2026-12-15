@@ -127,7 +127,6 @@ ADAPTER_FILES = (
     "release-entry.ts",
 )
 INSTRUCTION_FILES = (
-    "asking.md",
     "change.md",
     "completion.md",
     "continuation.md",

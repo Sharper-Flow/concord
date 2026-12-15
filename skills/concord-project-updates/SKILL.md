@@ -13,7 +13,7 @@ Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.c
 
 ## Linear records: writing and placement
 
-Follow the shared `records.md` instructions for the Linear writing standard and
+Follow `records.md` and the primary profile's conduct for the Linear writing standard and
 placement.
 
 ### Example: whole-project progress

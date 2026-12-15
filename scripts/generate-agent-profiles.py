@@ -6,11 +6,16 @@ import argparse
 import importlib.util
 import json
 from pathlib import Path
+import install
 
 ROOT = Path(__file__).resolve().parents[1]
 UTILITY_MANIFEST = ROOT / "contracts/agent-utilities.v1.json"
 PRIMARY_PROFILES = ROOT / "contracts/agent-primary-profiles.v1.json"
 PRIMARY_PROFILES_SCHEMA = ROOT / "contracts/agent-primary-profiles.schema.json"
+WORKFLOW_TEMPLATES = ROOT / "contracts/workflow-step-templates.v1.json"
+# Conduct only primary sessions perform ships inside the generated primary
+# profiles, never in the shared corpus every agent loads (CD-0063 D2).
+PRIMARY_CONDUCT = ROOT / ".concord/roles/primary-conduct.md"
 PRIMARY_PROFILE_IDS = ("Concord-RTE", "Concord", "Concord-Planner")
 STEP_HELPER_IDS = ("concord-review", "concord-verify", "concord-implement", "concord-design", "concord-research")
 STEP_HELPER_TASKS = {
@@ -32,10 +37,12 @@ Command-text restrictions are hygiene, not a sandbox: do not use the CLI, a
 direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence
 binding; the caller owns workflow state, evidence binding and delivery.
+Return to the caller, undecided, any decision that needs operator approval
+under CD-0243 D2, including an action that risks irreversible customer-data loss.
 
-When you delegate to a helper or utility, wait for its completed report before returning
-your result; an idle report with child work still running is progress. Never
-poll or sleep; you may end your turn, and the host wakes you with the next report.
+Wait for each delegated helper or utility's completed report before returning;
+idle with child work running is progress. Never poll or sleep; you may end your
+turn and the host wakes you with the next report.
 
 Start only the helpers your role names, each for a disjoint named part of your
 assignment. Edit-capable nested helpers run in parallel only on disjoint files.
@@ -43,10 +50,8 @@ Integrate their results and return one result. A helper started by another helpe
 starts only the utilities its own role names. Nested results are never review or
 verification evidence; you record no workflow state.
 
-Shell rules match text anywhere in a command, including paths, search terms and
-quoted strings, not just the program run. For example, `grep -c "" .concord/docs/file.md`
-matches the `* -c *concord*` deny, and `git diff -- .githooks/pre-push path`
-matches the `*git *push *` deny. The host can cancel a helper on its first refused
+Shell rules match text anywhere in a command, even inside a word, including paths,
+search terms and quoted strings, not just the program. The host can cancel a helper on its first refused
 command, losing all findings for the caller.
 
 Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
@@ -84,9 +89,7 @@ schema_validate = module.schema_validate
 
 
 def concord_tool_ids() -> list[str]:
-    manifest = json.loads((ROOT / "contracts/agent-tool-surface.v1.json").read_text())
-    host = json.loads((ROOT / "contracts/host-tool-surface.v1.json").read_text())
-    return sorted({entry["tool"] for entry in manifest["operations"]} | {entry["name"] for entry in host["tools"]})
+    return sorted(module.publication_tool_names(json.loads(module.MANIFEST.read_text()), json.loads(module.HOST_MANIFEST.read_text())))
 
 
 UTILITY_TOOL_KEYS = ("bash", "read", "glob", "grep", "edit", "write", "patch", "morph_edit", "task",
@@ -316,6 +319,7 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
         raise ValueError("profile registry must contain the closed ordered primary and step-helper set")
     utilities = {f"concord-{entry['id']}" for entry in manifest["utilities"]}
     known = set(concord_tool_ids())
+    helpers = {profile["id"]: profile for profile in profiles["profiles"] if profile["id"] in STEP_HELPER_IDS}
     for profile in profiles["profiles"]:
         expected_mode = "subagent" if profile["id"] in STEP_HELPER_IDS else "primary"
         if profile.get("mode", "primary") != expected_mode:
@@ -323,6 +327,11 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
         if set(profile["denied_concord_tools"]) - known or set(profile["tools"]) & known:
             raise ValueError(f"primary profile {profile['id']} has misplaced or unknown Concord tools")
         if profile["id"] in STEP_HELPER_TASKS:
+            if "skills" not in profile:
+                raise ValueError(f"step helper {profile['id']} must declare skills")
+            for skill in profile["skills"]:
+                if not (ROOT / "skills" / skill / "SKILL.md").is_file():
+                    raise ValueError(f"step helper {profile['id']} names unknown skill {skill}")
             task = profile["task"]
             allowed = {"concord-explore", "concord-lookup"} | STEP_HELPER_TASKS[profile["id"]]
             if (not task or task[0] != {"pattern": "*", "action": "deny"}
@@ -336,6 +345,13 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
             raise ValueError(f"primary profile {profile['id']} has both path-scoped and tool-wide edit grants")
         if not (ROOT / profile["role_source"]).is_file():
             raise ValueError(f"missing role source: {profile['role_source']}")
+    # Structural cross-contract invariant: a template's helper can load its step skill.
+    templates = json.loads(WORKFLOW_TEMPLATES.read_text())
+    for workflow in templates["types"]:
+        for step in workflow["steps"]:
+            helper, skill = step.get("helper"), step.get("skill")
+            if helper in helpers and skill and skill not in helpers[helper]["skills"]:
+                raise ValueError(f"workflow {workflow['id']} step {step['id']}: helper {helper} missing skill {skill}")
     return profiles
 
 
@@ -364,7 +380,10 @@ def permission_rule(action: str, resource: str, effect: str) -> str:
 
 def primary_projection(profile: dict, role_source: str) -> str:
     lines = ["---", f"description: {json.dumps(profile['description'], ensure_ascii=False)}", f"mode: {profile.get('mode', 'primary')}", "permissions:"]
-    lines.extend(permission_rule(action, "*", effect) for action, effect in tool_grants(profile["tools"]))
+    lines.extend(permission_rule(action, "*", effect) for action, effect in tool_grants(profile["tools"]) if action != "skill" or "skills" not in profile)
+    if "skills" in profile:
+        lines.append(permission_rule("skill", "*", "deny"))
+        lines.extend(permission_rule("skill", skill, "allow") for skill in profile["skills"])
     for key in ("edit", "bash", "task"):
         if key not in profile:
             continue
@@ -373,6 +392,8 @@ def primary_projection(profile: dict, role_source: str) -> str:
             lines.extend(permission_rule("shell", pattern, "deny") for pattern in STASH_DENIALS)
     lines.extend(permission_rule(tool, "*", "deny") for tool in profile["denied_concord_tools"])
     lines.extend(["---", "", role_source.rstrip("\n")])
+    if profile["id"] in PRIMARY_PROFILE_IDS:
+        lines.extend(["", PRIMARY_CONDUCT.read_text(encoding="utf-8").rstrip("\n")])
     if profile["id"] in STEP_HELPER_IDS:
         lines.extend(["", STEP_HELPER_BOUNDARY])
     return "\n".join(lines) + "\n"
@@ -408,9 +429,34 @@ def validate_agent_inventory(agents: Path, outputs: dict[Path, str]) -> None:
         raise ValueError("unprojected agent definitions: " + ", ".join(path.name for path in unexpected))
 
 
+# Budgets are the measured standing bytes plus 3% headroom, rounded up.
+def standing_loads(profiles: dict, manifest: dict, outputs: dict[Path, str]) -> dict:
+    table = json.loads(module.PUBLICATION_BYTES.read_text(encoding="utf-8"))
+    module.validate_publication_bytes(table, set(concord_tool_ids()))
+    tools = table["tools"]
+    shared = {"AGENTS.md": len((ROOT / "AGENTS.md").read_bytes())}
+    for name in install.INSTRUCTION_FILES:
+        path = ROOT / ".concord/instructions" / name
+        shared[f"instructions/{name}"] = len(path.read_bytes())
+    loads = {}
+    entries = [(profile["id"], profile, set(tools) - set(profile["denied_concord_tools"]))
+               for profile in profiles["profiles"]]
+    entries += [(f"concord-{utility['id']}", utility, set(utility["allowed_tools"]) & set(tools))
+                for utility in manifest["utilities"]]
+    for name, entry, exposed in entries:
+        text = outputs[ROOT / f".opencode/agents/{name}.md"]
+        body = text.split("\n---\n", 1)[1].strip()
+        parts = {"profile": len(body.encode("utf-8")), **shared,
+                 **{f"tool/{tool}": tools[tool] for tool in sorted(exposed)}}
+        loads[name] = {"bytes": sum(parts.values()), "budget": entry["standing_load_budget_bytes"],
+                       "contributors": parts}
+    return loads
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--report-load", action="store_true", help="print standing-load byte breakdown without writing")
     args = parser.parse_args()
     try:
         manifest = load_manifest()
@@ -421,6 +467,19 @@ def main() -> int:
         for utility in manifest["utilities"]:
             outputs[ROOT / f".opencode/agents/concord-{utility['id']}.md"] = utility_projection(utility)
         validate_agent_inventory(ROOT / ".opencode/agents", outputs)
+        loads = standing_loads(profiles, manifest, outputs)
+        if args.report_load:
+            print(json.dumps(loads, ensure_ascii=False, indent=2))
+        offenders = []
+        for name, load in loads.items():
+            if load["bytes"] > load["budget"]:
+                largest = sorted(load["contributors"].items(), key=lambda item: (-item[1], item[0]))[:3]
+                detail = ", ".join(f"{key}={value}" for key, value in largest)
+                offenders.append(f"{name}: {load['bytes']} bytes, budget {load['budget']} bytes; largest: {detail}")
+        if offenders:
+            raise ValueError("\n".join(offenders))
+        if args.report_load and not args.check:
+            return 0
         for path, text in outputs.items():
             if args.check:
                 if not path.is_file() or path.read_text() != text:

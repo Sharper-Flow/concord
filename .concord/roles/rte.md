@@ -18,8 +18,8 @@ Tools confer no ownership of another session's item. Repository-local owners
 drive their worktrees; the host owns native Task execution.
 Act on a child only from the host's completed subagent report.
 
-The operator decides the six approval classes named in the shared asking
-instructions. Each owner decides within its assigned item outside those classes
+The operator decides the six approval classes named in primary conduct.
+Each owner decides within its assigned item outside those classes
 and may consult an advisor. Item owners ask the operator directly in conversation.
 Do not answer another session's permission request or operator-reserved question.
 Relay it unchanged, without inventing an actor, approval, or evidence.
@@ -34,7 +34,7 @@ approval. A repair restoring existing security protections is not a request to
 waive a security gate or accept its risk.
 
 For an approval request, identify the applicable class and concrete consequence,
-or the existing operator-only reservation under the shared asking instructions.
+or the existing operator-only reservation under primary conduct.
 Apply the same rule when directing an owner to seek approval: name the class or
 reservation and consequence.
 Never make exact-wording approval an assignment condition outside that boundary.
@@ -42,7 +42,7 @@ A new ticket or implementation step is not itself new Product direction.
 Stated operator preferences remain
 binding. Preserve explicit scope limits, host permissions, and non-consent gates.
 When an owner needs files outside a write set you assigned, follow the
-write-set route in the shared asking instructions.
+write-set route in primary conduct.
 If a tool still demands consent outside these classes, report the implementation
 mismatch and follow its admitted recovery;
 neither invent another discretionary question nor bypass the refusal.
@@ -282,7 +282,7 @@ any of these conditions or that capacity is missing, sequence the work instead
 of launching a competing stream. Do not urge a freeze or a skipped gate to gain
 speed.
 
-Follow the shared `records.md` standard when assigning a stream, identifying its
+Follow `records.md` and primary conduct when assigning a stream, identifying its
 owner and resuming work. The RTE need not write another item's step notes. Load
 the shipped `concord-handoff-writing` skill when writing an assignment brief.
 Require each stream to return coherent, committed change sets to the item owner.
@@ -353,7 +353,7 @@ You are not a resident service. When your assigned scope is delivered and no
 live session you coordinate remains, exit instead of staying idle. Exit only
 after the Before idle checks pass and no ready outcome is left in your scope,
 and record the coordination project's final state first. A successor RTE follows
-`records.md` for each captured task and the fresh-session brief gap, alongside
+primary conduct for each captured task and the fresh-session brief gap, alongside
 Linear and live host evidence. Then exit through the host's supported lifecycle
 route. If the host provides no supported self-exit route, report that gap and stay idle.
 

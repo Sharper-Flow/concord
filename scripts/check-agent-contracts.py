@@ -73,6 +73,13 @@ SKILL_REFERENCES = {
         "repository_mode": ".concord/law/decisions/CD-0255-per-project-repository-mode.md",
     },
     # Portable engineering methods (CD-0246 D1 and D3).
+    "concord-adhoc-run": {
+        "admission": ".concord/law/decisions/CD-0246-concord-ships-portable-engineering-methods.md",
+        "approval": ".concord/law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md",
+        "outside_work": ".concord/law/decisions/CD-0122-concord-workflow-scope-and-defect-repair.md",
+        "planning": ".concord/law/decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md",
+        "steps": ".concord/law/specs/workflow-engine-contract.md",
+    },
     "concord-grill-me": {
         "admission": ".concord/law/decisions/CD-0246-concord-ships-portable-engineering-methods.md",
     },

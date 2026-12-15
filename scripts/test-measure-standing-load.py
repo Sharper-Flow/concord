@@ -345,8 +345,11 @@ class StandingLoadTest(unittest.TestCase):
                       [args[i:i + 4] for i in range(len(args) - 3)])
         self.assertIn(["--bind", str(output), str(output)],
                       [args[i:i + 3] for i in range(len(args) - 2)])
-        store = output / "agent-0/data/opencode"
-        self.assertIn(["--tmpfs", str(store)], [args[i:i + 2] for i in range(len(args) - 1)])
+        agent_out = output / "agent-0"
+        for name in ("data", "state", "tmp", "runtime"):
+            self.assertIn(["--perms", "0700", "--tmpfs", str(agent_out / name)],
+                          [args[i:i + 4] for i in range(len(args) - 3)])
+        store = agent_out / "data/opencode"
         self.assertIn(["--bind", str(store / "log"), str(store / "log")],
                       [args[i:i + 3] for i in range(len(args) - 2)])
 
@@ -391,11 +394,13 @@ class StandingLoadTest(unittest.TestCase):
         def below(root, target):
             return root in Path(target).parents
 
-        # A session writes credentials into its OpenCode data store, so that store is a sandbox
-        # tmpfs and only its log directory persists under the output.
-        store = output / "agent-0/data/opencode"
-        self.assertIn(str(store), tmpfs)
-        self.assertEqual([target for _option, _source, target in binds if within(store, target)],
+        # A session or plugin can write credentials into its data, state, temporary or runtime
+        # directory, so each is a sandbox tmpfs and only OpenCode's log directory persists.
+        agent_out = output / "agent-0"
+        store = agent_out / "data/opencode"
+        for name in ("data", "state", "tmp", "runtime"):
+            self.assertIn(str(agent_out / name), tmpfs)
+        self.assertEqual([target for _option, _source, target in binds if within(agent_out, target)],
                          [str(store / "log")])
         # A host plugin reads its credential store from the host data directory by absolute home
         # path. Capture needs no credential, so the sandbox sees that directory empty, except for
@@ -411,6 +416,22 @@ class StandingLoadTest(unittest.TestCase):
         for path in credentials:
             self.assertNotIn(str(path), args)
         self.assertEqual(args[args.index("--chdir") + 1], str(checkout))
+
+    def test_capture_refuses_host_data_directory_as_run_path(self):
+        home = self.root / "home"
+        host_data = home / ".local/share/opencode"
+        host_data.mkdir(parents=True)
+        (home / ".cache").mkdir()
+        (host_data / "auth.json").write_text("secret fixture")
+        env, args_file = self.sandbox_recorder(home)
+        output = self.root / "refused-host-data"
+        result = subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                                 "--checkout", str(host_data), "--out", str(output), "--agent", "synthetic"],
+                                env=env, capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("host OpenCode data directory", result.stderr)
+        self.assertFalse(args_file.exists())
+        self.assertFalse(output.exists())
 
     def test_parent_signal_stops_sandbox_group(self):
         bwrap = self.root / "bwrap"
@@ -510,12 +531,15 @@ class StandingLoadTest(unittest.TestCase):
         output = self.root / "refused"
         (output / "child").mkdir(parents=True)
         (self.root / "file").write_text("not a directory")
+        (self.root / "link").symlink_to(candidate / "skills")
         refused = [("relative", "absolute"),
                    (str(self.root / "missing"), "does not exist"),
                    (str(self.root / "file"), "not a directory"),
                    (str(candidate), "contains or lies inside"),
                    (str(candidate / "skills"), "contains or lies inside"),
+                   (str(self.root / "link"), "contains or lies inside"),
                    (str(installed / "skills"), "contains or lies inside"),
+                   (str(self.checkout), "contains or lies inside"),
                    (str(output / "child"), "contains or lies inside"),
                    (str(home), "contains or lies inside"),
                    (str(self.root), "contains or lies inside")]
@@ -538,6 +562,9 @@ class StandingLoadTest(unittest.TestCase):
         for path in (first, second):
             self.assertIn(["--bind", str(path), str(path)],
                           [args[i:i + 3] for i in range(len(args) - 2)])
+        # Candidate read-only mounts land after writable binds, so a writable directory cannot
+        # hide a candidate file mounted inside it.
+        self.assertLess(args.index(str(second)), args.index(str(candidate / "skills")))
         self.assertEqual(json.loads((output / "report.json").read_text())["live_writable"],
                          [str(first), str(second)])
 
@@ -678,11 +705,11 @@ class StandingLoadTest(unittest.TestCase):
         args = json.loads(args_file.read_text())
         self.assertNotIn("--unshare-net", args)
         self.assertNotIn("--model", args)
-        # OpenCode copies mounted credentials into its data store, so the store must be a tmpfs
-        # mounted before the credentials, with only the log directory persisted under the output.
+        # OpenCode copies mounted credentials into its data store, so the data directory must be a
+        # tmpfs mounted before the credentials, with only the log directory persisted under the output.
         store = live_out / "agent-0/data/opencode"
         tmpfs = args.index("--tmpfs", args.index(str(live_out)))
-        self.assertEqual(args[tmpfs + 1], str(store))
+        self.assertEqual(args[tmpfs + 1], str(store.parent))
         self.assertIn(["--bind", str(store / "log"), str(store / "log")],
                       [args[i:i + 3] for i in range(tmpfs, len(args) - 2)])
         for name, source in (("auth.json", auth), ("account.json", account), ("mcp-auth.json", account)):

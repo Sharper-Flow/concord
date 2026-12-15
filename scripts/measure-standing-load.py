@@ -771,6 +771,7 @@ def main():
         parser.error("output must be outside the checkout")
     candidate = Path(args.candidate_checkout).resolve(strict=True) if args.candidate_checkout else None
     installed = (Path.home() / ".local/share/concord/current").resolve(strict=True) if candidate else None
+    protected = (out, checkout, executable, Path(__file__).resolve(), Path(sys.executable).resolve())
     writables = []
     for item in args.live_writable or []:
         path = Path(item)
@@ -782,10 +783,14 @@ def main():
             parser.error(f"--live-writable directory does not exist: {item}")
         if not path.is_dir():
             parser.error(f"--live-writable path is not a directory: {item}")
-        for root in (candidate, installed, out):
+        for root in (*protected, candidate, installed):
             if path == root or path in root.parents or root in path.parents:
                 parser.error(f"--live-writable path contains or lies inside {root}: {path}")
         writables.append(path)
+    host_data = (Path.home() / ".local/share/opencode").resolve()
+    needed = (*protected, candidate, Path(tokenizer_cache()).resolve())
+    if not args.live and host_data in needed:
+        parser.error(f"capture masks the host OpenCode data directory, so no run path may be that directory: {host_data}")
     os.umask(0o077)
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
     runtime_paths = {Path("/tmp")}
@@ -793,7 +798,6 @@ def main():
     if configured_runtime:
         runtime_paths.add(Path(configured_runtime).resolve())
     runtime_paths.add(Path(f"/run/user/{os.getuid()}"))
-    protected = (out, checkout, executable, Path(__file__).resolve(), Path(sys.executable).resolve())
     for path in runtime_paths:
         if any(path == target or path in target.parents for target in protected):
             parser.error("masked temporary/runtime directories cannot contain the output, checkout, or executables")
@@ -823,10 +827,8 @@ def main():
             if not source.exists() or not target.exists():
                 parser.error(f"candidate mount source or target missing: {source} -> {target}")
             candidate_binds.extend(["--ro-bind", str(source), str(target)])
-    host_data = (Path.home() / ".local/share/opencode").resolve()
-    needed = (*protected, candidate, Path(tokenizer_cache()).resolve())
     host_data_mask = []
-    if not args.live and host_data.is_dir() and host_data not in needed:
+    if not args.live and host_data.is_dir():
         # Capture needs no host credential. OpenCode and its plugins keep credential stores in the
         # host data directory by absolute home path, whatever XDG_DATA_HOME says, so the sandbox
         # sees an empty directory there. Only a subtree holding a path the run needs stays visible.
@@ -851,11 +853,14 @@ def main():
             forwarded += ["--candidate-checkout", str(candidate)]
         if args.live:
             forwarded.append("--live")
-        # OpenCode and its plugins write credentials into the data store, so that store lives on a
-        # sandbox tmpfs; only its log directory persists under the output.
+        # OpenCode and its plugins can write credentials into the per-agent data, state, temporary
+        # and runtime directories, so those live on sandbox tmpfs; only OpenCode's log directory
+        # persists under the output.
         store = agent_out / "data/opencode"
         (store / "log").mkdir(mode=0o700, parents=True)
-        sandbox_binds = ["--tmpfs", str(store), "--bind", str(store / "log"), str(store / "log")]
+        sandbox_binds = [argument for name in ("data", "state", "tmp", "runtime")
+                         for argument in ("--perms", "0700", "--tmpfs", str(agent_out / name))]
+        sandbox_binds += ["--bind", str(store / "log"), str(store / "log")]
         if args.live:
             for name in ("auth.json", "account.json", "mcp-auth.json"):
                 source = host_data / name
@@ -865,8 +870,8 @@ def main():
                    "--dev", "/dev", "--proc", "/proc", *masks, *host_data_mask,
                    "--overlay-src", str(cache), "--tmp-overlay", str(cache),
                    "--bind", str(out), str(out),
-                   *candidate_binds,
                    *[argument for path in writables for argument in ("--bind", str(path), str(path))],
+                   *candidate_binds,
                    *sandbox_binds,
                    "--chdir", str(checkout), sys.executable, str(Path(__file__).resolve()), *forwarded]
         def interrupted(signum, _frame):

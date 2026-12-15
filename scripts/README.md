@@ -58,3 +58,16 @@ System blocks are split at observed OpenCode markers; section byte totals
 reconstruct each block. Owner labels use source-path roots, not proof that
 OpenCode loaded a particular file. Section tokens are counted separately.
 Each agent runs in its own PID namespace, and interruption stops its sandbox.
+Each agent's data, state, temporary and runtime directories are sandbox tmpfs;
+only OpenCode's log directory persists under the output. Capture also hides the
+host OpenCode data directory, `~/.local/share/opencode`, behind an empty tmpfs,
+because plugins read credential stores there by absolute path. Only its
+top-level entries that hold a path the run needs are mounted back read-only,
+and capture refuses a run path that is that directory itself.
+
+`--live` makes real provider calls with the configured models. It requires
+`--candidate-checkout`, mounts the host OpenCode credential files read-only and
+keeps the host data directory visible. `--live-writable DIR`, repeatable and
+live-only, binds an existing absolute directory read-write for plugin state.
+After resolving symlinks it refuses a directory that contains or lies inside the
+checkout, candidate checkout, installed release, output, or executables.

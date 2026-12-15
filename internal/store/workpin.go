@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -264,15 +265,17 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 	}
 	for _, step := range frontier {
 		actions := workflowPlanStepActions(plan, step)
-		_, epoch, started, err := latestWorkflowActionStartAt(ctx, tx, workID, step.ID, 0)
-		if err != nil {
-			return "", err
-		}
 		var checkpointID string
-		if started {
-			checkpointID, err = workflowCheckpointAtEpochTx(ctx, tx, workID, step.ID, epoch)
+		if slices.ContainsFunc(actions, func(action string) bool { return builtinActionPolicies[action].EventShape == ActionEventCheckpoint }) {
+			_, epoch, started, err := latestWorkflowActionStartAt(ctx, tx, workID, step.ID, 0)
 			if err != nil {
 				return "", err
+			}
+			if started {
+				checkpointID, err = workflowCheckpointAtEpochTx(ctx, tx, workID, step.ID, epoch)
+				if err != nil {
+					return "", err
+				}
 			}
 		}
 		for _, action := range actions {

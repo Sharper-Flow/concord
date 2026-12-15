@@ -828,7 +828,7 @@ func foldWorkflowActionCheckpointed(ctx context.Context, tx *sql.Tx, event Event
 		return err
 	}
 	if checkpointID != "" {
-		return newFailure(KindIllegalLifecycleTransition, "fold_event", fmt.Sprintf("step %s epoch %d already has checkpoint %s", p.StepID, expectedEpoch, checkpointID), false, "reread the work item and its checkpoint before choosing the next action")
+		return newFailure(KindIllegalLifecycleTransition, "fold_event", fmt.Sprintf("step %s epoch %d already has checkpoint %s", p.StepID, expectedEpoch, checkpointID), false, "reread the work item and choose from its next valid intents; this attempt's checkpoint is already recorded")
 	}
 	return persistWorkflowCheckpointTx(ctx, tx, event, p)
 }

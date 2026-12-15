@@ -70,7 +70,16 @@ with urllib.request.urlopen(request, timeout=10) as response:
 
 class StandingLoadTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="standing-load-test-")
+        masked = [Path("/tmp").resolve(), Path(f"/run/user/{os.getuid()}").resolve()]
+        if os.environ.get("XDG_RUNTIME_DIR"):
+            masked.append(Path(os.environ["XDG_RUNTIME_DIR"]).resolve())
+        # The capture sandbox masks runtime directories, irrespective of TMPDIR.
+        bases = (Path("/var/tmp").resolve(), Path.home().resolve())
+        base = next((path for path in bases if path.is_dir() and os.access(path, os.W_OK)
+                     and not any(path == root or root in path.parents for root in masked)), None)
+        if base is None:
+            raise RuntimeError("no writable fixture directory outside masked runtime paths")
+        self.tmp = tempfile.TemporaryDirectory(prefix="standing-load-test-", dir=base)
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.checkout = self.root / "project"
@@ -432,6 +441,23 @@ class StandingLoadTest(unittest.TestCase):
         self.assertIn("host OpenCode data directory", result.stderr)
         self.assertFalse(args_file.exists())
         self.assertFalse(output.exists())
+
+    def test_capture_refuses_output_in_masked_runtime_directory(self):
+        runtime = self.root / "runtime"
+        runtime.mkdir()
+        system_tmp = tempfile.TemporaryDirectory(prefix="standing-load-test-", dir="/tmp")
+        self.addCleanup(system_tmp.cleanup)
+        for name, output in (("tmp", Path(system_tmp.name) / "out"), ("runtime", runtime / "out")):
+            with self.subTest(name):
+                env, args_file = self.sandbox_recorder(self.root / "home")
+                env["XDG_RUNTIME_DIR"] = str(runtime)
+                result = subprocess.run(["python3", str(SCRIPT), "--opencode", str(self.stub),
+                                         "--checkout", str(self.checkout), "--out", str(output),
+                                         "--agent", "synthetic"],
+                                        env=env, capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("masked temporary/runtime directories cannot contain", result.stderr)
+                self.assertFalse(args_file.exists())
 
     def test_parent_signal_stops_sandbox_group(self):
         bwrap = self.root / "bwrap"

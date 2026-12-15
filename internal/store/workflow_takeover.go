@@ -46,11 +46,10 @@ func workflowStartTakeover(ctx context.Context, q queryer, action WorkflowAction
 		}
 		return nil, nil
 	}
-	frontier := WorkflowStepPlanFrontier(*plan)
-	if len(frontier) == 0 {
+	step := workflowPlanFrontierActionOwner(plan, action.ID)
+	if step == "" {
 		return nil, nil
 	}
-	step := frontier[0].ID
 	startEvent, err := readWorkflowActionStartTx(ctx, q, workID, step)
 	if err != nil {
 		if err == sql.ErrNoRows {

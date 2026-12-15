@@ -19,7 +19,7 @@ func TestWorkflowTakeoverReadsCurrentHeldEpoch(t *testing.T) {
 		if err := runVerdictActionAs(t, s, work, "start_execution", json.RawMessage(`{}`), 0, f.owner); err != nil {
 			t.Fatal(err)
 		}
-		takeover, err := workflowStartTakeover(t.Context(), s.db, WorkflowActionDefinition{ExecutionMode: ActionFenced}, work, "actor:another-session")
+		takeover, err := workflowStartTakeover(t.Context(), s.db, WorkflowActionDefinition{ID: "start_execution", ExecutionMode: ActionFenced}, work, "actor:another-session")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,7 +29,7 @@ func TestWorkflowTakeoverReadsCurrentHeldEpoch(t *testing.T) {
 	}
 	read := func(actor string) func() (any, error) {
 		return func() (any, error) {
-			return workflowStartTakeover(t.Context(), s.db, WorkflowActionDefinition{ExecutionMode: ActionFenced}, work, actor)
+			return workflowStartTakeover(t.Context(), s.db, WorkflowActionDefinition{ID: "start_execution", ExecutionMode: ActionFenced}, work, actor)
 		}
 	}
 	if takeover, err := read(holder)(); err != nil || takeover.(*WorkflowStartTakeover) != nil {

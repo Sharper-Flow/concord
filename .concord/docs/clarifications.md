@@ -264,10 +264,10 @@ re-litigate them silently.
   [`../law/specs/canonical-git-note-placement.md`](../law/specs/canonical-git-note-placement.md). This question is
   unrelated to that tier and must be named **context continuity** to avoid collision.
 - **Direction:** Explicit current-state reads, not summaries, supply authority.
-  `concord_work_trace.resume` defaults to the step plan. Its separate
-  `view=documents` reads the current plan, Clarify and diagnosis rows from SQLite
-  on demand, outside session boot; oversized results use the same lossless
-  fragment transport as the default view. Item-scoped
+  `concord_work_trace.resume` defaults to the step summary without attempts;
+  `view=attempts` reads the stored step plan including attempts. `view=documents` reads the retained plan,
+  Clarify and diagnosis rows from SQLite on demand, outside session boot.
+  Any view can use lossless fragment transport. Item-scoped
   `concord_work_browse.list` with full detail supplies law context, pending
   handoff and native runs.
   Summaries remain advisory and may follow only a completed durable unit.

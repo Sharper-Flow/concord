@@ -243,6 +243,12 @@ func (r runtime) resumeDocument(ctx context.Context, in resumeInput) (any, store
 			return nil, meta, nil, "", true, err
 		}
 		result, meta.SourceVersionWatermark, schema = documents, documents.SourceVersionWatermark, "resume_documents_document"
+	} else if in.View == "attempts" {
+		resume, err := store.ReadWorkflowResumeAttempts(ctx, r.Store, in.WorkID)
+		if err != nil {
+			return nil, meta, nil, "", true, err
+		}
+		result, meta.SourceVersionWatermark = resume, resume.SourceVersionWatermark
 	} else {
 		resume, err := store.ReadWorkflowResume(ctx, r.Store, in.WorkID)
 		if err != nil {

@@ -76,18 +76,41 @@ func ReadWorkflowDocuments(ctx context.Context, s *Store, workID string) (Workfl
 	return out, nil
 }
 
-// The default resume view. A session resuming a work item reads the item's stored
-// step plan with the derived next steps and the work version. Before the type
-// is picked, the stored plan has no frontier: the plan is nil and the read
-// derives the remaining opening steps from the opening-phase prelude, which
-// records the intake outcome and type-pick reason.
+// The default resume view. A session resuming a work item reads a summary of
+// each stored step with the derived next steps and the work version; the
+// attempts view reads the stored steps with their attempts. Before the type is
+// picked, the stored plan has no frontier: the plan is nil and the read derives
+// the remaining opening steps from the opening-phase prelude, which records the
+// intake outcome and type-pick reason. A terminal item still answers with its
+// steps but offers no next or opening step: nothing remains to resume.
 
-// WorkflowResumeRead is the default resume read's answer. Steps are the stored
-// plan exactly as written, attempts included; NextSteps holds the ids of the
-// derived frontier steps in plan order; OpeningSteps replaces Steps before the
-// type is picked. A terminal item still answers with its stored plan but
-// offers no next or opening step: nothing remains to resume.
+// WorkflowResumeStep is a read-side projection; completion is never stored.
+type WorkflowResumeStep struct {
+	ID        string   `json:"id"`
+	Required  bool     `json:"required"`
+	After     []string `json:"after"`
+	Skill     *string  `json:"skill,omitempty"`
+	Helper    *string  `json:"helper,omitempty"`
+	Reviewed  bool     `json:"reviewed"`
+	Reason    string   `json:"reason,omitempty"`
+	Completed bool     `json:"completed"`
+}
+
+// WorkflowResumeRead reports step summaries and the derived frontier.
 type WorkflowResumeRead struct {
+	SourceVersionWatermark int64                `json:"-"`
+	WorkID                 string               `json:"work_id"`
+	Version                int64                `json:"version"`
+	State                  string               `json:"state"`
+	Status                 string               `json:"status"`
+	Type                   WorkflowStepPlanType `json:"type,omitempty"`
+	Steps                  []WorkflowResumeStep `json:"steps,omitempty"`
+	NextSteps              []string             `json:"next_steps,omitempty"`
+	OpeningSteps           []string             `json:"opening_steps,omitempty"`
+}
+
+// WorkflowResumeAttemptsRead retains the stored steps and their attempts.
+type WorkflowResumeAttemptsRead struct {
 	SourceVersionWatermark int64                `json:"-"`
 	WorkID                 string               `json:"work_id"`
 	Version                int64                `json:"version"`
@@ -103,7 +126,16 @@ type WorkflowResumeRead struct {
 // derives; it never writes. An item whose execution state is not retained
 // answers the typed published-absence failure, like every per-item read.
 func ReadWorkflowResume(ctx context.Context, s *Store, workID string) (WorkflowResumeRead, error) {
-	var out WorkflowResumeRead
+	full, err := ReadWorkflowResumeAttempts(ctx, s, workID)
+	if err != nil {
+		return WorkflowResumeRead{}, err
+	}
+	return summarizeWorkflowResume(full), nil
+}
+
+// ReadWorkflowResumeAttempts returns the stored plan with all attempts.
+func ReadWorkflowResumeAttempts(ctx context.Context, s *Store, workID string) (WorkflowResumeAttemptsRead, error) {
+	var out WorkflowResumeAttemptsRead
 	if s == nil || s.db == nil {
 		return out, newFailure(KindUnavailable, "C19.Resume", "store is not open", false, "open the authority database")
 	}
@@ -115,11 +147,39 @@ func ReadWorkflowResume(ctx context.Context, s *Store, workID string) (WorkflowR
 		return out, wrapFailure(KindUnavailable, "C19.Resume", "cannot open a consistent resume read", true, "retry once the database is readable", err)
 	}
 	defer tx.Rollback()
-	return readWorkflowResumeTx(ctx, tx, workID)
+	return readWorkflowResumeAttemptsTx(ctx, tx, workID)
 }
 
 func readWorkflowResumeTx(ctx context.Context, tx *sql.Tx, workID string) (WorkflowResumeRead, error) {
-	var out WorkflowResumeRead
+	full, err := readWorkflowResumeAttemptsTx(ctx, tx, workID)
+	if err != nil {
+		return WorkflowResumeRead{}, err
+	}
+	return summarizeWorkflowResume(full), nil
+}
+
+func summarizeWorkflowResume(full WorkflowResumeAttemptsRead) WorkflowResumeRead {
+	out := WorkflowResumeRead{
+		SourceVersionWatermark: full.SourceVersionWatermark, WorkID: full.WorkID,
+		Version: full.Version, State: full.State, Status: full.Status, Type: full.Type,
+		NextSteps: full.NextSteps, OpeningSteps: full.OpeningSteps,
+	}
+	if full.Steps != nil {
+		plan := WorkflowStepPlan{Type: full.Type, Steps: full.Steps}
+		out.Steps = make([]WorkflowResumeStep, 0, len(full.Steps))
+		for _, step := range full.Steps {
+			out.Steps = append(out.Steps, WorkflowResumeStep{
+				ID: step.ID, Required: step.Required, After: step.After, Skill: step.Skill,
+				Helper: step.Helper, Reviewed: step.Reviewed, Reason: step.Reason,
+				Completed: !workflowPlanStepOpen(plan, step),
+			})
+		}
+	}
+	return out
+}
+
+func readWorkflowResumeAttemptsTx(ctx context.Context, tx *sql.Tx, workID string) (WorkflowResumeAttemptsRead, error) {
+	var out WorkflowResumeAttemptsRead
 	var err error
 	out.SourceVersionWatermark, err = storeRevision(ctx, tx)
 	if err != nil {

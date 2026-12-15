@@ -1990,9 +1990,10 @@
         "view": {
           "type": "string",
           "enum": [
+            "attempts",
             "documents"
           ],
-          "description": "The documents view returns the item's retained plan, Clarify and diagnosis documents as stored, each with its recorded work version, instead of the step plan. Omit view to read the step plan."
+          "description": "Omit view for the step summary without attempts. attempts returns the stored plan with every attempt; documents returns the retained plan, Clarify and diagnosis documents."
         },
         "page": {
           "$ref": "#/$defs/page"
@@ -2093,7 +2094,7 @@
       }
     },
     "resume_read_document": {
-      "description": "The item's stored step plan, derived next step ids and work version. Before intake, opening_steps contains intake and pick_type; after proceed it contains pick_type, and after any other intake outcome it is absent. After type pick, next_steps derives from the stored plan. Every type requires clarify; fix requires diagnose first. Terminal items carry neither next_steps nor opening_steps.",
+      "description": "The item's step summary or stored step plan with attempts, derived next step ids and work version. Before intake, opening_steps contains intake and pick_type; after proceed it contains pick_type, and after any other intake outcome it is absent. After type pick, next_steps derives from the stored plan. Every type requires clarify; fix requires diagnose first. Terminal items carry neither next_steps nor opening_steps.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -2137,7 +2138,14 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/$defs/workflow_plan_step"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/resume_step_summary"
+              },
+              {
+                "$ref": "#/$defs/workflow_plan_step"
+              }
+            ]
           }
         },
         "next_steps": {
@@ -6257,6 +6265,55 @@
             "retiring_clauses"
           ],
           "description": "Bounds: <=32 properties inclusive"
+        }
+      }
+    },
+    "resume_step_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "required",
+        "after",
+        "reviewed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{1,63}$"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{1,63}$"
+          },
+          "uniqueItems": true
+        },
+        "skill": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helper": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "True when the step takes no further work. False while it has no attempt, while the required reviewed implement step waits for the final step's first attempt, or while a reviewed final step's latest attempt is not a pass; for nonterminal work, next_steps lists the open steps whose after-steps all have attempts."
         }
       }
     },

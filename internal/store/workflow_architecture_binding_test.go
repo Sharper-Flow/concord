@@ -343,6 +343,39 @@ func TestArchitectureBindingLawAdditionCannotReuseCurrentID(t *testing.T) {
 	}
 }
 
+func TestArchitectureBindingLawModifiesRefusalNamesSubject(t *testing.T) {
+	cases := []struct {
+		name    string
+		lawID   string
+		kind    FailureKind
+		message string
+	}{
+		{"unknown", "spec:missing", KindProjectionNotFound, "law_modifies names a law without a committed law folder file: spec:missing"},
+		{"home outside affected", "spec:one", KindInvalidPayload, "modified law home Domain is outside architecture_binding.affected_domain_ids: spec:one/root"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			const workID = "law-modifies-refusal"
+			s, definition, binding, _ := architectureValidationFixture(t, workID)
+			binding.HomeDomainID = "child"
+			binding.AffectedDomainIDs = []string{"child"}
+			binding.DomainModifies = nil
+			binding.DomainRelationModifies = nil
+			binding.VerificationObligations = nil
+			ctx, err := s.EstablishKnowledgeSourceSetProof(t.Context(), workID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tx := lawChangeTx(t, s)
+			err = validateArchitectureBindingTx(ctx, tx, workID, definition, &binding, []string{tc.lawID}, []string{tc.lawID})
+			requireFailureKind(t, err, tc.kind, tc.name)
+			if !strings.Contains(err.Error(), tc.message) {
+				t.Errorf("refusal = %q, want diagnostic %q", err, tc.message)
+			}
+		})
+	}
+}
+
 func TestArchitectureBindingCurrentValidationFailures(t *testing.T) {
 	t.Parallel()
 	// registryWithChildStatus renders the committed registry revision whose

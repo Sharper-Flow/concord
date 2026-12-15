@@ -122,7 +122,9 @@ if (!process.env.TEST_CONCORD_TICKET_CASE || new RegExp(process.env.TEST_CONCORD
     const resume = await invoke("concord_work_trace", "resume", { work_id: workID })
     const state = resume.result as JSONRecord
     expect(state).toMatchObject({ type: "change", state: "running", next_steps: ["clarify"] })
-    expect(state.steps.find((step: JSONRecord) => step.id === "clarify").attempts ?? []).toEqual([])
+    expect(state.steps.every((step: JSONRecord) => !("attempts" in step))).toBe(true)
+    const attempts = await invoke("concord_work_trace", "resume", { work_id: workID, view: "attempts" })
+    expect((attempts.result as JSONRecord).steps.find((step: JSONRecord) => step.id === "clarify").attempts ?? []).toEqual([])
     await Bun.write(snapshot, JSON.stringify({ workID, type: state.type, state: state.state, version: state.version, steps: state.steps, next_steps: state.next_steps }))
     await ticketStub(ticket).publish()
     return
@@ -143,7 +145,9 @@ if (!process.env.TEST_CONCORD_TICKET_CASE || new RegExp(process.env.TEST_CONCORD
   const state = resume.result as JSONRecord
   expect({ type: state.type, state: state.state, version: state.version, steps: state.steps, next_steps: state.next_steps }).toEqual({ type: snapshotState.type, state: snapshotState.state, version: snapshotState.version, steps: snapshotState.steps, next_steps: snapshotState.next_steps })
   expect(state).toMatchObject({ type: "change", state: "running", next_steps: ["clarify"] })
-  expect(state.steps.find((step: JSONRecord) => step.id === "clarify").attempts ?? []).toEqual([])
+  expect(state.steps.every((step: JSONRecord) => !("attempts" in step))).toBe(true)
+  const attempts = await invoke("concord_work_trace", "resume", { work_id: workID, view: "attempts" })
+  expect((attempts.result as JSONRecord).steps.find((step: JSONRecord) => step.id === "clarify").attempts ?? []).toEqual([])
   const stub = await ticketStub(ticket).readChanges()
   expect(stub.question).toEqual(question)
   const fields = { resolved_questions: ["Retain the summary.", "Use plain text."], note: `Answer: "${stub.changes.answer.body}" Discussion: "${stub.changes.discussion.body}" Description: "${stub.changes.description.body}"` }

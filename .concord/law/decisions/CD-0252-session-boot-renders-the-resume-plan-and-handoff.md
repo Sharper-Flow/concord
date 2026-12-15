@@ -35,8 +35,8 @@ The closed generated `session_boot_packet` schema binds its schema version,
 operator-session type, session-contract version `2.0`, current agent-tool
 manifest digest, Product, Project, work and integer source-version watermark.
 
-For work with a workflow instance, the packet carries the canonical resume
-document: the stored step plan, derived next steps and work version. Before
+For work with a workflow instance, the packet carries the canonical default resume
+document: the step summary, derived next steps and work version. Before
 type selection it carries the remaining opening steps. An imported work item
 without an instance carries explicit `workflow_instance=absent` and
 `resume=null`, never a fabricated workflow position. The pending handoff

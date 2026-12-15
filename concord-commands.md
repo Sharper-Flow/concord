@@ -42,7 +42,7 @@ The [canonical jobs](.concord/law/specs/agent-tool-surface-jobs.md) describe the
 |---|---|---|
 | `concord_work_trace.history` | Reads retained records of mutations to an item. | An agent can inspect recorded changes without assuming an event log exists. |
 | `concord_work_trace.relations` | Reads a bounded graph of work relations. | An agent can explain blockers and their relationships. |
-| `concord_work_trace.resume` | Reads the stored step plan or retained plan, Clarify and diagnosis documents. | Current records, not a lossy model summary, supply work context across sessions. |
+| `concord_work_trace.resume` | Reads the step summary by default, the stored step plan with attempts, or the retained plan, Clarify and diagnosis documents. | Current records, not a lossy model summary, supply work context across sessions. |
 | `concord_work_trace.mutation_result` | Reads a retained original mutation result in fragments. | An agent can recover the original result when it does not fit in one response. |
 | `concord_work_trace.project_retirement` | Reads whether a Project session is ready to close or be replaced. | A cross-repository session needs preservation and departure facts before host-owned placement changes. |
 

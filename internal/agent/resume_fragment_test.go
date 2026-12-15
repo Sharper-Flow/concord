@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -260,6 +261,69 @@ func TestResumeDocumentsEscapingFragments(t *testing.T) {
 	}
 }
 
+func TestResumeOversizedDocumentServesCompleteNextSteps(t *testing.T) {
+	fx := seedReadPopulationFixture(t)
+	plan, err := store.WorkflowStepPlanTemplate(store.WorkflowStepPlanChange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 64; i++ {
+		plan.Steps[0].Attempts = append(plan.Steps[0].Attempts, store.WorkflowPlanAttempt{Note: strings.Repeat("界", 1200), CompletedAt: "2026-09-12T00:00:00Z"})
+	}
+	raw, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.store.DatabaseForTesting().Exec(`INSERT INTO write_guard(active) VALUES(1); UPDATE workflow_instances SET workflow_type=?, step_plan=? WHERE work_id=?; DELETE FROM write_guard`, store.WorkflowStepPlanChange, string(raw), fx.workID); err != nil {
+		t.Fatal(err)
+	}
+	want, err := store.ReadWorkflowResume(context.Background(), fx.store, fx.workID)
+	if err != nil || len(want.NextSteps) == 0 {
+		t.Fatalf("fixture has no actionable next steps: %v, %v", want.NextSteps, err)
+	}
+	response := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "page": map[string]any{"limit": 100}})}, fx.envelope(t))
+	if response.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("resume refused: %+v", response.Error)
+	}
+	var got store.WorkflowResumeRead
+	if err := json.Unmarshal(response.Result, &got); err != nil {
+		t.Fatalf("first response is not JSON: %v", err)
+	}
+	if !reflect.DeepEqual(got.NextSteps, want.NextSteps) {
+		var fragment mutationFragmentPage
+		_ = json.Unmarshal(response.Result, &fragment)
+		t.Fatalf("first response next_steps=%v, want %v; result_bytes=%d, next_steps_in_result=%t, next_steps_in_fragment=%t, encoding=%q, offset=%d, fragment_bytes=%d, total_bytes=%d, document_complete=%t, cursor_present=%t", got.NextSteps, want.NextSteps, len(response.Result), bytes.Contains(response.Result, []byte(`"next_steps"`)), strings.Contains(fragment.Data, `"next_steps"`), fragment.Encoding, fragment.Offset, fragment.FragmentBytes, fragment.TotalBytes, fragment.DocumentComplete, response.NextCursor != nil)
+	}
+	if response.NextCursor != nil {
+		t.Fatal("default summary requires a continuation")
+	}
+	if bytes.Contains(response.Result, []byte(`"attempts"`)) {
+		t.Fatal("default summary includes attempt history")
+	}
+	if err := agentcontract.ValidateOperationPayload("concord_work_trace", "resume", response.Result, true); err != nil {
+		t.Fatalf("first response is not schema-valid: %v", err)
+	}
+	if got.WorkID != want.WorkID || got.Version != want.Version || got.State != want.State || got.Status != want.Status || got.Type != want.Type {
+		t.Fatalf("first response omits work identity or execution context: %+v", got)
+	}
+	for _, id := range want.NextSteps {
+		var expected, actual *store.WorkflowResumeStep
+		for i := range want.Steps {
+			if want.Steps[i].ID == id {
+				expected = &want.Steps[i]
+			}
+		}
+		for i := range got.Steps {
+			if got.Steps[i].ID == id {
+				actual = &got.Steps[i]
+			}
+		}
+		if expected == nil || actual == nil || actual.Required != expected.Required || !reflect.DeepEqual(actual.After, expected.After) || !reflect.DeepEqual(actual.Skill, expected.Skill) || !reflect.DeepEqual(actual.Helper, expected.Helper) || actual.Reviewed != expected.Reviewed || actual.Completed != expected.Completed || actual.Reason != expected.Reason {
+			t.Fatalf("first response omits prerequisites for step %q: got %+v, want %+v", id, actual, expected)
+		}
+	}
+}
+
 func TestResumeOversizedDocumentDispatch(t *testing.T) {
 	fx := seedReadPopulationFixture(t)
 	inline := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID})}, fx.envelope(t))
@@ -292,7 +356,7 @@ func TestResumeOversizedDocumentDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(work string, cursor *string, operation string) agentcontract.Envelope {
-		input := map[string]any{"work_id": work, "page": map[string]any{"limit": 100}}
+		input := map[string]any{"work_id": work, "view": "attempts", "page": map[string]any{"limit": 100}}
 		if cursor != nil {
 			input["page"] = map[string]any{"limit": 100, "cursor": *cursor}
 		}
@@ -307,6 +371,10 @@ func TestResumeOversizedDocumentDispatch(t *testing.T) {
 		t.Fatalf("expected first fragment: %+v %v", response, err)
 	}
 	firstCursor := *response.NextCursor
+	changedView := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "page": map[string]any{"limit": 100, "cursor": firstCursor}})}, fx.envelope(t))
+	if changedView.Error == nil || changedView.Error.Kind != "invalid_cursor" {
+		t.Fatalf("default view accepted attempts cursor: %+v", changedView.Error)
+	}
 	withoutWrite := read(fx.workID, &firstCursor, "resume")
 	if withoutWrite.Outcome != agentcontract.OutcomeOK {
 		t.Fatalf("continuation without a write refused: %+v", withoutWrite.Error)
@@ -363,7 +431,9 @@ func TestResumeOversizedDocumentDispatch(t *testing.T) {
 	if err := payloadschema.Validate("resume_read_document", doc); err != nil {
 		t.Fatal(err)
 	}
-	var reconstructed store.WorkflowResumeRead
+	var reconstructed struct {
+		Steps []store.WorkflowPlanStep `json:"steps"`
+	}
 	if err := json.Unmarshal(doc, &reconstructed); err != nil {
 		t.Fatal(err)
 	}
@@ -380,20 +450,20 @@ func TestResumeOversizedDocumentDispatch(t *testing.T) {
 	assertRefused("tampering", read(fx.workID, &tampered, "resume"))
 	assertRefused("work rebinding", read(readPopulationPeer, &firstCursor, "resume"))
 	assertRefused("operation rebinding", read(fx.workID, &firstCursor, "history"))
-	changedLimit := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "page": map[string]any{"limit": 99, "cursor": firstCursor}})}, fx.envelope(t))
+	changedLimit := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "view": "attempts", "page": map[string]any{"limit": 99, "cursor": firstCursor}})}, fx.envelope(t))
 	if changedLimit.Outcome == agentcontract.OutcomeOK || changedLimit.Error == nil || changedLimit.Error.Kind != "invalid_cursor" {
 		t.Fatalf("different limit accepted cursor: %+v", changedLimit.Error)
 	}
 	otherScope := fx.envelope(t)
 	otherScope.SelectedProductID = ""
-	scopeResponse := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "page": map[string]any{"limit": 100, "cursor": firstCursor}})}, otherScope)
+	scopeResponse := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "view": "attempts", "page": map[string]any{"limit": 100, "cursor": firstCursor}})}, otherScope)
 	if scopeResponse.Outcome == agentcontract.OutcomeOK || scopeResponse.Error == nil || scopeResponse.Error.Kind != "invalid_cursor" {
 		t.Fatalf("different scope accepted cursor: %+v", scopeResponse.Error)
 	}
 	otherService, _, otherGrant := newAuthorizedService(t, fx.store, "client-other-resume", "human-other-resume", []agentcontract.Capability{"product_read"}, []string{readPopulationProduct}, []string{readPopulationProject}, store.ProjectResolution{ProjectID: readPopulationProject})
 	otherGrant.SessionRef = "session-other-resume"
 	otherGrant.AgentRef = "agent-1"
-	other := dispatchRead(t, fx.store, otherService, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "page": map[string]any{"limit": 100, "cursor": firstCursor}})}, agentJobsEnvelope(otherGrant, readPopulationProject, readPopulationProduct))
+	other := dispatchRead(t, fx.store, otherService, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(map[string]any{"work_id": fx.workID, "view": "attempts", "page": map[string]any{"limit": 100, "cursor": firstCursor}})}, agentJobsEnvelope(otherGrant, readPopulationProject, readPopulationProduct))
 	if other.Outcome == agentcontract.OutcomeOK || other.Error == nil || other.Error.Kind != "invalid_cursor" {
 		t.Fatalf("different principal accepted cursor: %+v", other.Error)
 	}

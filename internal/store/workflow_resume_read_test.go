@@ -91,13 +91,24 @@ func TestReadWorkflowResumeReturnsStoredPlanWithDerivedNext(t *testing.T) {
 	if len(resume.Steps) == 0 {
 		t.Fatal("planned read carries no steps")
 	}
-	// Steps are the stored plan exactly: the completed prefix keeps its
-	// attempts, including the reviewed step's reviewer, result, commit, link.
+	if resume.Steps[0].ID != "clarify" || !resume.Steps[0].Completed {
+		t.Fatalf("first prerequisite should be complete: %+v", resume.Steps[0])
+	}
+	for _, step := range resume.Steps {
+		if step.ID == "implement" && step.Completed {
+			t.Fatalf("frontier step should be open: %+v", step)
+		}
+	}
+	// The attempts view returns the stored steps without changing them.
 	plan, err := readWorkflowPlanTx(context.Background(), s.db, "resume-planned")
 	if err != nil || plan == nil {
 		t.Fatalf("read plan: %v", plan)
 	}
-	got, err := json.Marshal(resume.Steps)
+	attempts, err := ReadWorkflowResumeAttempts(context.Background(), s, "resume-planned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(attempts.Steps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +136,25 @@ func TestReadWorkflowResumeCompletePlanHasNoNextStep(t *testing.T) {
 	if len(resume.NextSteps) != 0 {
 		t.Fatalf("complete plan answers next steps %v, want none", resume.NextSteps)
 	}
+}
+
+func TestReadWorkflowResumeSummaryKeepsReviewedImplementOpen(t *testing.T) {
+	t.Parallel()
+	s, _ := seedBootstrapCapturedWork(t, "resume-review-frontier")
+	seedWorkflowPlanFrontier(t, s, "resume-review-frontier", WorkflowStepPlanChange, "review")
+	resume, err := ReadWorkflowResume(context.Background(), s, "resume-review-frontier")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range resume.Steps {
+		if step.ID == "implement" {
+			if !step.Reviewed || step.Completed {
+				t.Fatalf("implement should remain open until final review: %+v", step)
+			}
+			return
+		}
+	}
+	t.Fatal("implement step missing")
 }
 
 // cancelResumeWorkFixture cancels one needed work item through the lifecycle

@@ -125,11 +125,13 @@ uses this to put an independent plan review before implementation. The driving
 agent gets that review before approving the contract; the engine does not
 enforce that approval order.
 
-The stored step plan shows which workflow steps remain; the default
-`concord_work_trace.resume` view reads it. The explicit documents view reads
-the retained plan, Clarify and diagnosis text with the work version at which
-each was recorded. These documents are read on demand, never injected at
-session boot ([CD-0016](../law/decisions/CD-0016-context-continuity.md)).
+The default `concord_work_trace.resume` view summarizes each stored step,
+including derived `completed` and `reviewed` flags, without attempts.
+`view=attempts` reads the stored step plan including attempts.
+`view=documents` reads the retained plan, Clarify and diagnosis text with the
+work version at which each was recorded. Any view can use lossless fragments. These documents are read on
+demand, never injected at session boot
+([CD-0016](../law/decisions/CD-0016-context-continuity.md)).
 A retained document is a record, not approval evidence. A document recorded
 before a contract or type change is served as stored.
 

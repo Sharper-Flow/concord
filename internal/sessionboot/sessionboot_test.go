@@ -141,7 +141,7 @@ func largeResume(count int) *store.WorkflowResumeRead {
 	r.Type = "change"
 	r.OpeningSteps = nil
 	for i := 0; i < count; i++ {
-		r.Steps = append(r.Steps, store.WorkflowPlanStep{ID: fmt.Sprintf("step-%d", i), Required: true, After: []string{}, Reason: strings.Repeat("x", 2048)})
+		r.Steps = append(r.Steps, store.WorkflowResumeStep{ID: fmt.Sprintf("step-%d", i), Required: true, After: []string{}, Reason: strings.Repeat("x", 2048)})
 	}
 	return r
 }

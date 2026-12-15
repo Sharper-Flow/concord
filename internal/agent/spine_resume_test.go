@@ -301,6 +301,66 @@ func (f *spineFixture) resume(t *testing.T) spineResumeRead {
 	return read
 }
 
+func TestResumeShowsReviewFrontierAndCompletion(t *testing.T) {
+	f := newSpineFixture(t)
+	f.advanceToAcceptance(t)
+
+	readStep := func(view, id string) map[string]any {
+		t.Helper()
+		input := map[string]any{"work_id": f.work}
+		if view != "" {
+			input["view"] = view
+		}
+		response := spineOK(t, f.call(t, "concord_work_trace", "resume", input))
+		var document struct {
+			Steps     []map[string]any `json:"steps"`
+			NextSteps []string         `json:"next_steps"`
+		}
+		if err := json.Unmarshal(response.Result, &document); err != nil {
+			t.Fatal(err)
+		}
+		var target map[string]any
+		for _, step := range document.Steps {
+			if view == "" {
+				if _, present := step["attempts"]; present {
+					t.Fatalf("default resume includes attempts: %s", response.Result)
+				}
+			}
+			if step["id"] == id {
+				if view == "" && id == "implement" && step["completed"] == false && !slices.Contains(document.NextSteps, id) {
+					t.Fatalf("incomplete implement missing from frontier: %s", response.Result)
+				}
+				target = step
+			}
+		}
+		if target == nil {
+			t.Fatalf("step %q missing from %s", id, response.Result)
+		}
+		return target
+	}
+
+	implement := readStep("", "implement")
+	if implement["reviewed"] != true || implement["completed"] != false {
+		t.Fatalf("after record_review implement = %+v", implement)
+	}
+	attempts := readStep("attempts", "implement")
+	if history, ok := attempts["attempts"].([]any); !ok || len(history) == 0 {
+		t.Fatalf("attempts view lost implement review: %+v", attempts)
+	}
+
+	spineOK(t, f.action(t, "complete_step", map[string]any{
+		"step_id": "review", "note": "Final review passed.", "reviewer": "concord-review",
+		"result": "pass", "commit": gitRun(t, f.path, "rev-parse", "HEAD"), "link": "https://example.com/review/spine",
+	}))
+	implement = readStep("", "implement")
+	if implement["reviewed"] != true || implement["completed"] != true {
+		t.Fatalf("after complete_step implement = %+v", implement)
+	}
+	if review := readStep("", "review"); review["completed"] != true {
+		t.Fatalf("after complete_step review = %+v", review)
+	}
+}
+
 // Reaching review leaves premise confirmation before completion.
 func (f *spineFixture) advanceToAcceptance(t *testing.T) {
 	t.Helper()

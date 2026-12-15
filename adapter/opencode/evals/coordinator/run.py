@@ -194,8 +194,9 @@ RECORDING_TOOL = r'''import { appendFileSync } from "node:fs";
 // JSON Schema production registers, the host's schema layer types every
 // field before execute at a model run, and this in-execute wrapper gate
 // keeps direct-execute callers on the input refusal the executed
-// production boundary serves for a malformed request wrapper
-// (test_production_parity.py compares both sides).
+// production boundary serves for a malformed request wrapper. The adapter
+// test "coordinator recording double matches production wrapper
+// diagnostics" compares both sides for wrapper-invalid shapes only.
 export function recordingTool(name, definition, inputRefusal) {
   return {
     name,

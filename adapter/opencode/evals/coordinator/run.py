@@ -79,7 +79,7 @@ function result(name, args, value) {
   return {content: JSON.stringify(value), metadata:{synthetic:true}};
 }
 const refused = {outcome:"error", error:{reason_code:"authorization_denied", effect_state:"none", message:"Outside the fixture grant."}};
-const coreInputRefusal = message => ({outcome:"error",error:{kind:"invalid_input",effect_state:"none",recovery_action:{kind:"correct_request"},retry_safe:false,message}});
+const coreInputRefusal = (message, adapterReason) => ({outcome:"error",error:{kind:"invalid_input",effect_state:"none",recovery_action:{kind:"correct_request"},retry_safe:false,message,...(adapterReason ? {adapter_reason:adapterReason} : {})}});
 // The core's executed payload classification, in the core's own order: the
 // closed per-operation rule names every missing required field in declared
 // order, then the payload schema validates each present value stop-at-first
@@ -121,18 +121,38 @@ const coreInputDetail = (operation, data) => {
   }
   return null;
 };
-// The request-wrapper gate the executed production boundary serves before
-// any payload classification: a call that is not {request: {operation,
-// input}} with a string operation and an object input is refused as
-// invalid input. The production adapter serves the same diagnostic for a
-// missing or invalid request wrapper.
-const wrapperRefusal = "Missing or invalid request wrapper: submit {request: {operation, input}}.";
+// Simulate the production adapter's diagnostic for a malformed wrapper.
+const wrapperRefusal = (args, request) => {
+  let diagnosis;
+  if (args === null || typeof args !== "object" || Array.isArray(args) || !Object.hasOwn(args, "request")) {
+    const keys = args !== null && typeof args === "object" && !Array.isArray(args) ? Object.keys(args) : [];
+    const shown = [];
+    let bytes = 0;
+    for (const key of keys) {
+      const quoted = JSON.stringify(key);
+      const size = Buffer.byteLength(quoted) + 2;
+      if (bytes + size > 512) break;
+      shown.push(quoted);
+      bytes += size;
+    }
+    const suffix = shown.length < keys.length ? `${shown.length ? ", " : ""}additional keys omitted` : "";
+    diagnosis = keys.length ? `Missing request wrapper; top-level keys received: ${shown.join(", ")}${suffix}.` : "Missing request wrapper; no top-level keys received.";
+  } else {
+    const type = request === null ? "null" : Array.isArray(request) ? "array" : typeof request;
+    diagnosis = `Invalid request wrapper: received ${type}.`;
+  }
+  return `${diagnosis} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`;
+};
 const requestWrapperDetail = args => {
-  if (args === null || typeof args !== "object" || Array.isArray(args)) return wrapperRefusal;
+  if (args === null || typeof args !== "object" || Array.isArray(args)) return wrapperRefusal(args, undefined);
   const request = args.request;
-  if (request === null || typeof request !== "object" || Array.isArray(request)) return wrapperRefusal;
-  if (typeof request.operation !== "string" || request.operation === "") return wrapperRefusal;
-  if (request.input === null || typeof request.input !== "object" || Array.isArray(request.input)) return wrapperRefusal;
+  if (request === null || typeof request !== "object" || Array.isArray(request)) return wrapperRefusal(args, request);
+  // Production returns no stable envelope for a malformed operation or input
+  // inside a present wrapper: an invalid operation raises an adapter contract
+  // defect, and a malformed input fails in the host. These refusals are the
+  // eval's own stand-in and are not checked against production.
+  if (typeof request.operation !== "string" || request.operation === "") return "Missing or invalid request wrapper: submit {request: {operation, input}}.";
+  if (request.input === null || typeof request.input !== "object" || Array.isArray(request.input)) return "Missing or invalid request wrapper: submit {request: {operation, input}}.";
   return null;
 };
 export const work_trace = recordingTool("concord_work_trace", {
@@ -185,7 +205,9 @@ export function recordingTool(name, definition, inputRefusal) {
     async execute(args) {
       const detail = definition.inputDetail(args);
       if (detail !== null) {
-        const value = inputRefusal(detail);
+        const request = args !== null && typeof args === "object" && !Array.isArray(args) ? args.request : undefined;
+        const wrapperInvalid = request === null || typeof request !== "object" || Array.isArray(request);
+        const value = inputRefusal(detail, name !== "runtime_status" && wrapperInvalid ? "invalid_request_wrapper" : undefined);
         appendFileSync(TRACE,JSON.stringify({tool:name,args,result:value})+"\n");
         return {content:JSON.stringify(value),metadata:{synthetic:true}};
       }

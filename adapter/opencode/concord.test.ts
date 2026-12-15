@@ -257,6 +257,103 @@ test("request-wrapped tools refuse a missing request wrapper before any host eff
   expect(calls).toBe(0)
 })
 
+for (const [name, args, expected] of [
+  ["absent", { operation: "resolve", input: { secret: "private-value" } }, 'Missing request wrapper; top-level keys received: "operation", "input".'],
+  ["string", { request: '{"secret":"private-value"}' }, "Invalid request wrapper: received string."],
+  ["array", { request: ["private-value"] }, "Invalid request wrapper: received array."],
+  ["empty arguments", {}, "Missing request wrapper; no top-level keys received."],
+  ["null", { request: null }, "Invalid request wrapper: received null."],
+  ["number", { request: 42 }, "Invalid request wrapper: received number."],
+  ["512-byte key listing", { ["a".repeat(500)]: 1, last: 2 }, `Missing request wrapper; top-level keys received: "${"a".repeat(500)}", "last".`],
+  ["513-byte key listing", { ["a".repeat(501)]: 1, last: 2 }, `Missing request wrapper; top-level keys received: "${"a".repeat(501)}", additional keys omitted.`],
+] as const) {
+  test(`request wrapper refusal identifies ${name} without argument values`, async () => {
+    adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error("must not run") } } })
+    const result = await adapter.product_view.execute(args, contextFor())
+    const envelope = JSON.parse(result.content)
+    expect(envelope.error).toMatchObject({ kind: "invalid_input", adapter_reason: "invalid_request_wrapper", effect_state: "none", retry_safe: false, recovery_action: { kind: "correct_request" } })
+    expect(envelope.error.message).toBe(`${expected} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`)
+    expect(envelope.error.message).not.toContain("private-value")
+    expect(validateGeneratedEnvelope(envelope)).toBe(true)
+  })
+}
+
+async function coordinatorDouble() {
+  const root = await mkdtemp(join(tmpdir(), "concord-wrapper-parity-"))
+  const coordinator = new URL("./evals/coordinator", import.meta.url).pathname
+  const production = new URL("./concord.ts", import.meta.url).pathname
+  const script = `import sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import run
+root = Path(sys.argv[2])
+for relative, content in run.double_sources(root, {}, sdk_tool="unused", production_concord=Path(sys.argv[3])).items():
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+`
+  const generated = Bun.spawnSync(["python3", "-c", script, coordinator, root, production])
+  expect(generated.exitCode, generated.stderr.toString()).toBe(0)
+  return import(join(root, ".opencode/plugins/coordinator/concord.ts"))
+}
+
+test("coordinator recording double matches production wrapper diagnostics", async () => {
+  const double = await coordinatorDouble()
+  const cases: unknown[] = [null, "not-an-object", [], { operation: "workflow_action", input: {} }, {}, { request: null }, { request: 2 }, { request: "private-value" }, { request: [] }, { ["a".repeat(500)]: 1, last: 2 }, { ["a".repeat(501)]: 1, last: 2 }]
+  for (const args of cases) {
+    const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
+    const expected = JSON.parse((await adapter.work_transition.execute(args, contextFor())).content)
+    expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }, JSON.stringify(args)).toEqual({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
+  }
+})
+
+for (const [name, args] of [
+  ["empty operation", { request: { operation: "", input: {} } }],
+  ["numeric operation", { request: { operation: 1, input: {} } }],
+  ["string input", { request: { operation: "workflow_action", input: "invalid" } }],
+  ["array input", { request: { operation: "workflow_action", input: [] } }],
+] as const) {
+  test(`coordinator double and production differ for ${name}`, async () => {
+    const double = await coordinatorDouble()
+    const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
+    expect(actual.error.message).toBe("Missing or invalid request wrapper: submit {request: {operation, input}}.")
+    if (typeof args.request.operation !== "string" || args.request.operation === "") {
+      adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error("synthetic host failure") } } })
+      await expect(adapter.work_transition.execute(args as any, contextFor())).rejects.toThrow("failed the adapter envelope contract")
+    } else {
+      const observations = []
+      for (const message of ["synthetic host failure one", "synthetic host failure two"]) {
+        adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error(message) } } })
+        const expected = JSON.parse((await adapter.work_transition.execute(args as any, contextFor())).content)
+        observations.push({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
+        expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }).not.toEqual(observations.at(-1))
+      }
+      expect(observations.map(item => item.message)).toEqual(["Error: synthetic host failure one", "Error: synthetic host failure two"])
+    }
+  })
+}
+
+test("wrapped record_delivery with commit evidence passes the wrapper guard", async () => {
+  const input = {
+    work_id: "work-1", expected_version: 1, action_id: "record_delivery", idempotency_key: "delivery-1",
+    fields: { delivery_artifact: "artifact:example", delivery_state: "asserted" },
+    evidence: [{ kind: "commit", authority: "github", locator_kind: "pull_request", locator: "https://github.com/example/project/pull/1", version: "0123456789abcdef0123456789abcdef01234567" }],
+  }
+  let invoked = false
+  adapter.configureConcordAdapter({ runner: runnerWithContext(() => {
+    invoked = true
+    return coreEnvelope("concord_work_transition", "workflow_action", "error", {
+      error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
+    })
+  }) })
+  const result = await adapter.work_transition.execute(hostCall("workflow_action", input), contextFor())
+  const envelope = JSON.parse(result.content)
+  expect(envelope.error?.adapter_reason).not.toBe("invalid_request_wrapper")
+  expect(invoked).toBe(true)
+  expect(envelope.origin).toBe("core")
+})
+
 test("oversize core results become bounded ToolResult error envelopes", async () => {
   const oversized = coreEnvelope("concord_product_view", "resolve", "error", {
     warnings: [{ kind: "diagnostic", details: { message: "x".repeat(52_000) } }],

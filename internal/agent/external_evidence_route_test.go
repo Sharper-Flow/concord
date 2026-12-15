@@ -63,6 +63,87 @@ func TestExternalEvidenceBindingAfterReview(t *testing.T) {
 	}
 }
 
+func TestRepeatExecutionCheckpointReportsOccupiedEpoch(t *testing.T) {
+	t.Parallel()
+	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition"})
+	scope, _, err := s.ScopeVersion(context.Background(), "project-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := mutationEnvelope(grant, scope)
+	work, version := ekbWorkAtExecute(t, context.Background(), s, service, env, "repeat-checkpoint")
+	start, version := ekbDispatch(t, s, service, env, work, version, "start_execution", nil, nil, "repeat-start")
+	if start.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("start: %+v", start.Error)
+	}
+	assertCheckpointIntent := func(want bool) {
+		t.Helper()
+		pin, err := store.ReadWorkPin(context.Background(), s, work)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, intent := range pin.NextValidIntents {
+			if intent.ActionID == "checkpoint_execution" {
+				found = true
+			}
+		}
+		if found != want {
+			t.Errorf("checkpoint intent present=%v want=%v pin=%+v", found, want, pin)
+		}
+	}
+	assertCheckpointIntent(true)
+	evidence := []agentcontract.EvidenceRef{{Kind: "verification", Authority: "github", LocatorKind: "check_run", Locator: "https://github.com/example/project/actions/runs/123"}}
+	firstVersion := version
+	first, version := ekbDispatch(t, s, service, env, work, version, "checkpoint_execution", nil, evidence, "repeat-first")
+	if first.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("first checkpoint: %+v", first.Error)
+	}
+	assertCheckpointIntent(false)
+	var checkpointID string
+	if err := s.DatabaseForTesting().QueryRow(`SELECT checkpoint_id FROM workflow_checkpoints WHERE work_id=?`, work).Scan(&checkpointID); err != nil {
+		t.Fatal(err)
+	}
+	replay, replayVersion := ekbDispatch(t, s, service, env, work, firstVersion, "checkpoint_execution", nil, evidence, "repeat-first")
+	if replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != string(first.Result) || replayVersion != version {
+		t.Errorf("replay outcome=%s error=%+v result=%s first=%s version=%d want=%d", replay.Outcome, replay.Error, replay.Result, first.Result, replayVersion, version)
+	}
+	second, after := ekbDispatch(t, s, service, env, work, version, "checkpoint_execution", nil, evidence, "repeat-second")
+	var count int
+	if err := s.DatabaseForTesting().QueryRow(`SELECT count(*) FROM workflow_checkpoints WHERE work_id=?`, work).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if second.Outcome != agentcontract.OutcomeError || second.Error == nil {
+		t.Fatalf("second checkpoint outcome=%s error=%+v version=%d rows=%d", second.Outcome, second.Error, after, count)
+	}
+	if second.Error.EffectState != "none" || after != version || count != 1 {
+		t.Errorf("second checkpoint error=%+v version=%d want=%d rows=%d want=1", second.Error, after, version, count)
+	}
+	if second.Error.Kind != "invalid_transition" || second.Error.RecoveryAction.Kind != "reread_entities" || !strings.Contains(second.Error.Message, checkpointID) {
+		t.Errorf("occupied epoch refusal lacks typed reread or checkpoint identity: error=%+v", second.Error)
+	}
+	detail, _ := second.Error.Details["recovery_detail"].(string)
+	if !strings.Contains(detail, "reread the work item") || !strings.Contains(detail, "checkpoint") {
+		t.Errorf("occupied epoch refusal lacks actionable recovery: error=%+v", second.Error)
+	}
+	errorJSON, err := json.Marshal(second.Error)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(errorJSON), "append a new workflow version") {
+		t.Errorf("occupied epoch must not advise appending a workflow version: error=%s", errorJSON)
+	}
+	restarted, version := ekbDispatch(t, s, service, env, work, version, "start_execution", nil, nil, "repeat-restart")
+	if restarted.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("restart: %+v", restarted.Error)
+	}
+	assertCheckpointIntent(true)
+	next, _ := ekbDispatch(t, s, service, env, work, version, "checkpoint_execution", nil, evidence, "repeat-next")
+	if next.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("next epoch checkpoint: %+v", next.Error)
+	}
+}
+
 func TestExternalEvidenceRecordingAndBinding(t *testing.T) {
 	t.Parallel()
 	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition"})

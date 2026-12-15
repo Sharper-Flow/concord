@@ -823,7 +823,26 @@ func foldWorkflowActionCheckpointed(ctx context.Context, tx *sql.Tx, event Event
 	if !workflowCheckpointWriterAdmitted(executionActor, p.ActorRef, found) {
 		return newFailure(KindUnauthorized, "fold_event", "checkpoint actor does not hold the workflow writing authority", false, "checkpoint through the workflow actor that holds the writing authority")
 	}
+	checkpointID, err := workflowCheckpointAtEpochTx(ctx, tx, event.SubjectID, p.StepID, expectedEpoch)
+	if err != nil {
+		return err
+	}
+	if checkpointID != "" {
+		return newFailure(KindIllegalLifecycleTransition, "fold_event", fmt.Sprintf("step %s epoch %d already has checkpoint %s", p.StepID, expectedEpoch, checkpointID), false, "reread the work item and choose from its next valid intents; this attempt's checkpoint is already recorded")
+	}
 	return persistWorkflowCheckpointTx(ctx, tx, event, p)
+}
+
+func workflowCheckpointAtEpochTx(ctx context.Context, tx *sql.Tx, workID, stepID string, epoch int64) (string, error) {
+	var checkpointID string
+	err := tx.QueryRowContext(ctx, `SELECT checkpoint_id FROM workflow_checkpoints WHERE work_id=? AND step_id=? AND attempt_epoch=?`, workID, stepID, epoch).Scan(&checkpointID)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", workflowProjectionError(err, "cannot inspect the workflow checkpoint epoch")
+	}
+	return checkpointID, nil
 }
 
 func persistWorkflowCheckpointTx(ctx context.Context, tx *sql.Tx, event Event, p workflowActionCheckpointedPayload) error {

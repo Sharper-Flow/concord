@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -239,8 +240,7 @@ func workPinPlanStep(plan WorkflowStepPlan) (step WorkflowPlanStep, current bool
 }
 
 // workPinReadExistingPlanTx selects the first unattempted frontier step, or
-// the last frontier step when each has an attempt, and advertises every
-// frontier step's declared actions.
+// the last frontier step when each has an attempt.
 func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string, plan *WorkflowStepPlan) (string, error) {
 	pin.WorkflowType = string(plan.Type)
 	frontier := WorkflowStepPlanFrontier(*plan)
@@ -265,7 +265,23 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 	}
 	for _, step := range frontier {
 		actions := workflowPlanStepActions(plan, step)
+		var checkpointID string
+		if slices.ContainsFunc(actions, func(action string) bool { return builtinActionPolicies[action].EventShape == ActionEventCheckpoint }) {
+			_, epoch, started, err := latestWorkflowActionStartAt(ctx, tx, workID, step.ID, 0)
+			if err != nil {
+				return "", err
+			}
+			if started {
+				checkpointID, err = workflowCheckpointAtEpochTx(ctx, tx, workID, step.ID, epoch)
+				if err != nil {
+					return "", err
+				}
+			}
+		}
 		for _, action := range actions {
+			if checkpointID != "" && builtinActionPolicies[action].EventShape == ActionEventCheckpoint {
+				continue
+			}
 			if action != "complete" {
 				ids = append(ids, action)
 			}

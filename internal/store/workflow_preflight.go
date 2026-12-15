@@ -462,12 +462,8 @@ func workflowPlanFrontierAdmissionTx(ctx context.Context, tx *sql.Tx, workID, ac
 }
 
 func workflowPlanActionOwnerTx(ctx context.Context, tx *sql.Tx, workID, actionID, step string, plan *WorkflowStepPlan) (string, error) {
-	if plan != nil {
-		for _, candidate := range WorkflowStepPlanFrontier(*plan) {
-			if workflowStepDeclaresAction(plan, candidate.ID, actionID) {
-				return candidate.ID, nil
-			}
-		}
+	if owner := workflowPlanFrontierActionOwner(plan, actionID); owner != "" {
+		return owner, nil
 	}
 	owner, err := workflowPlanCompleteActionTx(ctx, tx, workID, plan, actionID, false)
 	if err != nil {
@@ -490,6 +486,17 @@ func workflowPlanActionOwnerTx(ctx context.Context, tx *sql.Tx, workID, actionID
 		return step, newFailure(KindIllegalLifecycleTransition, "workflow_action", "action has no current record to replace", false, "record it on its frontier step first")
 	}
 	return owner, nil
+}
+
+func workflowPlanFrontierActionOwner(plan *WorkflowStepPlan, actionID string) string {
+	if plan != nil {
+		for _, candidate := range WorkflowStepPlanFrontier(*plan) {
+			if workflowStepDeclaresAction(plan, candidate.ID, actionID) {
+				return candidate.ID
+			}
+		}
+	}
+	return ""
 }
 
 // workflowPlanStepAttemptAdmissionTx adds the tx-scoped contract-step rule to

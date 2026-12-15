@@ -237,19 +237,20 @@ func (r runtime) resumeDocument(ctx context.Context, in resumeInput) (any, store
 	var result any
 	var meta store.ResultMeta
 	schema := "resume_read_document"
-	if in.View == "documents" {
+	switch in.View {
+	case "documents":
 		documents, err := store.ReadWorkflowDocuments(ctx, r.Store, in.WorkID)
 		if err != nil {
 			return nil, meta, nil, "", true, err
 		}
 		result, meta.SourceVersionWatermark, schema = documents, documents.SourceVersionWatermark, "resume_documents_document"
-	} else if in.View == "attempts" {
+	case "attempts":
 		resume, err := store.ReadWorkflowResumeAttempts(ctx, r.Store, in.WorkID)
 		if err != nil {
 			return nil, meta, nil, "", true, err
 		}
 		result, meta.SourceVersionWatermark = resume, resume.SourceVersionWatermark
-	} else {
+	default:
 		resume, err := store.ReadWorkflowResume(ctx, r.Store, in.WorkID)
 		if err != nil {
 			return nil, meta, nil, "", true, err

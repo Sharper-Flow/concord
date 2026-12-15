@@ -186,17 +186,17 @@ justifies a reply or a stop. Prefer symbols, numbers and identifiers over prose.
 
 Take status from the `status` field of the latest work pin or default resume
 read; otherwise write the pin's `step` ID as words, for example `Diagnose`.
-Never use lifecycle or Linear issue state. Give the wait as at most three
-numbers or short names separated by `·`, for example `review 3 · CI`. Drop the
-dash and wait while you work.
+Never use lifecycle or Linear issue state as status. Give the wait as at most
+three numbers or short names separated by `·`, for example `review 3 · CI`.
+Drop the dash and wait while you work.
 
 Copy key and title from the latest work pin. With no linked issue, drop the key
 and separator.
 
 On the `±` line, give changes since your last reply in at most four
 fragments separated by `·`. Each fragment is an identifier or count plus at
-most two words, for example `0457bd4 pushed · CI 2/5`. No sentences; explain
-in the reply body. Drop the line in your first reply and when nothing changed.
+most two words, for example `0457bd4 pushed · CI 2/5`. Explain in the reply
+body. Drop the line in your first reply and when nothing changed.
 
 On the `»` line, give at most five next steps, nearest first, separated by `→`,
 for example `you: approve copy → merge → release`. Prefix `you:` when the

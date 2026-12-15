@@ -257,6 +257,42 @@ test("request-wrapped tools refuse a missing request wrapper before any host eff
   expect(calls).toBe(0)
 })
 
+for (const [name, args, expected] of [
+  ["absent", { operation: "resolve", input: { secret: "private-value" } }, 'Missing request wrapper; top-level keys received: "operation", "input".'],
+  ["string", { request: '{"secret":"private-value"}' }, "Invalid request wrapper: received string."],
+  ["array", { request: ["private-value"] }, "Invalid request wrapper: received array."],
+] as const) {
+  test(`request wrapper refusal identifies ${name} without argument values`, async () => {
+    adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error("must not run") } } })
+    const result = await adapter.product_view.execute(args, contextFor())
+    const envelope = JSON.parse(result.content)
+    expect(envelope.error).toMatchObject({ kind: "invalid_input", adapter_reason: "invalid_request_wrapper", effect_state: "none", retry_safe: false, recovery_action: { kind: "correct_request" } })
+    expect(envelope.error.message).toBe(`${expected} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`)
+    expect(envelope.error.message).not.toContain("private-value")
+    expect(validateGeneratedEnvelope(envelope)).toBe(true)
+  })
+}
+
+test("wrapped record_delivery with commit evidence passes the wrapper guard", async () => {
+  const input = {
+    work_id: "work-1", expected_version: 1, action_id: "record_delivery", idempotency_key: "delivery-1",
+    fields: { delivery_artifact: "artifact:example", delivery_state: "asserted" },
+    evidence: [{ kind: "commit", authority: "github", locator_kind: "pull_request", locator: "https://github.com/example/project/pull/1", version: "0123456789abcdef0123456789abcdef01234567" }],
+  }
+  let invoked = false
+  adapter.configureConcordAdapter({ runner: runnerWithContext(() => {
+    invoked = true
+    return coreEnvelope("concord_work_transition", "workflow_action", "error", {
+      error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
+    })
+  }) })
+  const result = await adapter.work_transition.execute(hostCall("workflow_action", input), contextFor())
+  const envelope = JSON.parse(result.content)
+  expect(envelope.error?.adapter_reason).not.toBe("invalid_request_wrapper")
+  expect(invoked).toBe(true)
+  expect(envelope.origin).toBe("core")
+})
+
 test("oversize core results become bounded ToolResult error envelopes", async () => {
   const oversized = coreEnvelope("concord_product_view", "resolve", "error", {
     warnings: [{ kind: "diagnostic", details: { message: "x".repeat(52_000) } }],

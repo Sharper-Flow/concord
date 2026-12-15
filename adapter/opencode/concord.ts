@@ -22,11 +22,33 @@ function tool<T extends { name: string; description: string }>(definition: T) {
       if (!record(request)) {
         const requestID = `${context.sessionID}-${context.messageID}`
         const operation = record(args) && typeof args.operation === "string" && contractOperations.some((item) => item.tool === definition.name && item.id === `${definition.name}.${args.operation}`) ? args.operation : ""
-        return encodeHostResult(definition.name, operation, requestID, adapterError(definition.name, operation, requestID, "invalid_request_wrapper", "Missing or invalid request wrapper: submit {request: {operation, input}}."))
+        return encodeHostResult(definition.name, operation, requestID, adapterError(definition.name, operation, requestID, "invalid_request_wrapper", requestWrapperMessage(args, request)))
       }
       return executeHostTool(definition.name, request as HostToolArgs, context)
     },
   }
+}
+
+function requestWrapperMessage(args: unknown, request: unknown): string {
+  let diagnosis: string
+  if (!record(args) || !Object.hasOwn(args, "request")) {
+    const keys = record(args) ? Object.keys(args) : []
+    const shown: string[] = []
+    let bytes = 0
+    for (const key of keys) {
+      const quoted = JSON.stringify(key)
+      const size = Buffer.byteLength(quoted) + 2
+      if (bytes + size > 512) break
+      shown.push(quoted)
+      bytes += size
+    }
+    const suffix = shown.length < keys.length ? `${shown.length ? ", " : ""}additional keys omitted` : ""
+    diagnosis = keys.length ? `Missing request wrapper; top-level keys received: ${shown.join(", ")}${suffix}.` : "Missing request wrapper; no top-level keys received."
+  } else {
+    const type = request === null ? "null" : Array.isArray(request) ? "array" : typeof request
+    diagnosis = `Invalid request wrapper: received ${type}.`
+  }
+  return `${diagnosis} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`
 }
 
 const MAX_STDERR = 8192

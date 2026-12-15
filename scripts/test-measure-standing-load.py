@@ -528,6 +528,22 @@ class StandingLoadTest(unittest.TestCase):
             self.assertEqual(os.environ["KEEP_ID"], "3")
             self.assertNotIn("OPENCODE_SERVER", os.environ)
 
+    def test_strip_env_prefix_rejects_empty_prefix(self):
+        output = self.root / "result"
+        result = subprocess.run(["python3", str(SCRIPT), "--out", str(output), "--strip-env-prefix", ""],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--strip-env-prefix cannot be empty", result.stderr)
+        self.assertFalse(output.exists())
+
+    def test_meter_file_requires_live(self):
+        output = self.root / "result"
+        result = subprocess.run(["python3", str(SCRIPT), "--out", str(output), "--meter-file", "meter/usage.jsonl"],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--meter-file requires --live", result.stderr)
+        self.assertFalse(output.exists())
+
     def test_live_rejects_meter_paths_outside_data_home(self):
         for path in ("/absolute", "../outside", "inside/../../outside", "."):
             with self.subTest(path=path):
@@ -677,6 +693,14 @@ class StandingLoadTest(unittest.TestCase):
                 self.assertEqual((code, result["status"]), (1, "error"))
         _, result = self.run_live_worker("", line("mcp connected", "good"), servers)
         self.assertEqual(result["mcp"]["missing"], ["other"])
+
+    def test_live_worker_rejects_meter_symlink_outside_data_home(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (self.out / "data").mkdir(parents=True, exist_ok=True)
+        (self.out / "data/meter").symlink_to(outside, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "meter file must remain under the redirected data home"):
+            self.run_live_worker("", "", {})
 
     def test_candidate_checkout_bind_paths(self):
         home = self.root / "home"

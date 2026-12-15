@@ -70,8 +70,8 @@ and capture refuses a run path that is that directory itself.
 keeps the host data directory visible. It also requires `--meter-file RELPATH`:
 an independently configured provider meter must write JSONL at that path under
 each agent's redirected data home. The first line must be an object with string
-`agent`, `providerID`, and `modelID` fields, nonnegative integer `tokens.input`,
-`cache.read`, and `cache.write` fields. The first line must describe the measured
+`agent`, `providerID`, and `modelID` fields and nonnegative integer
+`tokens.input`, `cache.read`, and `cache.write` fields. The first line must describe the measured
 agent's first request; missing or empty files are errors. No meter is supplied
 by this script.
 

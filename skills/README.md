@@ -52,6 +52,7 @@ safe workflow recording or execution of your own managed item.
 
 ## Portable engineering methods
 
+- [Ad-hoc run](concord-adhoc-run/SKILL.md): run a build or fix request through the workflow's steps outside the engine when the repository's Product has no Linear team; the pull request is the record.
 - [Diagram writing](concord-diagram-writing/SKILL.md): decide when to draw a
   diagram and write or review readable Mermaid.
 - [Instruction writing](concord-instruction-writing/SKILL.md): write, edit, or
@@ -140,7 +141,7 @@ as a related thin fetch-wrapper, never adapted.
 
 Ticket writing, PR writing, research writing and handoff writing adapt to-tickets,
 pr, research and handoff from [mattpocock/skills](https://github.com/mattpocock/skills/commit/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d)
-and keep the upstream MIT notice in each skill's `LICENSE`. Project updates is
+and keep the upstream MIT notice in each skill's `LICENSE`. Project updates and ad-hoc run are
 original Concord text carrying the repository license.
 
 Adoption adapts the brownfield onboarding order and the common-mistakes table

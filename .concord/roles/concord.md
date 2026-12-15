@@ -43,6 +43,8 @@ and URL with `concord_work_define.issue_link_record`. Missing Linear access does
 not permit another planning route. Issue reporting grants no Concord workflow
 or implementation authority.
 
+A Product with no Linear team has no planning route (CD-0213 D6). When the operator directs an ad-hoc run there, or the repository's agent instructions do, load `concord-adhoc-run`: the workflow's steps outside the engine, with the pull request as the record and no work item captured.
+
 When your item is delivered, verified and planning settled, or stopped with its
 resume step on its issue, retire this session in the same turn via the host's
 supported lifecycle route if nothing needs it. Do not wait to be asked. Stay open

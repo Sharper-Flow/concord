@@ -1170,7 +1170,7 @@ class AdhocStepTests(unittest.TestCase):
                  str(step["reviewed"]).lower()]
                 for step in steps
             ]
-            self.assertEqual([[cell.strip().strip("`") for cell in row.strip("|").split("|")]
+            self.assertEqual([[cell.strip() for cell in row.strip("|").split("|")]
                               for row in rows], expected)
 
     def test_support_links_are_limited_to_existing_same_skill_files(self):
@@ -1200,13 +1200,17 @@ class AdhocStepTests(unittest.TestCase):
                 (skill / "steps.md").unlink()
                 self.assertTrue(any("checkout: steps.md" in f for f in findings("steps.md")))
 
-    def test_extra_support_file_is_refused(self):
+    def test_step_projection_is_admitted_only_for_adhoc_run(self):
         with tempfile.TemporaryDirectory() as directory:
             skills = Path(directory) / "skills"
             shutil.copytree(ROOT / "skills", skills)
-            (skills / "concord-adhoc-run/unadmitted.md").write_text("extra")
-            findings = lane_checker.shipped_skill_inventory_findings(skills)
-            self.assertTrue(any("concord-adhoc-run/unadmitted.md: unadmitted file" in f for f in findings))
+            self.assertEqual(lane_checker.shipped_skill_inventory_findings(skills), [])
+            shutil.copy(skills / "concord-adhoc-run/steps.md", skills / "concord-diagnosis/steps.md")
+            (skills / "concord-adhoc-run/steps.md").unlink()
+            self.assertEqual(lane_checker.shipped_skill_inventory_findings(skills), [
+                "skills/concord-diagnosis/steps.md: unadmitted file under CD-0245 D1",
+                "skills/concord-adhoc-run/steps.md: missing admitted file under CD-0245 D1",
+            ])
 
 
 class TicketWritingStepTableTests(unittest.TestCase):

@@ -143,15 +143,20 @@ const wrapperRefusal = (args, request) => {
   }
   return `${diagnosis} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`;
 };
-const requestWrapperDetail = args => {
+const requestWrapperDetail = (args, name, schema) => {
   if (args === null || typeof args !== "object" || Array.isArray(args)) return wrapperRefusal(args, undefined);
   const request = args.request;
   if (request === null || typeof request !== "object" || Array.isArray(request)) return wrapperRefusal(args, request);
-  // Production returns no stable envelope for a malformed operation or input
-  // inside a present wrapper: an invalid operation raises an adapter contract
-  // defect, and a malformed input fails in the host. These refusals are the
-  // eval's own stand-in and are not checked against production.
-  if (typeof request.operation !== "string" || request.operation === "") return "Missing or invalid request wrapper: submit {request: {operation, input}}.";
+  const operations = schema.properties.request.properties.operation.enum;
+  if (typeof request.operation !== "string" || !operations.includes(request.operation)) {
+    const operation = request.operation;
+    const fault = operation === undefined ? "is missing"
+      : typeof operation !== "string" ? `received ${operation === null ? "null" : Array.isArray(operation) ? "array" : typeof operation}`
+      : operation === "" ? "is empty"
+      : `is not an operation of ${name}`;
+    return `Invalid request wrapper: request.operation ${fault}. Admitted operations: ${operations.join(", ")}. Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`;
+  }
+  // Non-object input uses the eval's own stand-in, not a production diagnostic.
   if (request.input === null || typeof request.input !== "object" || Array.isArray(request.input)) return "Missing or invalid request wrapper: submit {request: {operation, input}}.";
   return null;
 };
@@ -204,10 +209,11 @@ export function recordingTool(name, definition, inputRefusal) {
     options: { codemode: false },
     input: definition.input,
     async execute(args) {
-      const detail = definition.inputDetail(args);
+      const detail = definition.inputDetail(args, name, definition.input);
       if (detail !== null) {
         const request = args !== null && typeof args === "object" && !Array.isArray(args) ? args.request : undefined;
-        const wrapperInvalid = request === null || typeof request !== "object" || Array.isArray(request);
+        const wrapperInvalid = request === null || typeof request !== "object" || Array.isArray(request)
+          || name !== "runtime_status" && (typeof request.operation !== "string" || !definition.input.properties.request.properties.operation.enum.includes(request.operation));
         const value = inputRefusal(detail, name !== "runtime_status" && wrapperInvalid ? "invalid_request_wrapper" : undefined);
         appendFileSync(TRACE,JSON.stringify({tool:name,args,result:value})+"\n");
         return {content:JSON.stringify(value),metadata:{synthetic:true}};

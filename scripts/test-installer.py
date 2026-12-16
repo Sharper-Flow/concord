@@ -9,6 +9,7 @@ import fnmatch
 import gc
 import hashlib
 import io
+import importlib.util
 import json
 import os
 import shlex
@@ -2286,9 +2287,15 @@ esac''',
             "concord-work-shaping",
         ]
         skill_relatives = {f"skills/{name}/SKILL.md" for name in skill_names}
+        checker_spec = importlib.util.spec_from_file_location(
+            "agent_contract_checker", Path(__file__).with_name("check-agent-contracts.py"))
+        checker = importlib.util.module_from_spec(checker_spec)
+        checker_spec.loader.exec_module(checker)
         self.assertEqual(
             {name for name in expected_files if name.startswith("skills/")},
-            {"skills/README.md", *skill_relatives, *(f"skills/{name}/LICENSE" for name in skill_names)},
+            {"skills/README.md", *skill_relatives,
+             *(f"skills/{name}/{support}" for name in skill_names
+               for support in checker.SKILL_SUPPORT_FILES[name])},
             "CD-0245 and CD-0246 admit the declared skills and their support files, not arbitrary executable skills",
         )
         self.assertIn(b"\nCommit only durable content. ", expected_files["instructions/change.md"])

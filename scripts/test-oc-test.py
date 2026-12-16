@@ -808,6 +808,15 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
         commands = config["pre-push"]["commands"]
         self.assertEqual(len(commands), 1, "pre-push must admit one battery, not each gate")
 
+    def test_battery_glob_is_the_union_of_gate_globs(self):
+        # An unmatched push must not wait for admission, and a matched gate
+        # must never be filtered out before the battery sees its file.
+        config = yaml.safe_load((REPOSITORY / "lefthook.yml").read_text())
+        battery = config["pre-push"]["commands"]["battery"]["glob"]
+        gates = config["preflight-battery"]["commands"].values()
+        self.assertEqual(len(battery), len(set(battery)), "battery glob repeats a value")
+        self.assertEqual(set(battery), {glob for gate in gates for glob in gate["glob"]})
+
     def test_real_lefthook_admits_one_battery(self):
         lefthook = shutil.which("lefthook")
         if not lefthook:
@@ -869,18 +878,20 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
             def recorded(name):
                 path = root / name
                 return path.read_text().splitlines() if path.exists() else []
+            # (lefthook arguments, pushed files, admissions, native gate calls)
             cases = [
-                (["--files-from-stdin"], b"lefthook.yml\0", 9),
-                (["--files-from-stdin"], b"src/a.go\0notes.txt\0", 7),
-                (["--files-from-stdin"], b"scripts/check-json.py\0notes.txt\0", 1),
-                (["--files-from-stdin"], b"notes.txt\0", 0),
-                (["--files-from-stdin"], b"odd ' $(touch INJECTED).go\0", 7),
-                (["--files-from-stdin"], b"line\nbreak.go\0", 7),
-                (["--file", "scripts/check-json.py"], None, 1),
-                (["--force"], None, 9),
-                (["--all-files"], None, 9),
+                (["--files-from-stdin"], b"lefthook.yml\0", 1, 9),
+                (["--files-from-stdin"], b"src/a.go\0notes.txt\0", 1, 7),
+                (["--files-from-stdin"], b"scripts/check-json.py\0notes.txt\0", 1, 1),
+                (["--files-from-stdin"], b"notes.txt\0", 0, 0),
+                (["--files-from-stdin", "--force"], b"notes.txt\0", 1, 9),
+                (["--files-from-stdin"], b"odd ' $(touch INJECTED).go\0", 1, 7),
+                (["--files-from-stdin"], b"line\nbreak.go\0", 1, 7),
+                (["--file", "scripts/check-json.py"], None, 1, 1),
+                (["--force"], None, 1, 9),
+                (["--all-files"], None, 1, 9),
             ]
-            for args, files, expected in cases:
+            for args, files, admitted, expected in cases:
                 with self.subTest(args=args, files=files):
                     for record in ("admissions", "calls"):
                         (root / record).unlink(missing_ok=True)
@@ -888,7 +899,7 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
                                             cwd=root, env=env, input=files,
                                             capture_output=True, check=False)
                     self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
-                    self.assertEqual(recorded("admissions"), ["smoke"])
+                    self.assertEqual(recorded("admissions"), ["smoke"] * admitted)
                     calls = recorded("calls")
                     self.assertEqual(len(calls), expected)
                     if expected == 9:

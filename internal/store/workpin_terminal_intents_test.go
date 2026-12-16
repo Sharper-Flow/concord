@@ -10,9 +10,9 @@ import (
 // an intent. Terminality is the same rule from the other side.
 //
 // A terminal lifecycle closes the workflow instance in the same fold that ends
-// the item, and the workflow action preflight then refuses every workflow action
-// against that instance. The pin derives its intents from the current step,
-// so it advertises no step action after the item ends.
+// the item. The workflow action preflight then refuses every workflow action
+// against a cancelled instance, so the pin advertises no step action after a
+// cancelled item ends.
 
 // TestTerminalWorkOffersNoWorkflowIntent is the reproduction. It reads the pin
 // before and after the item ends, and holds the pin to the same answer the

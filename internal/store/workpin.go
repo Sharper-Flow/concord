@@ -253,7 +253,7 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 		pin.StepReviewed = &step.Reviewed
 	}
 	if isTerminalLifecycle(state) || isTerminalLifecycle(pin.Lifecycle) {
-		return state, nil
+		return state, workPinTerminalIntentsTx(ctx, tx, workID, pin, state, plan)
 	}
 	records, err := workflowCurrentRecords(ctx, tx, workID)
 	if err != nil {
@@ -387,7 +387,7 @@ func workPinCompletedPlanIntentsTx(ctx context.Context, tx *sql.Tx, workID strin
 func workPinReadPreludeTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string) (string, error) {
 	pin.Step = "intake"
 	if isTerminalLifecycle(state) || isTerminalLifecycle(pin.Lifecycle) {
-		return state, nil
+		return state, workPinTerminalIntentsTx(ctx, tx, workID, pin, state, nil)
 	}
 	prelude, err := readWorkflowPreludeTx(ctx, tx, workID)
 	if err != nil {
@@ -407,6 +407,30 @@ func workPinReadPreludeTx(ctx context.Context, tx *sql.Tx, workID string, pin *W
 		return state, nil
 	}
 	return state, workPinAddCatalogIntents(pin, ids)
+}
+
+func workPinTerminalIntentsTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string, plan *WorkflowStepPlan) error {
+	if !isTerminalLifecycle(state) {
+		return nil
+	}
+	var actions []string
+	for action := range builtinActionPolicies {
+		actions = append(actions, action)
+	}
+	slices.Sort(actions)
+	var admitted []string
+	for _, action := range actions {
+		_, err := workflowPlanTerminalAdmissionTx(ctx, tx, workID, action, state, pin.Step, plan)
+		if err == nil {
+			admitted = append(admitted, action)
+			continue
+		}
+		var failure *Failure
+		if !errors.As(err, &failure) || failure.Kind != KindInvalidOperation {
+			return err
+		}
+	}
+	return workPinAddCatalogIntents(pin, admitted)
 }
 
 func workPinAddCatalogIntents(pin *WorkPin, ids []string) error {

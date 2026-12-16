@@ -79,7 +79,7 @@ func TestNativeRunVerificationColumnUpgrade(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		defer scope.close(ctx)
+		defer func() { _ = scope.close(ctx) }()
 		_, err = tx.tx.Exec(`UPDATE workflow_native_runs SET status='invalid' WHERE phase='start'`)
 		return err
 	})

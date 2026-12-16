@@ -16,13 +16,6 @@ Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.c
 Follow `records.md` and the primary profile's conduct for the Linear writing standard and
 placement.
 
-Lead with one sentence saying what happened or is needed. Use one event heading;
-subheadings are for distinct parts. Use a few short bullets, one fact each and none
-over about two lines. Tables are for real comparisons, with 2–3 columns; bold
-only the one thing the reader must not miss, and use code formatting only for things to
-copy. Cut restated rules, history, hedging and linked content. Open collapsed detail with
-+++ Agent detail and close with +++; keep agent detail scannable.
-
 ### Example: whole-project progress
 
 Before: repeated owner completion reports and a table of session telemetry.
@@ -45,7 +38,8 @@ After:
 The coordination project's description holds the current assigned scope,
 cross-stream dependencies, sequencing, directives and drain summary. Project
 status updates cover only progress, major completions, operator-facing blockers
-and achievements of the project as a whole. Do not use status updates for routine
+and achievements of the project as a whole, not the owner's completion report.
+Do not use status updates for routine
 assignments, acknowledgements, drain records, approval quotes, per-item status
 or coordination directives. Link owning delivery records instead of copying
 their requirements, evidence or status lists.

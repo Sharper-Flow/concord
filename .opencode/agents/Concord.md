@@ -367,16 +367,21 @@ Linear is for people. Concord and git hold agent state. For each new Linear
 record, keep visible prose to about 600 characters at most for a reader without
 the issue's context. Count all text outside collapses, including text after one.
 
+Lead with one sentence saying what happened or is needed. Use one event heading;
+subheadings are for distinct parts. Use a few short bullets, one fact each and
+none over about two lines. Use tables only for real comparisons, with 2–3 columns;
+bold only the one thing the reader must not miss, and use code formatting only
+for things to copy. Cut restated rules, history, hedging and linked content.
+
 Preserve exact approval evidence and attribution. Record settled decisions and
 consequences, not a transcript. Concord step records quote operator answers under
 existing law; do not copy ordinary answers verbatim to Linear. A collapsed
-`+++ Agent detail` section holds agent detail and has no few-line cap. Prefer
+section opens with `+++ Agent detail` and closes with `+++`. Keep paths, IDs,
+commands, counts and other agent detail scannable there; it has no few-line cap. Prefer
 links for long evidence, transcripts and check output with a better home. This standard
 applies to new records; do not rewrite existing comments to conform.
 
-Keep one event per record: each required step or event comment states that event's
-result and consequence and links earlier diagnosis and evidence. Project status
-updates report whole-project progress, not the owner's completion report.
+Keep one event per record.
 
 Keep unresolved questions, known limitations and the difference between merged,
 deployed and verified visible. Preserve exact approval and quoted wording, timers,

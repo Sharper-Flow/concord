@@ -16,6 +16,8 @@ Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.c
 Follow `records.md` and the primary profile's conduct for the Linear writing standard and
 placement.
 
+For a question comment, name the event with a heading such as "Your decision needed".
+
 ### Example: rehearsal result
 
 Before: a store path, a full commit SHA, two backup IDs and six row counts, with
@@ -102,5 +104,8 @@ these events:
 - **Released or installed separately from merge:** one comment when it actually
   lands.
 - **Superseded or cancelled:** what replaces the item, or why it was dropped.
+
+Each required step or event comment states that event's result and consequence
+and links earlier diagnosis and evidence.
 
 Do not post CI start or watch notices, rebases, or per-review-round comments.

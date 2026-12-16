@@ -150,6 +150,76 @@ class QualificationTests(unittest.TestCase):
         report["environment_refusal"] = "bwrap unavailable"
         self.assertEqual(2, qualify.exit_code(report, ["permissions"]))
 
+    def stage_report(self, failure):
+        with tempfile.TemporaryDirectory() as directory:
+            cli = Path(directory)
+            binary = cli / "node_modules/@opencode/cli/bin/opencode.exe"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"host")
+            def stage(argv, **kwargs):
+                if argv[0] == "go":
+                    return SimpleNamespace(returncode=0, stdout="", stderr="")
+                if "abort" in argv:
+                    if failure == "timeout":
+                        raise subprocess.TimeoutExpired(argv, 170)
+                    if failure == "missing":
+                        return SimpleNamespace(returncode=0, stdout="", stderr="missing result")
+                    if failure == "unexpected":
+                        return SimpleNamespace(returncode=0, stdout='diagnostic output\n{"abort": {"status": "pass"}}\n',
+                                               stderr="")
+                    if failure == "nonzero-result":
+                        return SimpleNamespace(returncode=1, stdout='{"abort": {"status": "pass", "shim_pid": 7}}\n',
+                                               stderr="cleanup failed after result")
+                    return SimpleNamespace(returncode=1, stdout="", stderr="Traceback: abort crashed")
+                scenario = argv[-1]
+                key = {"oversize": "oversize", "release-switch": "release_switch",
+                       "permissions": "permissions_effective"}[scenario]
+                return SimpleNamespace(returncode=0, stdout=json.dumps({key: {"status": "pass"}}), stderr="")
+            identity = SimpleNamespace(returncode=0, stdout="opencode v1.0", stderr="")
+            output = io.StringIO()
+            with patch.object(sys, "argv", ["qualify", "--opencode-dir", str(cli), "--only",
+                                            "abort_oversize,release_switch,permissions"]), \
+                 patch.object(qualify, "run_sandbox", return_value=identity), \
+                 patch.object(qualify, "sandbox_base", return_value=["sandbox"]), \
+                 patch.object(qualify, "pin_version", return_value="1.0"), \
+                 patch.object(qualify, "native_integrity", return_value={}), \
+                 patch.object(qualify, "registry_probe", return_value="[]"), \
+                 patch.object(qualify, "compare_agents", return_value=[]), \
+                 patch.object(qualify.subprocess, "run", side_effect=stage), \
+                 patch("sys.stdout", output):
+                self.assertEqual(1, qualify.main())
+            obligations = json.loads(output.getvalue())["obligations"]
+            self.assertEqual("fail", obligations["abort_oversize"]["status"])
+            self.assertEqual({"status": "pass"}, obligations["abort_oversize"]["oversize"])
+            self.assertEqual({"status": "pass"}, obligations["release_switch"])
+            self.assertEqual({"status": "pass"}, obligations["permissions"]["effective"])
+            self.assertEqual("pass", obligations["permissions"]["status"])
+            return obligations["abort_oversize"]["abort"]
+
+    def test_crashed_stage_fails_only_its_obligation(self):
+        self.assertEqual({"status": "fail", "reason": "stage printed no result",
+                          "stage": {"exit": 1, "stderr": "Traceback: abort crashed", "unexpected_stdout": []}},
+                         self.stage_report("crash"))
+
+    def test_timed_out_stage_fails_only_its_obligation(self):
+        self.assertEqual({"status": "fail", "reason": "stage timed out after 170 seconds"},
+                         self.stage_report("timeout"))
+
+    def test_missing_result_fails_only_its_obligation(self):
+        self.assertEqual({"status": "fail", "reason": "stage printed no result",
+                          "stage": {"exit": 0, "stderr": "missing result", "unexpected_stdout": []}},
+                         self.stage_report("missing"))
+
+    def test_unexpected_stdout_fails_and_is_reported(self):
+        self.assertEqual({"status": "fail",
+                          "stage": {"exit": 0, "stderr": "", "unexpected_stdout": ["diagnostic output"]}},
+                         self.stage_report("unexpected"))
+
+    def test_nonzero_exit_after_result_fails_and_keeps_detail(self):
+        self.assertEqual({"status": "fail", "shim_pid": 7,
+                          "stage": {"exit": 1, "stderr": "cleanup failed after result", "unexpected_stdout": []}},
+                         self.stage_report("nonzero-result"))
+
     def test_release_switch_default_and_legacy_selection(self):
         self.assertIn("release_switch", qualify.OBLIGATIONS)
         self.assertNotIn("release_switch_legacy", qualify.OBLIGATIONS)

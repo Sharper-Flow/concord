@@ -43,6 +43,15 @@ func TestAdmissionRefusesBeforeOpeningStore(t *testing.T) {
 			if !strings.Contains(errOut.String(), "resource_busy") || !strings.Contains(errOut.String(), "retry") {
 				t.Fatalf("expected actionable resource_busy refusal: stdout=%q stderr=%q", out.String(), errOut.String())
 			}
+			out.Reset()
+			errOut.Reset()
+			code := runWithInput([]string{"project-resolve"}, strings.NewReader(`{"directory":"/synthetic"}`), &out, &errOut)
+			if code != 1 || !strings.HasPrefix(errOut.String(), "resource_busy:") || !strings.Contains(errOut.String(), "retry") {
+				t.Fatalf("project-resolve admission: exit=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("project-resolve opened store: stat=%v", err)
+			}
 		})
 	}
 }

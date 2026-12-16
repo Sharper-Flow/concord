@@ -2460,6 +2460,56 @@ esac''',
         self.assertIn("/.opencode/opencode.json", (project / ".git/info/exclude").read_text().splitlines())
         self.assertIn("project-resolve failed", result.stdout)
 
+    def assert_link_refuses_maintenance_before_writing_and_retries(self, repeated: bool) -> None:
+        project = self.prepare_exclusion_project("on")
+        launcher = self.root / "bin/concord"
+        normal = launcher.read_bytes()
+        exclude = project / ".git/info/exclude"
+        exclude.write_text("# keep\n")
+        if repeated:
+            linked = self.run_installer("link", "--project", str(project))
+            self.assertEqual(linked.returncode, 0, linked.stderr)
+        before_exclude = exclude.read_bytes()
+        self.assertEqual(before_exclude, b"# keep\n")
+        launcher.write_text(
+            "#!/bin/sh\nprintf 'resource_busy: maintenance in progress; retry after it finishes\\n' >&2\nexit 1\n",
+            encoding="utf-8",
+        )
+        before_project = _repository_snapshot(project)
+        before_data = _repository_snapshot(self.data_root)
+        before_config = self.config.read_bytes()
+        result = self.run_installer("link", "--project", str(project))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("maintenance", result.stderr)
+        self.assertIn("retry", result.stderr)
+        self.assertNotIn("resource_busy:", result.stderr)
+        self.assertEqual(exclude.read_bytes(), before_exclude)
+        self.assertEqual(_repository_snapshot(project), before_project)
+        self.assertEqual(_repository_snapshot(self.data_root), before_data)
+        self.assertEqual(self.config.read_bytes(), before_config)
+        launcher.write_bytes(normal)
+        retry = self.run_installer("link", "--project", str(project))
+        self.assertEqual(retry.returncode, 0, retry.stderr)
+        self.assertEqual(exclude.read_bytes(), before_exclude)
+
+    def test_first_link_refuses_maintenance_before_writing_and_retries(self) -> None:
+        self.assert_link_refuses_maintenance_before_writing_and_retries(False)
+
+    def test_repeated_link_refuses_maintenance_before_writing_and_retries(self) -> None:
+        self.assert_link_refuses_maintenance_before_writing_and_retries(True)
+
+    def test_unresolved_mode_does_not_match_embedded_busy_marker(self) -> None:
+        project = self.prepare_exclusion_project("off")
+        launcher = self.root / "bin/concord"
+        for diagnostic in ("other: resource_busy: detail", "resource_busy_extra: detail", " resource_busy: detail"):
+            with self.subTest(diagnostic=diagnostic):
+                launcher.write_text(f"#!/bin/sh\nprintf '%s\\n' {shlex.quote(diagnostic)} >&2\nexit 1\n")
+                result = self.run_installer("link", "--project", str(project))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("project-resolve failed", result.stdout)
+                self.assertNotIn(diagnostic, result.stdout + result.stderr)
+                self.assertIn("/.opencode/opencode.json", (project / ".git/info/exclude").read_text().splitlines())
+
     def test_unresolved_invalid_responses_exclude_project_file(self) -> None:
         project = self.prepare_exclusion_project("off")
         launcher = self.root / "bin/concord"

@@ -3307,7 +3307,7 @@ def unlink_worktrees_root(paths: Paths) -> bool:
 
 
 def project_repository_mode(paths: Paths, project_dir: Path) -> tuple[str, str | None]:
-    """Resolve the Project mode, defaulting to off when resolution fails."""
+    """Resolve the Project mode; refuse maintenance and default other failures to off."""
     try:
         result = subprocess.run(
             [str(paths.launcher), "project-resolve"],
@@ -3316,6 +3316,8 @@ def project_repository_mode(paths: Paths, project_dir: Path) -> tuple[str, str |
     except OSError as error:
         return "off", f"project-resolve unavailable: {error.strerror}"
     if result.returncode:
+        if result.stderr.startswith("resource_busy:"):
+            raise InstallerError("Concord maintenance is in progress; retry linking after it finishes")
         return "off", f"project-resolve failed (exit {result.returncode})"
     try:
         payload = json.loads(result.stdout)
@@ -3377,9 +3379,9 @@ def update_project_exclude(project_dir: Path, project_file: Path, exclude: bool)
         raise InstallerError(f"cannot update project git exclude: {error}") from error
 
 
-def sync_project_exclude(paths: Paths, project_dir: Path, project_file: Path) -> None:
+def sync_project_exclude(project_dir: Path, project_file: Path, resolution: tuple[str, str | None]) -> None:
     """Apply the resolved mode to the project file's local Git exclusion."""
-    mode, reason = project_repository_mode(paths, project_dir)
+    mode, reason = resolution
     exclude_path = update_project_exclude(project_dir, project_file, mode == "off")
     detail = f" ({reason})" if reason else ""
     if exclude_path is None:
@@ -3410,9 +3412,10 @@ def link(args: argparse.Namespace) -> int:
         "project",
         ownership.get(str(project_file.resolve(strict=False))),
     )
+    resolution = project_repository_mode(paths, project_dir)
     if not changed:
         save_project_link_ownership(paths, ownership)
-        sync_project_exclude(paths, project_dir, project_file)
+        sync_project_exclude(project_dir, project_file, resolution)
         print(f"Project {project_dir} already points at the conduct corpus; no changes made.")
         return 0
     pending_path = project_link_pending_path(paths)
@@ -3440,7 +3443,7 @@ def link(args: argparse.Namespace) -> int:
     save_project_link_ownership(paths, ownership)
     pending_path.unlink()
     fsync_directory(pending_path.parent)
-    sync_project_exclude(paths, project_dir, project_file)
+    sync_project_exclude(project_dir, project_file, resolution)
     print(f"Linked project {project_dir} to {conduct_entry}.")
     return 0
 

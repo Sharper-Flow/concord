@@ -50,9 +50,7 @@ permissions:
   - {"action": "shell", "resource": "gh pr diff *", "effect": "allow"}
   - {"action": "shell", "resource": "gh pr checks *", "effect": "allow"}
   - {"action": "shell", "resource": "git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "git * stash *", "effect": "deny"}
   - {"action": "shell", "resource": "*/git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "*/git * stash *", "effect": "deny"}
   - {"action": "subagent", "resource": "*", "effect": "deny"}
   - {"action": "subagent", "resource": "concord-explore", "effect": "allow"}
   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}

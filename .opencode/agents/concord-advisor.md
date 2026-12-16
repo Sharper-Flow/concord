@@ -27,9 +27,7 @@ permissions:
   - {"action": "shell", "resource": "git ls-files *", "effect": "allow"}
   - {"action": "shell", "resource": "git rev-parse *", "effect": "allow"}
   - {"action": "shell", "resource": "git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "git * stash *", "effect": "deny"}
   - {"action": "shell", "resource": "*/git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "*/git * stash *", "effect": "deny"}
 ---
 
 # concord-advisor

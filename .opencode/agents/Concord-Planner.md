@@ -44,9 +44,7 @@ permissions:
   - {"action": "shell", "resource": "gh release view *", "effect": "allow"}
   - {"action": "shell", "resource": "git tag --list *", "effect": "allow"}
   - {"action": "shell", "resource": "git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "git * stash *", "effect": "deny"}
   - {"action": "shell", "resource": "*/git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "*/git * stash *", "effect": "deny"}
   - {"action": "subagent", "resource": "*", "effect": "deny"}
   - {"action": "subagent", "resource": "concord-explore", "effect": "allow"}
   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}

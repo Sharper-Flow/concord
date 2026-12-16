@@ -63,6 +63,9 @@ class RetainedWorkflowPayloadTests(unittest.TestCase):
         item = payload_schema["$defs"]["architecture_binding"]["properties"]["domain_relation_modifies"]["items"]
         example = item["examples"][0]
         self.assertNotEqual(example["source_domain_id"], example["target_domain_id"])
+        # The generator sets this example after schema guidance validated the sampled one.
+        generator.schema_validate(example, item, payload_schema)
+        self.assertTrue(item["description"].endswith("; example: " + json.dumps(example, separators=(",", ":"), sort_keys=True)))
 
     def test_architecture_id_teaching_has_one_parent_owner(self):
         defs = payload_schema["$defs"]

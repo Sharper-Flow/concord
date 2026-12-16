@@ -278,6 +278,33 @@ for (const [name, args, expected] of [
   })
 }
 
+for (const [toolName, exportedTool, operations] of [
+  ["concord_work_transition", adapter.work_transition, "lifecycle, remove, workflow_action, project_handoff_record, project_handoff_consume"],
+  ["concord_product_view", adapter.product_view, "resolve, snapshot"],
+] as const) {
+  for (const [label, request, fault] of [
+    ["omitted", { input: { secret: "private-value" } }, "is missing"],
+    ["undefined", { operation: undefined, input: {} }, "is missing"],
+    ["empty", { operation: "", input: {} }, "is empty"],
+    ["numeric", { operation: 42, input: {} }, "received number"],
+    ["null", { operation: null, input: {} }, "received null"],
+    ["array", { operation: [], input: {} }, "received array"],
+    ["unknown", { operation: "private-value", input: {} }, `is not an operation of ${toolName}`],
+  ] as const) {
+    test(`${toolName} refuses ${label} request.operation before transport`, async () => {
+      let calls = 0
+      adapter.configureConcordAdapter({ runner: { run: async () => { calls++; throw new Error("must not run") } } })
+      const result = await exportedTool.execute({ request }, contextFor())
+      const envelope = JSON.parse(result.content)
+      expect(envelope).toMatchObject({ origin: "adapter", operation: "", error: { kind: "invalid_input", adapter_reason: "invalid_request_wrapper", effect_state: "none", retry_safe: false, recovery_action: { kind: "correct_request" } } })
+      expect(envelope.error.message).toBe(`Invalid request wrapper: request.operation ${fault}. Admitted operations: ${operations}. Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`)
+      expect(envelope.error.message).not.toContain("private-value")
+      expect(validateGeneratedEnvelope(envelope)).toBe(true)
+      expect(calls).toBe(0)
+    })
+  }
+}
+
 async function coordinatorDouble() {
   const root = await mkdtemp(join(tmpdir(), "concord-wrapper-parity-"))
   const coordinator = new URL("./evals/coordinator", import.meta.url).pathname
@@ -300,7 +327,7 @@ for relative, content in run.double_sources(root, {}, sdk_tool="unused", product
 
 test("coordinator recording double matches production wrapper diagnostics", async () => {
   const double = await coordinatorDouble()
-  const cases: unknown[] = [null, "not-an-object", [], { operation: "workflow_action", input: {} }, {}, { request: null }, { request: 2 }, { request: "private-value" }, { request: [] }, { ["a".repeat(500)]: 1, last: 2 }, { ["a".repeat(501)]: 1, last: 2 }]
+  const cases: unknown[] = [null, "not-an-object", [], { operation: "workflow_action", input: {} }, {}, { request: null }, { request: 2 }, { request: "private-value" }, { request: [] }, { ["a".repeat(500)]: 1, last: 2 }, { ["a".repeat(501)]: 1, last: 2 }, { request: { input: {} } }, { request: { operation: undefined, input: {} } }, { request: { operation: "", input: {} } }, { request: { operation: 1, input: {} } }, { request: { operation: null, input: {} } }, { request: { operation: [], input: {} } }, { request: { operation: "private-value", input: {} } }]
   for (const args of cases) {
     const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
     const expected = JSON.parse((await adapter.work_transition.execute(args, contextFor())).content)
@@ -309,8 +336,6 @@ test("coordinator recording double matches production wrapper diagnostics", asyn
 })
 
 for (const [name, args] of [
-  ["empty operation", { request: { operation: "", input: {} } }],
-  ["numeric operation", { request: { operation: 1, input: {} } }],
   ["string input", { request: { operation: "workflow_action", input: "invalid" } }],
   ["array input", { request: { operation: "workflow_action", input: [] } }],
 ] as const) {
@@ -318,19 +343,14 @@ for (const [name, args] of [
     const double = await coordinatorDouble()
     const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
     expect(actual.error.message).toBe("Missing or invalid request wrapper: submit {request: {operation, input}}.")
-    if (typeof args.request.operation !== "string" || args.request.operation === "") {
-      adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error("synthetic host failure") } } })
-      await expect(adapter.work_transition.execute(args as any, contextFor())).rejects.toThrow("failed the adapter envelope contract")
-    } else {
-      const observations = []
-      for (const message of ["synthetic host failure one", "synthetic host failure two"]) {
-        adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error(message) } } })
-        const expected = JSON.parse((await adapter.work_transition.execute(args as any, contextFor())).content)
-        observations.push({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
-        expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }).not.toEqual(observations.at(-1))
-      }
-      expect(observations.map(item => item.message)).toEqual(["Error: synthetic host failure one", "Error: synthetic host failure two"])
+    const observations = []
+    for (const message of ["synthetic host failure one", "synthetic host failure two"]) {
+      adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error(message) } } })
+      const expected = JSON.parse((await adapter.work_transition.execute(args as any, contextFor())).content)
+      observations.push({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
+      expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }).not.toEqual(observations.at(-1))
     }
+    expect(observations.map(item => item.message)).toEqual(["Error: synthetic host failure one", "Error: synthetic host failure two"])
   })
 }
 

@@ -24,9 +24,22 @@ function tool<T extends { name: string; description: string }>(definition: T) {
         const operation = record(args) && typeof args.operation === "string" && contractOperations.some((item) => item.tool === definition.name && item.id === `${definition.name}.${args.operation}`) ? args.operation : ""
         return encodeHostResult(definition.name, operation, requestID, adapterError(definition.name, operation, requestID, "invalid_request_wrapper", requestWrapperMessage(args, request)))
       }
+      const operations = contractOperations.filter((item) => item.tool === definition.name).map((item) => item.id.slice(definition.name.length + 1))
+      if (typeof request.operation !== "string" || !operations.includes(request.operation)) {
+        const requestID = `${context.sessionID}-${context.messageID}`
+        return encodeHostResult(definition.name, "", requestID, adapterError(definition.name, "", requestID, "invalid_request_wrapper", operationWrapperMessage(definition.name, request.operation, operations)))
+      }
       return executeHostTool(definition.name, request as HostToolArgs, context)
     },
   }
+}
+
+function operationWrapperMessage(toolName: string, operation: unknown, operations: string[]): string {
+  const fault = operation === undefined ? "is missing"
+    : typeof operation !== "string" ? `received ${operation === null ? "null" : Array.isArray(operation) ? "array" : typeof operation}`
+    : operation === "" ? "is empty"
+    : `is not an operation of ${toolName}`
+  return `Invalid request wrapper: request.operation ${fault}. Admitted operations: ${operations.join(", ")}. Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`
 }
 
 function requestWrapperMessage(args: unknown, request: unknown): string {

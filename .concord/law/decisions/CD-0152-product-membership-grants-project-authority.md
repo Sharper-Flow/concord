@@ -64,6 +64,13 @@ existing explicit selection and capability requirements.
 
 ## Verification
 
-The store test proves the scope watermark changes when Product membership
-changes. Agent tests prove sibling approval, outside-Product refusal, shared
-Project ambiguity, and removal on the next invocation.
+- `internal/agent.TestSameProductSiblingMembershipMutationNeedsNoConsent`
+  checks admission and the resulting sibling membership (D1).
+- `internal/agent.TestSharedProjectStaysAmbiguousUntilProductSelected`
+  checks ambiguity and authority for either selected Product (D2).
+- `internal/store.TestScopeVersionMovesWhenProductMembershipChanges` checks
+  that adding a sibling changes the scope version (D3).
+- `internal/agent.TestProjectOutsideAuthorizedProductRefusesBeforeEffect`
+  checks stale and refreshed outside-Product refusals without changing the work
+  version; `internal/agent.TestRemovedProjectLosesAuthorityOnNextInvocation`
+  checks the derived scope after removal (D3, D4).

@@ -1,11 +1,11 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -70,6 +70,62 @@ func TestInterruptedBackupRemovesPartialSnapshotAndManifest(t *testing.T) {
 	}
 	if _, err := os.Stat(manifestPath(destination)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("partial manifest stat error = %v", err)
+	}
+}
+
+func TestBackupCancellationAfterCopyStepRemovesStaging(t *testing.T) {
+	t.Parallel()
+	s := openTemp(t)
+	defer s.Close()
+	ctx := context.Background()
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE backup_source (value BLOB NOT NULL);
+		INSERT INTO backup_source VALUES (randomblob(2097152))`); err != nil {
+		t.Fatal(err)
+	}
+	var pageCount int
+	if err := s.db.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pageCount); err != nil {
+		t.Fatal(err)
+	}
+	if pageCount <= int(backupStepPages) {
+		t.Fatalf("source has %d pages, want more than one backup step", pageCount)
+	}
+	var before []byte
+	if err := s.db.QueryRowContext(ctx, `SELECT value FROM backup_source`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "snapshot.db")
+	backupCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	completedSteps := 0
+	backupCtx = context.WithValue(backupCtx, backupStartedContextKey{}, func(steps int) {
+		if steps > 0 {
+			completedSteps = steps
+			cancel()
+		}
+	})
+	_, err := Backup(backupCtx, s, destination)
+	if !errors.Is(err, context.Canceled) || completedSteps != 1 {
+		t.Fatalf("backup error = %v, completed steps = %d; want cancellation after one step", err, completedSteps)
+	}
+	for _, path := range []string{destination, manifestPath(destination)} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("unexpected published file %s: %v", path, err)
+		}
+	}
+	staging, err := filepath.Glob(filepath.Join(dir, ".concord-backup-*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(staging) != 0 {
+		t.Errorf("backup staging files remain: %v", staging)
+	}
+	var after []byte
+	if err := s.db.QueryRowContext(ctx, `SELECT value FROM backup_source`).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(after, before) {
+		t.Error("backup changed the source row")
 	}
 }
 
@@ -664,7 +720,7 @@ func TestRestoreReportSeparatesSourceSnapshotFromRestoredDatabase(t *testing.T) 
 // without another upgrade while its source keeps the old schema.
 func TestBackupVerifiesAnOlderSchemaOnlyUnderAStampedBuild(t *testing.T) {
 	ctx := context.Background()
-	_, applied := breakingWindow(t)
+	_, applied := pendingWindow(t)
 	root := t.TempDir()
 	sourcePath := filepath.Join(root, "older.db")
 	if err := openMigratedTo(t, sourcePath, applied).Close(); err != nil {
@@ -687,14 +743,7 @@ func TestBackupVerifiesAnOlderSchemaOnlyUnderAStampedBuild(t *testing.T) {
 	}
 	// The staging copy refuses inside its migration transaction; the carrier
 	// is read from that transaction's manifest.
-	var refusal *Failure
-	if !errors.As(err, &refusal) {
-		t.Fatalf("development refusal = %v, want typed failure", err)
-	}
-	wantDetail := fmt.Sprintf("unstamped development build refuses schema migration for an existing store at schema version %d (%q); this build would apply %d pending migration(s) from %d %q, %d breaking; the store does not record which release applied its migrations", 199, migrations[0].Name, 2, 200, migrations[1].Name, 2)
-	if refusal.Detail != wantDetail {
-		t.Fatalf("development refusal detail = %q, want %q", refusal.Detail, wantDetail)
-	}
+	assertUnstampedFacts(t, err, "unstamped development build refuses schema migration for an existing store", applied)
 	for _, candidate := range []string{devSnapshot, manifestPath(devSnapshot)} {
 		if _, err := os.Stat(candidate); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("refused development backup left %s: %v", candidate, err)

@@ -17,7 +17,7 @@ import (
 
 // The overlay exposes package-private migration selection to this test only.
 // It compiles unchanged production open/migrate code, including migration
-// callbacks, checksums and compatibility-floor writes. No schema is reconstructed.
+// callbacks and checksums. No schema is reconstructed.
 const cliMigrationPrefixSource = `package store
 import (
  "context"
@@ -34,15 +34,14 @@ func TestCLISeedMigrationPrefix(t *testing.T) {
  }
  migrations = migrations[:target-198]
  ctx := context.Background()
- s, err := openUnmigrated(ctx, os.Getenv("CONCORD_FIXTURE_PATH"))
+ s, err := openUnmigrated(ctx, os.Getenv("CONCORD_FIXTURE_PATH"), false)
  if err != nil { t.Fatal(err) }
  defer s.Close()
  if err := Migrate(ctx, s.db); err != nil { t.Fatal(err) }
- var count, top, floor int
+ var count, top int
  if err := s.db.QueryRow("SELECT count(*),max(version) FROM schema_migrations").Scan(&count,&top); err != nil { t.Fatal(err) }
  if count != target-198 || top != target { t.Fatalf("incomplete prefix: count=%d top=%d",count,top) }
- if err := s.db.QueryRow("SELECT coalesce(max(version),0) FROM schema_migrations WHERE breaking=1").Scan(&floor); err != nil { t.Fatal(err) }
- t.Logf("production migration prefix=%d floor=%d",top,floor)
+ t.Logf("production migration prefix=%d",top)
 }
 `
 
@@ -116,16 +115,8 @@ func seedCLIMigrationPrefix(t *testing.T, path string, target int) {
 	if output, err := seed.CombinedOutput(); err != nil {
 		t.Fatalf("seed production prefix %d: %v: %s", target, err, output)
 	}
-	plan, err := store.PlanUpgradeReadiness(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(plan.Pending) != store.CurrentSchemaVersion()-target {
-		t.Fatalf("incomplete pending tail from %d: %+v", target, plan.Pending)
-	}
-	for i, step := range plan.Pending {
-		if step.Version != target+i+1 {
-			t.Fatalf("pending tail skipped migration %d: %+v", target+i+1, plan.Pending)
-		}
+	pending, err := store.PendingMigrations(context.Background(), path)
+	if err != nil || pending != (target < store.CurrentSchemaVersion()) {
+		t.Fatalf("pending migrations from %d = %v: %v", target, pending, err)
 	}
 }

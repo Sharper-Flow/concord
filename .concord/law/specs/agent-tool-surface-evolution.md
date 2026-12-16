@@ -14,15 +14,15 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Digest binding is a surface-identity property enforced by the generated drift validator scripts/check-agent-contracts.py over the generated contracts and manifest."
+      "exemption": "cmd/concord.TestManifestMismatchDoesNotCreateStore checks refusal of a mismatched invocation without creating the store."
     },
     {
       "criterion": 2,
-      "exemption": "Generated-artifact unity is enforced by the validator's generated-drift checks in scripts/check-agent-contracts.py, which fail when the manifest and its artifacts disagree."
+      "exemption": "scripts/check-json.py runs the generator's drift check; review decides whether hand-maintained copies claim authority."
     },
     {
       "criterion": 3,
-      "exemption": "Fail-closed digest mismatch is an envelope-and-adapter property. The guarantee is proved by TestEnvelopeRejectsUnknownVariantsAndFields (internal/agentcontract/envelope_test.go) and the strict unknown-input rejection of adapter/opencode/generated-contract-tests.ts."
+      "exemption": "cmd/concord.TestManifestMismatchDoesNotCreateStore checks refusal before store creation. The adapter checks a different returned digest."
     },
     {
       "criterion": 4,
@@ -114,9 +114,9 @@ the call consumes no stored approval.
 
 The adapter sends the digest from its generated manifest. Core accepts only an
 exact match with its generated current manifest. Unknown or mismatched digests
-produce a typed fail-closed result before any domain call. The adapter reports a
-transport/bootstrap failure only when no valid core envelope exists; it never
-guesses a contract, accepts unknown variants, or claims a domain effect.
+produce a typed fail-closed result before any domain call. The adapter also
+reports a transport failure when a core envelope carries a different manifest
+digest; it never guesses a contract or accepts unknown variants.
 
 OpenCode loads the generated static exports when a session starts. A changed
 manifest therefore requires regenerating the adapter and starting a session with
@@ -164,11 +164,14 @@ fail-closed authority.
   Then the canonical manifest and every generated artifact update together,
   and hand-maintained copies hold no authority.
 
-- Given an adapter digest that does not match the core's current manifest
+- Given an invocation digest that does not match the core's current manifest
   When a call arrives
-  Then the core fails closed with the typed `manifest_mismatch` before any
-  domain call, and recovery is `contact_operator` with both digests, never
-  parsing unknown variants and never a session restart (CD-0111).
+  Then the core refuses with `unauthorized` before any domain call, with effect
+  `none` and recovery `contact_operator`; the message tells the session to restart.
+  When the adapter receives a valid core envelope with a different manifest digest,
+  it returns `transport_failure` with adapter reason `manifest_mismatch`, effect
+  `none`, and recovery `contact_operator`; the message names both digests and
+  tells the session to restart (CD-0257 D3).
 
 - Given a domain-overlap resolution request through an ordinary relation
   When the agent attempts it
@@ -178,21 +181,18 @@ fail-closed authority.
 
 ## Verification
 
-Criteria 1 through 3 are structural surface-identity properties proved by the
-generated drift validator `scripts/check-agent-contracts.py` together with
-the generated contract tests (`adapter/opencode/generated-contract-tests.ts`).
-Criterion 4 is proved by the bound `AJ5-resolve-domain-overlap` scenario of
-`.concord/scenarios/agent-jobs.v1.json`, executed by `TestAgentJobsCorpus`
-(`internal/agent/agent_jobs_corpus_test.go`) — the named proof section 2
-records.
-
-- Criterion 1 is proved by the validator's digest-binding checks over the
-  generated contracts and the manifest. Run
-  `python3 scripts/check-agent-contracts.py`.
-- Criterion 2 is proved by the validator's generated-drift checks, which fail
-  when the manifest and its artifacts disagree. Run
-  `python3 scripts/check-agent-contracts.py`.
-- Criterion 3 is proved by `TestEnvelopeRejectsUnknownVariantsAndFields`
-  (`internal/agentcontract/envelope_test.go`) and the adapter contract tests' strict
-  unknown-input rejection.
-- Criterion 4 is proved by the bound `AJ5-resolve-domain-overlap` scenario.
+- `cmd/concord.TestManifestMismatchDoesNotCreateStore` checks that a
+  mismatched invocation returns an unauthorized error with effect `none`,
+  recovery `contact_operator` and a restart message, and does not create the
+  store (criteria 1 and 3).
+- `scripts/check-json.py` runs the generated-artifact drift check. Review
+  decides whether hand-maintained copies claim authority (criterion 2).
+- `adapter/opencode/concord.test.ts#a read answered by a newer core contract is typed as version skew`
+  checks that a read answered with a different digest reports
+  `transport_failure` with reason `manifest_mismatch`, no effect,
+  `contact_operator` recovery, a restart message and both digests
+  (criterion 3).
+- Scenario `AJ5-resolve-domain-overlap` checks that an ordinary relation is
+  refused without writes and that an unsigned sequencing resolution records
+  the directed relation and contract versions. Conversational consent follows
+  CD-0243 D2 as conduct (criterion 4).

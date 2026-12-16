@@ -83,7 +83,7 @@ func TestMutationResultProducerAcceptsCanonicalPayload(t *testing.T) {
 	t.Parallel()
 	_, workID, pin := enrichmentPinFixture(t)
 	changed := []agentcontract.ChangedRef{{EntityKind: "work_item", ID: workID, Version: strconv.FormatInt(pin.Version, 10)}}
-	payload, intents, err := enrichMutationPayload(mutationPayload(changed, nil), []store.WorkPin{pin})
+	payload, intents, err := enrichMutationPayload(mutationPayload(changed), []store.WorkPin{pin})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestMutationResultProducerRejectsMalformedAndOverBudgetResults(t *testing.T
 	// CD-0038: no caller budget bounds results; the canonical envelope cap
 	// is the only bound.
 	base.Warnings = append(base.Warnings, agentcontract.Notice{Kind: "fixture", Details: map[string]any{"padding": strings.Repeat("x", 65536)}})
-	hardLimited := r.mutationResult(base, mutationPayload(nil, nil), nil, nil)
+	hardLimited := r.mutationResult(base, mutationPayload(nil), nil, nil)
 	if hardLimited.Outcome != agentcontract.OutcomeError || hardLimited.Error == nil || hardLimited.Error.Kind != "limit_exceeded" || hardLimited.Error.RecoveryAction.Kind != "contact_operator" {
 		t.Fatalf("hard-limited result=%+v", hardLimited)
 	}
@@ -131,7 +131,7 @@ func TestMutationResultMalformedEnvelopeReturnsBoundedError(t *testing.T) {
 	base := agentcontract.NewBase("concord_work_define", "capture")
 	base.Warnings = append(base.Warnings, agentcontract.Notice{Kind: "fixture", Details: map[string]any{"padding": strings.Repeat("x", 65536)}})
 	r := runtime{Tool: base.Tool, Operation: base.Operation}
-	response := r.mutationResult(base, mutationPayload(nil, nil), nil, []agentcontract.NextIntent{{Tool: "concord_work_trace", Operation: "history", QueryID: "C19.Resume", ReasonCode: "invalid-query"}})
+	response := r.mutationResult(base, mutationPayload(nil), nil, []agentcontract.NextIntent{{Tool: "concord_work_trace", Operation: "history", QueryID: "C19.Resume", ReasonCode: "invalid-query"}})
 	if response.Outcome != agentcontract.OutcomeError || response.Error == nil || response.Error.Kind != "malformed_response" {
 		t.Fatalf("response=%+v error=%+v, want malformed_response", response, response.Error)
 	}

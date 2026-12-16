@@ -88,9 +88,9 @@ constant parity proves this contract without adding a dependency.
 
 ## Verification
 
-- `python3 scripts/test-project-tooling.py` runs 24 tests with no skips.
-- `python3 -S scripts/test-project-tooling.py` runs the same 24 tests.
-- `python3 scripts/check-project-tooling.py` rejects `cadence` and accepts the
-  dogfood manifest.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass.
+- **D1:** The `validator` anchor `scripts/check-project-tooling.py` checks the
+  dogfood manifest against the checker's closed field set.
+- **D1–D2:** The `validator` anchor `scripts/test-project-tooling.py` exercises
+  rejection of `cadence`, schema/checker constant parity and lexical
+  boundaries with standard-library fixtures. Review checks the parity
+  assertions against the schema and checker contract.

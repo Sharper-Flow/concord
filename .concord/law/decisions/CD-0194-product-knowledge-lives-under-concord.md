@@ -127,13 +127,15 @@ path. A Product that needs knowledge outside `.concord/` records an override
 in an accepted decision first. The anchor decision
 carries the `concord-operator-override` block, and repository review
 validates it. No override makes a file outside `.concord/law/` law.
-Concord's own law carries no override.
 
 ## Verification
 
-- Committed law-folder snapshot validation proves record integrity at the
-  designated home.
-- `python3 scripts/test-renumber-cd.py` proves the lineage guards treat records
-  the comparison ref gained after the merge base as upstream additions, and
-  records the merge base carried as durable law.
-- `go test ./internal/store/` proves the store reads the migrated corpus.
+- `internal/store.TestLawFolderSnapshotSuppliesKindAndAcceptancePerTier` checks
+  law classification and acceptance for each law folder, and
+  `internal/store.TestLawFolderSnapshotExcludesDocTreeLookalikes` checks that
+  documents outside the law folder do not resolve as law (D1).
+- Review validates the recorded override and its closed block against D2,
+  including the absence of law status outside `.concord/law/`. No repository
+  parser validates the block.
+- Review checks that the root knowledge trees and compatibility symlinks are
+  absent (D3).

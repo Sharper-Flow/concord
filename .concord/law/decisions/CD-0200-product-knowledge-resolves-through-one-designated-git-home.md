@@ -76,15 +76,16 @@ verified home proof.
 
 ## Verification
 
-- `TestMandateAdmitsUnrelatedHeadMovementAndRefusesLawContentMovement`
-  (`internal/store/law_boundary_test.go`) distinguishes a verified head from
-  law-content movement: an unrelated head stays admitted, moved law content
-  refuses.
-- `TestLawFolderSnapshotFrozenAtExplicitCommit`
-  (`internal/store/law_snapshot_test.go`) freezes each committed read at its
-  explicit commit against dirty files and later commits.
-- `TestProductKnowledgeHomeDesignationRejectsContestedHome`,
-  `TestProductKnowledgeHomeDesignationFailureHasNoEffects`, and
-  `TestProductKnowledgeHomeDesignationPreservesAuthoredFiles`
-  (`internal/store/product_knowledge_home_designation_test.go`) cover
-  contested designations, refusal atomicity, and authored-file preservation.
+- D6: `internal/store.TestMandateAdmitsUnrelatedHeadMovementAndRefusesLawContentMovement`
+  (`internal/store/law_boundary_test.go`) checks that a mandated-law
+  transaction admits an unrelated commit and refuses moved law content.
+- `internal/store.TestLawFolderSnapshotFrozenAtExplicitCommit`
+  (`internal/store/law_snapshot_test.go`) checks one law record's digest
+  against dirty files and later commits at an explicit revision, relevant to
+  D4's revision proof.
+- `internal/store.TestProductKnowledgeHomeDesignationRejectsContestedHome`,
+  `internal/store.TestProductKnowledgeHomeDesignationFailureHasNoEffects`, and
+  `internal/store.TestProductKnowledgeHomeDesignationPreservesAuthoredFiles`
+  (`internal/store/product_knowledge_home_designation_test.go`) check D1's
+  designation boundary for contested homes, failed writes, and preservation
+  of authored files.

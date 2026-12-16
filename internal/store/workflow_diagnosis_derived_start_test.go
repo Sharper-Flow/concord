@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -16,13 +17,128 @@ func diagnosisS1Actor(workID, name string) WorkflowActor {
 	return WorkflowActor{PrincipalRef: "principal/operator", ClientRef: "client/concord-1", AgentRef: "agent/" + name, SessionRef: "session/" + workID + "-" + name, ActorClass: ActorAgent}
 }
 
+// TestDiagnosisFoldBoundsPresentNote proves the fold bounds a present note and
+// still folds a diagnosis event recorded before the note field existed.
+func TestDiagnosisFoldBoundsPresentNote(t *testing.T) {
+	const work = "diagnosis-note-bound"
+	f := seedWorkflowReturnRouteFixture(t, work, WorkflowStepPlanFix, "diagnose")
+	actor, err := WorkflowActorRef(f.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		note  string
+		admit bool
+	}{
+		{"too short", "x", false},
+		{"too long", strings.Repeat("x", 4097), false},
+		{"absent", "", true},
+	} {
+		version := readWorkVersion(t, f.store, work)
+		values := map[string]any{"reproduction": "Repro", "root_cause": "Cause"}
+		if tc.note != "" {
+			values["note"] = tc.note
+		}
+		event := workflowTypedEvent("diagnosis-note-"+tc.name, WorkflowDiagnosisRecorded, work, actor, time.Date(2026, 9, 13, 0, 0, 0, 0, time.UTC), version, values)
+		err := applyWorkflowTestOperation(t.Context(), f.store, Operation{Events: []Event{event}, ExpectedVersions: map[SubjectRef]int64{VersionRef(SubjectWorkItem, work): version}})
+		if tc.admit && err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if !tc.admit && !hasFailureKind(err, KindInvalidPayload) {
+			t.Fatalf("%s: expected invalid payload, got %v", tc.name, err)
+		}
+	}
+}
+
+func TestDiagnosisUpgradeLeavesLegacyExitWithoutDocument(t *testing.T) {
+	useStampedBuild(t)
+	db := openMigratedTo(t, filepath.Join(t.TempDir(), "upgrade.db"), 201)
+	retirementUpgradeExec(t, db, `INSERT INTO write_guard VALUES(1)`)
+	retirementUpgradeExec(t, db, `INSERT INTO work_items(id,kind,title,lifecycle,version,created_at,updated_at) VALUES('legacy','bug','Legacy','needed',1,'now','now')`)
+	retirementUpgradeExec(t, db, `INSERT INTO workflow_completed_exits(work_id,definition_ref,step_id,action_id,exit_seq) VALUES('legacy','fix','diagnose','record_diagnosis',1)`)
+	retirementUpgradeExec(t, db, `DELETE FROM write_guard`)
+	if err := migrateAtOpen(t.Context(), db); !hasFailureKind(err, KindUpgradeRequired) {
+		t.Fatalf("open before upgrade: %v", err)
+	}
+	if err := Migrate(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	var exits, documents int
+	if err := db.QueryRow(`SELECT (SELECT count(*) FROM workflow_completed_exits WHERE work_id='legacy' AND action_id='record_diagnosis'), (SELECT count(*) FROM workflow_diagnosis_records WHERE work_id='legacy')`).Scan(&exits, &documents); err != nil || exits != 1 || documents != 0 {
+		t.Fatalf("legacy exits=%d documents=%d err=%v", exits, documents, err)
+	}
+}
+
+func TestDiagnosisRemovalPurgesDocument(t *testing.T) {
+	const work = "diagnosis-removal"
+	f := seedWorkflowReturnRouteFixture(t, work, WorkflowStepPlanFix, "diagnose")
+	if err := runVerdictActionAs(t, f.store, work, "record_diagnosis", diagnosisPayload("the reproduction", "the cause"), 0, f.owner); err != nil {
+		t.Fatal(err)
+	}
+	const documentCount = `SELECT count(*) FROM workflow_diagnosis_records WHERE work_id=?`
+	var count int
+	if err := f.store.db.QueryRow(documentCount, work).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("diagnosis rows before removal=%d err=%v", count, err)
+	}
+	req := removalTestRequest()
+	req.WorkID, req.OperationID, req.IdempotencyKey = work, "remove-diagnosis", "key-diagnosis"
+	req.ExpectedVersion = readWorkVersion(t, f.store, work)
+	confirmRemovalHandoff(t, f.store, &req)
+	if err := removeWorkForTest(t.Context(), f.store, req); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.db.QueryRow(documentCount, work).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("remaining diagnosis rows=%d err=%v", count, err)
+	}
+}
+
 func diagnosisPayload(reproduction, rootCause string) json.RawMessage {
-	payload := map[string]any{"reproduction": reproduction, "root_cause": rootCause}
+	payload := map[string]any{"reproduction": reproduction, "root_cause": rootCause, "note": "Diagnosis recorded."}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		panic(err)
 	}
 	return encoded
+}
+
+func TestDiagnosisDocumentReadThrough(t *testing.T) {
+	const work = "diagnosis-document-read"
+	f := seedWorkflowReturnRouteFixture(t, work, WorkflowStepPlanFix, "diagnose")
+	reproduction, cause := "Reproduce:\n  café \"quoted\"", "Cause:\n  one → two"
+	before := readWorkVersion(t, f.store, work)
+	if err := runVerdictActionAs(t, f.store, work, "record_diagnosis", diagnosisPayload(reproduction, cause), 0, f.owner); err != nil {
+		t.Fatal(err)
+	}
+	var raw string
+	if err := f.store.db.QueryRow(`SELECT payload FROM workflow_diagnosis_records WHERE work_id=?`, work).Scan(&raw); err != nil {
+		t.Fatalf("read diagnosis document: %v", err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal([]byte(raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got["reproduction"] != reproduction || got["root_cause"] != cause || got["note"] != "Diagnosis recorded." {
+		t.Fatalf("diagnosis document = %#v", got)
+	}
+	var version int64
+	var actor, eventRef, recordedAt string
+	if err := f.store.db.QueryRow(`SELECT work_version,actor,event_ref,recorded_at FROM workflow_diagnosis_records WHERE work_id=?`, work).Scan(&version, &actor, &eventRef, &recordedAt); err != nil {
+		t.Fatal(err)
+	}
+	var receiptActor string
+	if err := f.store.db.QueryRow(`SELECT actor FROM effect_receipts WHERE event_id=? AND subject_id=? AND kind=?`, eventRef, work, WorkflowDiagnosisRecorded).Scan(&receiptActor); err != nil || actor != receiptActor || version != before+1 || recordedAt == "" {
+		t.Fatalf("diagnosis attribution version=%d want=%d actor=%q receipt actor=%q time=%q err=%v", version, before+1, actor, receiptActor, recordedAt, err)
+	}
+	for _, query := range []string{
+		`INSERT INTO workflow_diagnosis_records(work_id,work_version,payload) VALUES('other',1,'{}')`,
+		`UPDATE workflow_diagnosis_records SET payload='{}' WHERE work_id='diagnosis-document-read'`,
+		`DELETE FROM workflow_diagnosis_records WHERE work_id='diagnosis-document-read'`,
+	} {
+		if _, err := f.store.db.Exec(query); err == nil || !strings.Contains(err.Error(), "write-seam-only") {
+			t.Fatalf("unguarded write %q: %v", query, err)
+		}
+	}
 }
 
 type workflowStartObservation struct {
@@ -102,8 +218,8 @@ func TestRecordDiagnosisRecordsAllSectionsAtomically(t *testing.T) {
 	if err := runVerdictActionAs(t, s, workID, "record_diagnosis", diagnosisPayload("the defect reproduces from a clean store", "the defect is the fold's pool"), 0, fixture.owner); err != nil {
 		t.Fatalf("record diagnosis: %v", err)
 	}
-	if got := currentStep(t, s, workID); got != "diagnose" {
-		t.Fatalf("record_diagnosis changed frontier to %q", got)
+	if got := currentStep(t, s, workID); got != "clarify" {
+		t.Fatalf("frontier after record_diagnosis = %q, want clarify", got)
 	}
 	var events, relations int
 	if err := s.db.QueryRow(`SELECT count(*) FROM effect_receipts WHERE subject_id=? AND kind=?`, workID, WorkflowDiagnosisRecorded).Scan(&events); err != nil {
@@ -114,12 +230,6 @@ func TestRecordDiagnosisRecordsAllSectionsAtomically(t *testing.T) {
 	}
 	if events != 1 || relations != 0 || readWorkVersion(t, s, workID) <= before {
 		t.Fatalf("diagnosis effects: events=%d relations=%d version=%d", events, relations, readWorkVersion(t, s, workID))
-	}
-	if err := runVerdictActionAs(t, s, workID, "complete_step", json.RawMessage(`{"step_id":"diagnose","note":"diagnosis recorded"}`), 0, fixture.owner); err != nil {
-		t.Fatalf("complete diagnosis: %v", err)
-	}
-	if got := currentStep(t, s, workID); got != "clarify" {
-		t.Fatalf("frontier after complete_step = %q, want clarify", got)
 	}
 }
 
@@ -136,14 +246,15 @@ func TestRecordDiagnosisRefusalsLeaveZeroWrites(t *testing.T) {
 		name    string
 		payload json.RawMessage
 	}{
-		{"missing reproduction", json.RawMessage(`{"root_cause":"the cause"}`)},
-		{"missing root cause", json.RawMessage(`{"reproduction":"the reproduction"}`)},
-		{"retired search fields", json.RawMessage(`{"reproduction":"the reproduction","searched":"the search","outcome":"none_found","root_cause":"the cause"}`)},
-		{"unknown field", json.RawMessage(`{"reproduction":"the reproduction","root_cause":"the cause","severity":"high"}`)},
+		{"missing reproduction", json.RawMessage(`{"root_cause":"the cause","note":"Recorded."}`)},
+		{"missing root cause", json.RawMessage(`{"reproduction":"the reproduction","note":"Recorded."}`)},
+		{"missing note", json.RawMessage(`{"reproduction":"the reproduction","root_cause":"the cause"}`)},
+		{"retired search fields", json.RawMessage(`{"reproduction":"the reproduction","searched":"the search","outcome":"none_found","root_cause":"the cause","note":"Recorded."}`)},
+		{"unknown field", json.RawMessage(`{"reproduction":"the reproduction","root_cause":"the cause","severity":"high","note":"Recorded."}`)},
 	}
 	for _, tc := range cases {
-		if err := runVerdictActionAs(t, s, workID, "record_diagnosis", tc.payload, 0, fixture.owner); err == nil {
-			t.Fatalf("%s: malformed diagnosis admitted", tc.name)
+		if err := runVerdictActionAs(t, s, workID, "record_diagnosis", tc.payload, 0, fixture.owner); !hasFailureKind(err, KindInvalidPayload) {
+			t.Fatalf("%s: expected invalid payload, got %v", tc.name, err)
 		}
 	}
 	var events int
@@ -156,8 +267,8 @@ func TestRecordDiagnosisRefusalsLeaveZeroWrites(t *testing.T) {
 	if err := runVerdictActionAs(t, s, workID, "record_diagnosis", diagnosisPayload("the reproduction", "the cause"), 0, fixture.owner); err != nil {
 		t.Fatalf("valid diagnosis after refusals: %v", err)
 	}
-	if got := currentStep(t, s, workID); got != "diagnose" {
-		t.Fatalf("record_diagnosis changed frontier to %q", got)
+	if got := currentStep(t, s, workID); got != "clarify" {
+		t.Fatalf("frontier after record_diagnosis = %q, want clarify", got)
 	}
 }
 
@@ -274,6 +385,7 @@ func TestRevisedContractLivenessThroughProducerWork(t *testing.T) {
 		}
 	}
 	completeReviewedStep("implement")
+	assertWorkflowPlanFixtureFrontier(t, s, workID, []string{"implement", "review"})
 	if step := currentStep(t, s, workID); step != "review" {
 		t.Fatalf("frontier after implement = %q, want review", step)
 	}
@@ -283,6 +395,7 @@ func TestRevisedContractLivenessThroughProducerWork(t *testing.T) {
 	if err := pConfirmReceiptPremise(t, current); err != nil {
 		t.Fatalf("confirm the corrected premise: %v", err)
 	}
+	assertWorkflowPlanFixtureFrontier(t, s, workID, []string{"implement", "review"})
 	if step := currentStep(t, s, workID); step != "review" {
 		t.Fatalf("frontier after the corrected premise = %q, want review", step)
 	}
@@ -313,8 +426,8 @@ func TestDiagnosisRecordDoesNotStartExecution(t *testing.T) {
 	if err := runVerdictActionAs(t, s, workID, "record_diagnosis", diagnosisPayload("the reproduction", "the cause"), 0, actor); err != nil {
 		t.Fatalf("record diagnosis without a start: %v", err)
 	}
-	if step := currentStep(t, s, workID); step != "diagnose" {
-		t.Fatalf("frontier after diagnosis = %q, want diagnose", step)
+	if step := currentStep(t, s, workID); step != "clarify" {
+		t.Fatalf("frontier after diagnosis = %q, want clarify", step)
 	}
 	if start := workflowCurrentStartAtStep(t, s, workID, "diagnose"); start != nil || len(workflowStartReceiptIDs(t, s, workID)) != 0 {
 		t.Fatalf("diagnosis created an execution start: %+v", start)
@@ -380,7 +493,7 @@ func TestDiagnoseStepCompletionRequiresRecordedDiagnosis(t *testing.T) {
 	if readWorkVersion(t, f.store, workID) != before {
 		t.Fatal("refused diagnose completion changed the work version")
 	}
-	if err := runVerdictActionAs(t, f.store, workID, "record_diagnosis", mustJSONValue(map[string]any{"reproduction": "Repro", "root_cause": "Cause"}), 0, f.owner); err != nil {
+	if err := runVerdictActionAs(t, f.store, workID, "record_diagnosis", mustJSONValue(map[string]any{"reproduction": "Repro", "root_cause": "Cause", "note": "Recorded."}), 0, f.owner); err != nil {
 		t.Fatalf("record diagnosis: %v", err)
 	}
 	if err := runVerdictActionAs(t, f.store, workID, "complete_step", mustJSONValue(map[string]any{"step_id": "diagnose", "note": "diagnosis recorded"}), 0, f.owner); err != nil {

@@ -28,6 +28,7 @@ func TestWorkPinEngineeringConfirmPremiseOmitsDigest(t *testing.T) {
 	workID := "confirm-pin-engineering"
 	f := rAcceptance(t, workID, nil, false)
 	s := f.store
+	assertWorkflowPlanFixtureFrontier(t, s, workID, []string{"implement", "review"})
 	pin, err := ReadWorkPin(ctx, s, workID)
 	if err != nil {
 		t.Fatalf("pin read failed: %v", err)

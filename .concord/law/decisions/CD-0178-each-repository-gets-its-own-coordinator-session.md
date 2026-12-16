@@ -31,7 +31,7 @@
   The operator approved replacement of the numbered-example guidance with the
   current profile as exact text on 2026-10-20 for
   [Concord (CON) issue 1274](https://linear.app/sharper-flow/issue/CON-1274).
-- **Related:** CD-0088, CD-0092, CD-0111, CD-0152,
+- **Related:** CD-0088, CD-0092, CD-0152,
   CD-0154, CD-0176, CD-0213
 - **P12:** Serious: the named primary agent and its permission boundary change.
 - **Preserves:** CD-0104 D1, D2, D4, and D5
@@ -131,8 +131,11 @@ those host files.
 
 ## Verification
 
-- Project handoff tests retain D2's shared bind and placement read checks.
-- The generated `Concord` profile states the cross-repository boundary.
-  The profile's own boundary wording governs; literal phrase checks do not
-  prove its meaning or the absence of paraphrased move instructions
-  (CD-0055 D4).
+- `internal/store.TestProjectHandoffConsumeResolvesTheSharedBindForEverySessionOfTheProject`
+  checks the shared bind, unresolved-Project refusal and stale-contract refusal
+  (D2).
+- `internal/store.TestProjectHandoffConsumeAdmissionAndRetirementWithoutOwnershipRows`
+  checks handoff admission and retirement without ownership rows (D3).
+- Independent review checks the generated `Concord` profile's cross-repository
+  instructions; host placement and native Task behavior remain host-owned
+  (D1–D3).

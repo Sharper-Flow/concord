@@ -125,9 +125,9 @@ resolved Product knowledge home establishes the owning Product, so every
 installation that reads the same Git authority sees the same Domain IDs without
 embedding installation-local IDs in shared law.
 
-SQLite separately owns a Domain stage override. It does not create or rename
-a Domain, author law, or define architecture dependencies. A Project never
-becomes Domain identity. Domains never cross a Product boundary.
+SQLite does not create or rename a Domain, author law, or define architecture
+dependencies. A Project never becomes Domain identity. Domains never cross a
+Product boundary.
 
 A cross-cutting rule belongs to the Domain that enforces it. Law applicability
 names the other Domains the rule binds; it creates no additional owner.
@@ -135,10 +135,10 @@ The root Domain is not a catch-all: work whose behavior fits
 a child Domain homes there, and `affected_domain_ids` names only Domains whose
 law or assumptions the work can actually affect.
 
-A Product must have a PM6 knowledge home and an accepted Domain-registry migration
-delta before its first `changes_product_truth=true` contract can be approved.
-Missing either prerequisite fails closed; no installation-local fallback Domain
-is synthesized.
+A Product-changing type pick requires a designated on-mode knowledge home whose
+committed Domain registry reads; contract approval requires that home's committed
+registry to read. Missing either prerequisite fails closed; no
+installation-local fallback Domain is synthesized.
 
 `component` is retired as an authority term. UI prose may still use “component”
 as an ordinary description, but it cannot identify a second grouping entity or
@@ -276,7 +276,6 @@ A modified Domain must be affected. A modified or added law must be owned by an
 affected Domain. Law modifications remain a subset of the approved mandate.
 Law additions stay disjoint from modifications and existing law. Verification
 obligations name current mandated law and a closed workflow evidence kind.
-Local attachment mutations use expected versions.
 
 A work item whose picked workflow type is non-Product-changing cannot write
 Product law, Domain identity, Domain relations, or Product behavior. Research
@@ -319,12 +318,11 @@ owns each authoritative workflow mutation. They apply at:
 - any Concord-authorized merge/ship decision or acceptance of its result; and
 - completion.
 
-The preflight validates local attachment versions and relation grammar.
-Contract approval and revision also validate the architecture binding against
-the current Domain registry and accepted law by identity and membership. They
-refuse an added Domain the registry holds in any status and any other named
-Domain the registry does not hold as `current`. Neither contract law hashes nor
-registry approval hashes are stored.
+Contract approval and revision validate the architecture binding, including its
+relation tuples, against the current Domain registry and accepted law by identity
+and membership. They refuse an added Domain the registry holds in any status and
+any other named Domain the registry does not hold as `current`. Neither
+contract law hashes nor registry approval hashes are stored.
 
 A Product law or Domain registry change merged on main never invalidates work
 already in progress. After approval, no action compares contract freshness
@@ -359,30 +357,20 @@ architecturally compatible.
 Independent research is ordinary research work; embedded research stays with its
 owner. Durable promotion keeps its accepted destinations.
 
-### D9. Migration reaches the clean vocabulary; compatibility is bounded
+### D9. Domain is the only architecture vocabulary
 
-Implementation uses an explicit major migration rather than permanent aliases:
+The current vocabulary has these boundaries:
 
-1. An operator-approved migration delta creates a Domain registry in every
-   Product knowledge home. It creates one stable root Domain ID derived from that
-   Git home's Product key and one Domain per existing component ID; existing IDs
-   are retained. No parallel component entity is created.
-2. The knowledge manifest advances compatibly. A legacy law with exactly one
-   `component_id` uses that Domain as its initial home. A law with zero or several
-   component IDs uses the Product-root Domain as its initial home and maps every
-   legacy component ID to `applies_to_domain_ids`. The migration delta may assign
-   a more precise home explicitly. The one-home invariant becomes mandatory with
-   the new manifest version, whose migration must therefore produce no unhomed
-   current law. New writes use `home_domain_id` and
-   `applies_to_domain_ids`.
-3. Historical `kind=epic` rows and `epic_entries` remain readable as recorded
-   rows; recorded rows read back unchanged ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
-   Recorded `component` applicability scopes read as `domain` with the retained ID.
-4. New writes use neither `kind=epic` nor `kind=initiative`. Historical
-   initiative work reads back unchanged and refuses new writes under CD-0213 D8.
-5. The agent surface carries no Epic or Initiative tool. Removal changes the
-   current generated manifest; no permanent alias or discovery surface is added.
-6. Surface identity and change evidence follow
+1. Each Product knowledge home's registry has one root Domain,
+   `product-root:<product key>`.
+2. Every law declares `home_domain_id` and optional `applies_to_domain_ids`.
+   The committed law read refuses unrecognized front-matter fields, including
+   `component_id`.
+3. `epic` and `initiative` are retired work kinds that the store neither holds
+   nor accepts ([CD-0213 D8](CD-0213-linear-mcp-is-the-only-planning-authority.md#d8-retired-planning-kinds-keep-no-history)).
+4. The agent surface carries no Epic or Initiative tool. The current generated
+   manifest carries no permanent alias or discovery surface for either.
+5. Surface identity and change evidence follow
    [CD-0042 D2–D4](CD-0042-pre-go-live-single-path.md#d2-the-current-agent-surface-has-one-identity),
    [TS8 §§1–3](../specs/agent-tool-surface-evolution.md#1-current-contract), and
    [TS9 §§1–3](../specs/agent-tool-surface-measurement.md#1-pre-go-live-authority).
@@ -390,18 +378,18 @@ Implementation uses an explicit major migration rather than permanent aliases:
    measurement policy require
    [CD-0042 D6's first-go-live decision](CD-0042-pre-go-live-single-path.md#d6-first-go-live-must-establish-future-evolution-law).
 
-The target state contains Domain only. Keeping “component” or
-“epic” indefinitely in storage while merely changing labels is rejected because
+The architecture vocabulary contains Domain only. Keeping “component” or
+“epic” in storage while merely changing labels is rejected because
 it preserves two vocabularies and invites future authority drift.
 
 ### D10. SQLite remains the right authority for the accepted envelope
 
 CD-0002 and CD-0011 remain unchanged. The architecture graph is represented by
-Git-authoritative Domain/law records plus typed SQLite projections, local
-stage overrides, workflow contracts, and work relations inside the existing
-single-host authority. The single committed SQLite write order supports the
-transactional operational checks in D7 without becoming a second architecture
-writer.
+Git-authoritative Domain/law records, read at the verified law-folder commit,
+plus SQLite-held workflow contracts and work relations
+inside the existing single-host authority. The single committed SQLite write
+order supports the transactional operational checks in D7 without becoming a
+second architecture writer.
 
 No PostgreSQL service, graph database, CQRS infrastructure, persistent daemon,
 generic repository layer, or second authority is introduced. CD-0011's reopening
@@ -410,30 +398,13 @@ triggers remain exact:
 - an escaped `SQLITE_BUSY`, lost/duplicate effect, or invariant violation;
 - queueing that materially blocks ordinary operator work;
 - deployment scope that stops being one local installation; or
-- failed backup, restore, rebuild, or upgrade evidence.
+- failed backup, restore, or upgrade evidence.
 
 Choosing a simple substrate is not permission to simplify the Product model.
 The relational schema must preserve the endpoint-specific grammar and revision
 checks above.
 
-### D11. This decision authorizes follow-up implementation, not a runtime claim
-
-The constitutional change lands before runtime work. Implementation proceeds in
-dependency order:
-
-1. Git-authored Domain identity/relations, local attachment projections, manifest evolution, and compatibility
-   rebuilds;
-2. architecture-bound workflow contracts;
-3. consequential-boundary revalidation and adversarial multi-process scenarios;
-4. Initiative event/projection/surface migration with the current TS8/TS9
-   deterministic evidence;
-5. Product -> Domain read surfaces and current-law pruning views; and
-6. removal of obsolete component/Epic write compatibility on the current primary
-   path under
-   [CD-0042 D3](CD-0042-pre-go-live-single-path.md#d3-superseded-development-paths-are-deleted).
-
-Each implementation slice requires its own public issue, tests, migration proof,
-and TS8/TS9 evidence for the current manifest.
+### D11. Retired: the follow-up implementation order
 
 ### D12. Global Domain navigation is retired
 
@@ -453,7 +424,7 @@ participation advisory, or participation strict-mode gate.
 
 The launcher display clauses have no subject under CD-0219. The surviving
 store query contracts keep their bounds and authority; this record adds no
-read or display obligation to the kept session entry route. Exact
+read or display obligation in their place. Exact
 Domain-detail reads remain advisory and retain canonical relation tuples and
 their governing law.
 
@@ -467,17 +438,16 @@ graph. Product law approval does not authorize live-state cutover.
 1. A Product law or Domain registry change merged on main after approval leaves
    an in-progress item's contract, records, and evidence admissible.
 2. Every current spec and decision resolves to one home Domain; dangling or
-   cross-Product Domain references fail the manifest transactionally.
+   cross-Product Domain references fail the committed law read with a named
+   failure.
 3. `depends_on` and `shares_contract_with` Domain relations refuse without a
    current governing law ID; subdomain cycles refuse.
-4. Legacy component/Epic rows and manifests read back through the canonical
-   Domain vocabulary without rewriting (CD-0242 D2).
-5. Current clients cannot write legacy component/Epic forms. Mismatched manifest
+4. Current clients cannot write legacy component/Epic forms. Mismatched manifest
    digests fail before a domain effect under
    [TS8 §3](../specs/agent-tool-surface-evolution.md#3-digest-failure-and-static-loading),
    without a client compatibility window.
-6. The accepted ten-process SQLite correctness, latency-population, backup,
-   restore, and rebuild evidence remains green.
+5. The accepted ten-process SQLite correctness, latency-population, backup
+   and restore evidence remains green.
 
 ## Alternatives considered
 
@@ -521,8 +491,7 @@ graph. Product law approval does not authorize live-state cutover.
 
 ### Cost
 
-- Knowledge-manifest, workflow-contract, projection, and launcher migrations are major and
-  require compatibility evidence. Agent-surface changes follow TS8 and TS9.
+- Workflow-contract migrations are major and require compatibility evidence. Agent-surface changes follow TS8 and TS9.
 - The TS9 exception is not reusable.
 - Living-document updates are controlled; historical records remain intact.
 
@@ -546,18 +515,20 @@ graph. Product law approval does not authorize live-state cutover.
 
 ## Verification
 
-- `internal/store.TestFirstCallApproveContractAdmitsAddedDomainWithLaw` proves approval of a declared Domain addition with its first law against the registry.
-- Committed law-folder snapshot validation proves record identity, folder
-  placement, and the relation graph.
-- `python3 scripts/test-check-domain-registry.py` proves the referential checks without a participation rule.
+- D5: `internal/store.TestFirstCallApproveContractAdmitsAddedDomainWithLaw` checks approval of one declared Domain addition with its first law and refusal of registered, unaffected, overlapping and lawless additions, and an unknown affected Domain.
+- `internal/store.TestLawGraphRelationsRejectInvalidShapes` checks rejection of
+  unknown targets and kinds, self-relations, reverse conflict duplicates and
+  non-subject endpoints, and detects a directed cycle (D3, D4).
+  `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` proves the
+  committed read refuses an unknown relation target.
+- D12: `python3 scripts/test-check-domain-registry.py` exercises selected registry referential checks and accepts a fixture with no Domain relations.
 - `internal/store.TestReviewedStepRecordsBesideASharedDomainWriter` proves D6
   at a consequential action: an executing peer that modifies the same Domain
   does not block `record_review`.
-- `internal/store.TestResolveOverlapRecordsRoutineRelations` and `internal/store.TestResolveOverlapMergeAndSupersessionAreAtomic` prove the `resolve_overlap` relation writer.
-- `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` proves the
-  carried one-home invariant: applicability without exactly one declared home
-  refuses at the committed read.
-- `internal/store.TestValidateWorkContextDomainTxRefusals` proves declared context, scope, and rationale bounds without an inventory.
-- `internal/store.TestReadWorkContextOverflowRefusesReadNotRetention` proves context bounds refuse instead of truncate.
-- `go test ./internal/store -run 'TestDispatchAdmitsPacketConsumingLatestCheckpoint'` and its companion witness selectors prove coordination without global navigation artifacts.
-- `internal/store.TestAuthorizedFailedRetrySurvivesRegistryChange` proves a Domain registry change leaves in-progress work admitted (D7).
+- D4 and D6: `internal/store.TestResolveOverlapRecordsRoutineRelations` checks that the transaction writer records `depends_on` and `blocks`, increments both work versions and refuses `compatible_with`.
+- D3: `internal/store.TestLawFolderSnapshotRefusesInvalidLawFiles` checks the
+  committed read refuses a missing, null, empty or dangling home, and
+  applicability that repeats the home.
+- D7: `internal/store.TestWorkflowActionsSurviveLaterLawChanges` checks review
+  preflight and `record_review` after a law amendment, law deletion, or an
+  unrelated Domain addition, without requiring a new contract.

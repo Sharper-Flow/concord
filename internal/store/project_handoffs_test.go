@@ -122,10 +122,6 @@ func setupProjectHandoffFixture(t *testing.T) projectHandoffFixture {
 func seedProjectHandoffLaw(t *testing.T, s *Store, productID, projectID string) {
 	t.Helper()
 	locatorPath := initKnowledgeRepo(t)
-	rootDomainID := "product-root:" + productID
-	writeKnowledgeFile(t, locatorPath, ".concord/docs/knowledge/domain-registry.json", fmt.Sprintf(`{"schema_version":"1.0","product_key":%q,"root_domain_id":%q,"domains":[{"domain_id":%q,"name":"Root","purpose":"Synthetic law","status":"current","architecture_relations":[]}]}`+"\n", productID, rootDomainID, rootDomainID))
-	writeKnowledgeFile(t, locatorPath, ".concord/docs/knowledge/manifest.json", "{\"schema_version\":\"1.2\",\"supported_kinds\":[\"decision\",\"spec\"],\"indexed_kinds\":[\"decision\",\"spec\"]}\n")
-	writeKnowledgeFile(t, locatorPath, ".concord/docs/spec.md", "# Synthetic test law\n")
 	normalized, err := NormalizeProjectLocator(LocatorCanonicalPath, locatorPath)
 	if err != nil {
 		t.Fatal(err)
@@ -163,9 +159,6 @@ func seedProjectHandoffContract(t *testing.T, s *Store, workID string) {
 	}
 	seedWorkflowPlanFrontier(t, s, workID, WorkflowStepPlanResearch, currentWorkflowPlanFixture(t, WorkflowStepPlanResearch).Steps[0].ID)
 	if err := runVerdictActionAs(t, s, workID, "record_clarify", json.RawMessage(`{"resolved_questions":[],"note":"No operator questions remain."}`), 0, owner); err != nil {
-		t.Fatal(err)
-	}
-	if err := runVerdictActionAs(t, s, workID, "complete_step", json.RawMessage(`{"step_id":"clarify","note":"Clarification complete."}`), 0, owner); err != nil {
 		t.Fatal(err)
 	}
 	workVersion := readWorkVersion(t, s, workID)

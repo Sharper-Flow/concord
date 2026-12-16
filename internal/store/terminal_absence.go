@@ -2,8 +2,32 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 )
+
+// RequireActionableWork checks existence and publication before execution.
+func (s *Store) RequireActionableWork(ctx context.Context, workID, operation string) error {
+	if s == nil || s.db == nil {
+		return newFailure(KindUnavailable, operation, "store is not open", false, "open the authority database")
+	}
+	return requireActionableWork(ctx, s.db, workID, operation)
+}
+
+func requireActionableWork(ctx context.Context, q queryer, workID, operation string) error {
+	if err := publishedWorkAbsenceQ(ctx, q, workID, operation); err != nil {
+		return err
+	}
+	var exists int
+	if err := q.QueryRowContext(ctx, `SELECT 1 FROM work_items WHERE id=?`, workID).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return newFailure(KindUnknownScope, operation, "work item does not exist", false, "check the work identity before execution")
+		}
+		return wrapFailure(KindUnavailable, operation, "cannot read the work item", true, "retry once the database is readable", err)
+	}
+	return nil
+}
 
 func retainedExecutionExistsQ(ctx context.Context, q queryer, workID string) (bool, error) {
 	var retained bool

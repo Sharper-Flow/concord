@@ -40,12 +40,8 @@ const (
 	KindSchemaDrift FailureKind = "schema_drift"
 	// KindSchemaUnsupported marks a database written by a newer binary.
 	KindSchemaUnsupported FailureKind = "schema_unsupported"
-	// KindUpgradeRequired marks a database whose next pending migration is
-	// breaking. Open never applies it; concord upgrade does.
+	// KindUpgradeRequired marks an existing database with pending migrations.
 	KindUpgradeRequired FailureKind = "upgrade_required"
-	// KindUpgradeBlocked marks an upgrade refused because a live host session
-	// holds a release that predates the pending breaking migration.
-	KindUpgradeBlocked FailureKind = "upgrade_blocked"
 	// KindUnavailable marks a database that cannot be opened or prepared.
 	KindUnavailable FailureKind = "unavailable"
 	// KindInvalidOperation marks an operation that cannot be applied as a unit.
@@ -87,38 +83,37 @@ const (
 	// required Product, Project, or work membership.
 	KindMembershipInvariant FailureKind = "membership_invariant"
 	// KindMembershipConflict marks a duplicate or invalid primary membership.
-	KindMembershipConflict       FailureKind = "membership_conflict"
-	KindUnknownScope             FailureKind = "unknown_scope"
-	KindAmbiguousScope           FailureKind = "ambiguous_scope"
-	KindStaleContext             FailureKind = "stale_context"
-	KindDegradedNotAllowed       FailureKind = "degraded_not_allowed"
-	KindBudgetRefused            FailureKind = "budget_refused"
-	KindInvalidInput             FailureKind = "invalid_input"
-	KindCancelled                FailureKind = "cancelled"
-	KindTimeout                  FailureKind = "timeout"
-	KindTransportFailure         FailureKind = "transport_failure"
-	KindMalformedResponse        FailureKind = "malformed_response"
-	KindInternalError            FailureKind = "internal_error"
-	KindInvalidFilter            FailureKind = "invalid_filter"
-	KindInvalidCursor            FailureKind = "invalid_cursor"
-	KindStaleRequiresReview      FailureKind = "stale_requires_review"
-	KindInvariantViolation       FailureKind = "invariant_violation"
-	KindUnreachable              FailureKind = "unreachable"
-	KindInvalidNoteProof         FailureKind = "invalid_note_proof"
-	KindGitUnreachable           FailureKind = "git_unreachable"
-	KindKnowledgeIndexIncomplete FailureKind = "knowledge_index_incomplete"
-	KindIndexDegraded            FailureKind = "index_degraded"
-	KindKnowledgeAmbiguous       FailureKind = "knowledge_ambiguous"
-	KindKnowledgeMissing         FailureKind = "knowledge_missing"
-	KindKnowledgeUnavailable     FailureKind = "knowledge_unavailable"
-	KindStaleAttempt             FailureKind = "stale_attempt"
-	KindIdempotencyConflict      FailureKind = "idempotency_conflict"
+	KindMembershipConflict   FailureKind = "membership_conflict"
+	KindUnknownScope         FailureKind = "unknown_scope"
+	KindAmbiguousScope       FailureKind = "ambiguous_scope"
+	KindStaleContext         FailureKind = "stale_context"
+	KindDegradedNotAllowed   FailureKind = "degraded_not_allowed"
+	KindBudgetRefused        FailureKind = "budget_refused"
+	KindInvalidInput         FailureKind = "invalid_input"
+	KindCancelled            FailureKind = "cancelled"
+	KindTimeout              FailureKind = "timeout"
+	KindTransportFailure     FailureKind = "transport_failure"
+	KindMalformedResponse    FailureKind = "malformed_response"
+	KindInternalError        FailureKind = "internal_error"
+	KindInvalidFilter        FailureKind = "invalid_filter"
+	KindInvalidCursor        FailureKind = "invalid_cursor"
+	KindStaleRequiresReview  FailureKind = "stale_requires_review"
+	KindInvariantViolation   FailureKind = "invariant_violation"
+	KindUnreachable          FailureKind = "unreachable"
+	KindInvalidNoteProof     FailureKind = "invalid_note_proof"
+	KindGitUnreachable       FailureKind = "git_unreachable"
+	KindLawFolderIncomplete  FailureKind = "law_folder_incomplete"
+	KindKnowledgeAmbiguous   FailureKind = "knowledge_ambiguous"
+	KindKnowledgeMissing     FailureKind = "knowledge_missing"
+	KindKnowledgeUnavailable FailureKind = "knowledge_unavailable"
+	KindStaleAttempt         FailureKind = "stale_attempt"
+	KindIdempotencyConflict  FailureKind = "idempotency_conflict"
 	// KindDomainRegistryAbsent marks a Domain read against a Product whose Git
-	// knowledge home has not projected a Domain registry. Absent is a refusal,
+	// knowledge home carries no committed Domain registry. Absent is a refusal,
 	// never an empty page: authoritative-empty requires a registry watermark.
 	KindDomainRegistryAbsent FailureKind = "domain_registry_absent"
 	// KindUnknownDomain marks a Domain reference that does not resolve to a
-	// current Domain in the Product's projected registry.
+	// current Domain in the Product's committed registry.
 	KindUnknownDomain FailureKind = "unknown_domain"
 	// KindWorkflowCompletionRequired marks a completion event attempted outside
 	// the ordered, single-transaction workflow completion entry point.

@@ -2,43 +2,34 @@
 description: Concord explore utility — Investigate one bounded repository question that requires discovering and following evidence paths. Return a right-sized, source-backed briefing. Use direct tools for targeted retrieval of known files, symbols, or strings; never use this utility for external facts.
 mode: subagent
 hidden: true
-tools:
-  bash: true
-  read: true
-  glob: true
-  grep: true
-  edit: false
-  write: false
-  patch: false
-  morph_edit: false
-  task: false
-  webfetch: false
-  todowrite: false
-  skill: false
-  execute: true
-  question: false
-  opencode_mcp_connect: false
-  opencode_mcp_disconnect: false
-  concord_domain: false
-  concord_product_view: false
-  concord_work_browse: false
-  concord_work_define: false
-  concord_work_relate: false
-  concord_work_trace: false
-  concord_work_transition: false
-permission:
-  bash:
-    "*": deny
-    "git diff *": allow
-    "git log *": allow
-    "git show *": allow
-    "git status *": allow
-    "git ls-files *": allow
-    "git rev-parse *": allow
-    "git stash *": deny
-    "git * stash *": deny
-    "*/git stash *": deny
-    "*/git * stash *": deny
+permissions:
+  - {"action": "edit", "resource": "*", "effect": "deny"}
+  - {"action": "morph_edit", "resource": "*", "effect": "deny"}
+  - {"action": "subagent", "resource": "*", "effect": "deny"}
+  - {"action": "webfetch", "resource": "*", "effect": "deny"}
+  - {"action": "todowrite", "resource": "*", "effect": "deny"}
+  - {"action": "skill", "resource": "*", "effect": "deny"}
+  - {"action": "question", "resource": "*", "effect": "deny"}
+  - {"action": "opencode_mcp_connect", "resource": "*", "effect": "deny"}
+  - {"action": "opencode_mcp_disconnect", "resource": "*", "effect": "deny"}
+  - {"action": "concord_domain", "resource": "*", "effect": "deny"}
+  - {"action": "concord_product_view", "resource": "*", "effect": "deny"}
+  - {"action": "concord_work_browse", "resource": "*", "effect": "deny"}
+  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+  - {"action": "concord_work_trace", "resource": "*", "effect": "deny"}
+  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
+  - {"action": "shell", "resource": "*", "effect": "deny"}
+  - {"action": "shell", "resource": "git diff *", "effect": "allow"}
+  - {"action": "shell", "resource": "git log *", "effect": "allow"}
+  - {"action": "shell", "resource": "git show *", "effect": "allow"}
+  - {"action": "shell", "resource": "git status *", "effect": "allow"}
+  - {"action": "shell", "resource": "git ls-files *", "effect": "allow"}
+  - {"action": "shell", "resource": "git rev-parse *", "effect": "allow"}
+  - {"action": "shell", "resource": "git stash *", "effect": "deny"}
+  - {"action": "shell", "resource": "git * stash *", "effect": "deny"}
+  - {"action": "shell", "resource": "*/git stash *", "effect": "deny"}
+  - {"action": "shell", "resource": "*/git * stash *", "effect": "deny"}
 ---
 
 # concord-explore
@@ -78,24 +69,23 @@ Keep source-text observations separate from the caller's resolved law context.
 
 ## Method
 
-1. Use `execute` when a connected MCP tool can improve repository exploration.
-   Inspect available tools with `Object.keys(tools)` or search for a relevant
-   tool by namespace, and call the exact tool path discovery returns. Which
-   tools are connected depends on host and Product configuration; discover
-   them by need rather than by name. Use read-only tools only, and verify
-   their results against repository sources.
-2. Read the repository structure with `glob` when no suitable connected tool
-   is available.
-3. Search for relevant symbols or text with `grep` when needed.
-4. Choose each next search from the evidence already found. Follow relevant
-   callers, owners, consumers, and tests; read only what answers the question.
-5. Answer history, status, or diff questions only with these commands:
+1. Discover connected tools by need with `search` inside `execute`; call the
+   exact path and signature. Use read-only tools and verify results against sources.
+2. Use `read` for known files and listings; `glob` or `grep` when no connected
+   discovery tool fits.
+3. Choose searches from evidence. Follow relevant callers, owners, consumers
+   and tests; read only what answers the question.
+4. The admitted shell commands are:
    `git diff`, `git log`, `git show`, `git status`, `git ls-files`, `git rev-parse`.
-   Write each as a bare `git <subcommand> ...` call and set the bash `workdir`
-   parameter to the repository. The host refuses the whole command when any
-   part falls outside that list, so add no `git -C`, `cd`, `&&`, `;`, or pipe.
-   Bound output with Git's own options, such as `-n 20` or `--stat`.
-6. Stop when the question has a source-backed answer, or after 10 minutes of
+   Write each as a bare `git <subcommand> ...`, one per call, in the
+   repository workdir. Shell refuses everything else, including `git blame`,
+   `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
+   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   Instead use `read` with offset/limit for files and directory listings;
+   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
+   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`.
+5. Stop when the question has a source-backed answer, or after 10 minutes of
    total wall time, whichever comes first. Report the facts you hold when the
    cap stops you.
 

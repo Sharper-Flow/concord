@@ -61,7 +61,7 @@ written file and `.concord/` out of git through the clone's local exclude
 those entries idempotently. A repository the resolver cannot resolve is treated
 as off. Shipped conduct guidance names the rule for agents; guidance plus the
 local exclude carry it, and Concord adds no enforced commit or push gate
-(CON-1742 owner decision, 2026-11-06).
+(owner decision, 2026-11-06).
 
 ### D4. Off-mode Projects have no Product law by default
 
@@ -73,14 +73,18 @@ off-mode Project itself.
 
 ## Verification
 
-- Store tests pin the default, both transitions, the version check, and that
-  unrelated Project events leave the mode unchanged; the mode advances only
-  through `project.repository_mode_set` effects, and the command that appends
-  them exists only on the operator CLI surface.
-  `cmd/concord.TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence`
-  checks repository mode survives a breaking upgrade.
-- An installer test proves a linked off-mode clone shows no Concord file —
-  neither the installer's project config nor `.concord/` — in `git status`, and
-  that an on-mode link adds no exclude entry.
-- Agent contract tests pin `repository_mode` in the resolve read payload.
+- `internal/store.TestProjectRepositoryModeOperations` checks D1's off default,
+  transitions, version refusal, mode-set receipts, Product membership projection and
+  preservation across a Project rename.
+  `cmd/concord.TestProjectRepositoryModeCLI` checks the operator command's
+  transitions and Project resolve output, and invalid or stale requests.
+  `cmd/concord.TestUpgradePreservesLivingEvidence`
+  checks repository mode survives an upgrade.
+- `scripts/test-installer.py#test_off_mode_excludes_linked_project_file_from_git_status`
+  checks D3's off-mode exclusions, their effect on untracked files and repeated
+  link. `scripts/test-installer.py#test_on_mode_removes_exclusion_and_git_status_shows_project_file`
+  checks that on-mode link removes those exclusions.
+  `scripts/test-installer.py#test_unlink_removes_off_mode_exclusion` checks unlink.
+- `internal/agent.TestDispatchProductResolveReturnsGeneratedPayload` checks D1's
+  resolve payload carries the off and on modes.
 - Independent review checks D1-D4 against the delivered surfaces.

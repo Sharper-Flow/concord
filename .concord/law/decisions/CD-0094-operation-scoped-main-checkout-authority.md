@@ -109,10 +109,19 @@ An identical committed removal replays through its retained authorized scope bef
 
 ## Verification
 
-- `TestLifecycleTransitionAllowsMainCheckout` proves a non-terminal lifecycle
-  transition from the main checkout.
-- `TestMainCheckoutLifecyclePreservesTerminalGates` proves the completion missing-evidence
-  refusal and the evidenced completion transition. `TestCancellationWithoutEvidenceAllowsFreshCapture` proves cancellation from both checkout contexts and fresh capture.
-- `TestMainCheckoutRefusesImplementationOperations` proves the typed CD-0092 refusal for `workflow_action`. D5 authority tests prove eligible default-checkout shelving removal and refusal outside its conditions, preserving all non-ownership removal gates.
-- `TestMainCheckoutAllowlistDeclaresBothSides` proves the two declarations and
-  their closed entries.
+- `internal/agent.TestLifecycleTransitionAllowsMainCheckout` checks a non-terminal
+  transition. `internal/agent.TestMainCheckoutLifecyclePreservesTerminalGates`
+  checks missing-evidence refusal and evidenced completion.
+  `internal/agent.TestCancellationWithoutEvidenceAllowsFreshCapture` checks
+  missing-reason refusal and cancellation without evidence in both checkout contexts.
+- `internal/agent.TestMainCheckoutRefusesImplementationOperations` checks the
+  typed `workflow_action` refusal. `internal/agent.TestMainCheckoutAllowlistDeclaresBothSides`
+  checks the closed capability and operation entries.
+- D5: `internal/agent.TestDefaultCheckoutShelvingRemoval` checks removal and
+  replay. `internal/agent.TestDefaultCheckoutShelvingRefusals` checks lifecycle,
+  reason, safety, version and Linear identity refusals without removal effects.
+  `internal/agent.TestDefaultCheckoutShelvingScopeAndWorkflow` checks scope and
+  uncancelled-workflow refusals; `internal/agent.TestDefaultCheckoutShelvingTransactionRaces`
+  checks version and lifecycle changes between planning and execution.
+  `internal/agent.TestDefaultCheckoutShelvingRollbackAndReplay` checks rollback
+  and changed-authority, digest, key and scope replay refusals.

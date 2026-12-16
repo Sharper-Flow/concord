@@ -415,10 +415,9 @@ func requireReadNeighborAbsence(name string, err error, want FailureKind) error 
 	return nil
 }
 
-// seedNeighborKnowledgeHome commits a one-record knowledge manifest in a
-// scratch git repository, authorizes it as the neighbor Product knowledge
-// home, and rebuilds the index so watermark and query reads carry a fresh
-// indexed head.
+// seedNeighborKnowledgeHome commits a one-law folder and Domain registry in a
+// scratch git repository and designates it as the neighbor Product's
+// knowledge home through production event paths.
 func seedNeighborKnowledgeHome(t *testing.T, s *Store) (string, KnowledgeHome) {
 	t.Helper()
 	ctx := context.Background()

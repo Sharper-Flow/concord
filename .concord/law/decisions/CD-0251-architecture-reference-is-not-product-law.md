@@ -57,12 +57,11 @@ claim as current law can act against accepted law. Separately, a plan's
 lasting decisions had no required destination: plans are stored in workflow
 step records, and step records need not outlive the item's delivered close.
 
-The operator approved the lazy-reference model on CON-1669 after the merged
-research report. This record enacts that model's relationship rules. The
+The operator approved the lazy-reference model after the merged research
+report. This record enacts that model's relationship rules. The
 authoring method — outlines, reading budgets, plan additions, glossary
-format — belongs to the architecture-writing method tracked in CON-1670,
-which cites the same report rules; this record does not restate it and
-depends on no particular state of that follow-up.
+format — belongs to the `concord-architecture-writing` skill, which cites
+this record; this record does not restate it.
 
 ## Decision
 
@@ -182,20 +181,20 @@ A Product's law folder now answers how its architecture documents relate to
 law: reference explains and links; law and the registry decide. Changes that
 alter documented boundaries owe a same-change reference update, and final
 review owes each lasting plan output a destination. Existing useful document
-paths stay. The architecture-writing method tracked in CON-1670 carries the
+paths stay. The `concord-architecture-writing` skill carries the
 authoring detail and cites this record; no runtime behavior, storage surface
 or validator is added.
 
 ## Verification
 
-- `python3 scripts/check-domain-registry.py` proves this record's law homing,
-  applicability and relation endpoints on the changed tree.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  prove corpus shape and link validity; `python3 scripts/check-durable-tier.py`
-  enforces the CD-0002 durable-tier rules for the decisions folders.
-  Required CI runs each as its own step.
-- Required CI on the pull request, and default-branch CI after merge, prove
-  the law corpus still validates.
+- `python3 scripts/check-domain-registry.py` checks declared law homes and
+  applicability against the Domain registry.
+- `python3 scripts/check-json.py` parses repository JSON and runs nested
+  validators; `python3 scripts/check-doc-links.py` checks bounded relative
+  Markdown targets and heading anchors. `python3 scripts/check-durable-tier.py`
+  checks the decisions folders' non-Markdown inventory.
+- CI runs JSON, documentation-link and durable-tier checks as separate steps;
+  the JSON check invokes the Domain registry check.
 - Independent exact-head review compares the enacted clauses against the
   approved model and the PR's changed-clause list; semantic conformance is a
-  review judgment, and no executable proof is claimed for it.
+  review judgment.

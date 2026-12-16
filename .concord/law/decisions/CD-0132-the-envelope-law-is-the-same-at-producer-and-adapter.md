@@ -28,13 +28,13 @@
 
 ## Context
 
-The agent result envelope schema expresses its closed-world rule on `ok`, `partial`, and
+The agent result envelope schema expresses its closed-world rule on `ok` and
 `errorOutcome` through `unevaluatedProperties: false`. The Go validator
 implemented only `additionalProperties: false`, so it accepted envelopes
 the adapter refused. `auditReclaimPostCommitFailure` attached
 `changed_refs` to an error envelope without validating it: the audit's
 committed writes reached callers only as adapter salvage, and the failure
-surfaced as an unrelated `operation_ref` member (issue 1039).
+surfaced as an unrelated `operation_ref` member.
 
 ## Decision
 
@@ -52,10 +52,15 @@ Effect truth on a partially-applied mutation is exactly what
 
 ## Verification
 
-```text
-go test ./internal/agent/
-cd adapter/opencode && bun test
-```
-
-Green on the delivery branch; the three version-skew adapter failures
-reproduce on `main` unchanged and are out of scope.
+- `internal/agent.TestGeneratedContractRejectsUndeclaredAllOfMembers` checks
+  producer rejection of an undeclared envelope member (D1).
+- `internal/agentcontract.TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome`
+  checks decoding rejects an unknown top-level field on ok and error envelopes
+  and an unknown nested error field (D1).
+- `internal/payloadschema.TestUnevaluatedRefusalNamesEveryLeftoverField`
+  checks rejection of unevaluated properties (D1).
+- `internal/agent.TestErrorOutcomeContractAdmitsChangedRefs` checks that an
+  error outcome admits a committed reference (D2).
+- `adapter/opencode/concord.test.ts#a mutation error preserves committed refs through the adapter boundary`
+  checks a simulated core error's changed reference survives the adapter
+  boundary (D2).

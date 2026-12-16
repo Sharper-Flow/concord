@@ -1,16 +1,12 @@
-import { test, expect, mock, beforeEach, afterEach } from "bun:test"
+import { test, expect, beforeEach, afterEach } from "bun:test"
 import { chmod, mkdtemp as createDirectory, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { createHash } from "node:crypto"
 import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
 import { configureCoreBinary } from "./core-runtime"
-import { claimHostLease, configureHostLease, hostLeaseFault } from "./host-lease"
 import { validateGeneratedEnvelope, envelopeFailurePath, expandedPublishedRequestSchema, actionFieldsBranches } from "./generated-contract-tests"
-import { sessionDirectoryReader, type RouteResult } from "./session-directory"
-import { adoptManifestDigest, resetManifestPinForTesting } from "./manifest-pin"
 import { mutationProjectionFixture } from "./mutation-projection.fixture"
-import { fakeTool } from "./plugin-tool.fixture"
 const testDirectories: string[] = []
 async function mkdtemp(prefix: string): Promise<string> {
   const directory = await createDirectory(prefix)
@@ -19,25 +15,23 @@ async function mkdtemp(prefix: string): Promise<string> {
 }
 
 
-mock.module("@opencode-ai/plugin", () => ({ tool: fakeTool }))
-
 const source = await Bun.file(new URL("./concord.ts", import.meta.url)).text()
-const askingSource = await Bun.file(new URL("../../.concord/instructions/asking.md", import.meta.url)).text()
+const primaryConductSource = await Bun.file(new URL("../../.concord/roles/primary-conduct.md", import.meta.url)).text()
 const continuationSource = await Bun.file(new URL("../../.concord/instructions/continuation.md", import.meta.url)).text()
 const recordsSource = (await Bun.file(new URL("../../.concord/instructions/records.md", import.meta.url)).text()).replace(/\s+/g, " ")
 const voiceSource = (await Bun.file(new URL("../../.concord/instructions/voice.md", import.meta.url)).text()).replace(/\s+/g, " ")
 const handoffWritingSource = (await Bun.file(new URL("../../skills/concord-handoff-writing/SKILL.md", import.meta.url)).text()).replace(/\s+/g, " ")
 // The tests run against a fake runner, so bind the transport to a nominal
-// core path instead of the unstamped repository placeholder (CD-0111 D1).
+// core path instead of the unstamped repository placeholder.
 configureCoreBinary("concord")
 
 const adapter = await import("./concord")
 
 const outerSelectedProductID = process.env.CONCORD_SELECTED_PRODUCT_ID
-beforeEach(() => {
-  sessionDirectoryReader().bind({
-    get: async () => ({ data: { id: "session-1", directory: "/worktree" }, response: new Response(null, { status: 200 }) }),
-  })
+let sessionDirectory: () => Promise<string>
+beforeEach(async () => {
+  configureCoreBinary("concord")
+  sessionDirectory = async () => "/worktree"
   delete process.env.CONCORD_SELECTED_PRODUCT_ID
 })
 afterEach(async () => {
@@ -70,8 +64,10 @@ test("published tool arguments expose a host-safe request shape", async () => {
     return branch.properties.input
   }
   for (const [toolName, exportedTool] of Object.entries(tools)) {
-    expect(Object.keys((exportedTool as any).args), toolName).toEqual(["request"])
-    const published = adapter.publishedRequestSchema(toolName) as any
+    const registration: any = exportedTool.input
+    expect(registration.required, toolName).toEqual(["request"])
+    expect(exportedTool.options.codemode, toolName).toBe(false)
+    const published = { ...registration.properties.request, $defs: registration.$defs } as any
     const expected = contractOperations.filter((item: any) => item.tool === toolName).map((item: any) => item.id.split(".")[1])
     expect(published.properties.operation.enum, toolName).toEqual(expected)
     // The published input is compact: the request parent keeps its
@@ -224,11 +220,13 @@ test("all exported tools return one serialized Concord envelope", async () => {
     expect(validateGeneratedEnvelope(core), `${toolName} core fixture`).toBe(true)
     adapter.configureConcordAdapter({ runner: runnerWithContext(core) })
     const hostResult: any = await exportedTool.execute(hostCall(operation, {}), contextFor())
-    expect(hostResult).toMatchObject({ title: toolName, metadata: {} })
-    expect(typeof hostResult.output).toBe("string")
-    const envelope = JSON.parse(hostResult.output)
-    expect(hostResult.output).toBe(JSON.stringify(envelope))
-    expect(validateGeneratedEnvelope(envelope), `${toolName} returned invalid envelope: ${hostResult.output}`).toBe(true)
+    expect(hostResult.metadata).toEqual({})
+    expect(typeof hostResult.content).toBe("string")
+    expect(hostResult).not.toHaveProperty("output")
+    expect(hostResult.metadata).not.toHaveProperty("truncated")
+    const envelope = JSON.parse(hostResult.content)
+    expect(hostResult.content).toBe(JSON.stringify(envelope))
+    expect(validateGeneratedEnvelope(envelope), `${toolName} returned invalid envelope: ${hostResult.content}`).toBe(true)
     expect(envelope.tool).toBe(toolName)
   }
 })
@@ -242,12 +240,12 @@ test("request-wrapped tools refuse a missing request wrapper before any host eff
     const operation = contractOperations.find((candidate) => candidate.tool === toolName)!.id.split(".")[1]
     for (const args of [{ operation, input: {} }, { operation, request: null }, { operation, request: [] }, {}, { request: null }, { request: [] }, { request: "invalid" }, { operation: "unknown" }, { operation: "x".repeat(65536) }, { operation: 1 }]) {
       const result: any = await exportedTool.execute(args as any, contextFor())
-      const envelope = JSON.parse(result.output)
+      const envelope = JSON.parse(result.content)
       expect(envelope.error).toMatchObject({ kind: "invalid_input", effect_state: "none", retry_safe: false, recovery_action: { kind: "correct_request" } })
       expect(envelope.error.message).toContain("request wrapper")
       expect(envelope.tool).toBe(toolName)
       expect(envelope.operation).toBe("operation" in args && args.operation === operation ? operation : "")
-      expect(validateGeneratedEnvelope(envelope), result.output).toBe(true)
+      expect(validateGeneratedEnvelope(envelope), result.content).toBe(true)
       if (envelope.operation === "") {
         expect(validateGeneratedEnvelope({ ...envelope, origin: "core" })).toBe(false)
       }
@@ -259,61 +257,101 @@ test("request-wrapped tools refuse a missing request wrapper before any host eff
   expect(calls).toBe(0)
 })
 
-test("request-wrapped tools accept the Code Mode double-wrapped argument shape", async () => {
-  let invokeStdin = ""
-  const core = coreEnvelope("concord_work_browse", "list", "error", {
-    error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
+for (const [name, args, expected] of [
+  ["absent", { operation: "resolve", input: { secret: "private-value" } }, 'Missing request wrapper; top-level keys received: "operation", "input".'],
+  ["string", { request: '{"secret":"private-value"}' }, "Invalid request wrapper: received string."],
+  ["array", { request: ["private-value"] }, "Invalid request wrapper: received array."],
+  ["empty arguments", {}, "Missing request wrapper; no top-level keys received."],
+  ["null", { request: null }, "Invalid request wrapper: received null."],
+  ["number", { request: 42 }, "Invalid request wrapper: received number."],
+  ["512-byte key listing", { ["a".repeat(500)]: 1, last: 2 }, `Missing request wrapper; top-level keys received: "${"a".repeat(500)}", "last".`],
+  ["513-byte key listing", { ["a".repeat(501)]: 1, last: 2 }, `Missing request wrapper; top-level keys received: "${"a".repeat(501)}", additional keys omitted.`],
+] as const) {
+  test(`request wrapper refusal identifies ${name} without argument values`, async () => {
+    adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error("must not run") } } })
+    const result = await adapter.product_view.execute(args, contextFor())
+    const envelope = JSON.parse(result.content)
+    expect(envelope.error).toMatchObject({ kind: "invalid_input", adapter_reason: "invalid_request_wrapper", effect_state: "none", retry_safe: false, recovery_action: { kind: "correct_request" } })
+    expect(envelope.error.message).toBe(`${expected} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`)
+    expect(envelope.error.message).not.toContain("private-value")
+    expect(validateGeneratedEnvelope(envelope)).toBe(true)
   })
-  adapter.configureConcordAdapter({ runner: runnerWithContext((_argv: string[], input: string) => {
-    invokeStdin = input
-    return core
-  }) })
-  // opencode 1.18.30's Code Mode bridge delivers the published arguments to
-  // plugin tool execute wrapped one extra time under the schema's own
-  // `request` property.
-  const hostResult: any = await adapter.work_browse.execute({ request: { request: { operation: "list", input: {} } } }, contextFor())
-  const envelope = JSON.parse(hostResult.output)
-  expect(envelope.origin).toBe("core")
-  expect(envelope.outcome).toBe("error")
-  const sent = JSON.parse(invokeStdin)
-  expect(sent.operation).toBe("list")
-  expect(sent.input).toEqual({})
-  expect(sent.tool).toBe("concord_work_browse")
+}
+
+async function coordinatorDouble() {
+  const root = await mkdtemp(join(tmpdir(), "concord-wrapper-parity-"))
+  const coordinator = new URL("./evals/coordinator", import.meta.url).pathname
+  const production = new URL("./concord.ts", import.meta.url).pathname
+  const script = `import sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import run
+root = Path(sys.argv[2])
+for relative, content in run.double_sources(root, {}, sdk_tool="unused", production_concord=Path(sys.argv[3])).items():
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+`
+  const generated = Bun.spawnSync(["python3", "-c", script, coordinator, root, production])
+  expect(generated.exitCode, generated.stderr.toString()).toBe(0)
+  return import(join(root, ".opencode/plugins/coordinator/concord.ts"))
+}
+
+test("coordinator recording double matches production wrapper diagnostics", async () => {
+  const double = await coordinatorDouble()
+  const cases: unknown[] = [null, "not-an-object", [], { operation: "workflow_action", input: {} }, {}, { request: null }, { request: 2 }, { request: "private-value" }, { request: [] }, { ["a".repeat(500)]: 1, last: 2 }, { ["a".repeat(501)]: 1, last: 2 }]
+  for (const args of cases) {
+    const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
+    const expected = JSON.parse((await adapter.work_transition.execute(args, contextFor())).content)
+    expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }, JSON.stringify(args)).toEqual({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
+  }
 })
 
-test("a dropped top-level operation is recovered from the input copy", async () => {
-  let invokeStdin = ""
-  const core = coreEnvelope("concord_work_browse", "list", "error", {
-    error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
+for (const [name, args] of [
+  ["empty operation", { request: { operation: "", input: {} } }],
+  ["numeric operation", { request: { operation: 1, input: {} } }],
+  ["string input", { request: { operation: "workflow_action", input: "invalid" } }],
+  ["array input", { request: { operation: "workflow_action", input: [] } }],
+] as const) {
+  test(`coordinator double and production differ for ${name}`, async () => {
+    const double = await coordinatorDouble()
+    const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
+    expect(actual.error.message).toBe("Missing or invalid request wrapper: submit {request: {operation, input}}.")
+    if (typeof args.request.operation !== "string" || args.request.operation === "") {
+      adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error("synthetic host failure") } } })
+      await expect(adapter.work_transition.execute(args as any, contextFor())).rejects.toThrow("failed the adapter envelope contract")
+    } else {
+      const observations = []
+      for (const message of ["synthetic host failure one", "synthetic host failure two"]) {
+        adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error(message) } } })
+        const expected = JSON.parse((await adapter.work_transition.execute(args as any, contextFor())).content)
+        observations.push({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
+        expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }).not.toEqual(observations.at(-1))
+      }
+      expect(observations.map(item => item.message)).toEqual(["Error: synthetic host failure one", "Error: synthetic host failure two"])
+    }
   })
-  adapter.configureConcordAdapter({ runner: runnerWithContext((_argv: string[], input: string) => {
-    invokeStdin = input
-    return core
-  }) })
-  // The bridge can deliver the wrapper without the published top-level
-  // operation, leaving the caller's input copy as the only surviving name.
-  const hostResult: any = await adapter.work_browse.execute({ request: { request: { input: { operation: "list", product_id: "concord" } } } } as any, contextFor())
-  const envelope = JSON.parse(hostResult.output)
-  expect(envelope.origin).toBe("core")
-  const sent = JSON.parse(invokeStdin)
-  expect(sent.operation).toBe("list")
-  expect(sent.input).toEqual({ product_id: "concord" })
-})
+}
 
-test("an echoed operation copy never reaches the core payload", async () => {
-  let invokeStdin = ""
-  const core = coreEnvelope("concord_work_browse", "list", "error", {
-    error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
-  })
-  adapter.configureConcordAdapter({ runner: runnerWithContext((_argv: string[], input: string) => {
-    invokeStdin = input
-    return core
+test("wrapped record_delivery with commit evidence passes the wrapper guard", async () => {
+  const input = {
+    work_id: "work-1", expected_version: 1, action_id: "record_delivery", idempotency_key: "delivery-1",
+    fields: { delivery_artifact: "artifact:example", delivery_state: "asserted" },
+    evidence: [{ kind: "commit", authority: "github", locator_kind: "pull_request", locator: "https://github.com/example/project/pull/1", version: "0123456789abcdef0123456789abcdef01234567" }],
+  }
+  let invoked = false
+  adapter.configureConcordAdapter({ runner: runnerWithContext(() => {
+    invoked = true
+    return coreEnvelope("concord_work_transition", "workflow_action", "error", {
+      error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
+    })
   }) })
-  const hostResult: any = await adapter.work_browse.execute({ request: { operation: "list", input: { operation: "list", product_id: "concord" } } } as any, contextFor())
-  JSON.parse(hostResult.output)
-  const sent = JSON.parse(invokeStdin)
-  expect(sent.operation).toBe("list")
-  expect(sent.input).toEqual({ product_id: "concord" })
+  const result = await adapter.work_transition.execute(hostCall("workflow_action", input), contextFor())
+  const envelope = JSON.parse(result.content)
+  expect(envelope.error?.adapter_reason).not.toBe("invalid_request_wrapper")
+  expect(invoked).toBe(true)
+  expect(envelope.origin).toBe("core")
 })
 
 test("oversize core results become bounded ToolResult error envelopes", async () => {
@@ -325,10 +363,11 @@ test("oversize core results become bounded ToolResult error envelopes", async ()
   expect(Buffer.byteLength(JSON.stringify(oversized))).toBeGreaterThan(51_200)
   adapter.configureConcordAdapter({ runner: runnerWithContext(oversized) })
   const hostResult = await adapter.product_view.execute(hostCall("resolve", {}), contextFor())
-  expect(typeof hostResult).not.toBe("string")
-  if (typeof hostResult === "string") throw new Error("adapter returned a string ToolResult")
-  expect(Buffer.byteLength(hostResult.output)).toBeLessThanOrEqual(51_200)
-  const envelope = JSON.parse(hostResult.output)
+  expect(typeof hostResult.content).toBe("string")
+  expect(hostResult).not.toHaveProperty("output")
+  expect(hostResult.metadata).not.toHaveProperty("truncated")
+  expect(Buffer.byteLength(hostResult.content)).toBeLessThanOrEqual(51_200)
+  const envelope = JSON.parse(hostResult.content)
   expect(validateGeneratedEnvelope(envelope)).toBe(true)
   expect(envelope.error.kind).toBe("malformed_response")
   expect(envelope.error.adapter_reason).toBe("malformed_core_response")
@@ -363,9 +402,7 @@ test("project context is resolved before invoke", async () => {
 
 test("project resolution and envelopes use the live session directory", async () => {
   const requests: any[] = []
-  sessionDirectoryReader().bind({
-    get: async () => ({ data: { id: "session-1", directory: "/moved" }, response: new Response(null, { status: 200 }) }),
-  })
+  sessionDirectory = async () => "/moved"
   adapter.configureConcordAdapter({ runner: {
     async run(_argv: string[], input: string) {
       requests.push(JSON.parse(input))
@@ -373,7 +410,7 @@ test("project resolution and envelopes use the live session directory", async ()
       return { exitCode: 0, stdout: JSON.stringify(coreEnvelope("concord_product_view", "resolve", "ok", { result: { product_id: "product-1", projects: [], stage: "prototype" } })), stderr: "" }
     },
   } })
-  const result: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", {}), contextFor(() => {}, undefined, "/stale", "/stale")))
+  const result: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", {}), { ...contextFor(), directory: "/stale", worktree: "/stale" }))
   expect(result.outcome).toBe("ok")
   expect(requests[0]).toEqual({ directory: "/moved", worktree: "/moved" })
   expect(requests[1].call_envelope.directory).toBe("/moved")
@@ -382,9 +419,7 @@ test("project resolution and envelopes use the live session directory", async ()
 })
 
 test("an unreadable session directory refuses before core transport", async () => {
-  sessionDirectoryReader().bind({
-    get: async () => ({ data: { id: "session-1", metadata: {} }, response: new Response(null, { status: 200 }) }),
-  })
+  sessionDirectory = async () => { throw new Error("directory unreadable") }
   let calls = 0
   adapter.configureConcordAdapter({ runner: { async run() { calls++; throw new Error("core transport must not run") } } })
   const result: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", {}), contextFor()))
@@ -415,30 +450,32 @@ test("single core response rejects invalid trailing content", async () => {
 const foreignDigest = (envelope: Record<string, unknown>) => ({ ...envelope, manifest_digest: "sha256:" + "0".repeat(63) + "1" })
 
 test("a read answered by a newer core contract is typed as version skew", async () => {
-  const result: any = await runProduct(runnerWithContext((_argv: string[]) => foreignDigest(coreEnvelope("concord_product_view", "resolve", "ok", { result: { product_id: "product-1", projects: [], stage: "prototype" } }))))
+  const runner = runnerWithContext((_argv: string[]) => foreignDigest(coreEnvelope("concord_product_view", "resolve", "ok", { result: { product_id: "product-1", projects: [], stage: "prototype" } })))
+  const result: any = await runProduct(runner)
   assertAdapterEnvelope(result)
   expect(result.error.kind).toBe("transport_failure")
   expect(result.error.adapter_reason).toBe("manifest_mismatch")
   expect(result.error.effect_state).toBe("none")
   expect(result.error.recovery_action.kind).toBe("contact_operator")
-  // CD-0111 D4: the remedy names the operator and both digests, never a
-  // session restart.
-  expect(result.error.message).toContain("contact the operator with both digests")
+  expect(result.error.message).toContain("restart")
   expect(result.error.message).toContain("sha256:" + "0".repeat(63) + "1")
   expect(result.error.message).toContain(manifestDigest)
-  expect(result.error.message).not.toContain("restart")
+  expect(runner.calls()).toBe(2)
 })
 
-test("a mutation answered by a newer core contract reports unknown effect and names the remedy", async () => {
-  adapter.configureConcordAdapter({ runner: runnerWithContext(foreignDigest(coreEnvelope("concord_work_define", "capture", "ok", { changed_refs: [] }))) })
+test("a mutation answered by a newer core contract refuses without retry", async () => {
+  const runner = runnerWithContext(foreignDigest(coreEnvelope("concord_work_define", "capture", "ok", { changed_refs: [] })))
+  adapter.configureConcordAdapter({ runner })
   const result: any = await rawHostResult(adapter.work_define.execute(hostCall("capture", { title: "t", kind: "task", project_ids: ["p"], human_key: "ZZ-1", remote_issue_uuid: "u", url: "https://linear.app/example/issue/ZZ-1", idempotency_key: "k" }), contextFor()))
   assertAdapterEnvelope(result)
-  expect(result.error.kind).toBe("operation_conflict")
-  expect(result.error.adapter_reason).toBe("unknown_effect")
-  expect(result.error.effect_state).toBe("possible")
-  expect(result.error.recovery_action.kind).toBe("reconcile_operation")
-  expect(result.error.message).toContain("contact the operator with both digests")
-  expect(result.error.message).not.toContain("restart")
+  expect(result.error.kind).toBe("transport_failure")
+  expect(result.error.adapter_reason).toBe("manifest_mismatch")
+  expect(result.error.effect_state).toBe("none")
+  expect(result.error.recovery_action.kind).toBe("contact_operator")
+  expect(result.error.message).toContain("restart")
+  expect(result.error.message).toContain("sha256:" + "0".repeat(63) + "1")
+  expect(result.error.message).toContain(manifestDigest)
+  expect(runner.calls()).toBe(2)
 })
 
 test("a same-generation malformed response is still malformed_core_response", async () => {
@@ -645,8 +682,7 @@ test("mutation runner failures after the invoke started report a possible effect
 
 // ENOENT is the spawn's own failure: the binary never resolved and no child
 // started, so the refusal keeps effect none whatever the abort signal's
-// state. A healed skew retry keeps the possible effect: its first invoke's
-// child already ran, so the retry's ENOENT proves nothing about the commit.
+// state.
 test("an aborted signal does not mask a missing binary on a mutation", async () => {
   const controller = new AbortController()
   controller.abort()
@@ -658,7 +694,7 @@ test("an aborted signal does not mask a missing binary on a mutation", async () 
   } } })
   const missing: any = await rawHostResult(adapter.work_transition.execute(
     hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-1" }),
-    contextFor(undefined, controller),
+    contextFor(controller),
   ))
   assertAdapterEnvelope(missing)
   expect(calls).toBe(2)
@@ -667,34 +703,6 @@ test("an aborted signal does not mask a missing binary on a mutation", async () 
   expect(missing.error.effect_state).toBe("none")
   expect(missing.error.recovery_action.kind).toBe("contact_operator")
   expect(missing.error.details?.reconciled).toBeUndefined()
-
-  const skewPin = "sha256:" + "2".repeat(64)
-  try {
-    expect(adoptManifestDigest(skewPin)).toBe(true)
-    let retryCalls = 0
-    adapter.configureConcordAdapter({ runner: { async run() {
-      retryCalls++
-      if (retryCalls === 1) return { exitCode: 0, stdout: JSON.stringify(contextResponse()), stderr: "" }
-      if (retryCalls === 2) return { exitCode: 0, stdout: JSON.stringify(coreEnvelope("concord_work_transition", "lifecycle", "ok", { result: { changed_refs: [], next_valid_intents: [] }, changed_refs: [], next_valid_intents: [] })), stderr: "" }
-      if (retryCalls === 3) throw Object.assign(new Error("spawn concord ENOENT"), { code: "ENOENT" })
-      // The reconcile readback: context resolution, then the work read.
-      if (retryCalls === 4) return { exitCode: 0, stdout: JSON.stringify(contextResponse()), stderr: "" }
-      return { exitCode: 0, stdout: JSON.stringify(coreEnvelope("concord_work_browse", "list", "ok", { result: { items: [] } })), stderr: "" }
-    } } })
-    const retried: any = await rawHostResult(adapter.work_transition.execute(
-      hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-2" }),
-      contextFor(undefined, controller),
-    ))
-    assertAdapterEnvelope(retried)
-    expect(retryCalls).toBe(5) // context, skewed invoke whose child ran, healed retry whose binary is gone, readback context, readback read
-    expect(retried.error.kind).toBe("operation_conflict")
-    expect(retried.error.adapter_reason).toBe("unknown_effect")
-    expect(retried.error.effect_state).toBe("possible")
-    expect(retried.error.recovery_action.kind).toBe("reconcile_operation")
-    expect(retried.error.details.reconciled).toEqual({ found: false, lifecycle: null, version: null })
-  } finally {
-    resetManifestPinForTesting()
-  }
 })
 
 // A read's thrown runner failure keeps the no-effect refusal: the child's
@@ -734,24 +742,22 @@ test("oversized mutation envelopes reconcile the request work ID", async () => {
 })
 
 const contextResponse = (main_worktree = true, product_ids = ["product-1"]) => ({ project_id: "project-1", product_ids, scope_version: "1", main_worktree })
-const contextFor = (ask: (...args: unknown[]) => unknown = () => {}, controller = new AbortController(), directory = "/worktree", worktree = directory): any => ({ sessionID: "session-1", messageID: "message-1", agent: "agent-1", worktree, directory, abort: controller.signal, ask })
-// The envelope is the first line of the tool output. Failed best-effort side
-// effects append warning lines after it, so the JSON parse reads the first
-// line alone and a test that owns a warning asserts on the raw output.
-const rawHostResult = async (result: Promise<string | { output: string }>) => {
+const contextFor = (controller = new AbortController()): any => ({ sessionID: "session-1", messageID: "message-1", agent: "agent-1", signal: controller.signal, sessionDirectory })
+const rawHostResult = async (result: Promise<{ content: string; metadata: Record<string, unknown> }>) => {
   const value = await result
-  if (typeof value === "string") throw new Error("adapter returned a string ToolResult")
-  const newline = value.output.indexOf("\n")
-  return JSON.parse(newline === -1 ? value.output : value.output.slice(0, newline))
+  expect(typeof value.content).toBe("string")
+  expect(value).not.toHaveProperty("output")
+  expect(value.metadata).not.toHaveProperty("truncated")
+  return JSON.parse(value.content)
 }
 const assertAdapterEnvelope = (value: any) => {
   expect(validateGeneratedEnvelope(value), JSON.stringify(value)).toBe(true)
   expect(value.origin).toBe("adapter")
   expect(value.outcome).toBe("error")
 }
-const runProduct = (runner: any, options: { ask?: () => Promise<void>; controller?: AbortController } = {}) => {
+const runProduct = (runner: any, options: { controller?: AbortController } = {}) => {
   adapter.configureConcordAdapter({ runner })
-  return rawHostResult(adapter.product_view.execute(hostCall("resolve", { product_id: "product-1" }), contextFor(options.ask, options.controller)))
+  return rawHostResult(adapter.product_view.execute(hostCall("resolve", { product_id: "product-1" }), contextFor(options.controller)))
 }
 const runnerWithContext = (invoke: any) => {
   let calls = 0
@@ -761,7 +767,7 @@ const runnerWithContext = (invoke: any) => {
 test("boot reference documents survive the adapter JSON transport", async () => {
   // These compact documents model Go json.Marshal output, including its HTML
   // and Unicode separator escapes. The byte strings are the digest oracle.
-  const resume = String.raw`{"work_id":"work-1","version":3,"state":"intake","opening_steps":["intake","pick_type"]}`
+  const resume = String.raw`{"work_id":"work-1","version":3,"state":"intake","status":"Triaging","opening_steps":["intake","pick_type"]}`
   const handoff = String.raw`{"handoff_id":"handoff-1","work_id":"work-1","contract_version":1,"source_project_id":"source-1","target_project_id":"project-1","source_session_ref":"session-1","bounded_job":"\u003c\u003e\u0026\u2028\u2029MULTIBYTE\n\t\u0001","changes":[],"verification":[],"artifact_refs":[],"blockers":[],"next_action":"act","state":"recorded","recorded_at":"2026-01-01T00:00:00Z"}`.replace("MULTIBYTE", "界")
   const digest = (doc: string) => `sha256:${createHash("sha256").update(doc, "utf8").digest("hex")}`
   const reference = (doc: string) => ({ digest: digest(doc), total_bytes: Buffer.byteLength(doc, "utf8") })
@@ -840,12 +846,6 @@ const recordingRunner = () => {
   }
 }
 test("a native subagent call preserves ordinary caller grants without an ancestry read", async () => {
-  sessionDirectoryReader().bind({
-    get: async ({ path }) => {
-      expect(path?.id).toBe("session-1")
-      return { data: { id: "session-1", directory: "/worktree", parentID: "native-parent" }, response: new Response(null, { status: 200 }) }
-    },
-  })
   let seen: any
   adapter.configureConcordAdapter({ runner: runnerWithContext((_argv: string[], input: string) => {
     seen = JSON.parse(input)
@@ -862,9 +862,7 @@ test("a native subagent call preserves ordinary caller grants without an ancestr
 })
 
 test("an unreadable live session directory refuses before core transport", async () => {
-  sessionDirectoryReader().bind({
-    get: async () => ({ data: null, response: new Response(null, { status: 404 }) }),
-  })
+  sessionDirectory = async () => { throw new Error("directory unavailable") }
   const runner = recordingRunner()
   adapter.configureConcordAdapter({ runner })
   const result: any = await rawHostResult(adapter.product_view.execute(hostCall("snapshot", {}), contextFor()))
@@ -875,11 +873,10 @@ test("an unreadable live session directory refuses before core transport", async
   expect(runner.calls()).toEqual([])
 })
 
-test("an unbound directory reader refuses a concord call closed", async () => {
-  sessionDirectoryReader().bind(undefined)
+test("a missing session directory callback refuses a concord call closed", async () => {
   const runner = recordingRunner()
   adapter.configureConcordAdapter({ runner })
-  const result: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", { product_id: "product-1" }), contextFor()))
+  const result: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", { product_id: "product-1" }), { ...contextFor(), sessionDirectory: undefined }))
   assertAdapterEnvelope(result)
   expect(result.error.kind).toBe("transport_failure")
   expect(result.error.adapter_reason).toBe("session_directory_unreadable")
@@ -918,14 +915,14 @@ test("I/O, malformed, timeout, and cancellation outcomes remain schema-valid", a
   expect(cancelled.error.effect_state).toBe("none")
 })
 
-const runTransition = (runner: any, ask?: () => Promise<void>) => {
+const runTransition = (runner: any) => {
   adapter.configureConcordAdapter({ runner })
-  return rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-1" }), contextFor(ask)))
+  return rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-1" }), contextFor()))
 }
 
-const runWorkflowAction = (runner: any, input: Record<string, unknown>, ask?: () => Promise<void>) => {
+const runWorkflowAction = (runner: any, input: Record<string, unknown>) => {
   adapter.configureConcordAdapter({ runner })
-  return rawHostResult(adapter.work_transition.execute(hostCall("workflow_action", input), contextFor(ask)))
+  return rawHostResult(adapter.work_transition.execute(hostCall("workflow_action", input), contextFor()))
 }
 test("host publication round-trips legislative subjects unchanged", async () => {
   const input = {
@@ -966,9 +963,6 @@ for (const tampered of [false, true]) {
   test(`host mutation privately reconstructs projected pins; tampered=${tampered}`, async () => {
     const fixture = mutationProjectionFixture()
     if (tampered) fixture.pages[1].result.offset++
-    sessionDirectoryReader().bind({
-      get: async () => ({ data: { id: "session-1", directory: "/worktree" }, response: new Response(null, { status: 200 }) }),
-    })
     let reads = 0
     let writes = 0
     adapter.configureConcordAdapter({ runner: { async run(argv, input) {
@@ -984,7 +978,7 @@ for (const tampered of [false, true]) {
       return { exitCode: 0, stdout: JSON.stringify(coreEnvelope(request.tool, request.operation, "ok", page)), stderr: "" }
     } } })
     const raw = await adapter.work_transition.execute(hostCall("workflow_action", { work_id: "work-projection-0", action_id: "start_execution", expected_version: 2, idempotency_key: "projection-key" }), contextFor())
-    const output = typeof raw === "string" ? raw : raw.output
+    const output = raw.content
     const result = JSON.parse(output.split("\n")[0])
     expect(result.outcome).toBe("ok")
     expect(result.result).toEqual(fixture.envelope.result)
@@ -1034,7 +1028,7 @@ for (const capacity of ["room", "warnings-full", "bytes-full"] as const) {
       return { exitCode: 0, stdout: JSON.stringify(coreEnvelope(request.tool, request.operation, "ok", fixture.pages[0])), stderr: "" }
     } } })
     const raw = await adapter.work_transition.execute(hostCall("workflow_action", { work_id: "work-projection-0", action_id: "start_execution", expected_version: 2, idempotency_key: "projection-key" }), contextFor())
-    const output = typeof raw === "string" ? raw : raw.output
+    const output = raw.content
     const result = JSON.parse(output)
     expect(writes).toBe(1)
     expect(reads).toBe(1)
@@ -1080,7 +1074,7 @@ for (const blockedVerb of ["project-resolve", "invoke"] as const) {
         const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", {
           work_id: "work-1", expected_version: 2, target: "in_progress", reason: "Start work",
           idempotency_key: "recover-interruption", requested_budget_seconds: 1,
-        }), contextFor(() => {}, controller)))
+        }), contextFor(controller)))
         assertAdapterEnvelope(result)
         expect(result.outcome).toBe("error")
         // An uncertain mutation attempts readback with the same cancelled
@@ -1115,21 +1109,20 @@ for (const blockedVerb of ["project-resolve", "invoke"] as const) {
       const signals: AbortSignal[] = []
       const calls: string[] = []
       let abortedAt: number | null = null
-      sessionDirectoryReader().bind({
-        get: async ({ signal }) => {
-          signals.push(signal!)
-          signal!.throwIfAborted()
-          return await new Promise<RouteResult>((resolve, reject) => {
-            const abort = () => { abortedAt = performance.now(); clearTimeout(timer); reject(signal!.reason) }
+      sessionDirectory = async () => {
+          const signal = controller.signal
+          signals.push(signal)
+          signal.throwIfAborted()
+          return await new Promise<string>((resolve, reject) => {
+            const abort = () => { abortedAt = performance.now(); clearTimeout(timer); reject(signal.reason) }
             const timer = setTimeout(() => {
-              signal!.removeEventListener("abort", abort)
-              resolve({ data: { id: "session-1", directory: "/worktree" }, response: new Response("{}") })
+              signal.removeEventListener("abort", abort)
+              resolve("/worktree")
             }, 2_000)
-            signal!.addEventListener("abort", abort, { once: true })
+            signal.addEventListener("abort", abort, { once: true })
             controller.abort()
           })
-        },
-      })
+      }
       adapter.configureConcordAdapter({ runner: { async run(argv) {
         calls.push(argv[1])
         throw new Error("interrupted host context must stop before core transport")
@@ -1139,7 +1132,7 @@ for (const blockedVerb of ["project-resolve", "invoke"] as const) {
         const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", {
           work_id: "work-1", expected_version: 2, target: "in_progress", reason: "Start work",
           idempotency_key: "recover-context-read", requested_budget_seconds: 1,
-        }), contextFor(() => {}, controller)))
+        }), contextFor(controller)))
         assertAdapterEnvelope(result)
         expect(result.error.kind, JSON.stringify(result)).toBe("cancelled")
         expect(result.error.effect_state).toBe("none")
@@ -1168,7 +1161,7 @@ test("mutation cancellation kills the default runner's context child", async () 
     const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", {
       work_id: "work-1", expected_version: 2, target: "in_progress", reason: "Start work",
       idempotency_key: "recover-default-runner", requested_budget_seconds: 1,
-    }), contextFor(() => {}, controller)))
+    }), contextFor(controller)))
     assertAdapterEnvelope(result)
     expect(result.error.kind, JSON.stringify(result)).toBe("cancelled")
     expect(result.error.effect_state).toBe("none")
@@ -1238,7 +1231,7 @@ test("fake seams exercise context resolution and malformed-response handling", a
   adapter.configureConcordAdapter({
     runner: { async run(argv: string[], _input: string, _signal: AbortSignal) { calls.push(argv); return calls.length === 1 ? { exitCode: 0, stdout: JSON.stringify(contextResponse()), stderr: "" } : { exitCode: 0, stdout: "not-json", stderr: "diagnostic" } } },
   })
-  const context: any = { sessionID: "session-1", messageID: "message-1", agent: "agent-1", worktree: "/worktree", directory: "/worktree", abort: new AbortController().signal, ask: async () => {} }
+  const context = contextFor()
   const result: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", {}), context))
   expect(calls).toEqual([["concord", "project-resolve"], ["concord", "invoke"]])
   expect(result.outcome).toBe("error")
@@ -1268,7 +1261,7 @@ test("child stdout keeps a bounded diagnostic tail", async () => {
   expect(captured.stdout).toContain('"reason":"stop"')
 })
 
-// CD-0111 D1: the core path is the stamped release constant, never a PATH
+// The core path is the stamped installation constant, never a PATH
 // lookup. The transport must contain no ambient `concord` resolution, and an
 // unstamped adapter copy must refuse with missing_binary instead of spawning.
 test("core_binary_is_the_stamped_release_constant", async () => {
@@ -1285,64 +1278,6 @@ test("core_binary_is_the_stamped_release_constant", async () => {
   configureCoreBinary("concord")
 })
 
-// CD-0111 D2: a session that could not claim its host lease keeps the tools
-// closed, so the installer can never mistake it for an ended session.
-test("a session without a host lease refuses every core operation", async () => {
-  configureHostLease({ reset: true })
-  // The repository placeholder carries no release, so the claim fails the way
-  // any failed claim does: the fault is recorded and the tools stay closed.
-  await claimHostLease(process.pid)
-  adapter.configureConcordAdapter({ runner: runnerWithContext(coreEnvelope("concord_product_view", "resolve", "ok", { result: { product_id: "product-1", projects: [], stage: "prototype" } })) })
-  const envelope: any = await rawHostResult(adapter.product_view.execute(hostCall("resolve", {}), contextFor()))
-  expect(envelope.outcome).toBe("error")
-  expect(envelope.error.kind).toBe("transport_failure")
-  expect(envelope.error.adapter_reason).toBe("host_lease_missing")
-  expect(envelope.error.recovery_action.kind).toBe("contact_operator")
-  configureHostLease({ reset: true })
-})
-
-// A breaking-migration outage names the terminal behind each blocking pid, so
-// the lease claim carries the session's directory and worktree alongside it.
-test("the host lease claim names the session directory and worktree", async () => {
-  const claimed: any[] = []
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" },
-    runner: { async run(argv: string[], input: string) {
-      claimed.push({ argv, input: JSON.parse(input) })
-      return { exitCode: 0, stdout: JSON.stringify({ pid: 4242, pid_start: 1, release_root: "/releases/v11.0.0", core_binary: "concord", schema_version: 93, manifest_digest: manifestDigest, directory: "/workspace/project", worktree: "/wt" }), stderr: "" }
-    } },
-  })
-  await claimHostLease(4242, { directory: "/workspace/project", worktree: "/wt" })
-  expect(claimed).toHaveLength(1)
-  expect(claimed[0].argv[1]).toBe("host-lease")
-  expect(claimed[0].input.pid).toBe(4242)
-  expect(claimed[0].input.directory).toBe("/workspace/project")
-  expect(claimed[0].input.worktree).toBe("/wt")
-  configureHostLease({ reset: true })
-})
-
-// A session starting during a maintenance boundary must show the fence's
-// activation notice when admission fails.
-test("a lease claim refused by the maintenance fence carries the boundary notice", async () => {
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" },
-    runner: { async run() {
-      return {
-        exitCode: 1,
-        stdout: "",
-        stderr: "concord host-lease: hostlease: session admission is excluded by an open maintenance boundary: /releases/v11.0.1/bin/concord opened it at 2026-10-04T10:00:00Z; session admission reopens when the prepared release activates; activation command: python3 /downloads/concord-installer.py activate --version v11.0.1",
-      }
-    } },
-  })
-  await claimHostLease(4243)
-  const fault = hostLeaseFault()
-  expect(fault).toContain("host lease claim failed with exit 1")
-  expect(fault).toContain("session admission is excluded by an open maintenance boundary")
-  expect(fault).toContain("activation command: python3 /downloads/concord-installer.py activate --version v11.0.1")
-  configureHostLease({ reset: true })
-})
-
-
 test("portable continuation posture leaves host protocol names to the host surface", () => {
   for (const hostTerm of [
     "Concord",
@@ -1358,30 +1293,32 @@ test("portable continuation posture leaves host protocol names to the host surfa
   }
   expect(continuationSource).toContain("Do not end a turn to report progress.")
   expect(continuationSource).toContain("A wait is not a stop.")
-  expect(askingSource).toContain("Do not ask for permission to continue work already agreed")
+  expect(primaryConductSource).toContain("Do not ask for permission to continue work already agreed")
   expect(continuationSource).not.toContain("Do not ask for general permission to continue")
   expect(continuationSource.match(/When you stop,/g)?.length).toBe(1)
   expect(continuationSource).toContain("Context size alone does not justify a stop, handoff, or restart.")
   expect(continuationSource).toContain("through commits, checkpoints, reports, and logs")
-  const continuationText = continuationSource.replace(/\s+/g, " ")
-  expect(continuationText).toContain("`records.md` for durable-record resume reads and fresh-session brief placement")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("read the work's durable records and relevant ticket events")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("A blocking operator question is a stop. On a ticket frontend the stop is durable:")
+  expect(primaryConductSource).toContain("Reuse an approval when the task, scope, and consequence are unchanged.")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("Load `concord-pr-writing` when writing a pull request body or completion report.")
   expect(continuationSource).not.toContain("assignment comment")
   expect(continuationSource).not.toContain("receipt")
   expect(continuationSource).toContain("A summary does not replace durable records or carry authority")
-  expect(askingSource).toContain("When a standing rule or approved plan already settles a case, apply it.")
-  expect(askingSource).toContain("the decision and its evidence in the existing work record")
-  expect(askingSource).toContain("Changing the\noperator's approval boundary always requires approval of its exact wording.")
-  expect(askingSource).not.toContain("unsettled case")
-  expect(askingSource).toContain("does not waive an approval, safety rule, scope limit, or mandatory")
-  expect(askingSource).toContain("Ask the operator directly for the six approval classes")
-  expect(askingSource).toContain("Every operator approval question names the applicable class above or the existing")
-  expect(askingSource).toContain("operator-only reservation, and the concrete consequence that requires it.")
-  expect(askingSource).toContain("reservations include decisions accepted law expressly leaves to")
-  expect(askingSource).toContain("Without an applicable class or operator-only reservation, decide within your scope")
-  expect(askingSource).toContain("and record the reason instead of asking for discretionary approval.")
-  expect(askingSource).toContain("neither an RTE nor a Planner supplies permission or operator approval.")
-  expect(askingSource).toContain("Never risk irreversible customer-data loss without informed operator approval.")
-  expect(askingSource).toContain("follow admitted recovery routes, never bypass a gate.")
+  expect(primaryConductSource).toContain("When a standing rule or approved plan already settles a case, apply it.")
+  expect(primaryConductSource).toContain("the decision and its evidence in the existing work record")
+  expect(primaryConductSource).toContain("Changing the\noperator's approval boundary always requires approval of its exact wording.")
+  expect(primaryConductSource).not.toContain("unsettled case")
+  expect(primaryConductSource).toContain("does not waive an approval, safety rule, scope limit, or mandatory")
+  expect(primaryConductSource).toContain("Ask the operator directly for the six approval classes")
+  expect(primaryConductSource).toContain("Every operator approval question names the applicable class above or the existing")
+  expect(primaryConductSource).toContain("operator-only reservation, and the concrete consequence that requires it.")
+  expect(primaryConductSource).toContain("reservations include decisions accepted law expressly leaves to")
+  expect(primaryConductSource).toContain("Without an applicable class or operator-only reservation, decide within your scope")
+  expect(primaryConductSource).toContain("and record the reason instead of asking for discretionary approval.")
+  expect(primaryConductSource).toContain("neither an RTE nor a Planner supplies permission or operator approval.")
+  expect(primaryConductSource).toContain("Never risk irreversible customer-data loss without informed operator approval.")
+  expect(primaryConductSource).toContain("follow admitted recovery routes, never bypass a gate.")
   expect(handoffWritingSource).toContain("Keep standing rules in the files that own")
   expect(handoffWritingSource).toContain("link those files instead of repeating their rules in the assignment")
   expect(handoffWritingSource).toContain("scope and stop conditions in the assignment")
@@ -1392,18 +1329,21 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(recordsText).toContain("complete task-specific brief in the spawning message, never Linear")
   expect(recordsSource).not.toContain("carries only the agent's role")
   expect(handoffWritingSource).not.toContain("carries only the agent's role")
-  expect(recordsSource).toContain("Every Linear issue you create or rewrite and every work item you capture states")
-  expect(recordsSource).toContain("the problem with observed evidence")
-  expect(recordsSource).toContain("who or what it affects")
-  expect(recordsSource).toContain("checkable end state before any plan")
-  expect(recordsSource).toContain("Linear is for people. Concord and git hold agent state.")
-  expect(recordsSource).toContain("visible prose to about 600 characters at most")
-  expect(recordsSource).toContain("exact approval evidence")
-  expect(recordsSource).not.toContain("operator answers word-for-word in Linear")
-  expect(recordsSource).toContain("has no few-line cap")
-  expect(recordsSource).toContain("applies to new records; do not rewrite existing comments")
-  expect(askingSource.replace(/\s+/g, " ")).toContain("new-record standard and question-comment format in `records.md`")
-  expect(recordsText).toContain("question, recommendation, options and consequences visible and concise outside collapsed detail")
+  const primaryConductText = primaryConductSource.replace(/\s+/g, " ")
+  expect(primaryConductText).toContain("Every Linear issue you create or rewrite and every work item you capture states")
+  expect(primaryConductText).toContain("the problem with observed evidence")
+  expect(primaryConductText).toContain("who or what it affects")
+  expect(primaryConductText).toContain("checkable end state before any plan")
+  expect(primaryConductText).toContain("Ordinary issue progress comments are rare: start, blocker and done only.")
+  expect(recordsSource).toContain("List every law change in the pull request and completion report")
+  expect(primaryConductSource).toContain("Linear is for people. Concord and git hold agent state.")
+  expect(primaryConductSource).toContain("visible prose to about 600 characters at most")
+  expect(primaryConductSource).toContain("exact approval evidence")
+  expect(primaryConductSource).not.toContain("operator answers word-for-word in Linear")
+  expect(primaryConductSource).toContain("has no few-line cap")
+  expect(primaryConductSource).toContain("applies to new records; do not rewrite existing comments")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("new-record standard and question-comment format below")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("question, recommendation, options and consequences visible and concise outside collapsed detail")
   const sharedRules = [
     /Name each thing specifically/g,
     /one name throughout/g,

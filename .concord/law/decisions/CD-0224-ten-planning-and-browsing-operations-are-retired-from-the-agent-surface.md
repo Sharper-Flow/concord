@@ -86,7 +86,7 @@ The agent surface retires ten operations: `concord_domain.active_work`,
 compatibility path remains.
 
 The Product-row glance contract retires with its read. Its file
-.concord/docs/product-row-contract.md and its knowledge record are deleted,
+.concord/docs/product-row-contract.md is deleted,
 the way CD-0219 D2 deletes the launcher
 contracts whose subject retired. No C14 statement governs a live surface:
 the launcher render and the `concord_product_view.portfolio` read are both
@@ -160,14 +160,12 @@ are, and relation changes write current rows in one transaction.
 
 ## Verification
 
-- The implementing change binds the CD-0242 D2 anchor: the store keeps
-  current rows and finite snapshots, not an event log, and the surviving
-  relation kinds stay closed. Until that change lands,
-  the committed law-folder read is the executable anchor for
-  this record's law registration.
-- `internal/store.TestOverlapBlocksRemovesWorkFromReady` proves a
-  `resolve_overlap` `blocks` row holds the blocked item unready in the list.
-- `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` proves the
-  surviving relation kinds keep their own graph rules.
-- Committed law-folder snapshot validation binds the authored metadata and
-  the amended bodies into one content digest.
+- `internal/store.TestEventLogRetirementFreshStore` checks the fresh schema has
+  no `domain_events` or fold-guard objects and writes a current row. `cmd/concord.TestManagedSnapshotRetentionCountAndAge`
+  checks count and age pruning. `internal/store.TestRelationSchemaKindsMatchVocabulary`
+  checks that the relation table's closed kinds match the stored vocabulary.
+- `internal/store.TestOverlapBlocksRemovesWorkFromReady` checks that a
+  `resolve_overlap` `blocks` row holds the blocked item unready in the list,
+  appears in the blocker graph and releases readiness when the blocker terminates.
+- `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` checks cycle
+  refusal for `parent` and `blocks`, and accepts opposing `implements` edges.

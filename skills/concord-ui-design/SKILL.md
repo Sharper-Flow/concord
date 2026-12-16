@@ -1,6 +1,6 @@
 ---
 name: concord-ui-design
-description: Make a visual UI or UX change, wireframe, mock or preview in any Product — match its existing design system, hold an accessibility floor with linked WCAG criteria, produce an inspectable preview with its exact version before implementation, route UI/UX approval to the operator, and verify the result in a browser with screenshots. Use for visual design work, an interface-rule check of UI code, or preparing UI material for operator approval.
+description: Make a visual UI or UX change, wireframe, mock or preview in any Product — match its existing design system, hold an accessibility floor with linked WCAG criteria, use an inspectable preview with its exact version before implementation, route UI/UX approval to the operator, and verify the result in a browser with screenshots. Use for visual design work, an interface-rule check of UI code, or preparing UI material for operator approval.
 ---
 
 # UI design
@@ -16,8 +16,8 @@ decides nothing that belongs to the operator.
   a shipped method names no host tool, machine, model or private source, and
   grants no authority.
 - [Operator approval classes](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md):
-  UI/UX approval belongs to the operator; ask for it under the shared asking
-  instructions.
+  UI/UX approval belongs to the operator; ask for it under the primary
+  profile's conduct.
 
 ## Read the existing design system first
 
@@ -64,9 +64,17 @@ Accessibility is part of the quality of the result, not a feature to add.
   non-essential motion.
 - Check the change against the WCAG 2.2 success criteria it touches, at
   least: contrast for text (1.4.3), contrast for controls and graphics
-  (1.4.11), visible focus (2.4.7), focus not obscured (2.4.11), target size
-  (2.5.8) and animation from interactions (2.3.3). The W3C criteria links are
-  pinned in the skills README; this skill names them and copies nothing.
+  (1.4.11), text spacing (1.4.12), visible focus (2.4.7), focus not obscured
+  (2.4.11), target size (2.5.8) and animation from interactions (2.3.3).
+  For text spacing, apply all four user overrides together without changing
+  anything else, each relative to the font size: line height at least 1.5
+  times, spacing after paragraphs at least 2 times, letter spacing at least
+  0.12 times, and word spacing at least 0.16 times. Skip only a property the
+  text's language and script do not use. No content or functionality may be
+  lost. This tests tolerance of user overrides; it does not prescribe
+  authored values.
+  The W3C criteria links are pinned in the skills README; this skill names
+  them and copies nothing.
 
 Empty, error and loading states are design content, not afterthoughts. Name
 what happened and the next step, in the interface's own voice; an error that
@@ -97,37 +105,46 @@ A checkable set, adapted to the Product's stack and its own conventions:
 
 ## Preview before implementation
 
-Before changing Product code, produce an inspectable preview that answers the
-question at hand: a static mock, a throwaway route, or the change running on
-a branch. The question decides the shape — a look-and-feel question needs
-variants to compare side by side, a flow question needs the flow clickable,
-a state question needs the hard cases visible. One preview that answers
-nothing is worse than one crude one that answers the question.
+Before changing Product code, inspect mockups attached or linked to the ticket.
+Reuse one that is inspectable, has an identifiable exact version, and covers
+the requested design. Supplement it only for material decisions it does not
+cover; if no suitable mockup exists, prepare an inspectable preview. No
+particular design tool is required. A ticket you cannot read is not a ticket
+without mockups: get them from the caller or report the gap.
 
-A mock or throwaway route is throwaway from the start: trivially runnable,
-holding no persistence, surfacing the state it demonstrates. When it settles a
-decision, fold that decision into the real work; throwaway preview code never
-lands on the default branch. A preview that runs the real change on a branch
-is an exception: it exists to become the change, under the normal review and
-approval route.
+The preview must answer the question at hand: it may be a static mock, a
+throwaway route, or the change running on a branch. The question decides the
+shape — a look-and-feel question needs variants to compare side by side, a
+flow question needs the flow clickable, a state question needs the hard cases
+visible. One preview that answers nothing is worse than one crude one that
+answers the question.
 
-Identify the exact version shown: the base commit plus the diff or snapshot
-identity. Preview material without a version cannot be reviewed, compared or
-approved.
+Preview code for a mock or throwaway route is throwaway from the start:
+trivially runnable, holding no persistence, and surfacing the state it
+demonstrates. When it settles a decision, fold that decision into the real work;
+throwaway preview code never lands on the default branch. A preview that runs
+the real change on a branch is an exception: it exists to become the change,
+under the normal review and approval route.
+
+Identify the exact version shown: for code, the base commit plus the diff or
+snapshot identity; for a non-code artifact, a stable attachment or snapshot
+identifies the version. Preview material without a version cannot be reviewed,
+compared or approved.
 
 ## Operator approval
 
-UI/UX approval belongs to the operator. For UI/UX approval, follow `asking.md`
-in the shared instructions, including its screenshot and preview rule for
-Linear approval comments. The agent that holds the operator conversation
+UI/UX approval belongs to the operator. For UI/UX approval, follow the primary
+profile's conduct, including its screenshot and preview rule. The
+agent that holds the operator conversation
 presents the inspectable material and its exact version, then asks and records
 the answer in the work record. A delegated helper returns the material and its
 version to its caller and does not ask the operator itself. A minor correction
 that introduces no new design or interaction needs no fresh approval
 (CD-0243).
 
-A request to prepare a preview, a passing browser check, an approved plan, or
-a design the agent itself likes is never approval. Preparing material is not
+A ticket attachment, a request to prepare a preview, a passing browser check,
+an approved plan, or a design the agent itself likes is never approval.
+Approval must cover the exact version presented. Preparing material is not
 asking; asking is not approval.
 
 ## Verify in a browser
@@ -137,8 +154,11 @@ host exposes. Do not name a provider, assume one is installed, or install one.
 
 Reconnaissance before action: open the affected view, wait for it to settle,
 screenshot, then interact through the real controls. Capture the affected
-states and widths — including the empty and error states — and read the
-console for errors the screenshots do not show.
+states and widths — including the empty and error states and the text-spacing
+override — and read the console for errors the screenshots do not show. With
+the override applied, check affected views for clipped or overlapped text, text
+truncated with no control or link that reveals it, and controls that no longer
+fit or operate.
 
 A visual result without visual verification is a gap, not a pass. When no
 browser tool is exposed, say so plainly and report the gap with the rest of

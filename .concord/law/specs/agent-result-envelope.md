@@ -13,23 +13,23 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Envelope closure is a per-call schema property. The guarantee is proved by TestEnvelopeRejectsUnknownVariantsAndFields and TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome (internal/agentcontract/envelope_test.go)."
+      "exemption": "Envelope closure is a per-call schema property. See Verification for tested cases."
     },
     {
       "criterion": 2,
-      "exemption": "Completeness and refusal are per-call properties. TestDispatchWorkRemovalCommitsWithRecordedLinearIssue (internal/agent/work_removal_linear_test.go) checks the named work-pin omission, and TestUnavailableStoreRefusalMarshalsAsUnreachable (internal/agent/unreachable_envelope_test.go) checks the typed unreachable refusal and payload exclusion."
+      "exemption": "Completeness and refusal are per-call properties. See Verification for tested cases."
     },
     {
       "criterion": 3,
-      "exemption": "Output bounds are producer-enforced per call. Inline bounds are proved by TestEnvelopeHasHardSerializedLimit (internal/agentcontract/envelope_test.go), TestMutationResultProducerAcceptsCanonicalPayload (internal/agent/envelope_test.go), and TestBudgetFieldsRefuseOrBoundResultsStructurally (internal/agent/runtime_test.go). TestMutationProjectionFailedAttemptMutations, TestFullWorkListProjectionCursorIntegrity and TestFullWorkListProjectionMultibyteEnvelopeFit prove oversized projection transport."
+      "exemption": "Output bounds are producer-enforced per call. See Verification for tested cases."
     },
     {
       "criterion": 4,
-      "exemption": "Cursor binding is a dispatch property. The guarantee is proved by TestAuthenticatedCursorBindsOperationAndRejectsTampering (internal/agent/runtime_test.go)."
+      "exemption": "Cursor binding is a per-call property. See Verification for tested cases."
     },
     {
       "criterion": 5,
-      "exemption": "Durable-outcome honesty is an envelope property. TestOutcomeMismatchIsClosedAndCannotDowngrade (internal/agentcontract/envelope_test.go) proves closed outcome classification without a publication operation."
+      "exemption": "Outcome classification is an envelope property. See Verification for schema rejection cases."
     }
   ]
 }
@@ -45,16 +45,15 @@
 ## Context
 
 Every tool call needs one shared result law. This record fixes the strict JSON envelope with exactly one
-outcome per call, its universal fields, the durable outcomes, the typed error
+outcome per call, its universal fields, the typed error
 contract, pagination and output bounds, and adapter transport failures.
 ## Contract
 
 Recovery reconciles current state and names a caller action; no replay exists
 ([CD-0242](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) D2 and D12).
 
-The binding contract is sections 1 through 9: the four-outcome decision,
-universal fields, the `ok` payload forms, durable `pending` and `partial`
-outcomes, the closed error contract with recovery actions, omission semantics,
+The binding contract is sections 1 through 9: the two-outcome decision,
+universal fields, the `ok` payload forms, the closed error contract with recovery actions, omission semantics,
 pagination and output bounds with the producer-side completeness obligation,
 and adapter transport failures. Sections 10 through 12 record scenario requirements, rejected
 alternatives, and falsifiers, and carry no obligation.
@@ -65,13 +64,10 @@ Every Concord tool returns one strict JSON envelope with exactly one outcome:
 | Outcome | Meaning |
 |---|---|
 | `ok` | The requested logical operation completed. For mutations, all claimed effects are authoritative and attributable. |
-| `pending` | One durable typed operation exists and has not reached a final state. This is not success. |
-| `partial` | At least one cross-authority step occurred, but the logical operation did not complete. Completed/failed steps and recovery are explicit. This is not success. |
 | `error` | The request did not produce a successful logical result. Retry and recovery semantics are typed. |
 
 No `success` boolean exists. A committed-but-incomplete operation cannot hide under
-`ok`; a transport timeout cannot imply failure if the core has a durable pending or
-partial operation; and prose never owns result classification.
+`ok`; a transport timeout does not establish that no effect occurred; and prose never owns result classification.
 
 ## 2. Universal fields
 
@@ -81,9 +77,9 @@ Every outcome carries:
 |---|---|
 | `schema_version` | Envelope schema version. |
 | `manifest_digest` | Exact generated current-manifest digest bound to this client, session, invocation, and result. |
-| `origin` | `core` for a schema-valid core response. `adapter` only when no core envelope exists, for a fail-closed transport error or a pre-dispatch input refusal with no effect. |
+| `origin` | `core` for a schema-valid core response. `adapter` for a fail-closed transport error or a pre-dispatch input refusal. |
 | `tool`, `operation` | One accepted TS3/TS4 pair. A pre-dispatch wrapper refusal uses an empty `operation` if no accepted pair can be resolved. |
-| `outcome` | `ok|pending|partial|error`. |
+| `outcome` | `ok|error`. |
 | `next_cursor` | Opaque continuation token or `null`; always present, so absent never means silently truncated. |
 | `omissions` | Typed known omissions; empty when complete. |
 | `warnings` | Typed non-fatal warnings; empty when none. |
@@ -103,34 +99,18 @@ their domain fields.
 Mutation success additionally returns:
 
 - `changed_refs`: stable entity kind/ID/new version only—not a copied full state;
-- `next_valid_intents`: bounded typed tool/operation choices currently valid.
+- `next_valid_intents`: bounded typed tool/operation choices currently valid that no returned WorkPin carries. A returned WorkPin carries its work item's choices; neither the envelope nor the result repeats them.
 
 Routine success must be enough to choose the next action. An agent must not call a
 separate status/show tool merely to learn the resulting version, canonical reference,
 or next valid intent. The oversized-result transport in [§8.2](#82-lossless-oversized-result-transport)
 is the exception.
 
-## 4. Durable outcomes
+## 4. Effect uncertainty
 
-### `pending`
-
-Returns one `operation_ref` with stable operation ID, kind, version, current state,
-current step, update time, and safe `next_action`. The reference is the TS4 recovery
-authority, not a generic queue ID.
-
-### `partial`
-
-Returns:
-
-- the same versioned `operation_ref`;
-- ordered `completed_steps`;
-- optional `failed_step`;
-- typed `error`; and
-- one structural `recovery_action`.
-
-`partial` never includes `success` or starts a second operation on retry.
-Reconciliation uses the same operation ID,
-expected operation version, and idempotency identity.
+An error's `effect_state` reports whether effects are absent or possible. The
+caller reconciles possible effects before retrying and does not treat a
+transport timeout as proof that no effect occurred.
 
 ## 5. Error contract
 
@@ -140,7 +120,7 @@ Every error contains:
 kind
 retry_safe
 recovery_action
-effect_state         # none | possible; `partial` outcomes require partial
+effect_state         # none | possible
 message?             # human aid only; agents branch on kind/action
 current_versions[]?
 candidates[]?
@@ -239,6 +219,12 @@ bounded evidence from its authority only when needed.
   intent bound covers the current finite producer: 16 step actions, 64
   registered declarations, and 3 single-fire appends.
 
+Operation result payload schemas declare no per-field maximums of their own; a
+definition an operation input also uses keeps its input bounds. Producers
+enforce the page and graph bounds above; the serialized envelope ceiling and its
+typed whole-result `limit_exceeded` refusal bound all other result content.
+Envelope fields keep the bounds this section lists.
+
 If the requested page would cross any bound, the core returns fewer complete items
 plus a non-null cursor and explicit omission/continuation metadata. It never cuts an
 item except through the lossless transport in [§8.2](#82-lossless-oversized-result-transport),
@@ -252,10 +238,12 @@ invalidated source version returns `invalid_cursor`. No server session is requir
 
 ### 8.1 Producer-side completeness obligation
 
-The OpenCode adapter encodes each raw Concord envelope as one `ToolResult` object:
-`{title, output, metadata}`. The `output` field contains exactly one serialized
-envelope. OpenCode truncates tool output at 2,000 lines or 51,200 bytes, so the
-Concord envelope cap matches the pinned host transport limit.
+The OpenCode adapter returns one host `Tool.Result` per call. Its `content` is
+the single serialized envelope string; `metadata` carries no envelope copy and
+never contains `truncated`, and the result has no `output` key. OpenCode bounds
+tool output at 2,000 lines or 51,200 bytes, so the Concord envelope cap matches
+the pinned host byte limit. Before host handling, the adapter replaces an
+envelope exceeding 51,200 bytes with a valid error envelope.
 
 Every delegated or mutation-result producer validates the exact tool/operation
 payload against its closed generated output schema before exchange. It also
@@ -274,8 +262,7 @@ closed `malformed_response`/`invalid_input`, `limit_exceeded`, or
 
 Consumers reject malformed or oversized structured output. They never replace a
 rejected result with a head, tail, middle, or other excerpt; legitimate partial
-coverage uses only the existing `partial`, `omissions`, and pagination
-mechanisms.
+coverage uses omissions and pagination.
 
 ### 8.2 Lossless oversized-result transport
 
@@ -293,19 +280,20 @@ Tests prove both inline and reconstructed results meet the same completeness, ve
 
 ## 9. Adapter failures and local refusals
 
-When no valid core envelope is available, TS6's adapter may construct a minimal
+When no valid core envelope is available, or a core envelope carries a different
+manifest digest, TS6's adapter may construct a minimal
 `error` envelope with `origin=adapter`. Adapter origin includes
 transport failures, pre-dispatch input refusals,
 and native host failures. It never claims core authority.
 
 The [canonical envelope schema](../../../contracts/agent-tool-envelope.schema.json)
 owns the machine vocabulary. [Section 5](#5-error-contract) constrains recovery for each kind.
-Adapter errors admit effect `none` or `possible`, never `partial`.
+Adapter errors admit effect `none` or `possible`.
 The schema admits these adapter-origin kinds:
 
 | Kind | Meaning | Effect | Recovery |
 |---|---|---|---|
-| `transport_failure` | Host context, lease admission, binary, spawn, I/O, or bootstrap failure. | `none` | The typed action from section 5; bootstrap mismatch requires `contact_operator`. |
+| `transport_failure` | Host context, binary, spawn, I/O, or bootstrap failure. | `none` | The typed action from section 5; bootstrap mismatch requires `contact_operator`. |
 | `malformed_response` | No schema-valid core response exists. | `none`; an uncertain effect follows the rule at the end of this section. | The typed action from section 5; uncertain effects require recovery before retry. |
 | `timeout` | The deadline ended with no authoritative effect. | `none` | `retry_same_request` |
 | `cancelled` | Cancellation completed with no authoritative effect. | `none` | `retry_same_request` |
@@ -338,7 +326,6 @@ a reason and a kind beyond the input and manifest rules named below.
 | `cancelled_no_effect` | Cancellation ended without an effect. | `none` | `retry_same_request` |
 | `manifest_mismatch` | The core and adapter manifests disagree. | `none` | `contact_operator`: regenerate the current manifest and restart the session. |
 | `context_resolution_failed` | Host directory or ambient context resolution failed before invocation without a classified cause. | `none` | `contact_operator` |
-| `host_lease_missing` | The host lease admission gate refused invocation. | `none` | `contact_operator` |
 | `unknown_effect` | A mutation's effect remains uncertain. | `possible` | `reconcile_operation` |
 | `session_directory_unreadable` | The host cannot read the session directory. | `none` | `retry_same_request` |
 | `invalid_cli_input` | The CLI refused input before dispatch. | `none`, with `retry_safe=false` | `correct_request` |
@@ -429,32 +416,41 @@ compatibility treatment. Prose convenience is not sufficient evidence.
   When another operation, scope, or tampering attempt consumes it
   Then the core returns `invalid_cursor`.
 
-- Given a committed-but-incomplete cross-authority operation
-  When the caller inspects it
-  Then the outcome is `pending` or `partial` with a versioned operation
-  reference and recovery action, never `ok`.
+- Given an envelope whose outcome is `pending` or `partial`
+  When it is validated
+  Then it is rejected.
 
 ## Verification
 
-The envelope is a per-call property below scenario grain, so every criterion
-carries a typed exemption in the record naming the envelope test that proves
-the guarantee.
-
-- Criterion 1 is proved by `TestEnvelopeRejectsUnknownVariantsAndFields` and
-  `TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome`
-  (`internal/agentcontract/envelope_test.go`).
-- Criterion 2 is proved by `TestDispatchWorkRemovalCommitsWithRecordedLinearIssue`
-  (`internal/agent/work_removal_linear_test.go`), which checks the named work-pin
-  omission, and `TestUnavailableStoreRefusalMarshalsAsUnreachable`
-  (`internal/agent/unreachable_envelope_test.go`), which checks the typed refusal
-  and payload exclusion.
-- Criterion 3 is proved by `TestEnvelopeHasHardSerializedLimit`
-  (`internal/agentcontract/envelope_test.go`),
-  `TestMutationResultProducerAcceptsCanonicalPayload`
-  (`internal/agent/envelope_test.go`), and `TestBudgetFieldsRefuseOrBoundResultsStructurally`
-  (`internal/agent/runtime_test.go`).
-- Criterion 4 is proved by `TestAuthenticatedCursorBindsOperationAndRejectsTampering`
-  (`internal/agent/runtime_test.go`).
-- Criterion 5 is proved by `TestOutcomeMismatchIsClosedAndCannotDowngrade`
-  (`internal/agentcontract/envelope_test.go`).
-  Section 12 records the falsifiers for each guarantee.
+- Criterion 1: `internal/agentcontract.TestEnvelopeRejectsUnknownVariantsAndFields`
+  rejects an unknown outcome and top-level field.
+  `internal/agentcontract.TestEnvelopeRejectsUnknownFieldsAcrossEveryOutcome`
+  rejects unknown top-level fields on `ok` and `error`, and a nested error field.
+- Criterion 2: `internal/agent.TestDispatchWorkRemovalCommitsWithRecordedLinearIssue`
+  checks the work-pin omission on removal.
+  `internal/agent.TestUnavailableStoreRefusalMarshalsAsUnreachable` checks an
+  unavailable-store refusal and rejects a payload on that refusal.
+- Criterion 3: `internal/agentcontract.TestEnvelopeHasHardSerializedLimit`
+  rejects an oversized envelope.
+  `internal/agent.TestMutationResultProducerRejectsMalformedAndOverBudgetResults`
+  checks malformed and over-budget mutation result refusals.
+  `internal/agent.TestFullWorkReadBytePagesEnumerateExactlyOnce` checks intact
+  full work items and explicit continuation across byte-bounded pages;
+  `internal/agent.TestWorkSummaryBytePagesKeepContinuation` checks summary
+  enumeration across pages.
+  `internal/agent.TestMutationProjectionRequiresRetainedIdentity` checks
+  projection requires retained identity and withholds intent authority;
+  `internal/agent.TestMutationResultReceiptFailureRollsBackEffect` checks
+  rollback on receipt failure.
+  `internal/agent.TestMutationResultRetainedBytesScopeAndReplay` checks retained
+  bytes, scope, fragment reconstruction and replay.
+  `internal/agent.TestFullWorkListProjectionMixedEnumeration` checks intact
+  reconstruction and list continuation; `internal/agent.TestFullWorkListProjectionMultibyteEnvelopeFit`
+  checks multibyte reconstruction and rejects a mid-rune cursor.
+- Criterion 4: `internal/agent.TestAuthenticatedCursorBindsOperationAndRejectsTampering`
+  checks decoder rejection of wrong operation and tampering.
+  `internal/agent.TestFullWorkListProjectionCursorIntegrity` checks typed
+  `invalid_cursor` refusals for changed scope and filters and tampering.
+- Criterion 5: `internal/agentcontract.TestEnvelopeRejectsRetiredPublicationVariants`
+  asserts that the decoder and published schema reject `pending` and `partial`
+  variants built from a mutation success envelope.

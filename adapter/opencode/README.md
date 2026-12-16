@@ -4,13 +4,11 @@ The release installer owns adapter placement and version registration. Follow
 the [installation guide](../../.concord/docs/installation.md) for release artifacts,
 prerequisites, upgrade, and uninstall behavior.
 
-The release installer places the adapter under `~/.config/opencode/tools/` and
-registers the plugin entry module `concord-plugin.ts` in the host `plugin`
-array so OpenCode loads the typed tools. Keep the generated contract files
-beside the entry module. OpenCode invokes every function-valued export of a
-plugin entry module as a factory, so `concord-plugin.ts` exports exactly one
-default factory and re-exports the tool definitions from `concord.ts`; the tool
-modules are never used as entry points directly.
+The release installer registers the real `adapter-entry` directory under the
+Concord data root in the host `plugins` array. Its `index.ts` pins and exports
+the release plugin, which registers
+the typed tools directly with `codemode: false`. Each result carries one JSON
+envelope string in `content`.
 
 The adapter presents the registered client reference selected by
 `CONCORD_CLIENT_REF`, defaulting to `opencode`. It reads no private signing key.
@@ -129,10 +127,10 @@ Project locator. Register a `canonical_path` locator (or a matching `git_remote`
 before the adapter invokes a tool.
 
 Each ordinary tool call reads the session's current directory through
-`GET /session/{id}` on the client bound by the plugin factory, then passes that
-directory to `project-resolve` and the call envelope. It does not use the
+`ctx.session.get({ sessionID })` and uses `location.directory` for
+`project-resolve` and the call envelope. It does not use the
 plugin's startup directory, cache a Project, or reconstruct a host URL.
-A missing client, refused read, or absent directory returns a typed no-effect
+A failed read or absent directory returns a typed no-effect
 failure before core invocation. Host refusal messages remain visible.
 
 ## Verbatim first installation
@@ -168,6 +166,11 @@ OpenCode owns Task execution, child sessions, progress, cancellation, permission
 and model selection. The adapter does not intercept Task arguments, authorize
 subagents, package prompts, or read their results into Concord evidence.
 
+On OpenCode 2.4.1, every subagent runs in the background. Task returns a session
+ID with status running; when the child goes idle, the host sends a
+`<background-result kind="subagent">` report to the parent. Act on a child only
+from its completed report, never by polling or sleeping.
+
 The coordinator obtains independent review through native Task, then records
 `record_review` through `concord_work_transition.workflow_action` with
 `fields` containing `step_id`, `note`, `reviewer`, `result`, `commit`, and
@@ -188,17 +191,11 @@ The resolved Project owns the session's Product scope. An inherited
 Project's Products. A Project that spans Products refuses until the operator
 names one.
 
-### The calling-host registry probe
+### Host qualification and registry probe
 
-Preparing a session for managed work runs one bounded probe of the calling
-host: the bare `opencode debug config` command in the session's
-directory, under the environment the calling process already has. The probe
-resolves the registry the identity check reads, and Concord appends no
-wrapper, option, or placeholder to it. An interrupted probe is a typed
-transient failure, and the same request passes once the host answers.
-
-An operator who wraps the host binary does that in host configuration, outside
-this repository.
+Preparing a session for managed work probes the calling host with `opencode
+debug agents` and reads the JSON array for the identity check. The credential-free
+host qualification script is `scripts/qualify-opencode-host.py`.
 
 ### Recommended host permission and fallback configuration
 
@@ -215,8 +212,9 @@ hosts own those files and may configure their permissions independently.
 
 The native `concord-review` helper loads the review method, repairs in-scope
 findings and leaves changes uncommitted for its caller. It keeps Concord reads,
-denies workflow writes and publication, and delegates only to exploration and
-external lookup. Its shell rules preserve inherited host safety denies. These
+denies workflow writes and publication; delegation follows
+[CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md).
+Its shell rules preserve inherited host safety denies. These
 command-text rules are not a sandbox; its role also prohibits direct-store and
 wrapper bypasses.
 
@@ -233,9 +231,10 @@ the report is a claim, not attestation that a test ran.
 The native `concord-implement` helper accepts assigned paths or a subsystem,
 an outcome and a named check. It returns needs-decision for missing inputs or
 changes outside that assignment. For a Fix it proves the regression fails before
-the fix and passes after. It leaves changes uncommitted and reports exact paths,
-commands, exits and gaps. It shares the reviewer's read access, explore/lookup-only
-delegation, host safety and no-bypass boundaries; the caller owns workflow state
+the fix and passes after. It works in the worktree the caller names, by default
+the caller's, leaves changes uncommitted there and reports exact paths,
+commands, exits and gaps. It shares the reviewer's read access, host safety and
+no-bypass boundaries; delegation follows [CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). The caller owns workflow state
 and delivery.
 
 The native `concord-research` helper investigates a framed question within the
@@ -247,19 +246,21 @@ denials and the other helpers' workflow, host safety and no-bypass boundaries;
 read-only diagnostics are allowed, but command-text restrictions are not a sandbox.
 
 The native `concord-design` helper makes one bounded visual UI or UX change in
-assigned files in the caller's worktree, or produces a planning wireframe or mock
-the caller assigns. It has the implementer's edit-capable
-permissions, Concord reads, explore/lookup-only delegation and no-bypass boundaries.
-It returns uncommitted changes, checks and inspectable preview material:
-screenshots with their exact locations and a live preview URL whenever reachable,
-identifying the exact version shown. Missing scope or required approval returns
-needs-decision. The caller presents the material and obtains
-operator-owned UI/UX approval; a Task result never supplies it. Product browser
-tooling may be used when exposed by the host, but the profile adds no provider.
+assigned files in the worktree the caller names, by default the caller's, or
+produces a planning wireframe or mock the caller assigns. It has the
+implementer's edit-capable permissions, Concord reads and no-bypass boundaries;
+delegation follows [CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). It leaves changes uncommitted there and returns checks
+and inspectable preview material: screenshots with their exact locations and a
+live preview URL whenever reachable, identifying the exact version shown.
+Missing scope or required approval returns needs-decision. The caller presents
+the material and obtains operator-owned UI/UX approval; a Task result never
+supplies it. Product browser tooling may be used when exposed by the host, but
+the profile adds no provider.
 
-Hosts that enable helper-to-utility delegation must set OpenCode's
-[`subagent_depth`](https://github.com/anomalyco/opencode/blob/v1.18.29/packages/web/src/content/docs/config.mdx)
-to `2`. Its default `1` admits the helper but stops nested Tasks; the profile's
+Hosts that enable helper-to-helper-to-utility delegation under
+[CD-0256](../../.concord/law/decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md) must set OpenCode's
+[`experimental.subagent_depth`](https://github.com/anomalyco/opencode/blob/6f0514052a3c859894ad01bb14cc14dda1e44b96/packages/core/src/session/subagent-depth.ts#L14)
+to `3`. Its default `1` admits the helper but stops nested Tasks; the profile's
 Task allowlist does not override that host ceiling. Concord does not change it.
 
 The read-only utility definitions deny nested Task delegation. If a host wants
@@ -268,11 +269,11 @@ targets under its plugin tuple, for example:
 
 ```jsonc
 {
-  "plugin": [["opencode-model-routing", {
+  "plugins": [{"package": "opencode-model-routing", "options": {
     "agents": {
       "concord-review": { "fallback_models": ["provider/preferred", "provider/fallback"] }
     }
-  }]]
+  }}]
 }
 ```
 

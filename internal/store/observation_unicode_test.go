@@ -8,11 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/sharper-flow/concord/internal/payloadschema"
 )
 
-func TestObservationBoundsAgreeWithSchemaCodePoints(t *testing.T) {
+func TestObservationBoundsCountCodePoints(t *testing.T) {
 	for _, char := range []string{"x", "é", "😀"} {
 		for _, field := range []struct {
 			name string
@@ -30,21 +28,7 @@ func TestObservationBoundsAgreeWithSchemaCodePoints(t *testing.T) {
 					case "tags":
 						tags = []string{value}
 					}
-					input := map[string]any{"observation_id": "dob:0123456789abcdef", "product_id": "obs-product", "domain_id": "obs-domain", "statement": statement, "state": "open", "recorded_at": "2026-01-01T00:00:00Z"}
-					if refs != nil {
-						input["refs"] = refs
-					}
-					if tags != nil {
-						input["tags"] = tags
-					}
-					raw, err := json.Marshal(input)
-					if err != nil {
-						t.Fatal(err)
-					}
 					wantOK := count > 0 && count <= field.max
-					if err := payloadschema.Validate("domain_observation", raw); (err == nil) != wantOK {
-						t.Fatalf("schema: %v; want accepted=%v", err, wantOK)
-					}
 					if err := validateObservationBounds(statement, refs, tags); (err == nil) != wantOK {
 						t.Fatalf("store: %v; want accepted=%v (%d code points, %d bytes)", err, wantOK, count, len(value))
 					}
@@ -54,7 +38,7 @@ func TestObservationBoundsAgreeWithSchemaCodePoints(t *testing.T) {
 	}
 }
 
-func TestObservationCollectionBoundsAgreeWithSchema(t *testing.T) {
+func TestObservationCollectionBounds(t *testing.T) {
 	for _, field := range []struct {
 		name string
 		max  int
@@ -65,15 +49,7 @@ func TestObservationCollectionBoundsAgreeWithSchema(t *testing.T) {
 				for i := range values {
 					values[i] = fmt.Sprintf("é😀%d", i)
 				}
-				input := map[string]any{"observation_id": "dob:0123456789abcdef", "product_id": "obs-product", "domain_id": "obs-domain", "statement": "noticed", "state": "open", "recorded_at": "2026-01-01T00:00:00Z", field.name: values}
-				raw, err := json.Marshal(input)
-				if err != nil {
-					t.Fatal(err)
-				}
 				wantOK := count <= field.max
-				if err := payloadschema.Validate("domain_observation", raw); (err == nil) != wantOK {
-					t.Fatalf("schema: %v; want accepted=%v", err, wantOK)
-				}
 				var refs, tags []string
 				if field.name == "refs" {
 					refs = values

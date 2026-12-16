@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 )
@@ -29,9 +30,23 @@ func TestWorkPinIntentsMatchPlanFrontiers(t *testing.T) {
 				if err != nil || plan == nil || pin.Step != step.ID || pin.WorkflowType != string(planType) {
 					t.Fatalf("pin=%+v plan=%+v err=%v", pin, plan, err)
 				}
+				frontier := WorkflowStepPlanFrontier(*plan)
+				ids := make([]string, 0, len(frontier))
+				for _, candidate := range frontier {
+					ids = append(ids, candidate.ID)
+				}
+				want := []string{step.ID}
+				if step.ID == "review" && stepIDExists(plan.Steps, "implement") {
+					want = []string{"implement", "review"}
+				}
+				if !slices.Equal(ids, want) {
+					t.Fatalf("frontier = %v, want %v", ids, want)
+				}
 				for _, intent := range pin.NextValidIntents {
-					if intent.ActionID != "insert_step" && intent.ActionID != "pick_type" && !workflowPlanAllowsAction(plan, step.ID, intent.ActionID) {
-						t.Errorf("frontier %s advertises undeclared action %s", step.ID, intent.ActionID)
+					if intent.ActionID != "insert_step" && intent.ActionID != "pick_type" && !slices.ContainsFunc(frontier, func(candidate WorkflowPlanStep) bool {
+						return workflowPlanAllowsAction(plan, candidate.ID, intent.ActionID)
+					}) {
+						t.Errorf("frontier %v advertises undeclared action %s", ids, intent.ActionID)
 					}
 					if intent.Tool != "concord_work_transition" || intent.Operation != "workflow_action" || intent.ExpectedVersion != pin.Version {
 						t.Errorf("intent does not name an action at its pin version: %+v", intent)

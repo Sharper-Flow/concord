@@ -97,9 +97,6 @@ receive the same silence.
 
 ## Verification
 
-- `TestFixtureOverrideConsumptionIsProven` exercises the tracker in isolation,
+- `internal/agent.TestFixtureOverrideConsumptionIsProven` exercises the tracker in isolation,
   covering an unread key, an undeclared key, a mistyped key, and a scenario with
-  no overrides. The corpus alone cannot prove the guard works, because a passing
-  corpus only shows the guard was quiet.
-- `scripts/check-agent-jobs.py` validates the current scenario corpus without
-  requiring publication scenarios or a historical scenario count.
+  no overrides.

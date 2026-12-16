@@ -24,9 +24,6 @@ func TestProductChangingApprovalDerivesTheRegistryItPins(t *testing.T) {
 	if _, err := pm1fixture.SeedCommittedProductDomain(ctx, s, "product-1", "project-1", t.TempDir()); err != nil {
 		t.Fatalf("pm1fixture.SeedCommittedProductDomain: %v", err)
 	}
-	// Schema 174 retired the SQL Domain projection, so the registry exists
-	// only as committed content by construction: nothing can be rebuilt or
-	// pre-seeded, which is the state this approval must succeed in.
 	scopeVersion, _, err := s.ScopeVersion(ctx, "project-1")
 	if err != nil {
 		t.Fatal(err)
@@ -83,11 +80,7 @@ func TestProductChangingApprovalDerivesTheRegistryItPins(t *testing.T) {
 	}
 }
 
-// The approval owns its own demand. A registry an agent read earlier can be
-// gone by the time the approval runs: the projection was rebuilt for another
-// home, or the store was restored from a backup taken before the read. The
-// pin the agent holds is still correct, because it names committed content,
-// so the approval derives the registry again rather than refusing.
+// Approval derives the registry from committed content for its own validation.
 func TestProductChangingApprovalDerivesTheRegistryWithoutAPriorRead(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -101,8 +94,7 @@ func TestProductChangingApprovalDerivesTheRegistryWithoutAPriorRead(t *testing.T
 		t.Fatal(err)
 	}
 	env := mutationEnvelope(grant, scopeVersion)
-	// Learn the committed registry's root Domain through the production path
-	// before testing approval with every trace of the derived projection removed.
+	// Learn the committed registry's root Domain through the production path.
 	detail := dispatchRead(t, s, service, InvokeRequest{Tool: "concord_domain", Operation: "list", Input: json.RawMessage(`{"product_id":"product-1","page":{"cursor":null,"limit":10}}`)}, env)
 	if detail.Outcome != agentcontract.OutcomeOK {
 		t.Fatalf("domain list before the no-prior-read approval: %+v", detail.Error)
@@ -116,8 +108,7 @@ func TestProductChangingApprovalDerivesTheRegistryWithoutAPriorRead(t *testing.T
 		t.Fatalf("decode domain list: %v: %s", err, string(detail.Result))
 	}
 	rootDomainID := listed.Registry.RootDomainID
-	// The archived ops_runbook authoring left the live catalog (CD-0218 D1);
-	// the no-prior-read derivation journey runs on the implementation head.
+	// Run the derivation journey on the implementation workflow.
 	ctx = agentWorkflowSourceProof(t, ctx, s, "work-1")
 	if err := s.Transact(ctx, func(tx *store.Transaction) error {
 		return store.InitializeWorkflowTx(ctx, tx, store.WorkflowInitializationRequest{WorkID: "work-1", Actor: store.WorkflowActor{PrincipalRef: grant.PrincipalRef, ClientRef: grant.ClientRef, AgentRef: grant.AgentRef, SessionRef: grant.SessionRef, ActorClass: store.ActorAgent}, Now: fixedTime()})
@@ -136,7 +127,7 @@ func TestProductChangingApprovalDerivesTheRegistryWithoutAPriorRead(t *testing.T
 		"law_additions":            []any{},
 		"verification_obligations": []any{},
 	}
-	// Approval derives the registry from the committed home, not a stored projection.
+	// Approval derives the registry from the committed home.
 	resp, _ := approvedWorkflowContract(t, s, service, env, version, fields, "derived-registry-approval-no-read")
 	if resp.Outcome != agentcontract.OutcomeOK {
 		t.Fatalf("approve_contract with no stored registry present: %+v", resp.Error)

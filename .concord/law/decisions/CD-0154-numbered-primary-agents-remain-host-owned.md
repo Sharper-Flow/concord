@@ -41,7 +41,7 @@
   through the installer's existing retirement transaction.
 - **P12:** Serious: the agent name users select, its permission boundary, and
   which choices reach the operator change.
-- **Related:** CD-0043, CD-0063, CD-0242, and CD-0111
+- **Related:** CD-0043, CD-0063, and CD-0242
 
 ## Context
 
@@ -135,8 +135,8 @@ from the profile manifest. It loads the shipped review method, reviews the
 assigned step and repairs its in-scope findings. It leaves changes uncommitted;
 the caller commits and owns delivery and workflow state. There is no read-only
 review mode. It may read Concord law and work context, but must not write Concord
-state, publish, contact the operator or send session notices. It may delegate
-only to exploration and external lookup utilities. Host safety and assigned-path
+state, publish, contact the operator or send session notices. It delegates under
+[CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). Host safety and assigned-path
 permissions remain in force; model selection remains host-owned.
 
 `concord-verify` uses the same generated native Task distribution boundary. It
@@ -149,7 +149,7 @@ and a linked record; missing evidence remains unknown.
 The verifier must not edit files, repair failures, wait on CI, write planning or
 Concord state, commit, publish or contact the operator. The caller owns waits,
 evidence binding, review and delivery. The verifier may read Concord law and
-work context and delegate only to exploration and external lookup utilities.
+work context and delegates under [CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md).
 Its profile denies editing tools, CI watch and workflow writers, and declares
 no bash wildcard rule that could replace inherited host safety denies. Command-
 text restrictions are conduct controls, not a sandbox; connected tool exposure
@@ -157,7 +157,8 @@ and model selection remain host-owned. Its result alone is not an evidence
 binding. Utility boundaries remain unchanged.
 
 `concord-implement` uses the same generated native Task distribution boundary
-for one bounded Change, Fix or Removal in the caller's worktree. Its assignment
+for one bounded Change, Fix or Removal in the worktree the caller names, by
+default the caller's. Its assignment
 names the paths or subsystem, outcome and check. Missing inputs or a needed
 change outside the assignment return needs-decision rather than an expanded scope.
 For an executable Fix, it uses an existing test that fails for the reported
@@ -170,8 +171,8 @@ review rules. It leaves changes uncommitted and reports exact changed paths,
 commands, exits and gaps; the caller commits and owns workflow state, evidence
 binding and delivery.
 
-The implementer may read Concord law and work context and delegate only to
-exploration and external lookup utilities. It must not write planning or
+The implementer may read Concord law and work context and delegates under
+[CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). It must not write planning or
 Concord state, publish, contact the operator or send session notices. Its profile
 preserves inherited host safety denies without a bash wildcard rule and denies
 CLI write bypasses. The command-text rules are not a sandbox; the same boundary
@@ -181,8 +182,8 @@ remains host-owned, and utility nesting restrictions remain unchanged.
 `concord-research` uses the same generated native Task distribution boundary to
 investigate a framed question across repository and external sources. It accepts
 the caller's known context, scope and budget, resolves Product-law state through
-the committed law folder before law-dependent delegation, and delegates only to
-`concord-explore` and `concord-lookup`. It chooses follow-up questions from findings
+the committed law folder before law-dependent delegation, and delegates under
+[CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md). It chooses follow-up questions from findings
 and stops at sufficient evidence or the assigned budget. It returns claim-level
 citations, conflicting evidence, uncertainty, gaps and caller decisions; the
 driving session records the conclusion and owns workflow state and delivery.
@@ -197,7 +198,8 @@ Model selection remains host-owned. Exploration and lookup remain single-questio
 utilities with their existing no-delegation boundaries.
 
 `concord-design` uses the same generated native Task distribution boundary for
-one bounded visual UI or UX change within assigned files in the caller's worktree.
+one bounded visual UI or UX change within assigned files in the worktree the
+caller names, by default the caller's.
 It leaves changes uncommitted and reports exact changed paths, checks, exits and
 gaps, with inspectable preview material: a live preview URL or screenshots that
 identify the exact version shown. Missing scope or a required approval returns
@@ -207,7 +209,7 @@ from the operator before delivery.
 
 The designer may use the Product's browser verification tooling when exposed by
 the host. It keeps the implementer's edit-capable permissions, Concord reads,
-exploration/lookup-only delegation, inherited host safety denies, CLI hygiene and
+delegation under [CD-0256](CD-0256-step-helpers-may-start-allowlisted-step-helpers.md), inherited host safety denies, CLI hygiene and
 no-bypass boundaries. It must not write planning or Concord state, commit,
 publish, contact the operator or send session notices. The caller owns workflow
 state, evidence binding and delivery. Command-text restrictions are not a sandbox;
@@ -243,22 +245,18 @@ Utility results never become managed review or verification evidence.
 
 ## Verification
 
-- `python3 scripts/check-primary-prompts.py` validates the named profiles and the
-  inert intake example and their portable boundaries.
-- `python3 scripts/test-primary-prompts.py` proves the validator rejects broken
-  profiles and intake examples.
-- `python3 scripts/test-installer.py` proves all numbered primary-agent bytes
-  survive install, upgrade, repair, and uninstall while named profiles remain
-  managed.
-- The release workflow packages named primary profiles, never numbered host files.
-- `scripts/test-generate-agent-profiles.py` checks verifier tool and command
-  permissions, inherited safety denies and test-only instructions.
-- The same profile suite checks the implementer's bounded assignment, executable
-  Fix proof instructions, uncommitted results and effective permission rules.
-- It also checks the researcher's investigation loop, read-only permissions,
-  two-delegate boundary, CLI hygiene and inherited host safety denies.
-- It checks the designer's edit-capable permissions, versioned preview and
-  operator-owned approval instructions, two-delegate boundary and host safety.
-- `adapter/opencode/session-scope.test.ts` checks native helper Task pass-through
-  without dispatch; `adapter/opencode/primary-role.test.ts` checks read access
-  and write refusal before transport.
+- `scripts/check-primary-prompts.py` checks profile and example permission
+  probes and portable text boundaries.
+  Independent review checks instruction meaning and portable boundaries (D2–D4).
+- `adapter/opencode/primary-role.test.ts#Concord-Planner is refused every work-state writer and keeps the reads`
+  checks Planner's adapter guard refuses each work-state writer before the
+  guarded call and permits the read tools (D2).
+- `scripts/test-installer.py`, in
+  `InstallerTests.test_numbered_primary_agents_survive_install_upgrade_repair_and_uninstall`,
+  checks that numbered primary-agent bytes survive install, upgrade, repair and
+  uninstall and stay outside the installer manifest's managed agent files (D1).
+- `scripts/test-generate-agent-profiles.py` checks the generated reviewer,
+  verifier, implementer, researcher and designer profiles' mode, tool and
+  Concord-writer denials, shell rules that keep inherited host denies, and
+  Task allowlists (D2).
+- Release review checks named-profile packaging (D1–D2).

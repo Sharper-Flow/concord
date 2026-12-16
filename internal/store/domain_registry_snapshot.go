@@ -10,8 +10,8 @@ import "context"
 // connection must never hold. Inside the transaction the consumer
 // revalidates the proof's home binding and committed content with the bounded
 // small-file checks, then reads the snapshot the proof carries. There is no
-// second proof carrier, no Store-held cache, and no SQL Domain projection
-// (law-folder-authority.md, Committed reads).
+// second proof carrier and no Store-held cache (law-folder-authority.md,
+// Committed reads).
 
 // EstablishDomainRegistryProof verifies the Product's designated knowledge
 // home and returns the context carrying the proof that the Product's
@@ -64,7 +64,7 @@ func lawSnapshotForProduct(ctx context.Context, q queryer, productID, op string)
 // transaction consumes, and a context-free caller cannot hand one on.
 func (s *Store) EnsureWorkProductKnowledgeFresh(ctx context.Context, workID string) error {
 	if s == nil || s.db == nil {
-		return newFailure(KindUnavailable, "knowledge_index", "store is not open", false, "open a store before reading the committed Domain registry")
+		return newFailure(KindUnavailable, "domain_registry", "store is not open", false, "open a store before reading the committed Domain registry")
 	}
 	_, err := s.EstablishKnowledgeSourceSetProof(ctx, workID)
 	return err

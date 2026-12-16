@@ -170,6 +170,22 @@ func assemblePlanWorkflowActionEventsTx(ctx context.Context, tx *sql.Tx, request
 		values["delivery_state"] = workflowFieldStringDefault(fields, "delivery_state", "")
 	}
 	events = append(events, workflowTypedEvent(request.OperationID+":completed", WorkflowActionCompleted, request.WorkID, actor, request.Now, version+int64(len(events)), values))
+	recordStep := ""
+	switch request.ActionID {
+	case "record_clarify":
+		recordStep = "clarify"
+	case "record_diagnosis":
+		recordStep = "diagnose"
+	}
+	if plan != nil && recordStep != "" {
+		for _, step := range WorkflowStepPlanFrontier(*plan) {
+			if step.ID == recordStep && !step.Reviewed && len(step.Attempts) == 0 {
+				attempt := map[string]any{"step_id": recordStep, "note": workflowFieldStringDefault(fields, "note", ""), "actor": actor}
+				events = append(events, workflowTypedEvent(request.OperationID+":step-completed", WorkflowStepCompleted, request.WorkID, actor, request.Now, version+int64(len(events)), attempt))
+				break
+			}
+		}
+	}
 	return events, nil
 }
 
@@ -236,7 +252,7 @@ func applyCompleteWorkflowActionTx(ctx context.Context, tx *sql.Tx, scope *write
 	if result.ResultingVersion == 0 {
 		result.ResultingVersion = request.ExpectedVersion + 1
 	}
-	result.Result, _ = json.Marshal(map[string]any{"changed_refs": []any{map[string]any{"entity_kind": "work_item", "id": request.WorkID, "version": result.ResultingVersion}}, "next_valid_intents": []any{}, "operation_id": request.OperationID})
+	result.Result, _ = json.Marshal(map[string]any{"changed_refs": []any{map[string]any{"entity_kind": "work_item", "id": request.WorkID, "version": result.ResultingVersion}}, "operation_id": request.OperationID})
 	if _, err := tx.ExecContext(ctx, `UPDATE durable_operations SET result_kind='completed',result_payload=?,changed_refs=?,completed_at=? WHERE op_id=? AND attempt_epoch=?`, string(result.Result), workflowJSON([]string{fmt.Sprintf(`{"entity_kind":"work_item","id":%q,"version":%d}`, request.WorkID, result.ResultingVersion)}), request.Now.UTC().Format(time.RFC3339Nano), request.OperationID, 1); err != nil {
 		return result, wrapFailure(KindUnavailable, "workflow_action", "cannot complete durable workflow operation", true, "retry once the database is writable", err)
 	}

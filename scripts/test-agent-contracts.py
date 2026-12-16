@@ -15,6 +15,12 @@ payload_schema = json.loads((ROOT / "contracts/agent-tool-surface-payloads.schem
 
 
 class RetainedWorkflowPayloadTests(unittest.TestCase):
+    def test_result_obligation_id_has_no_output_only_maximum(self):
+        result_id = payload_schema["$defs"]["obligation_id"]
+        self.assertNotIn("maxLength", result_id)
+        self.assertNotIn("256", result_id.get("description", ""))
+        generator.schema_validate("a" * 257, result_id, payload_schema)
+
     def test_architecture_obligation_teaches_closed_evidence_kinds(self):
         binding = payload_schema["$defs"]["architecture_binding"]
         obligation = binding["properties"]["verification_obligations"]["items"]["properties"]["obligation_id"]
@@ -410,30 +416,36 @@ work_kinds_generator = _load_cli_module("cli_safety_work_kinds", "generate-work-
 native_run_statuses_generator = _load_cli_module("cli_safety_native_run_statuses", "generate-native-run-statuses.py")
 relation_vocabulary_generator = _load_cli_module("cli_safety_relation_vocabulary", "generate-relation-vocabulary.py")
 class PublicationPinGenerationTests(unittest.TestCase):
+    NAMES = generator.publication_tool_names(json.loads(generator.MANIFEST.read_text()), json.loads(generator.HOST_MANIFEST.read_text()))
+
     def test_pin_measures_the_production_publication(self):
         with unittest.mock.patch.object(generator.subprocess, "run") as run:
-            run.return_value.stdout = "135199\n"
-            projection = generator.ts_publication_pin_projection()
+            names = self.NAMES
+            run.return_value.stdout = json.dumps({"total": 135199, "tools": {name: 10 for name in names}})
+            projection, table = generator.ts_publication_pin_projection(names)
         self.assertIn("export const PINNED_PUBLISHED_TOTAL_BYTES = 135199;", projection)
+        self.assertEqual(set(json.loads(table)["tools"]), names)
         argv = run.call_args.args[0]
         self.assertEqual(argv[:2], ["bun", "-e"])
         self.assertIn("publishedRequestSchema(tool)", argv[2])
+        self.assertIn("definition.description", argv[2])
+        self.assertIn("definition.input", argv[2])
         self.assertIn("Buffer.byteLength", argv[2])
         self.assertEqual(run.call_args.kwargs["cwd"], ROOT)
 
     def test_pin_refuses_invalid_measurements(self):
-        for measurement in ["0", "-1", "true", "1.5", '"135199"', "{}", "noise"]:
+        for measurement in ["0", "-1", "true", "1.5", '"135199"', "{}", "noise", '{"total": 1, "tools": {}}']:
             with self.subTest(measurement=measurement):
                 with unittest.mock.patch.object(generator.subprocess, "run") as run:
                     run.return_value.stdout = measurement
                     with self.assertRaises(ValueError):
-                        generator.ts_publication_pin_projection()
+                        generator.ts_publication_pin_projection(self.NAMES)
 
     def test_measurement_failure_is_not_a_pin(self):
         with unittest.mock.patch.object(generator.subprocess, "run") as run:
             run.side_effect = subprocess.CalledProcessError(1, "bun")
             with self.assertRaises(subprocess.CalledProcessError):
-                generator.ts_publication_pin_projection()
+                generator.ts_publication_pin_projection(self.NAMES)
 
 
 class GeneratorWithoutBunTests(unittest.TestCase):
@@ -473,7 +485,7 @@ class GeneratorWithoutBunTests(unittest.TestCase):
         assert separator, "fixture lost the publication pin declaration"
         return head + separator + replacement.replace("{n}", tail.split(";", 1)[0]) + "\n"
 
-    def _main(self, *, check=True, require_bun=False, bun_present=False, mutate_read=None):
+    def _main(self, *, check=True, require_bun=False, bun_present=False, mutate_read=None, mutate_publication=None):
         attempts: list[list[str]] = []
         real_read_text = Path.read_text
         patches = [
@@ -484,10 +496,14 @@ class GeneratorWithoutBunTests(unittest.TestCase):
             unittest.mock.patch("shutil.which", self._which_with_bun if bun_present else self._which_without_bun),
             unittest.mock.patch.dict(os.environ, {"CONCORD_REQUIRE_BUN": "1"} if require_bun else {}),
         ]
-        if mutate_read is not None:
+        if mutate_read is not None or mutate_publication is not None:
             def intercepted(path, *args, **kwargs):
                 text = real_read_text(path, *args, **kwargs)
-                return mutate_read(text) if path.name == "generated-contract-tests.ts" else text
+                if path.name == "generated-contract-tests.ts" and mutate_read:
+                    return mutate_read(text)
+                if path.name == "agent-tool-publication-bytes.v1.json" and mutate_publication:
+                    return mutate_publication(text)
+                return text
             patches.append(unittest.mock.patch.object(Path, "read_text", intercepted))
         if not bun_present:
             for target in ("pathlib.Path.write_text", "pathlib.Path.mkdir"):
@@ -532,6 +548,22 @@ class GeneratorWithoutBunTests(unittest.TestCase):
             with self.subTest(pin=name):
                 code, _, _, err = self._main(mutate_read=mutate)
                 self._assert_no_bun_refusal(code, err)
+
+    def test_check_without_bun_refuses_malformed_or_stale_publication_table(self):
+        def missing_tool(text):
+            data = json.loads(text)
+            data["tools"].pop(next(iter(data["tools"])))
+            return json.dumps(data)
+        def stale_source(text):
+            data = json.loads(text)
+            data["source_digest"] = "sha256:" + "0" * 64
+            return json.dumps(data)
+        for mutate in (lambda text: "{}", missing_tool, stale_source):
+            with self.subTest(mutate=mutate):
+                code, attempts, _, err = self._main(mutate_publication=mutate)
+                self.assertEqual(code, 1, err)
+                self.assertEqual(attempts, [])
+                self.assertIn("agent-tool-publication-bytes", err)
 
     def test_check_without_bun_accepts_no_content_after_the_pin(self):
         code, _, _, err = self._main(mutate_read=lambda text: self._replace_pin(text, "{n};\n// content after the pin\n"))
@@ -791,60 +823,6 @@ class Ts2BudgetTests(unittest.TestCase):
                          "manifest tool list disagrees with the TS2 budget")
 
 
-class WriteSetCoordinationContractTests(unittest.TestCase):
-    def test_shared_instructions_distinguish_allocation_from_outcome_authority(self):
-        text = " ".join((ROOT / ".concord/instructions/asking.md").read_text().split())
-        for clause in (
-            "When the contracted outcome needs files outside the write set an RTE assigned, "
-            "ask that RTE to extend the write set, not the operator.",
-            "The RTE extends only write sets it assigned and coordinates any overlap",
-            "An extension changes neither the contracted outcome nor any approval: "
-            "also ask the operator when the edit falls in an approval class below.",
-            "Recording the RTE's write set in a captured task does not make it an operator limit.",
-            "File limits the operator stated remain binding, and the RTE cannot lift them.",
-            "A request outside the contracted outcome is new work.",
-        ):
-            with self.subTest(clause=clause):
-                self.assertIn(clause, text)
-
-    def test_roles_route_write_set_coordination_to_shared_instructions(self):
-        for path, clause in (
-            (".concord/roles/concord.md", "When the contracted outcome needs files outside a write set the RTE assigned, "
-             "follow the write-set route in the shared asking instructions."),
-            (".concord/roles/rte.md", "When an owner needs files outside a write set you assigned, "
-             "follow the write-set route in the shared asking instructions."),
-        ):
-            with self.subTest(path=path):
-                self.assertIn(clause, " ".join((ROOT / path).read_text().split()))
-
-
-class LinearVisualApprovalContractTests(unittest.TestCase):
-    def test_asking_requires_embedded_versioned_screenshots_and_reachable_preview(self):
-        text = " ".join((ROOT / ".concord/instructions/asking.md").read_text().split())
-        for clause in (
-            "For every Linear UI/UX approval comment, embed screenshots",
-            "exact material and version being approved",
-            "link the running development preview whenever the operator can reach it",
-            "Screenshots only in issue Resources or a link alone do not satisfy this rule",
-            "synthetic or redacted development material",
-            "no credentials or private details",
-        ):
-            with self.subTest(clause=clause):
-                self.assertIn(clause, text)
-
-    def test_skills_direct_approval_and_linear_questions_to_asking(self):
-        for path, clause in (
-            ("skills/concord-ui-design/SKILL.md",
-             "For UI/UX approval, follow `asking.md` in the shared instructions, "
-             "including its screenshot and preview rule for Linear approval comments"),
-            ("skills/concord-ticket-frontend/SKILL.md",
-             "For Linear question comments, follow `asking.md` in the shared instructions, "
-             "including its screenshot and preview rule for UI/UX approval comments"),
-        ):
-            with self.subTest(path=path):
-                self.assertIn(clause, " ".join((ROOT / path).read_text().split()))
-
-
 class CurrentSkillReferenceTests(unittest.TestCase):
     CURRENT = "https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md"
 
@@ -1091,12 +1069,12 @@ class LawWritingSkillTests(unittest.TestCase):
 class MethodSkillTests(unittest.TestCase):
     """CD-0246 D1 and D3: portable method skills ship like any admitted skill."""
 
-    NAMES = ("concord-adoption", "concord-diagnosis", "concord-codebase-design", "concord-work-shaping", "concord-retrospective", "concord-instruction-writing", "concord-review", "concord-improve-codebase-architecture", "concord-architecture-writing", "concord-readme-writing", "concord-ui-design", "concord-ticket-writing", "concord-project-updates", "concord-pr-writing", "concord-research-writing", "concord-handoff-writing", "concord-test-design", "concord-diagram-writing", "concord-grill-me")
+    NAMES = ("concord-adhoc-run", "concord-adoption", "concord-diagnosis", "concord-codebase-design", "concord-work-shaping", "concord-retrospective", "concord-instruction-writing", "concord-review", "concord-improve-codebase-architecture", "concord-architecture-writing", "concord-readme-writing", "concord-ui-design", "concord-ticket-writing", "concord-project-updates", "concord-pr-writing", "concord-research-writing", "concord-handoff-writing", "concord-test-design", "concord-diagram-writing", "concord-grill-me")
     # Skills whose method text adapts Matt Pocock's MIT-licensed upstream and
     # keep his notice; concord-diagram-writing keeps its own upstream notices;
-    # concord-project-updates and other original Concord skills carry the
+    # concord-project-updates, concord-adhoc-run and other original Concord skills carry the
     # repository license.
-    UPSTREAM_ADAPTED_SKILLS = (frozenset(NAMES) | {"concord-law-writing"}) - {"concord-project-updates", "concord-diagram-writing"}
+    UPSTREAM_ADAPTED_SKILLS = (frozenset(NAMES) | {"concord-law-writing"}) - {"concord-project-updates", "concord-diagram-writing", "concord-adhoc-run"}
     OPERATIONS = {"concord_domain.list", "concord_domain.detail", "concord_product_view.resolve"}
 
     def content(self, name):
@@ -1118,102 +1096,15 @@ class MethodSkillTests(unittest.TestCase):
         content = self.content("concord-diagnosis") + "\nSearch with github_search_code first.\n"
         self.assertTrue(any("host tool" in finding for finding in self.findings("concord-diagnosis", content)))
 
-    def test_instruction_writing_description_names_each_instruction_surface(self):
-        description = self.content("concord-instruction-writing").split("description: ", 1)[1].split("\n", 1)[0]
-        for surface in ("agent instructions", "agent and role profiles", "shared instruction files", "skills", "AGENTS.md", "agent-definition manifests"):
-            with self.subTest(surface=surface):
-                self.assertIn(surface, description)
-
-    def test_law_writing_routes_to_the_general_method(self):
-        content = self.content("concord-law-writing")
-        self.assertIn("Load the shipped `concord-instruction-writing` skill", content)
-
-    def test_research_findings_link_one_home_without_automatic_copy(self):
-        expectations = {
-            "concord-research-writing": (
-                "research with a durable result as one cited research record under `.concord/docs/` in the Product's designated Git knowledge home",
-                "Where no knowledge home is designated, place it where the requester or the repository's documentation places such notes",
-                "only when the operator requests it",
-                "link the full report from the issue",
-                "result and limitations on the ticket",
-                "law, architecture reference and product vision in Git",
-                "settled decisions and consequences",
-                "private data out of Linear and public repository content",
-            ),
-            "concord-project-updates": (
-                "only on operator request",
-                "link the full report",
-                "`concord-research-writing`",
-            ),
-        }
-        for name, phrases in expectations.items():
-            content = " ".join(self.content(name).split())
-            for phrase in phrases:
-                with self.subTest(skill=name, meaning=phrase):
-                    self.assertIn(phrase, content)
-            self.assertNotIn("development-time copy, not a second long-term home", content)
-
-    def test_linear_writing_standard_and_placement_have_one_home(self):
-        records = " ".join((ROOT / ".concord/instructions/records.md").read_text().split())
-        canonical = ("about 600 characters", "no few-line cap", "one fact each", "no supported non-Linear carrier")
-        for phrase in canonical + (
-            "exact approval evidence", "ordinary answers", "Concord step records",
-            "has not read the issue", "paths, IDs, commands, counts",
-            "one sentence", "two lines", "2–3 columns", "bold only for the one thing",
-            "one event heading", "code formatting only for things a reader copies",
-            "Cut restated rules, history, hedging", "+++ Agent detail",
-            "rare: start, blocker and done", "spawning message", "never Linear",
-            "captured work task", "concord_work_browse.list", "detail=full",
-            "concord_work_trace.resume", "blockers and waits", "drain acknowledgements",
-            "knowledge home", "coordination project description", "no Concord item", "Before capture",
-            "all visible text outside every collapse", "including text after a collapse",
-            "one event per record", "earlier diagnosis and evidence", "not a transcript",
-            "whole-project progress", "owner's completion report", "unresolved questions",
-            "known limitations", "merged, deployed and verified visible", "exact approval and quoted wording",
-            "timers", "notification owners", "safe-resume detail",
-            "question, recommendation, options and consequences", "visible and concise",
-            "Your decision needed", "names the delegated agent's role", "complete task-specific brief",
-            "objective, write set, exclusions, checks, stop conditions and return point",
-            "the item owner preserves the durable assignment",
-            "RTE succession, before acting", "read the work's durable records and relevant ticket events",
-            "never omit them", "Herdr tab title", "Concord work record for the ticket",
-        ):
-            with self.subTest(meaning=phrase):
-                self.assertIn(phrase, records)
+    def test_writing_skills_point_to_records_and_carry_an_example(self):
         for name in ("concord-ticket-writing", "concord-project-updates", "concord-handoff-writing", "concord-pr-writing", "concord-research-writing"):
-            content = " ".join(self.content(name).split())
-            for phrase in ("records.md", "### Example:", "Before:", "After:"):
-                with self.subTest(skill=name, meaning=phrase):
-                    self.assertIn(phrase, content)
-            for phrase in canonical:
-                with self.subTest(skill=name, single_home=phrase):
-                    self.assertNotIn(phrase, content)
-        examples = {
-            "concord-handoff-writing": ("Timer: pending", "Notification:", "Stop state:", "Spawning message:"),
-            "concord-project-updates": ("project has completed its migration", "Next decision:", "+++ Agent detail"),
-            "concord-pr-writing": ("merged and deployed",),
-            "concord-work-shaping": ("Before:", "After:", "Concord step record quotes the answer"),
-            "concord-ticket-writing": ("one simple visible result line", "collapse why and how", "Implement complete", "+++ Agent detail"),
-        }
-        for name, phrases in examples.items():
-            content = " ".join(self.content(name).split())
-            for phrase in phrases:
-                with self.subTest(example=name, meaning=phrase):
-                    self.assertIn(phrase, content)
-        rte = " ".join((ROOT / ".concord/roles/rte.md").read_text().split())
-        for phrase in ("records.md", "assigning a stream, identifying its owner and resuming work", "successor RTE follows", "another item's step notes"):
-            with self.subTest(role="RTE", meaning=phrase):
-                self.assertIn(phrase, rte)
-        self.assertNotIn("new-session assignment's complete task-specific brief in one assignment comment", rte)
-        self.assertNotIn("Preserve full operator answers word-for-word in Linear", records)
-        frontend = " ".join(self.content("concord-ticket-frontend").split())
-        self.assertIn("question-comment format in `records.md`", frontend)
-        asking = " ".join((ROOT / ".concord/instructions/asking.md").read_text().split())
-        self.assertIn("question-comment format in `records.md`", asking)
-        role = " ".join((ROOT / ".concord/roles/concord.md").read_text().split())
-        for phrase in ("reads `records.md` names", "`linear_issue_key`", "never by matching titles", "retained native verification"):
-            with self.subTest(role="Concord", meaning=phrase):
-                self.assertIn(phrase, role)
+            with self.subTest(skill=name):
+                content = self.content(name)
+                self.assertIn("records.md", content)
+                self.assertIn("### Example:", content)
+                example = content.split("### Example:", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
+                self.assertIn("Before:", example)
+                self.assertIn("After:", example)
 
     def test_every_skill_keeps_its_license_notice(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -1392,7 +1283,7 @@ class AdapterHostPinTests(unittest.TestCase):
             "schema_version": "1.0",
             "sources": ["adapter/opencode"],
             "packages": [
-                {"name": "@opencode-ai/plugin", "version": "1.0.0", "declares": "the host tool surface"},
+                {"name": "@opencode/plugin", "version": "2.3.2", "declares": "the host tool surface"},
                 {"name": "runtime-types", "version": "2.0.0", "declares": "the ambient runtime globals"},
             ],
             "typescript": "5.9.3",
@@ -1404,14 +1295,6 @@ class AdapterHostPinTests(unittest.TestCase):
                 "allowJs": True,
             },
             "allowances": [{"file": "example.ts", "code": "TS2322", "count": 1, "state": "outstanding", "issue": 1, "reason": "a recorded divergence"}],
-            "runtime_probe": {
-                "probe_identity": "tool-result-contract-v1", "runner": "python3 scripts/probe-adapter-host-result.py", "observed_on": "2026-08-29", "host_package": "opencode-ai", "host_version": "1.0.0",
-                "source_urls": ["https://example.com/registry", "https://example.com/truncate"],
-                "commands": {"bare": "bunx opencode-ai@1.0.0 --pure debug agent build --tool result-probe_bare --params '{}'", "conforming": "bunx opencode-ai@1.0.0 --pure debug agent build --tool result-probe_conforming --params '{}'"},
-                "bare_object_failure": {"status": "failed", "exit_code": 1, "error_contains": "undefined is not an object (evaluating 'c.split')"},
-                "conforming_result_success": {"status": "passed", "exit_code": 0, "output": "{}", "metadata_truncated": False},
-                "limits": {"max_bytes": 51200, "max_lines": 2000},
-            },
         }
 
     def findings(self, mutate=None, pin=None):
@@ -1427,16 +1310,6 @@ class AdapterHostPinTests(unittest.TestCase):
 
     def test_fixture_is_valid_so_tamper_cases_isolate_one_defect(self):
         self.assertEqual(self.findings(), [])
-
-    def test_missing_runtime_probe_evidence_is_rejected(self):
-        def mutate(value):
-            del value["runtime_probe"]
-        self.assertTrue(any("does not satisfy its contract" in f for f in self.findings(mutate)))
-
-    def test_stale_runtime_probe_version_is_rejected(self):
-        def mutate(value):
-            value["runtime_probe"]["host_version"] = "2.0.0"
-        self.assertTrue(any("version does not match" in f for f in self.findings(mutate)))
 
     def test_ambient_type_package_that_is_not_pinned_is_rejected(self):
         def mutate(value):
@@ -1455,7 +1328,7 @@ class AdapterHostPinTests(unittest.TestCase):
 
     def test_version_range_is_rejected(self):
         def mutate(value):
-            value["packages"][0]["version"] = "^1.18.23"
+            value["packages"][0]["version"] = "^2.3.2"
         self.assertTrue(any("does not satisfy its contract" in f for f in self.findings(mutate)))
 
     def test_non_strict_typecheck_is_rejected(self):
@@ -2353,6 +2226,28 @@ class StrictFailureControls(unittest.TestCase):
         self.assertTrue(error.startswith("host declarations could not be installed"), error)
         self.assertIn("network unreachable", error)
 
+    def test_host_staging_ignores_expired_manifests_and_keeps_exact_pins(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fake_bun = Path(directory) / "bun"
+            fake_bun.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "args = sys.argv[1:]\n"
+                "if '--no-cache' not in args:\n"
+                "    sys.exit('expired manifest cache blocks resolution')\n"
+                "if args[0] != 'add' or sorted(args[1:]) != sorted(['--no-cache', '--exact', 'example@1.2.3', '@scope/host@4.5.6']):\n"
+                "    sys.exit('expected exact pinned install')\n",
+                encoding="utf-8",
+            )
+            os.chmod(fake_bun, 0o755)
+            pin = {
+                "sources": ["adapter/opencode"],
+                "compiler_options": {},
+                "packages": [{"name": "example", "version": "1.2.3"}, {"name": "@scope/host", "version": "4.5.6"}],
+            }
+            error = lane_checker.stage_host_workspace(str(fake_bun), pin, Path(directory) / "workspace")
+        self.assertIsNone(error, error)
+
     def test_host_sources_refresh_without_reinstalling_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "repository"
@@ -2441,7 +2336,6 @@ class ExternalSuiteRoutingOptionsTests(unittest.TestCase):
         "typescript": "5.9.3",
         "compiler_options": {},
         "allowances": [],
-        "runtime_probe": {},
     }
 
     def _main(self, argv, fake=None, which="/fake/bun", staging=lambda *args: None, require_bun=False, pin_loader=None):

@@ -11,10 +11,9 @@ method adds no authority, approval or workflow gate under
 [skill admission](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md).
 Respect the [workflow contract](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md).
 
-## Linear records: writing and placement
+## Delegation brief and placement
 
-Follow the shared `records.md` instructions for the Linear writing standard and
-placement.
+Follow `records.md` for the delegation brief and its placement.
 
 ### Example: pending timer handoff
 
@@ -39,12 +38,10 @@ After:
 ## Bound the work
 
 State task identity, objective, scope and stop conditions in the assignment.
-For a delivery stream, specify its write set, exclusions, checks and return
-point: who reports what to whom. Say what the next agent will
-be used for and tailor the handoff to that purpose.
+For a delivery stream, state the return point: who reports what to whom. Say
+what the next agent will be used for and tailor the handoff to that purpose.
 
-Follow `records.md` for the delegation brief and its placement. Host locators
-such as session identifiers and worktree paths belong in
+Host locators such as session identifiers and worktree paths belong in
 the spawning message, not the description.
 
 Name relevant methods when they help the next agent carry out
@@ -58,7 +55,23 @@ the assignment. Move added context to its owning file instead of expanding the
 prompt. Preserve unresolved decisions and evidence in their
 owning records; link them from the handoff.
 
-Do not duplicate content already captured in specs, plans, issues, commits or
-diffs. Redact secrets and private data. A good handoff lets the next agent find
-the current assignment, act within its bounds and return the result without
-reconstructing a transcript.
+When an assignment depends on a settled operator decision, identify its owning
+record and version when applicable. In the brief, quote only the relevant exact
+recorded words, including context that limits their scope. Label the
+assignment's application or interpretation separately from the quote. If you
+cannot find the source, or the words appear to conflict with the assignment or
+another record, leave the affected work out of the brief and return the gap to
+whoever assigned your work. Tell the recipient to do the same: leave affected
+work unchanged and report the gap, without changing the decision or inferring
+approval.
+
+For example, a synthetic decision reads “Show the banner only on the preview
+page.” A brief that says “show the banner” drops the limit. Quote the whole
+sentence with its owning record; label “add the banner to the preview page” as
+the application. A recipient asked to add the banner to every page reports
+that conflict instead of resolving it.
+
+Otherwise, do not duplicate content already captured in specs, plans, issues,
+commits or diffs. Redact secrets and private data. A good handoff lets the next
+agent find the current assignment, act within its bounds and return the result
+without reconstructing a transcript.

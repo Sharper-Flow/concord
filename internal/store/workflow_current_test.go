@@ -8,7 +8,10 @@ import (
 
 func TestCurrentDeclarationsResolvePublicDocument(t *testing.T) {
 	for id := range builtinActionPolicies {
-		action := currentActionDefinition(id, true)
+		action, err := catalogAction(id)
+		if err != nil {
+			t.Fatal(err)
+		}
 		payloads := []WorkflowPayloadDefinition{action.Payload}
 		if action.PublicPayload != nil {
 			payloads = append(payloads, *action.PublicPayload)

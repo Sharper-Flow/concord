@@ -68,4 +68,7 @@ instead.
 
 ## Verification
 
-- The grant refusal keeps its existing tests.
+- `internal/agent.TestAuthorizeRefusesMutationOnMainWorktree` checks refusal
+  of implementation-bearing authority on the main worktree (D2).
+- Review carries the absence of a Concord raw-file-write guard; host tools
+  own worktree isolation (D1, D2).

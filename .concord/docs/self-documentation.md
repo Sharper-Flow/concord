@@ -75,8 +75,9 @@ browse constantly); if it's slow or memory-heavy, the whole platform feels heavy
   documentation surfaces read this tier but never write back to it.
 - **Content-addressed** — documents referenced by hash; immutable; deduped;
   cheap to cache/proxy. (Couples to `design-constraints.md` §4.)
-- **Projection-derived reads** — browse views are projections over the doc store;
-  reads don't re-parse raw files. Sub-100ms browsing.
+- **Law reads** — law and the Domain registry are read at one default-branch
+  commit into an in-memory snapshot, with no law index, projection or SQLite
+  copy ([law-folder authority](../law/constitution/law-folder-authority.md)).
 - **Memory-bounded** — browsing a large Product/Domain law graph must **not** load
   everything; lazy / paginated / streaming reads. A Product with thousands of
   changes + specs browses as fast as a small one.

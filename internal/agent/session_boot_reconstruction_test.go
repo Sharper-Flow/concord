@@ -61,9 +61,8 @@ func TestSessionBootResumeReconstruction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 64; i++ {
-		plan.Steps[0].Attempts = append(plan.Steps[0].Attempts, store.WorkflowPlanAttempt{Note: strings.Repeat("界", 1200), CompletedAt: "2026-09-12T00:00:00Z"})
-	}
+	plan.Steps[0].Reason = strings.Repeat("界", 24000)
+	plan.Steps[0].Attempts = []store.WorkflowPlanAttempt{{Note: "completed", CompletedAt: "2026-09-12T00:00:00Z"}}
 	writePlan := func() {
 		raw, err := json.Marshal(plan)
 		if err != nil {
@@ -114,7 +113,7 @@ func TestSessionBootResumeReconstruction(t *testing.T) {
 	if len(doc) <= sessionboot.MaxBootPacketBytes || !bootMatches(ref, doc) {
 		t.Fatal("resume reference does not match reconstructed bytes")
 	}
-	plan.Steps[0].Attempts[0].Note = strings.Repeat("改", 1200)
+	plan.Steps[0].Reason = strings.Repeat("改", 24000)
 	writePlan()
 	newRef := bootRefForTest(t, bootPacketForTest(t, fx.store, fx.workID, readPopulationProduct, readPopulationProject).Resume)
 	newDoc := read(newRef)
@@ -142,6 +141,7 @@ func TestSessionBootHandoffReconstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan.Steps[0].Attempts = []store.WorkflowPlanAttempt{{Note: "<>&\u2028\u2029界\b\f", CompletedAt: "2026-09-12T00:00:00Z"}}
+	plan.Steps[0].Reason = "<>&\u2028\u2029界\b\f"
 	planJSON, err := json.Marshal(plan)
 	if err != nil {
 		t.Fatal(err)

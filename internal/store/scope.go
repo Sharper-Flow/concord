@@ -92,6 +92,14 @@ func workExistsCore(ctx context.Context, q queryer, id string) (bool, error) {
 	return exists, err
 }
 
+// ResolveKnowledgeQueryHome resolves the Product's designated canonical knowledge home.
+func (s *Store) ResolveKnowledgeQueryHome(ctx context.Context, productID string) (KnowledgeHome, error) {
+	if s == nil || s.db == nil {
+		return KnowledgeHome{}, newFailure(KindUnavailable, "knowledge_home", "store is not open", false, "open a store before resolving the knowledge home")
+	}
+	return resolveKnowledgeQueryHome(ctx, s.db, productID, "knowledge_home")
+}
+
 // resolveKnowledgeQueryHome resolves the Product's one designated canonical
 // knowledge home.
 func resolveKnowledgeQueryHome(ctx context.Context, q queryer, productID string, op string) (KnowledgeHome, error) {

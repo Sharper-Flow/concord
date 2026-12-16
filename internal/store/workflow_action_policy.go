@@ -131,18 +131,6 @@ func validEvidence(value EvidenceKind) bool {
 	return slices.Contains(evidenceStrings(workflowEvidenceKinds), string(value))
 }
 
-func sameStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for _, x := range b {
-		if !slices.Contains(a, x) {
-			return false
-		}
-	}
-	return true
-}
-
 // ActionEventShape names which event a completed action appends. The shape is a
 // property of the action, but applyWorkflowActionRawTx decides it from three
 // separate pieces of control flow — the ActionCheckpoint branch, the "complete"
@@ -168,11 +156,12 @@ const (
 )
 
 type builtinActionPolicy struct {
-	Consequence   ActionConsequence
-	ExecutionMode ActionExecutionMode
-	EventShape    ActionEventShape
-	Payload       WorkflowPayloadDefinition
-	PublicPayload *WorkflowPayloadDefinition
+	Consequence        ActionConsequence
+	ExecutionMode      ActionExecutionMode
+	EventShape         ActionEventShape
+	RequiredCapability string
+	Payload            WorkflowPayloadDefinition
+	PublicPayload      *WorkflowPayloadDefinition
 }
 
 func actionPolicy(consequence ActionConsequence, mode ActionExecutionMode, shape ActionEventShape, fields ...WorkflowPayloadField) builtinActionPolicy {
@@ -180,6 +169,11 @@ func actionPolicy(consequence ActionConsequence, mode ActionExecutionMode, shape
 		fields = []WorkflowPayloadField{}
 	}
 	return builtinActionPolicy{Consequence: consequence, ExecutionMode: mode, EventShape: shape, Payload: WorkflowPayloadDefinition{Closed: true, Fields: fields}}
+}
+
+func requireActionCapability(policy builtinActionPolicy, capability string) builtinActionPolicy {
+	policy.RequiredCapability = capability
+	return policy
 }
 
 func actionStringField(name string, required bool, upper int64) WorkflowPayloadField {
@@ -230,8 +224,8 @@ func actionObjectField(name string, schemaRef string) WorkflowPayloadField {
 	return WorkflowPayloadField{Name: name, ValueType: PayloadObject, Required: false, SchemaRef: schemaRef}
 }
 
-func actionArrayField(name string, required bool, upper int64, schemaRef string) WorkflowPayloadField {
-	return WorkflowPayloadField{Name: name, ValueType: PayloadArray, Required: required, MinItems: workflowInt(1), MaxItems: workflowInt(upper), SchemaRef: schemaRef}
+func actionArrayField(name string, required bool, lower, upper int64, itemRef string) WorkflowPayloadField {
+	return WorkflowPayloadField{Name: name, ValueType: PayloadArray, Required: required, MinItems: workflowInt(lower), MaxItems: workflowInt(upper), ItemRef: itemRef}
 }
 
 func evidenceBindingActionFields() []WorkflowPayloadField {
@@ -246,7 +240,6 @@ func evidenceBindingActionFields() []WorkflowPayloadField {
 }
 
 var builtinActionPolicies = map[string]builtinActionPolicy{
-	"record_discovery": actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventGeneric),
 	"approve_contract": actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventTyped,
 		actionContractVersionField(false),
 		actionContractLawListField("spec_mandate", false),
@@ -273,36 +266,15 @@ var builtinActionPolicies = map[string]builtinActionPolicy{
 		actionObjectField("payload", "workflow_completion_payload"),
 		actionEnumField("impact_verdict", true, "breaking", "non-breaking"), actionListField("evidence_refs", false, 1, 32),
 	),
-	"record_reproduction": actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventGeneric),
-	"record_root_cause":   actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventGeneric),
-	"start_repair":        actionPolicy(ActionExternalEffect, ActionFenced, ActionEventGeneric),
-	"checkpoint_repair":   actionPolicy(ActionExternalEffect, ActionCheckpoint, ActionEventCheckpoint),
-	"start_refine":        actionPolicy(ActionExternalEffect, ActionFenced, ActionEventGeneric),
-	"checkpoint_refine":   actionPolicy(ActionExternalEffect, ActionCheckpoint, ActionEventCheckpoint),
 	"record_diagnosis": actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventTyped,
 		WorkflowPayloadField{Name: "reproduction", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 		WorkflowPayloadField{Name: "root_cause", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
+		WorkflowPayloadField{Name: "note", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 	),
-	"frame_research":      actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
-	"record_finding":      actionPolicy(ActionCrossAuthority, ActionAdvance, ActionEventGeneric),
-	"record_report":       actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventTyped, evidenceBindingActionFields()...),
-	"record_conclusion":   actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
-	"frame_question":      actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
-	"record_option":       actionPolicy(ActionCrossAuthority, ActionAdvance, ActionEventGeneric),
-	"start_poc":           actionPolicy(ActionExternalEffect, ActionFenced, ActionEventGeneric),
-	"checkpoint_poc":      actionPolicy(ActionExternalEffect, ActionCheckpoint, ActionEventCheckpoint),
-	"discard_poc":         actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventGeneric),
-	"approve_operation":   actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventTyped, evidenceBindingActionFields()...),
-	"start_run":           actionPolicy(ActionExternalEffect, ActionFenced, ActionEventGeneric),
-	"checkpoint_run":      actionPolicy(ActionExternalEffect, ActionCheckpoint, ActionEventCheckpoint),
-	"record_health":       actionPolicy(ActionCrossAuthority, ActionAdvance, ActionEventGeneric),
-	"rollback_run":        actionPolicy(ActionExternalEffect, ActionFenced, ActionEventGeneric),
-	"cleanup_run":         actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
-	"declare_scope":       actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
-	"run_analysis":        actionPolicy(ActionExternalEffect, ActionFenced, ActionEventGeneric),
-	"checkpoint_analysis": actionPolicy(ActionExternalEffect, ActionCheckpoint, ActionEventCheckpoint),
-	"start_action":        actionPolicy(ActionExternalEffect, ActionFenced, ActionEventGeneric),
-	"checkpoint_action":   actionPolicy(ActionExternalEffect, ActionCheckpoint, ActionEventCheckpoint),
+	"frame_research":    actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
+	"record_finding":    actionPolicy(ActionCrossAuthority, ActionAdvance, ActionEventGeneric),
+	"record_report":     actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventTyped, evidenceBindingActionFields()...),
+	"record_conclusion": actionPolicy(ActionInternalSQLite, ActionHold, ActionEventGeneric),
 	"record_delivery": actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventGeneric,
 		actionRefField("delivery_artifact", true), actionEnumField("delivery_state", true, "asserted")),
 	// The intake and step plan writes. record_intake records
@@ -327,6 +299,7 @@ var builtinActionPolicies = map[string]builtinActionPolicy{
 	"insert_step": actionPolicy(ActionInternalSQLite, ActionHold, ActionEventTyped,
 		actionRefField("id", true),
 		actionIDListField("after", true, 1, 16),
+		actionIDListField("before", false, 1, 16),
 		actionRefField("skill", false), actionRefField("helper", false),
 		WorkflowPayloadField{Name: "reviewed", ValueType: PayloadBoolean},
 		WorkflowPayloadField{Name: "reason", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(2048)},
@@ -339,10 +312,10 @@ var builtinActionPolicies = map[string]builtinActionPolicy{
 		actionRefField("commit", false), actionRefField("link", false),
 	),
 	"record_plan": actionPolicy(ActionInternalSQLite, ActionAdvance, ActionEventTyped,
-		WorkflowPayloadField{Name: "outcomes", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
+		actionArrayField("outcomes", true, 1, 16, "workflow_plan_outcome"),
 		WorkflowPayloadField{Name: "approach", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
-		actionArrayField("decisions", true, 16, "workflow_design_decision"),
-		actionListField("touches", true, 1, 64),
+		actionArrayField("decisions", true, 0, 16, "workflow_design_decision"),
+		actionArrayField("touches", true, 1, 64, "workflow_plan_touch"),
 		WorkflowPayloadField{Name: "merge_split", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 		WorkflowPayloadField{Name: "risks", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 		WorkflowPayloadField{Name: "reason", ValueType: PayloadString, Required: false, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(2048)},
@@ -352,26 +325,12 @@ var builtinActionPolicies = map[string]builtinActionPolicy{
 		actionLawListField("retiring_clauses", true),
 		WorkflowPayloadField{Name: "note", ValueType: PayloadString, Required: false, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 	),
-	"record_review": actionPolicy(ActionInternalSQLite, ActionHold, ActionEventTyped,
+	"record_review": requireActionCapability(actionPolicy(ActionInternalSQLite, ActionHold, ActionEventTyped,
 		actionRefField("step_id", true),
 		WorkflowPayloadField{Name: "note", ValueType: PayloadString, Required: true, NonBlank: true, MinLength: workflowInt(2), MaxLength: workflowInt(4096)},
 		actionRefField("reviewer", true), actionEnumField("result", true, "pass", "fixed"),
 		actionRefField("commit", true), actionRefField("link", true),
-	),
-}
-
-func currentActionDefinition(id string, payloadContracts bool) WorkflowActionDefinition {
-	policy, ok := builtinActionPolicies[id]
-	if !ok {
-		panic("built-in workflow action policy is not declared: " + id)
-	}
-	payload := WorkflowPayloadDefinition{Fields: []WorkflowPayloadField{}}
-	var publicPayload *WorkflowPayloadDefinition
-	if payloadContracts {
-		payload = policy.Payload
-		publicPayload = policy.PublicPayload
-	}
-	return WorkflowActionDefinition{ID: id, Consequence: policy.Consequence, ExecutionMode: policy.ExecutionMode, Payload: payload, PublicPayload: publicPayload}
+	), "work_transition"),
 }
 
 func workflowInt(value int64) *int64 { return &value }

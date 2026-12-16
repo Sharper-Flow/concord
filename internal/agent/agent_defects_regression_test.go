@@ -81,6 +81,48 @@ func TestRegressionDefect1_RelationEnvelopeShapeIsFromToKind(t *testing.T) {
 	}
 }
 
+func TestRegressionRelationNodesSummarizeDistinctEndpoints(t *testing.T) {
+	t.Parallel()
+	s, service, grant, _ := agentJobsPM1Fixture(t)
+	resp := dispatchRead(t, s, service, InvokeRequest{
+		Tool: "concord_work_trace", Operation: "relations",
+		Input: json.RawMessage(`{"work_id":"work-blocked","relation_kinds":["blocks"],"direction":"incoming"}`),
+	}, agentJobsEnvelope(grant, "proj-web", "prod-alpha"))
+	if resp.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("relations outcome=%s err=%+v", resp.Outcome, resp.Error)
+	}
+	var result struct {
+		Nodes []struct {
+			ID        string `json:"id"`
+			Kind      string `json:"kind"`
+			Title     string `json:"title"`
+			Lifecycle string `json:"lifecycle"`
+		} `json:"nodes"`
+		Edges []struct {
+			From string `json:"from"`
+			To   string `json:"to"`
+		} `json:"edges"`
+	}
+	if err := json.Unmarshal(resp.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Edges) != 1 || result.Edges[0].From != "work-prereq" || result.Edges[0].To != "work-blocked" {
+		t.Fatalf("edges=%+v, want work-prereq -> work-blocked", result.Edges)
+	}
+	if len(result.Nodes) != 2 {
+		t.Fatalf("nodes=%+v, want two distinct edge endpoints", result.Nodes)
+	}
+	for i, want := range []struct{ id, kind, title, lifecycle string }{
+		{"work-blocked", "task", "work-blocked", "needed"},
+		{"work-prereq", "task", "work-prereq", "in_progress"},
+	} {
+		got := result.Nodes[i]
+		if got.ID != want.id || got.Kind != want.kind || got.Title != want.title || got.Lifecycle != want.lifecycle {
+			t.Errorf("nodes[%d]=%+v, want %+v", i, got, want)
+		}
+	}
+}
+
 // TestRegressionDefect2_TransitionTargetRejectsSuperseded asserts that the
 // structural split between #/$defs/lifecycle (observed) and
 // #/$defs/lifecycle_transition_target (four agent-requestable targets) is

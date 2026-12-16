@@ -41,13 +41,12 @@ func TestBindEvidenceRefusesLocatorPastReferenceBound(t *testing.T) {
 	response, _ := ekbDispatch(t, s, service, env, workID, version, "record_diagnosis", map[string]any{
 		"reproduction": "The bounded defect reproduction statement.",
 		"root_cause":   "The bounded root cause statement.",
+		"note":         "Diagnosis recorded.",
 	}, nil, "wpeb-diagnosis")
 	if response.Outcome != agentcontract.OutcomeOK {
 		t.Fatalf("record_diagnosis: %+v", response.Error)
 	}
-	compositionAction(t, ctx, s, service, env, workID, "complete_step", map[string]any{"step_id": "diagnose", "note": "Diagnosis recorded."})
 	compositionAction(t, ctx, s, service, env, workID, "record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."})
-	compositionAction(t, ctx, s, service, env, workID, "complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
 	compositionRecordPlan(t, ctx, s, service, env, workID)
 	after := agentCompositionWorkVersion(t, s, workID)
 	response, _ = ekbDispatch(t, s, service, env, workID, after, "approve_contract", workflowContractFieldsForSeededRegistry(t, s), nil, "wpeb-approve")

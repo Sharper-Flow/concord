@@ -149,6 +149,7 @@ Documentation checks:
 ```sh
 bin/oc-test targeted -- python3 scripts/check-doc-links.py
 bin/oc-test targeted -- python3 scripts/check-public-content.py
+bin/oc-test targeted -- python3 scripts/check-law-test-names.py
 ```
 
 Generated-contract validation uses the owning generator/checker, including the

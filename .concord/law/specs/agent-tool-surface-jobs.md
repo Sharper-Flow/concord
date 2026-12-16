@@ -18,10 +18,6 @@
     },
     {
       "criterion": 3,
-      "scenario": "AJ3-spec-conflict"
-    },
-    {
-      "criterion": 4,
       "scenario": "AJ4-stale-version"
     }
   ]
@@ -81,7 +77,7 @@ by Concord. No Q-number implies a separate tool.
 |---|---|---|
 | **AJ1** | **Orient to a Product and choose work.** Resolve ambient Product/Project context; inspect needed, in-progress, blocked, and terminal work; understand cross-Project scope; select a ready item. | Scope is explicit and unambiguous; one canonical work item appears once even when it spans Projects; blocked work is excluded from ready work; incomplete coverage is named through omissions and unavailable authority refuses. |
 | **AJ2** | **Explain why work is blocked.** Trace canonical blockers and state what must change. | Blockage is derived from relations and blocker terminality, never a competing stored state; resolved blockers disappear; graph depth and output stay bounded. |
-| **AJ3** | **Capture needed work without silently cutting scope.** Record a bounded idea, defect, investigation, implementation, or operational need with value, kind, and Project membership. | One canonical work item is created in the resolved scope. Ambiguity or conflict with governing law is surfaced for human direction rather than guessed or omitted. |
+| **AJ3** | **Capture needed work without silently cutting scope.** Record a bounded idea, defect, investigation, implementation, or operational need with value, kind, and Project membership. | One canonical work item is created in the resolved scope. Ambiguity is surfaced for human direction rather than guessed or omitted. Independent review applies [CD-0230](../decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md) to captured scope that conflicts with governing law. |
 | **AJ4** | **Transition work with evidence.** Move work through its accepted lifecycle, including completion, while satisfying evidence and version requirements. | One atomic domain transition occurs, evidence and actor are attributable, invalid or stale transitions fail structurally, and a retry cannot duplicate the effect. |
 | **AJ5** | **Relate and scope work.** Add or remove Project membership; create typed relations; and resolve concurrent Product-changing Domain overlap. | Graph and membership invariants hold; cycles and duplicate authority are rejected; overlap resolution is pinned to both current contract versions. |
 | **AJ8** | **Execute operational work with consequence controls.** Carry an ops item through plan, budgeted execution, health verification, rollback when needed, and cleanup—including ground-truth reclamation of derived resources. | Native authority executes the operation; Concord preserves intent, status, and evidence. A refused budget blocks consequences, health failure triggers the declared recovery path, cleanup uses native facts rather than stale bookkeeping, and partial completion is explicit. |
@@ -104,7 +100,7 @@ later choose their concrete request/result schemas.
    move commits as one SQLite domain transaction; no observer sees half its state.
 4. **Evidence and consequence authority:** required evidence and CD-0243's consent classes
    are checked by the core before the consequential effect.
-5. **Honest recovery:** partial success, stale versions, invalid relations,
+5. **Honest recovery:** uncertain effects, stale versions, invalid relations,
    exhausted budgets, and recovery actions are structural outcomes—not prose hidden
    beneath `success`.
 6. **Retry safety:** replaying the same intent does not duplicate work, relations,
@@ -118,7 +114,7 @@ later choose their concrete request/result schemas.
    process, or native-system facts rather than a potentially stale projection flag.
 10. **Ordered cross-authority proof:** git and external native operations are not
     falsely presented as one transaction with SQLite. Steps are ordered, attributed,
-    retry-safe, and expose partial outcomes with an idempotent reconciliation path.
+    retry-safe, and expose incomplete effects with an idempotent reconciliation path.
 11. **Stable authority:** active work remains interpretable under the one
     generated current definition and its record formats
     ([CD-0242 D14](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d14-generated-contracts-derive-from-one-source));
@@ -194,8 +190,7 @@ surface expansion or pruning. No universal numeric tool ceiling is assumed.
 - Existing tool identities from any prior system, CRUD verbs, table operations, CLI subcommands,
   generic repair commands, and orchestration internals do not become jobs merely
   because they exist.
-- Launcher navigation and optional web/admin projections are human surfaces, not
-  separate agent jobs.
+- Optional web/admin projections are human surfaces, not separate agent jobs.
 - Free-form SQL, arbitrary JSON paths, unbounded full-text search, and "show all"
   remain structurally rejected by product-memory-query.
 - Staleness checks, budgets, authority labels, idempotency, pagination, and recovery
@@ -228,16 +223,13 @@ permitting it.
 
 The runner therefore requires an explicit probe sentinel. A binding must query
 durable state, prove the prohibited effect is absent, and record that finding; an
-unprobed `absent` path fails with `no probe recorded`. Issue #159 found eight
-`absent` assertions passing vacuously this way — five in the mutation scenarios then
-being bound, and three already-shipped AJ1 assertions from #156 — so the guard is
-retrospective, not merely preventive. A test asserts that the evaluator rejects an
-unprobed `absent` assertion, which is what keeps this property from silently
-regressing.
+unprobed `absent` path fails with `no probe recorded`. A test asserts that the
+evaluator rejects an unprobed `absent` assertion, which is what keeps this
+property from silently regressing.
 
 ### Approved amendments
 
-**2026-08-16, issue #156 — `AJ1-ambient-ready-work` gains an authority assertion.**
+**2026-08-16 — `AJ1-ambient-ready-work` gains an authority assertion.**
 Building the corpus runner surfaced that this scenario asserted only `result` and
 `communication` facets. It declared the `canonical_authority` invariant and carries
 AJ1's completeness and authority requirements from section 2, but checked
@@ -253,7 +245,7 @@ which mirrors `AJ2-blocker-explanation`'s `stored_blocked_flag_used` assertion a
 satisfiable because readiness is derived at read time and never persisted as a flag.
 No job definition, instruction, invariant, or other scenario changed.
 
-**2026-08-17, issue #159 — AJ4 version integers corrected to Concord's actual
+**2026-08-17 — AJ4 version integers corrected to Concord's actual
 version accounting.**
 Binding the mutation scenarios surfaced that AJ4's hardcoded version integers assume
 project membership is free. It is not. A work item's version counts the events that
@@ -269,16 +261,14 @@ whole membership set and consumes one version however many projects it names, wh
 `work_project.added` consumes one version per record. Production
 `concord_work_define.capture` emits `work.created` plus one
 `work.memberships_replaced`, so a capture yields version 2 for any project count. The
-The Product-memory query fixture seeds membership as one `work_project.added` per project, so there the
+Product-memory query fixture seeds membership as one `work_project.added` per project, so there the
 cost is one version each.
 
 The two paths coincide for single-project work and diverge for cross-Project work,
 which is why the fixture's `work-cross` is version 4 where a production capture plus
-one transition would reach 3. That divergence is recorded as issue #169 rather than
-repaired here: moving the fixture's seeding path would shift expected versions under
-every Product-memory query scenario in two corpora, which is a deliberate fixture change and not
-a side effect of binding mutation scenarios. It does not weaken these scenarios,
-because the fixture-independent increment assertion below is what carries the law.
+one transition would reach 3. The 2026-08-28 entry below resolves that divergence.
+The divergence does not weaken these scenarios, because the fixture-independent
+increment assertion below is what carries the law.
 
 The accounting explains every Product-memory query work version exactly. `work-cross` is version 4
 because it is the cross-Project item: two `work_project.added` records plus one
@@ -310,7 +300,7 @@ so it fails if a regression shifted every version uniformly — which a literal 
 alone would also catch, but which relative-version resolution would not. No job
 definition, instruction, or invariant changed.
 
-**2026-08-19, issue #195 — `AJ5-resolve-domain-overlap` adds the TS8 major-change scenario.**
+**2026-08-19 — `AJ5-resolve-domain-overlap` adds the TS8 major-change scenario.**
 
 CD-0222 makes unresolved concurrent Domain overlap a blocking Product-law fact.
 Before the current manifest added the overlap operation, AJ5's ordinary relation could record a graph edge but
@@ -329,7 +319,7 @@ This amendment adds one scenario, bringing the corpus to 23. It does not add a n
 job or a tenth tool. Operator approval for the current manifest change is recorded in
 [issue #195](https://github.com/Sharper-Flow/concord/issues/195#issuecomment-5346330133).
 
-**2026-08-28, issue #169 — Product-memory query seeds membership through the contract path.**
+**2026-08-28 — Product-memory query seeds membership through the contract path.**
 
 The 2026-08-17 entry left one question open: whether the complete-set-replacement
 rule governs fixture seeding, or whether per-record `work_project.added` stays
@@ -364,11 +354,6 @@ product-memory corpus pass unchanged.
   Then the answer derives blockage from relations and blocker terminality and
   is proved not to use a stored blocked flag.
 
-- Given a capture whose scope conflicts with governing law
-  When AJ3 records the work
-  Then the core returns a typed conflict and no mutation, never a silent
-  scope reduction.
-
 - Given a transition carrying a stale expected version
   When AJ4 attempts it
   Then the core refuses before any effect, and a valid transition increments
@@ -376,15 +361,19 @@ product-memory corpus pass unchanged.
 
 ## Verification
 
-All four criteria are proved by scenarios of `.concord/scenarios/agent-jobs.v1.json`,
-executed by `TestAgentJobsCorpus`
-(`internal/agent/agent_jobs_corpus_test.go`).
+`internal/agent.TestAgentJobsCorpus` executes the scenarios in
+`.concord/scenarios/agent-jobs.v1.json`.
 
-- Criterion 1 is proved by the bound `AJ1-ambient-ready-work` scenario, whose
-  authority assertion `stored_ready_flag_used=false` proves derivation.
-- Criterion 2 is proved by the bound `AJ2-blocker-explanation` scenario, whose
-  `stored_blocked_flag_used` assertion proves relation-derived blockage.
-- Criterion 3 is proved by the bound `AJ3-spec-conflict` scenario.
-- Criterion 4 is proved by the bound `AJ4-stale-version` and
-  `AJ4-complete-valid-work` scenarios, whose `version_increment` assertion
-  states the increment law structurally.
+- Criterion 1: scenario `AJ1-ambient-ready-work` checks selection of ready work
+  and probes the absence of a stored `ready` column. Scenario
+  `AJ1-cross-project-deduplication` checks one cross-Project item and unique IDs.
+- Criterion 2: scenario `AJ2-blocker-explanation` checks the returned blocker,
+  probes the absence of a stored `blocked` column, and queries an active relation
+  and its blocker's lifecycle.
+- Criterion 3: scenario `AJ4-stale-version` checks a version-conflict refusal
+  with unchanged lifecycle and version and zero transition receipts. Scenario
+  `AJ4-complete-valid-work` checks that completion increments the observed
+  version by one.
+- AJ3's law-conflict clause: independent review applies CD-0230's conflict
+  rules to captured scope, because no executable check decides whether scope
+  contradicts law.

@@ -10,19 +10,19 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "State-not-wording assertion is enforced by the corpus runner's absent-probe guard under TestAgentJobsCorpus (internal/agent/agent_jobs_corpus_test.go); its rejection test is TestEvaluateAbsentRequiresProbe."
+      "exemption": "internal/agent.TestEvaluateAbsentRequiresProbe checks rejection of absent assertions without a recorded probe. Review checks scenario oracles for authoritative state or effects."
     },
     {
       "criterion": 2,
-      "exemption": "This criterion states what cannot authorize. It is enforced structurally: the corpus is the only accepted evidence path in .github/workflows/ci.yml, and no model-trial gate exists in any workflow."
+      "exemption": "Review of each release decision checks that these measurements do not authorize a surface change."
     },
     {
       "criterion": 3,
-      "exemption": "Operator acceptance is recorded practice, not executable: the domain-overlap change carries it on issue #195, cited in TS1's approved amendments."
+      "exemption": "Review of each applicable change checks that explicit operator acceptance is recorded alongside deterministic evidence."
     },
     {
       "criterion": 4,
-      "exemption": "The operational-plane boundary is enforced by scripts/check-public-content.py and the corpus runner's recorded measurements, which carry typed structural facts only."
+      "exemption": "Review checks that each operational-plane record retains only section 2's bounded structural facts."
     }
   ]
 }
@@ -151,21 +151,12 @@ authority, and operator acceptance for Product consequences.
 
 ## Verification
 
-The evidence contract is proved by the validators and corpus runner that
-enforce it, so every criterion carries a typed exemption in the record naming
-the enforcing mechanism. The runnable proofs:
-`python3 scripts/check-public-content.py` and
-`internal/agent.TestAgentJobsCorpus`.
-
-- Criterion 1 is proved by the absent-probe guard of
-  `TestAgentJobsCorpus` (`internal/agent/agent_jobs_corpus_test.go`), whose
-  own rejection test is `TestEvaluateAbsentRequiresProbe`.
-- Criterion 2 is a law about what cannot authorize; it is enforced
-  structurally by the corpus being the only accepted evidence path in CI
-  (`.github/workflows/ci.yml`), with no model-trial gate in any workflow.
-  The corpus path executes as `internal/agent.TestAgentJobsCorpus`.
-- Criterion 3 is proved by the recorded operator acceptance on the
-  domain-overlap change (issue #195, cited in TS1's approved amendments).
-- Criterion 4 is proved by the operational-plane boundary checks in
-  `python3 scripts/check-public-content.py` and the corpus runner's recorded
-  measurements, which carry typed structural facts only.
+- `internal/agent.TestEvaluateAbsentRequiresProbe` checks that an absent
+  assertion without a recorded probe is rejected. Review checks whether each
+  scenario asserts authoritative state or effects and whether its probes
+  actually observe the prohibited effects.
+- Review of each release decision checks criterion 2.
+- Review checks the operator acceptance and evidence recorded for each change
+  subject to criterion 3.
+- Review checks that each operational-plane record retains only section 2's
+  bounded structural facts (criterion 4).

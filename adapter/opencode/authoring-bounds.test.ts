@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { contractOperations, hostToolSchemas, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
 import { expandedPublishedRequestSchema, validateGeneratedPayload } from "./generated-contract-tests"
-import { publishRequestDefinition } from "./concord"
+import * as adapter from "./concord"
 import { validateAgainstSchema } from "./core-runtime"
 
 // Bound-annotation contract for every enforced countable bound. The node
@@ -62,6 +62,28 @@ function parseBoundClauses(description: unknown): BoundClause[] {
     const start = description.indexOf("Bounds:", searchFrom)
     if (start < 0) break
     searchFrom = Math.max(parseBoundRun(description, start, clauses), start + 1)
+  }
+  return clauses
+}
+
+// Compact publication clauses are complete semicolon-separated segments at
+// the end of the teaching, before any example. Parse them independently of
+// the publisher and normalize units for comparison with canonical clauses.
+function parsePublishedClauses(description: unknown): BoundClause[] {
+  const canonical = parseBoundClauses(description)
+  if (canonical.length || typeof description !== "string") return canonical
+  const end = description.indexOf("; ex ")
+  const segments = (end < 0 ? description : description.slice(0, end)).split("; ")
+  const clauses: BoundClause[] = []
+  for (let index = segments.length - 1; index >= 0; index--) {
+    const match = /^(?:(-?\d+)\.\.(-?\d+)|(>=|<=)(-?\d+)) (cp|B|value|items|properties)$/.exec(segments[index])
+    if (!match) break
+    const unit = match[5] === "cp" ? "code points" : match[5] === "B" ? "UTF-8 bytes" : match[5]
+    clauses.unshift({
+      floor: match[1] !== undefined ? Number(match[1]) : match[3] === ">=" ? Number(match[4]) : null,
+      ceiling: match[2] !== undefined ? Number(match[2]) : match[3] === "<=" ? Number(match[4]) : null,
+      unit,
+    })
   }
   return clauses
 }
@@ -243,15 +265,18 @@ function canonicalBoundRoots(): { at: string; schema: unknown }[] {
   return roots
 }
 
-// publishedBoundRoots collects every hook output restored to its
-// legacy-effective view: one expanded branch per operation (one per
-// workflow_action variant), and the host-only tool hooks whole.
+// Collect each registered schema as one expanded branch per operation and
+// workflow_action variant.
 async function publishedBoundRoots(): Promise<{ at: string; schema: unknown }[]> {
   const roots: { at: string; schema: unknown }[] = []
+  const tools: Record<string, any> = {
+    concord_product_view: adapter.product_view, concord_work_browse: adapter.work_browse,
+    concord_work_trace: adapter.work_trace, concord_work_define: adapter.work_define,
+    concord_domain: adapter.domain, concord_work_transition: adapter.work_transition,
+    concord_work_relate: adapter.work_relate,
+  }
   for (const toolID of new Set(contractOperations.map(operation => (operation as unknown as { tool: string }).tool))) {
-    const output = { description: "", parameters: {}, jsonSchema: undefined as unknown }
-    await publishRequestDefinition({ toolID }, output)
-    const expanded: any = expandedPublishedRequestSchema(output.jsonSchema)
+    const expanded: any = expandedPublishedRequestSchema(tools[toolID].input)
     for (const branch of expanded.oneOf) {
       const operationConst = branch.properties.operation.const
       roots.push(
@@ -421,9 +446,7 @@ test("bounds checker: anyOf factoring preserves inherited bounds and branch loss
 })
 
 test("capture keeps its closed surface and source-free research inputs validate", async () => {
-  const output = { description: "", parameters: {}, jsonSchema: undefined as unknown }
-  await publishRequestDefinition({ toolID: "concord_work_define" }, output)
-  const expanded: any = expandedPublishedRequestSchema(output.jsonSchema)
+  const expanded: any = expandedPublishedRequestSchema(adapter.work_define.input)
   const capture = expanded.oneOf.find((branch: any) => branch.properties.operation.const === "capture").properties.input
   const input = { title: "Research", kind: "research", task: "Investigate only", project_ids: ["project-1"], human_key: "EX-1", remote_issue_uuid: "00000000-0000-4000-8000-000000000001", url: "https://example.com/issue/EX-1", idempotency_key: "research" }
   expect(validateAgainstSchema(capture, input, [])).toBe(true)
@@ -464,6 +487,15 @@ test("published tool schemas keep the canonical bound inventory through referenc
   expect([...published.uses].filter(use => !canonical.uses.has(use))).toEqual([])
 })
 
+test("compact publication clauses preserve endpoints and units", () => {
+  expect(parsePublishedClauses('string; 1..128 cp; 2..128 B; ex "a"').map(renderClause)).toEqual([
+    "Bounds: 1..128 code points inclusive", "Bounds: 2..128 UTF-8 bytes inclusive",
+  ])
+  expect(parsePublishedClauses('array; <=32 items; ex []').map(renderClause)).toEqual(["Bounds: <=32 items inclusive"])
+  expect(parsePublishedClauses('string; ex "1..128 cp"')).toEqual([])
+  expect(parsePublishedClauses('string; 1..128 cp; 2..128 bytes; ex "a"')).toEqual([])
+})
+
 test("every published bound node teaches the union of the canonical clauses applicable at its position", async () => {
   const payloadTable = payloadSchemas as unknown as SchemaTable
   const canonical = boundInventory(canonicalBoundRoots(), payloadTable)
@@ -479,7 +511,9 @@ test("every published bound node teaches the union of the canonical clauses appl
     const owed = applicable.get(chain)
     if (owed === undefined) continue
     for (const node of nodes) {
-      const stated = clauseTextSet(node)
+      const stated = chain.startsWith("@concord_work_transition.")
+        ? new Set(parsePublishedClauses(node.description).map(renderClause))
+        : clauseTextSet(node)
       if (owed.size === stated.size && [...owed].every(text => stated.has(text))) continue
       findings.add(`${chain}: published description must teach [${[...owed].sort().join("; ")}] but states [${[...stated].sort().join("; ")}]`)
     }

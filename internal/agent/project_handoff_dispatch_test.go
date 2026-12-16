@@ -246,6 +246,16 @@ func TestProjectHandoffToolsRecordConsumeAndGateAtTheToolBoundary(t *testing.T) 
 		_ = osWrite("/tmp/opencode", "handoff-error.txt", record.Error.Message)
 		t.Fatalf("record failed: %+v", record.Error)
 	}
+	var intentPayload map[string]json.RawMessage
+	if err := json.Unmarshal(record.Result, &intentPayload); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := intentPayload["next_valid_intents"]; ok {
+		t.Error("pinless handoff result repeats envelope intents")
+	}
+	if record.NextValidIntents == nil || len(*record.NextValidIntents) == 0 {
+		t.Error("pinless handoff envelope lacks verification intents")
+	}
 	handoffID := handoffIDField(t, record)
 	if handoffID == "" {
 		t.Fatalf("record result carries no handoff id: %s", record.Result)

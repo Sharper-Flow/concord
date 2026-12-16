@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strconv"
+	"strings"
 )
 
 // WorkPin is the one point-in-time projection that a caller needs to prepare
@@ -19,6 +21,7 @@ type WorkPin struct {
 	CancelledInstanceCloses int64           `json:"cancelled_instance_closes"`
 	WorkflowType            string          `json:"workflow_type"`
 	Step                    string          `json:"step"`
+	Status                  string          `json:"status"`
 	StepSkill               *string         `json:"step_skill,omitempty"`
 	StepHelper              *string         `json:"step_helper,omitempty"`
 	StepReviewed            *bool           `json:"step_reviewed,omitempty"`
@@ -40,7 +43,7 @@ type WorkPinIntent struct {
 	Tool            string   `json:"tool"`
 	Operation       string   `json:"operation"`
 	ReasonCode      string   `json:"reason_code"`
-	ActionID        string   `json:"action_id"`
+	ActionID        string   `json:"action_id,omitempty"`
 	RequiredFields  []string `json:"required_fields"`
 	ExpectedVersion int64    `json:"expected_version"`
 }
@@ -185,21 +188,68 @@ func workPinReadPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *Work
 	}
 	pin.NextValidIntents = []WorkPinIntent{}
 	if plan != nil {
-		return workPinReadExistingPlanTx(ctx, tx, workID, pin, state, plan)
+		state, err = workPinReadExistingPlanTx(ctx, tx, workID, pin, state, plan)
+	} else {
+		state, err = workPinReadPreludeTx(ctx, tx, workID, pin, state)
 	}
-	return workPinReadPreludeTx(ctx, tx, workID, pin, state)
+	if err == nil {
+		pin.Status = workPinStatus(pin.Lifecycle, state, plan, pin.Step)
+	}
+	return state, err
 }
 
+func workPinStatus(lifecycle, state string, plan *WorkflowStepPlan, stepID string) string {
+	if lifecycle == "completed" {
+		return "Done"
+	}
+	if lifecycle == "cancelled" {
+		return "Cancelled"
+	}
+	if state == "completed" {
+		return "Done"
+	}
+	if state == "cancelled" {
+		return "Cancelled"
+	}
+	if plan == nil {
+		return workflowIntakeStatus
+	}
+	for _, step := range workflowStepTemplates[plan.Type] {
+		if step.ID == stepID {
+			return step.Status
+		}
+	}
+	name := strings.NewReplacer("-", " ", "_", " ", ".", " ").Replace(stepID)
+	if name == "" {
+		return workflowIntakeStatus
+	}
+	return strings.ToUpper(name[:1]) + name[1:]
+}
+
+// workPinPlanStep selects the plan step the pin reports: the current step,
+// or the last step once the plan is complete. current reports whether the
+// step is still open, so its method fields apply.
+func workPinPlanStep(plan WorkflowStepPlan) (step WorkflowPlanStep, current bool) {
+	if selected, ok := workflowPlanCurrentStep(plan); ok {
+		return selected, true
+	}
+	if WorkflowStepPlanComplete(plan) && len(plan.Steps) > 0 {
+		return plan.Steps[len(plan.Steps)-1], false
+	}
+	return WorkflowPlanStep{}, false
+}
+
+// workPinReadExistingPlanTx selects the first unattempted frontier step, or
+// the last frontier step when each has an attempt.
 func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string, plan *WorkflowStepPlan) (string, error) {
 	pin.WorkflowType = string(plan.Type)
 	frontier := WorkflowStepPlanFrontier(*plan)
-	if len(frontier) > 0 {
-		pin.Step = frontier[0].ID
-		pin.StepSkill = frontier[0].Skill
-		pin.StepHelper = frontier[0].Helper
-		pin.StepReviewed = &frontier[0].Reviewed
-	} else if WorkflowStepPlanComplete(*plan) && len(plan.Steps) > 0 {
-		pin.Step = plan.Steps[len(plan.Steps)-1].ID
+	step, current := workPinPlanStep(*plan)
+	pin.Step = step.ID
+	if current {
+		pin.StepSkill = step.Skill
+		pin.StepHelper = step.Helper
+		pin.StepReviewed = &step.Reviewed
 	}
 	if isTerminalLifecycle(state) || isTerminalLifecycle(pin.Lifecycle) {
 		return state, nil
@@ -215,7 +265,23 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 	}
 	for _, step := range frontier {
 		actions := workflowPlanStepActions(plan, step)
+		var checkpointID string
+		if slices.ContainsFunc(actions, func(action string) bool { return builtinActionPolicies[action].EventShape == ActionEventCheckpoint }) {
+			_, epoch, started, err := latestWorkflowActionStartAt(ctx, tx, workID, step.ID, 0)
+			if err != nil {
+				return "", err
+			}
+			if started {
+				checkpointID, err = workflowCheckpointAtEpochTx(ctx, tx, workID, step.ID, epoch)
+				if err != nil {
+					return "", err
+				}
+			}
+		}
 		for _, action := range actions {
+			if checkpointID != "" && builtinActionPolicies[action].EventShape == ActionEventCheckpoint {
+				continue
+			}
 			if action != "complete" {
 				ids = append(ids, action)
 			}
@@ -262,6 +328,12 @@ func workPinReadPreludeTx(ctx context.Context, tx *sql.Tx, workID string, pin *W
 		ids = []string{"record_intake"}
 	case workflowPreludeAdmitsTypePick(prelude):
 		ids = []string{"pick_type"}
+	case prelude.Intake.Outcome == WorkflowIntakeDecline || prelude.Intake.Outcome == WorkflowIntakeSplitOrMerge:
+		pin.NextValidIntents = []WorkPinIntent{{
+			Tool: "concord_work_transition", Operation: "lifecycle", ReasonCode: "intake_cancellation",
+			RequiredFields: []string{"target", "reason"}, ExpectedVersion: pin.Version,
+		}}
+		return state, nil
 	}
 	return state, workPinAddCatalogIntents(pin, ids)
 }

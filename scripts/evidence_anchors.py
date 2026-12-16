@@ -170,6 +170,11 @@ def _load_go_test_facts(root: Path | None = None, candidates: set[str] | None = 
     return _GO_TEST_FACTS
 
 
+def go_test_declarations(root: Path | None = None) -> dict[str, set[str]]:
+    """Return declaration names without the separate assertion verdict."""
+    return {package: set(tests) for package, tests in _load_go_test_facts(root).items()}
+
+
 def go_test_exists(package: str, test: str, root: Path | None = None, candidates: set[str] | None = None) -> bool:
     """Citation presence is map membership, not the coverage assertion verdict."""
     return test in _load_go_test_facts(root, candidates).get(package, {})

@@ -47,11 +47,10 @@ store, 26 such processes ran each minute, and each held a WAL read mark for
 about two seconds. Consequential operations then committed and reported
 `durability checkpoint did not complete: busy=1`. The caller saw a failure for
 a write that had committed. A regression that holds a read mark open during an
-acknowledgement fails on the commit before pull request 1558.
+acknowledgement fails without the durable-commit repair.
 
-Pull request 1558 (commit `059de5dc`, release v11.63.20) replaced the barrier
-with a durable commit. Accepted law still names the checkpoint. This record
-makes the law state the shipped mechanism.
+Release v11.63.20 replaced the barrier with a durable commit. This record
+states the durable-commit mechanism.
 
 ## Decision
 
@@ -95,7 +94,7 @@ authority. Consequential acknowledgements retain their separate durability proof
 
 - **Keep the post-commit TRUNCATE checkpoint.** Rejected on evidence. Constant
   continuity readers made the checkpoint report busy after the commit. The
-  pinned-reader regression fails on the commit before pull request 1558.
+  pinned-reader regression fails without the durable-commit repair.
 - **Set `synchronous=FULL` for every write.** Rejected: CD-0050 D2 keeps
   ordinary writes at NORMAL and requires FULL at consequential boundaries.
 - **Per-transaction pragma flipping, as CD-0050 rejected it.** Adopted. CD-0050
@@ -124,14 +123,12 @@ authority. Consequential acknowledgements retain their separate durability proof
 
 ## Verification
 
-- `internal/store.TestDurableTxCommitsUnderFull` proves a durable transaction
-  commits under `synchronous=FULL`, counts in `Store.DurableCommits`, and
-  returns the connection at `NORMAL` after a commit and after a rollback.
-- `internal/store.TestDurableCommitIgnoresPinnedReader` proves an open WAL
-  reader does not fail a durable commit.
-- `internal/store.TestDurableTransactFailureSurfaces` proves a durable
-  transaction failure reaches the caller.
-- `internal/agent.TestWorkflowReplayCommitsDurablyUnderPinnedReader` proves the
-  acknowledgement succeeds while another connection holds a WAL read mark.
-- Committed law-folder snapshot validation registers the record; its content
-  digest is derived from the committed bytes at every read.
+- D1: `internal/store.TestDurableTxCommitsUnderFull` checks `FULL` during a
+  durable transaction, its commit count, and `NORMAL` after commit and rollback.
+- D1: `internal/store.TestDurableCommitIgnoresPinnedReader` checks trusted-client
+  registration succeeds and commits durably with a pinned WAL reader.
+- D1: `internal/store.TestDurableTransactFailureSurfaces` checks a closed store
+  returns a retry-safe unavailable failure and no durable commit.
+- D1 and D3: `internal/agent.TestWorkflowReplayCommitsDurablyUnderPinnedReader`
+  checks workflow action replay succeeds and commits durably with a pinned
+  reader without repeating the action.

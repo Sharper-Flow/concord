@@ -77,8 +77,7 @@ func seedCurrentDomain(t *testing.T, s *Store, productID, domainID string) Knowl
 }
 
 // memberMigrationExec runs one seeded migration-style statement under the
-// test's context, for parent-owned backup and upgrade tests and any other
-// test that seeds retired projection state directly.
+// test's context, for backup and upgrade tests that seed stored state directly.
 func memberMigrationExec(t *testing.T, db *sql.DB, query string, args ...any) {
 	t.Helper()
 	if _, err := db.ExecContext(t.Context(), query, args...); err != nil {

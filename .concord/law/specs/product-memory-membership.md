@@ -10,7 +10,7 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "TestPM5InvariantsPrimaryRolesAndDerivedOrdering (internal/store/membership_test.go) checks the two memberships and their canonical work identity."
+      "exemption": "See Verification for the two-membership lookup by work ID."
     },
     {
       "criterion": 2,
@@ -18,11 +18,11 @@
     },
     {
       "criterion": 3,
-      "exemption": "TestBrowseLivenessParity (internal/store/query_liveness_test.go) checks the Project-filtered work list."
+      "exemption": "See Verification for the Project-filtered work list check."
     },
     {
       "criterion": 4,
-      "exemption": "No corpus scenario covers membership replacement atomicity; the guarantee is proved by the store lifecycle suite whose memberships_replaced fold asserts one event replacing the whole set, and by product-memory-query's deduplicated populations."
+      "exemption": "See Verification for the committed membership replacement check."
     }
   ]
 }
@@ -356,16 +356,12 @@ operator choices, and the falsifiers above remain controlling.
 
 ## Verification
 
-- Criterion 1 is exercised by `TestPM5InvariantsPrimaryRolesAndDerivedOrdering`
-  (`internal/store/membership_test.go`), which reads two memberships for one work ID.
-- Criterion 2 is proved by the bound `Q1-project-to-product` scenario, which
-  resolves a Project to its Product through the authoritative join.
-- Criterion 3 is exercised by `TestBrowseLivenessParity`
-  (`internal/store/query_liveness_test.go`), which reads the
+- Criterion 1: `internal/store.TestPM5InvariantsPrimaryRolesAndDerivedOrdering`
+  reads two memberships by one work ID.
+- Criterion 2: the bound `Q1-project-to-product` scenario resolves a Project
+  to its Product.
+- Criterion 3: `internal/store.TestBrowseLivenessParity` checks the
   Project-filtered work list.
-- Criterion 4 has no corpus scenario; it is proved by the store test
-  `TestMembershipReplacementReplacesTheWholeSet`
-  (internal/store/lifecycle_relations_test.go), which replaces a two-member
-  set with a different two-member set and asserts the committed projection
-  equals the requested set with the removed edge gone. Section 10 records
-  the falsifiers for each guarantee.
+- Criterion 4: `internal/store.TestMembershipReplacementReplacesTheWholeSet`
+  checks the committed set after replacing two memberships with one, including
+  removal and a role change.

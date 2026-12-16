@@ -1,5 +1,10 @@
 package store
 
+// WorkflowPlanWriteActionIDs returns actions admitted independently of template steps.
+func WorkflowPlanWriteActionIDs() []string {
+	return []string{"record_intake", "pick_type", "insert_step"}
+}
+
 // WorkflowPlanActionContract returns the live catalog declaration used by plan admission.
 func WorkflowPlanActionContract(id string) (WorkflowActionDefinition, error) {
 	return catalogAction(id)

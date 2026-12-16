@@ -38,6 +38,7 @@ context. Cite findings and where you looked. Check in order:
 Record which checks found something and recommend **proceed**, **already handled**,
 **decline**, or **split or merge**, with evidence. The owner
 decides within its authority.
+Recording `already_handled` requires verification evidence and completes the item.
 
 Before capturing a production configuration-only operation, establish an
 admitted execution and acceptance route for its actual target. If no route
@@ -49,8 +50,8 @@ managed item held when its supported execution or handoff is unavailable.
 
 ## Clarify
 
-For unresolved material decisions and their dependencies, load
-`concord-grill-me`.
+On entering every Clarify, load `concord-grill-me`, even when no questions are
+needed.
 
 After the type pick, new plans require Clarify before the planning step for every
 type; Fix diagnoses first. Older plans without Clarify do not gain it on a type
@@ -61,7 +62,7 @@ outcomes, product direction, request intention, and scope. Answer from evidence
 first, citing where; ask the operator only remaining questions, one at a time
 in the pane; on a [ticket frontend](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md#81-operator-decisions-stay-in-conversation), one comment carrying that step's
 independent questions, and a question that depends on an earlier answer waits
-for it. Follow `records.md` for quoting operator answers, recording settled
+for it. Follow primary conduct for quoting operator answers, recording settled
 decisions and approval evidence. Reserved approvals stay with the host question tool until
 agents post under their own Linear identity, except that a session the
 frontend starts with that tool refused publishes them through the frontend,
@@ -70,7 +71,12 @@ rule. Record question resolutions or
 the explicit result that no operator questions remain. Running the step is
 mandatory where the plan carries it; asking is not. Clarify settles what to
 build and grants no blanket implementation or UI/UX
-approval. Reuse settled answers; ask later questions where they arise.
+approval. Before planning closes, sweep and settle foreseeable decisions: ask
+the approval-class choices the work can reach (including existing-data repair,
+pilot or spend bounds, and UI approval points); settle file scope including
+adjacent tests, applicable checks and host limits from evidence. Reuse settled
+answers; ask later only at those approval points or about facts the work
+newly reveals.
 
 ### Example: decision record
 
@@ -84,12 +90,17 @@ Concord step record quotes the answer and links its evidence.
 Before allocation or implementation, record the observed problem, affected party,
 checkable end state, and six-part plan. Diagnose unproven defect causes first.
 
-1. **Outcomes and checks:** each independent result, done condition, evidence, and dependencies.
+1. **Outcomes and checks:** each independent result, done condition, evidence, and dependencies. Record each outcome once, with the outcomes it depends on.
 2. **Approach:** map each mechanism to its outcome, what fails without it, and the simpler alternative. Omit unmatched mechanism.
-3. **Decisions:** choices, reasons, rejected options; operator-reserved choices with class or reservation, consequence, and approval or question. Record none when none apply.
-4. **Touches:** files, interfaces, and law affected.
+3. **Decisions:** choices, reasons, rejected options; operator-reserved choices with class or reservation, consequence, and approval or question. Record none when none apply. A decision that waits on the operator stays a question; once answered, it cites the record that holds the answer.
+4. **Touches:** derive affected files, interfaces, and law by tracing the outcome through every layer the affected party reaches. For each changed symbol account for its callers and readers; on removal, identify what loses its last caller. Name the repository checks the diff triggers. Mark each touched path as a change, a caller, a reader, a triggered check, or law.
 5. **Merge split:** small green merges; explain an inseparable cutover. Temporary coexistence needs a current requirement and retirement outcome.
 6. **Risks:** material uncertainties, failure modes, and how they will be checked.
+
+For any added or changed repository check, including a change in what blocks lint
+or CI, load the shipped `concord-codebase-design` skill and apply its Check
+authority method. Name the check's authority class in the plan and justify its
+blocking authority when it blocks.
 
 An architectural change — one that alters a Domain boundary, a governed
 relation, state authority, a cross-Domain interface or runtime flow, or a claim

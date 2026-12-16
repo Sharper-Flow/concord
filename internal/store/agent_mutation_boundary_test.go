@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -52,6 +53,20 @@ func TestMutationIdempotencyBoundaryRoundTrip(t *testing.T) {
 	}
 	if replayed != 1 {
 		t.Fatalf("replayed count = %d, want 1", replayed)
+	}
+	overLimit := MutationIdempotencyKey{PrincipalRef: "principal-1", Tool: "concord_work_define", OperationKind: "work_define", IdempotencyKey: "over-limit"}
+	err = s.Transact(ctx, func(tx *Transaction) error {
+		return InsertMutationIdempotencyTx(ctx, tx, MutationIdempotencyInsert{
+			Key: overLimit, CanonicalDigest: "sha256:digest", OperationID: "over-limit-op", ResultEventIDs: "[]",
+			ResultPayload: strings.Repeat("x", (1<<20)+1), ChangedRefs: `[]`, AuthorizedScopeSnapshot: `{}`, ObservedAt: now,
+		})
+	})
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Kind != KindLimitExceeded {
+		t.Fatalf("over-limit idempotency insert error = %v, want %s", err, KindLimitExceeded)
+	}
+	if _, found, err := s.LookupMutationIdempotency(ctx, overLimit); err != nil || found {
+		t.Fatalf("over-limit idempotency insert persisted: found=%t err=%v", found, err)
 	}
 }
 

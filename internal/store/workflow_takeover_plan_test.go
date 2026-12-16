@@ -47,7 +47,7 @@ func TestPlanTakeoverAndRetirement(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	action := WorkflowActionDefinition{ExecutionMode: ActionFenced}
+	action := WorkflowActionDefinition{ID: "record_clarify", ExecutionMode: ActionFenced}
 	if got, err := workflowStartTakeover(ctx, db, action, "work", "other"); err != nil || got != nil {
 		t.Fatalf("intake takeover = %v, %v", got, err)
 	}
@@ -106,6 +106,7 @@ func TestPlanTakeoverAndRetirement(t *testing.T) {
 		t.Fatal("accepted stale takeover")
 	}
 	start(plan.Steps[1].ID, 12, "holder")
+	action.ID = "record_plan"
 	held, err = workflowStartTakeover(ctx, db, action, "work", "other")
 	if err != nil || held == nil {
 		t.Fatalf("next frontier takeover = %v, %v", held, err)
@@ -119,5 +120,62 @@ func TestPlanTakeoverAndRetirement(t *testing.T) {
 	writePlan()
 	if got, err := workflowStartTakeover(ctx, db, action, "work", "other"); err != nil || got != nil {
 		t.Fatalf("later completion on another step = %v, %v", got, err)
+	}
+}
+
+func TestPlanTakeoverUsesActionDeclaringFrontierStep(t *testing.T) {
+	for _, heldStep := range []string{"implement", "frame"} {
+		t.Run(heldStep, func(t *testing.T) {
+			db, err := sqlitedb.Open(":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			_, err = db.Exec(`CREATE TABLE workflow_instances(work_id TEXT PRIMARY KEY,workflow_type TEXT,step_plan TEXT);
+				CREATE TABLE workflow_step_epochs(work_id TEXT,step_id TEXT,attempt_epoch INTEGER,latest_start_seq INTEGER,latest_start_event_id TEXT,latest_start_payload TEXT)`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan, err := WorkflowStepPlanTemplate(WorkflowStepPlanResearch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan.Steps[0].Attempts = []WorkflowPlanAttempt{{Note: "done", CompletedAt: "2026-01-01T00:00:00Z", CompletionSeq: 1}}
+			change, err := WorkflowStepPlanTemplate(WorkflowStepPlanChange)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switched := WorkflowStepPlan{SchemaVersion: plan.SchemaVersion, Type: change.Type, Steps: append(append([]WorkflowPlanStep{}, plan.Steps...), change.Steps[1:]...)}
+			if err := ValidateStepPlanWrite(&plan, switched); err != nil {
+				t.Fatalf("type switch: %v", err)
+			}
+			plan = switched
+			plan.Steps[len(plan.Steps)-3].Attempts = []WorkflowPlanAttempt{{Note: "done", CompletedAt: "2026-01-01T00:00:00Z", CompletionSeq: 2}}
+			raw, err := json.Marshal(plan)
+			if err != nil {
+				t.Fatal(err)
+			}
+			payload, err := json.Marshal(workflowActionStartedPayload{StepID: heldStep, AttemptEpoch: 3, ActorRef: "holder"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(`INSERT INTO workflow_instances VALUES('work',?,?)`, plan.Type, string(raw)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(`INSERT INTO workflow_step_epochs VALUES('work',?,3,10,'start',?)`, heldStep, string(payload)); err != nil {
+				t.Fatal(err)
+			}
+			got, err := workflowStartTakeover(t.Context(), db, WorkflowActionDefinition{ID: "start_execution", ExecutionMode: ActionFenced}, "work", "other")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if heldStep == "implement" {
+				if got == nil || got.HeldEpoch != 3 || got.HolderActorRef != "holder" {
+					t.Fatalf("implement takeover = %+v; want epoch 3 held by holder", got)
+				}
+			} else if got != nil {
+				t.Fatalf("old step takeover = %+v; want nil", got)
+			}
+		})
 	}
 }

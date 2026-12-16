@@ -13,15 +13,15 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The corpus scenarios are query-shaped and prove no schema-boundary claim. Criterion 1 states CD-0242 D2. The guarantee is proved by TestEventLogRetirementFreshStore (internal/store) and TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence (cmd/concord)."
+      "exemption": "See Verification for fresh-schema and upgrade preservation checks and the host worktree carrier."
     },
     {
       "criterion": 2,
-      "exemption": "The corpus scenarios are query-shaped and prove no schema-boundary claim. The guarantee is proved by TestOpenEnforcesForeignKeysBehaviorally (internal/store/store_test.go)."
+      "exemption": "See Verification for behavioral foreign-key enforcement on fixture tables."
     },
     {
       "criterion": 3,
-      "exemption": "The corpus scenarios are query-shaped and prove no schema-boundary claim. The guarantee is proved by TestOpenAppliesSchemaManifest (internal/store/schema_test.go) and TestOpenIsIdempotentAcrossProcesses (internal/store/store_test.go)."
+      "exemption": "See Verification for manifest and repeat-open checks."
     }
   ]
 }
@@ -79,7 +79,7 @@ PM4/PM5 semantics (now settled separately).
 |---|---|---|---|
 | `products` | first-class typed projection | Q1/Q2 Product root | none; the Product-row glance retired with its read (CD-0224) |
 | `projects` | first-class typed projection; repositories are one Project kind/locator | Q1/Q3 scope | repo/deploy packaging, Project kind details |
-| `domains` | Git-derived first-class Product-owned architecture identity with optional acyclic parent, law ownership, and endpoint-specific architecture relations; SQLite projects that law | Q3 Domain filter; Product → Domain primary navigation | #193 implements Domain/law homes; #197 directly removes component authority from the current read path |
+| `domains` | Git-derived first-class Product-owned architecture identity with optional acyclic parent, law ownership, and endpoint-specific architecture relations; each read uses the committed registry and SQLite holds no copy ([CD-0222 D2](../decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md#d2-domain-is-the-canonical-product-internal-architectural-identity)) | Q3 Domain filter; Product → Domain primary navigation | none; Domain-scoped reads return partitioned law from the registry and law homes ([CD-0060](../decisions/CD-0060-domain-registry-enactment.md)), and component is not an authority identity on the read path ([CD-0222](../decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md)) |
 | `work_items` | one canonical typed managed-work projection; extensible `kind`; rare metadata JSON; independent `research` is ordinary work; CD-0213 permits historical `initiative` reads but no new grouping writes | Q2–Q8 | PM4 supplies states/relations; PM5 supplies membership/scope; business grouping belongs to Linear MCP |
 | Product↔Project membership | typed relational edge | Q1 ownership/ambiguity | PM5: many-to-many, role-only, optional singular primary |
 | Work↔Project membership | typed relational edge; no copied status | Q3 membership | PM5: role-only, optional singular primary, derived Product scope |
@@ -246,17 +246,12 @@ caveated, and no private SaaS storage internals are inferred.
 
 ## Verification
 
-The corpus scenarios are query-shaped and prove no schema-boundary claim, so
-every criterion carries a typed exemption naming its proof.
-
-- Criterion 1 states CD-0242 D2 as law. It is proved by
-  `TestEventLogRetirementFreshStore` and
-  `TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence`
-  (`internal/store/event_log_retirement_test.go`,
-  `cmd/concord/release_pairs_cli_test.go`).
-- Criterion 2 is proved by `TestOpenEnforcesForeignKeysBehaviorally`
-  (`internal/store/store_test.go`).
-- Criterion 3 is proved by `TestOpenAppliesSchemaManifest` and
-  `TestOpenIsIdempotentAcrossProcesses` (`internal/store/schema_test.go`,
-  `internal/store/store_test.go`). Section 8 records the falsifiers for each
-  guarantee.
+- Criterion 1: `internal/store.TestEventLogRetirementFreshStore` checks the
+  fresh schema for retired log objects. `cmd/concord.TestUpgradePreservesLivingEvidence`
+  checks preservation through upgrade. CD-0088 D1–D2 assign worktree recovery
+  and checkout inspection to host tools.
+- Criterion 2: `internal/store.TestOpenEnforcesForeignKeysBehaviorally` checks
+  enforcement using fixture tables.
+- Criterion 3: `internal/store.TestOpenAppliesSchemaManifest` checks the fresh
+  manifest, and `internal/store.TestOpenIsIdempotentAcrossProcesses` opens twice
+  in one process.

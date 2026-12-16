@@ -653,7 +653,7 @@ func foldProjectLocatorRemoved(ctx context.Context, tx *sql.Tx, event Event) err
 	} else if err != sql.ErrNoRows {
 		return wrapFailure(KindUnavailable, "fold_event", "cannot read Product knowledge homes", true, "retry once the database is readable", err)
 	}
-	// Git-derived knowledge (archived notes, law records) keys its rows on the
+	// Git-derived knowledge (archived work) keys its rows on the
 	// Project/locator pair, and locators are stable identity (PM6 section 7):
 	// removing one strands every historical reference.
 	referenced, err := locatorReferencedByKnowledge(ctx, tx, p.ProjectID, p.LocatorID)

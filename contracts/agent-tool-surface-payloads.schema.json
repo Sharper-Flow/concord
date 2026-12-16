@@ -177,7 +177,6 @@
             },
             "work_refs": {
               "type": "array",
-              "maxItems": 32,
               "items": {
                 "type": "object",
                 "additionalProperties": false,
@@ -235,8 +234,7 @@
                     },
                     "idempotency_key": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 128
+                      "minLength": 1
                     },
                     "digest": {
                       "$ref": "#/$defs/projection_digest"
@@ -398,7 +396,6 @@
         },
         "required_fields": {
           "type": "array",
-          "maxItems": 32,
           "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/short"
@@ -442,13 +439,11 @@
     "knowledge_id": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 256,
       "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
     },
     "obligation_id": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 256,
       "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
     },
     "short": {
@@ -538,7 +533,7 @@
       ]
     },
     "lifecycle_transition_target": {
-      "description": "Agent-requestable lifecycle transition targets. The superseded state is retired: supersession beyond the one-live-item-per-Linear-issue rule is gone. reopen returns a completed or cancelled item to needed through the work.reopened fold.",
+      "description": "Agent-requestable targets. Superseded is retired; supersession beyond one live item per Linear issue is gone. reopen returns completed or cancelled work to needed through work.reopened.",
       "type": "string",
       "enum": [
         "needed",
@@ -573,11 +568,9 @@
         "evidence": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 64,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 512
+            "minLength": 1
           }
         },
         "attempts": {
@@ -585,8 +578,7 @@
           "minimum": 0
         },
         "last_progress": {
-          "type": "string",
-          "maxLength": 64
+          "type": "string"
         }
       }
     },
@@ -789,8 +781,7 @@
       "properties": {
         "session_ref": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 128
+          "minLength": 2
         },
         "last_action_id": {
           "$ref": "#/$defs/reference"
@@ -815,6 +806,7 @@
         "cancelled_instance_closes",
         "workflow_type",
         "step",
+        "status",
         "driving_sessions",
         "watermark",
         "next_valid_intents"
@@ -827,8 +819,7 @@
           "$ref": "#/$defs/retained_work_text"
         },
         "linear_issue_key": {
-          "type": "string",
-          "maxLength": 64
+          "type": "string"
         },
         "project_id": {
           "type": "string"
@@ -860,6 +851,10 @@
         "step": {
           "type": "string"
         },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
         "step_skill": {
           "type": "string"
         },
@@ -871,7 +866,6 @@
         },
         "driving_sessions": {
           "type": "array",
-          "maxItems": 16,
           "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/work_pin_driving_session"
@@ -882,7 +876,6 @@
         },
         "next_valid_intents": {
           "type": "array",
-          "maxItems": 83,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -906,7 +899,6 @@
               },
               "required_fields": {
                 "type": "array",
-                "maxItems": 32,
                 "uniqueItems": true,
                 "items": {
                   "$ref": "#/$defs/short"
@@ -1283,13 +1275,11 @@
         },
         "question": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 4096
+          "minLength": 1
         },
         "options_considered": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 16,
           "items": {
             "type": "string"
           }
@@ -1303,13 +1293,11 @@
         },
         "rationale": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 4096
+          "minLength": 1
         },
         "consequences": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 16,
           "items": {
             "type": "string"
           }
@@ -1317,15 +1305,13 @@
         "inputs": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 32,
           "items": {
             "type": "string"
           }
         },
         "poc_findings": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 4096
+          "minLength": 1
         },
         "supersedes": {
           "type": [
@@ -1365,13 +1351,11 @@
           "$ref": "#/$defs/retained_work_text"
         },
         "linear_issue_key": {
-          "type": "string",
-          "maxLength": 64
+          "type": "string"
         },
         "task": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 8192
+          "minLength": 1
         },
         "lifecycle": {
           "$ref": "#/$defs/lifecycle"
@@ -1393,8 +1377,7 @@
           "type": [
             "string",
             "null"
-          ],
-          "maxLength": 64
+          ]
         },
         "created_at": {
           "type": "string",
@@ -1445,8 +1428,7 @@
       ],
       "properties": {
         "run_id": {
-          "type": "string",
-          "maxLength": 128
+          "type": "string"
         },
         "phase": {
           "type": "string"
@@ -1464,19 +1446,16 @@
           "type": "string"
         },
         "native_subject_ref": {
-          "type": "string",
-          "maxLength": 2048
+          "type": "string"
         },
         "subject_digest": {
           "type": "string"
         },
         "evidence_ref": {
-          "type": "string",
-          "maxLength": 2048
+          "type": "string"
         },
         "evidence_digest": {
-          "type": "string",
-          "maxLength": 256
+          "type": "string"
         },
         "asserted_at": {
           "type": "string"
@@ -1504,7 +1483,6 @@
       "properties": {
         "items": {
           "type": "array",
-          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/work_summary"
           }
@@ -1720,6 +1698,106 @@
         }
       }
     },
+    "workflow_plan_outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "statement",
+        "done_condition",
+        "evidence",
+        "depends_on"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/reference",
+          "description": "Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Bounds: 1..512 code points inclusive"
+        },
+        "done_condition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Bounds: 1..1024 code points inclusive"
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Bounds: 1..1024 code points inclusive"
+        },
+        "depends_on": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/reference",
+            "description": "Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+          },
+          "description": "Bounds: <=8 items inclusive"
+        }
+      }
+    },
+    "workflow_plan_touch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "role"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/reference",
+          "description": "Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "change",
+            "caller",
+            "reader",
+            "check",
+            "law"
+          ]
+        }
+      }
+    },
+    "workflow_plan_approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "class",
+        "consequence"
+      ],
+      "properties": {
+        "class": {
+          "type": "string",
+          "enum": [
+            "product_direction",
+            "ui_ux",
+            "production_application_data",
+            "security",
+            "increased_spending",
+            "legal_obligations",
+            "reservation"
+          ]
+        },
+        "consequence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Bounds: 1..512 code points inclusive"
+        },
+        "evidence_ref": {
+          "$ref": "#/$defs/reference",
+          "description": "Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+        }
+      }
+    },
     "workflow_design_decision": {
       "type": "object",
       "additionalProperties": false,
@@ -1728,7 +1806,8 @@
         "question",
         "choice",
         "rationale",
-        "rejected"
+        "rejected",
+        "status"
       ],
       "properties": {
         "id": {
@@ -1753,16 +1832,26 @@
           "maxLength": 1024,
           "description": "Bounds: 1..1024 code points inclusive"
         },
+        "status": {
+          "type": "string",
+          "enum": [
+            "settled",
+            "operator_question"
+          ]
+        },
+        "approval": {
+          "$ref": "#/$defs/workflow_plan_approval"
+        },
         "rejected": {
           "type": "array",
-          "maxItems": 8,
+          "maxItems": 4,
           "items": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 1024,
-            "description": "Bounds: 1..1024 code points inclusive"
+            "maxLength": 512,
+            "description": "Bounds: 1..512 code points inclusive"
           },
-          "description": "Bounds: <=8 items inclusive"
+          "description": "Bounds: <=4 items inclusive"
         }
       }
     },
@@ -1777,20 +1866,18 @@
       "properties": {
         "laws": {
           "type": "array",
-          "maxItems": 128,
           "items": {
             "$ref": "#/$defs/workflow_law_context_law"
           }
         },
         "domains": {
           "type": "array",
-          "maxItems": 65,
           "items": {
             "$ref": "#/$defs/workflow_law_context_domain"
           }
         },
         "registry_path": {
-          "description": "The repository path of the Domain registry shard. Present when the context binds at least one Domain.",
+          "description": "The repository path of the Domain registry file. Present when the context binds at least one Domain.",
           "type": "string",
           "minLength": 1
         }
@@ -1809,7 +1896,6 @@
           "description": "Every binding role the approved contract gives the law, sorted and deduplicated.",
           "type": "array",
           "minItems": 1,
-          "maxItems": 4,
           "uniqueItems": true,
           "items": {
             "type": "string",
@@ -1828,7 +1914,6 @@
           "description": "The contract's verification obligations that name the law, sorted and deduplicated. Present only when roles carries obligation.",
           "type": "array",
           "minItems": 1,
-          "maxItems": 64,
           "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/obligation_id"
@@ -1852,8 +1937,7 @@
         },
         "title": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 512
+          "minLength": 1
         },
         "path": {
           "type": "string",
@@ -1874,12 +1958,10 @@
           "$ref": "#/$defs/domain_id"
         },
         "name": {
-          "type": "string",
-          "maxLength": 256
+          "type": "string"
         },
         "purpose": {
-          "type": "string",
-          "maxLength": 4096
+          "type": "string"
         },
         "status": {
           "type": "string",
@@ -1900,6 +1982,14 @@
           "$ref": "#/$defs/id",
           "description": "Bounds: 1..128 code points inclusive"
         },
+        "view": {
+          "type": "string",
+          "enum": [
+            "attempts",
+            "documents"
+          ],
+          "description": "Omit view for step summary. attempts returns the plan with attempts; documents returns retained plan, Clarify, diagnosis and removal scope documents."
+        },
         "page": {
           "$ref": "#/$defs/page"
         },
@@ -1914,13 +2004,15 @@
       }
     },
     "resume_read_result": {
-      "description": "The complete resume document when it fits, otherwise authenticated lossless JSON fragments. Reconstruct the entire document and verify its digest and byte length before validating resume_read_document and using it.",
+      "description": "The complete selected resume document when it fits, otherwise authenticated lossless JSON fragments. Reconstruct the entire document and verify its digest and byte length before validating the selected document and using it.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "work_id": {},
         "version": {},
+        "documents": {},
         "state": {},
+        "status": {},
         "type": {},
         "steps": {},
         "next_steps": {},
@@ -1938,18 +2030,76 @@
           "$ref": "#/$defs/resume_read_document"
         },
         {
+          "$ref": "#/$defs/resume_documents_document"
+        },
+        {
           "$ref": "#/$defs/json_fragment_page"
         }
       ]
     },
-    "resume_read_document": {
-      "description": "The item's stored step plan, derived next step ids and work version. Before intake, opening_steps contains intake and pick_type; after proceed it contains pick_type, and after any other intake outcome it is absent. After type pick, next_steps derives from the stored plan. Every type requires clarify; fix requires diagnose first. Terminal items carry neither next_steps nor opening_steps.",
+    "resume_documents_document": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "work_id",
         "version",
-        "state"
+        "documents"
+      ],
+      "properties": {
+        "work_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "documents": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plan": {
+              "$ref": "#/$defs/resume_retained_document"
+            },
+            "clarify": {
+              "$ref": "#/$defs/resume_retained_document"
+            },
+            "diagnosis": {
+              "$ref": "#/$defs/resume_retained_document"
+            },
+            "removal_scope": {
+              "$ref": "#/$defs/resume_retained_document"
+            }
+          }
+        }
+      }
+    },
+    "resume_retained_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recorded_work_version",
+        "document"
+      ],
+      "properties": {
+        "recorded_work_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "document": {
+          "type": "string",
+          "description": "Retained stored JSON object text, returned exactly as stored. The reader parses the text as JSON; this read does not revalidate it against the current action schema. No maximum is imposed on retained readback text: the complete stored document remains readable through lossless fragments."
+        }
+      }
+    },
+    "resume_read_document": {
+      "description": "The item's step summary or stored step plan with attempts, derived next step ids and work version. Before intake, opening_steps contains intake and pick_type; after proceed it contains pick_type, and after any other intake outcome it is absent. After type pick, next_steps derives from the stored plan. Every type requires clarify; fix requires diagnose first. Terminal items carry neither next_steps nor opening_steps.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "work_id",
+        "version",
+        "state",
+        "status"
       ],
       "properties": {
         "work_id": {
@@ -1969,6 +2119,10 @@
           ],
           "type": "string"
         },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
         "type": {
           "enum": [
             "change",
@@ -1981,15 +2135,20 @@
         "steps": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 64,
           "items": {
-            "$ref": "#/$defs/workflow_plan_step"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/resume_step_summary"
+              },
+              {
+                "$ref": "#/$defs/workflow_plan_step"
+              }
+            ]
           }
         },
         "next_steps": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 64,
           "items": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_.-]{1,63}$"
@@ -1998,7 +2157,6 @@
         },
         "opening_steps": {
           "type": "array",
-          "maxItems": 2,
           "items": {
             "enum": [
               "intake",
@@ -2038,6 +2196,13 @@
           "minimum": 1,
           "maximum": 3,
           "description": "Bounds: 1..3 value inclusive"
+        },
+        "page": {
+          "$ref": "#/$defs/page"
+        },
+        "limit": {
+          "$ref": "#/$defs/limit",
+          "description": "Bounds: 1..100 value inclusive"
         },
         "requested_budget_seconds": {
           "$ref": "#/$defs/requested_budget_seconds",
@@ -2151,7 +2316,6 @@
         },
         "previews": {
           "type": "array",
-          "maxItems": 20,
           "items": {
             "$ref": "#/$defs/work_summary"
           }
@@ -2167,7 +2331,6 @@
       "properties": {
         "entries": {
           "type": "array",
-          "maxItems": 100,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -2246,8 +2409,7 @@
                 "$ref": "#/$defs/short"
               },
               "created_at": {
-                "type": "string",
-                "maxLength": 64
+                "type": "string"
               },
               "resolution_id": {
                 "$ref": "#/$defs/id"
@@ -2269,23 +2431,19 @@
               },
               "immutable_subject_ref": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 2048
+                "minLength": 1
               },
               "producer_id": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 128
+                "minLength": 1
               },
               "producer_run_ref": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 128
+                "minLength": 1
               },
               "producer_watermark": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 128
+                "minLength": 1
               },
               "observed_at": {
                 "type": "string",
@@ -2632,7 +2790,6 @@
       "properties": {
         "nodes": {
           "type": "array",
-          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/work_summary"
           }
@@ -3062,13 +3219,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "changed_refs",
-        "next_valid_intents"
+        "changed_refs"
       ],
       "properties": {
         "changed_refs": {
           "type": "array",
-          "maxItems": 32,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -3092,7 +3247,6 @@
         },
         "next_valid_intents": {
           "type": "array",
-          "maxItems": 83,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -3116,7 +3270,6 @@
               },
               "required_fields": {
                 "type": "array",
-                "maxItems": 32,
                 "uniqueItems": true,
                 "items": {
                   "$ref": "#/$defs/short"
@@ -3130,7 +3283,6 @@
         },
         "work_pins": {
           "type": "array",
-          "maxItems": 32,
           "items": {
             "$ref": "#/$defs/work_pin"
           }
@@ -3148,13 +3300,11 @@
           "properties": {
             "branch": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 256
+              "minLength": 1
             },
             "commit": {
               "type": "string",
               "minLength": 40,
-              "maxLength": 64,
               "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
             }
           }
@@ -3448,28 +3598,23 @@
       "properties": {
         "product_id": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "product_key": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "root_domain_id": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "content_hash": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "scanned_commit_oid": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         }
       }
     },
@@ -3489,12 +3634,10 @@
         },
         "name": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "purpose": {
-          "type": "string",
-          "maxLength": 4096
+          "type": "string"
         },
         "parent_domain_id": {
           "$ref": "#/$defs/domain_id"
@@ -3523,7 +3666,6 @@
         },
         "domains": {
           "type": "array",
-          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/domain_summary"
           }
@@ -3554,20 +3696,17 @@
         },
         "title": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "path": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 512
+          "minLength": 1
         },
         "content_hash": {
           "type": "string"
         },
         "applies_to": {
           "type": "array",
-          "maxItems": 100,
           "items": {
             "$ref": "#/$defs/knowledge_id"
           }
@@ -3614,7 +3753,6 @@
         },
         "governing_law_ids": {
           "type": "array",
-          "maxItems": 64,
           "items": {
             "$ref": "#/$defs/knowledge_id"
           }
@@ -3640,21 +3778,18 @@
         },
         "current_law": {
           "type": "array",
-          "maxItems": 1000,
           "items": {
             "$ref": "#/$defs/domain_law_record"
           }
         },
         "relations": {
           "type": "array",
-          "maxItems": 4096,
           "items": {
             "$ref": "#/$defs/domain_relation"
           }
         },
         "observations": {
           "type": "array",
-          "maxItems": 64,
           "items": {
             "$ref": "#/$defs/domain_observation"
           }
@@ -3684,25 +3819,20 @@
         },
         "statement": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 512
+          "minLength": 1
         },
         "refs": {
           "type": "array",
-          "maxItems": 16,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 256
+            "minLength": 1
           }
         },
         "tags": {
           "type": "array",
-          "maxItems": 8,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 32
+            "minLength": 1
           }
         },
         "state": {
@@ -3735,7 +3865,7 @@
       "x-minBytes": 2,
       "x-maxBytes": 128,
       "pattern": "^[^\\x09-\\x0d    -     　]+$",
-      "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Accepted shape: string matching ^[^\\x09-\\x0d    -     　]+$; Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive; example: \"aa\"",
+      "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Accepted shape: string matching ^[^\\x09-\\x0d    -     　]+$; Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive; example: \"aa\"",
       "examples": [
         "aa"
       ]
@@ -3972,8 +4102,7 @@
       "properties": {
         "handoff_id": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "work_id": {
           "$ref": "#/$defs/id"
@@ -3990,24 +4119,20 @@
         },
         "source_session_ref": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "bounded_job": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 4000
+          "minLength": 1
         },
         "changes": {
           "type": [
             "array",
             "null"
           ],
-          "maxItems": 16,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 512
+            "minLength": 1
           }
         },
         "verification": {
@@ -4015,11 +4140,9 @@
             "array",
             "null"
           ],
-          "maxItems": 16,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 512
+            "minLength": 1
           }
         },
         "artifact_refs": {
@@ -4027,11 +4150,9 @@
             "array",
             "null"
           ],
-          "maxItems": 16,
           "items": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 512,
             "pattern": "^sha256:[0-9a-f]{64}:/.+$"
           }
         },
@@ -4040,17 +4161,14 @@
             "array",
             "null"
           ],
-          "maxItems": 16,
           "items": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 512
+            "minLength": 1
           }
         },
         "next_action": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 1000
+          "minLength": 1
         },
         "state": {
           "type": "string",
@@ -4061,18 +4179,15 @@
         },
         "consumed_by_session_ref": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "minLength": 1
         },
         "consumed_at": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 64
+          "minLength": 1
         },
         "recorded_at": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 64
+          "minLength": 1
         }
       }
     },
@@ -4097,19 +4212,19 @@
         },
         "target_project_id": {
           "$ref": "#/$defs/id",
-          "description": "The receiving Project the handoff addresses. The source Project and session come from the authenticated call context, never from this input. Bounds: 1..128 code points inclusive"
+          "description": "Receiving Project. Source Project and session come from authenticated call context, never this input. Bounds: 1..128 code points inclusive"
         },
         "bounded_job": {
           "type": "string",
           "minLength": 1,
           "maxLength": 4000,
-          "description": "The bounded repository job the receiving session executes; not a whole-work resume instruction. Bounds: 1..4000 code points inclusive"
+          "description": "Bounded repository job for the receiving session, not a whole-work resume instruction. Bounds: 1..4000 code points inclusive"
         },
         "next_action": {
           "type": "string",
           "minLength": 1,
           "maxLength": 1000,
-          "description": "The exact next action the receiving session takes first. Bounds: 1..1000 code points inclusive"
+          "description": "Exact first action for the receiving session. Bounds: 1..1000 code points inclusive"
         },
         "changes": {
           "type": "array",
@@ -4146,7 +4261,7 @@
             "pattern": "^sha256:[0-9a-f]{64}:/.+$",
             "description": "Bounds: 1..512 code points inclusive"
           },
-          "description": "Immutable sha256:path references into the authenticated source checkout; each digest is verified against the real file bytes. Bounds: <=16 items inclusive"
+          "description": "Immutable sha256:path references into the authenticated source checkout; each digest is verified against actual file bytes. Bounds: <=16 items inclusive"
         },
         "blockers": {
           "type": "array",
@@ -4185,7 +4300,7 @@
         },
         "handoff_id": {
           "$ref": "#/$defs/id",
-          "description": "The recorded handoff to bind. The consuming Project and session come from the authenticated call context; a wrong-target or stale consume refuses. Bounds: 1..128 code points inclusive"
+          "description": "Recorded handoff to bind. The consuming Project and session come from authenticated call context; wrong-target or stale consume refuses. Bounds: 1..128 code points inclusive"
         },
         "requested_budget_seconds": {
           "$ref": "#/$defs/requested_budget_seconds",
@@ -4215,7 +4330,6 @@
       "additionalProperties": false,
       "required": [
         "changed_refs",
-        "next_valid_intents",
         "work_id",
         "handoff_id",
         "already_recorded"
@@ -4223,14 +4337,12 @@
       "properties": {
         "changed_refs": {
           "type": "array",
-          "maxItems": 32,
           "items": {
             "$ref": "#/$defs/mutation_changed_ref"
           }
         },
         "next_valid_intents": {
           "type": "array",
-          "maxItems": 83,
           "items": {
             "$ref": "#/$defs/next_valid_intent"
           }
@@ -4247,7 +4359,6 @@
         },
         "work_pins": {
           "type": "array",
-          "maxItems": 32,
           "items": {
             "$ref": "#/$defs/work_pin"
           }
@@ -4259,7 +4370,6 @@
       "additionalProperties": false,
       "required": [
         "changed_refs",
-        "next_valid_intents",
         "work_id",
         "handoff_id",
         "already_consumed"
@@ -4267,14 +4377,12 @@
       "properties": {
         "changed_refs": {
           "type": "array",
-          "maxItems": 32,
           "items": {
             "$ref": "#/$defs/mutation_changed_ref"
           }
         },
         "next_valid_intents": {
           "type": "array",
-          "maxItems": 83,
           "items": {
             "$ref": "#/$defs/next_valid_intent"
           }
@@ -4291,7 +4399,6 @@
         },
         "work_pins": {
           "type": "array",
-          "maxItems": 32,
           "items": {
             "$ref": "#/$defs/work_pin"
           }
@@ -4336,7 +4443,6 @@
         },
         "blockers": {
           "type": "array",
-          "maxItems": 16,
           "items": {
             "type": "string",
             "minLength": 1
@@ -4565,7 +4671,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "evidence_kind": {
               "type": "string",
@@ -4586,7 +4692,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_id": {
               "type": "string",
@@ -4595,7 +4701,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_run_ref": {
               "type": "string",
@@ -4604,7 +4710,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_watermark": {
               "type": "string",
@@ -4613,7 +4719,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "description": "Bounds: <=32 properties inclusive"
@@ -4907,7 +5013,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "required": [
@@ -5016,7 +5122,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "delivery_state": {
               "type": "string",
@@ -5131,7 +5237,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "evidence_kind": {
               "type": "string",
@@ -5152,7 +5258,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_id": {
               "type": "string",
@@ -5161,7 +5267,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_run_ref": {
               "type": "string",
@@ -5170,7 +5276,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_watermark": {
               "type": "string",
@@ -5179,7 +5285,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "description": "Bounds: <=32 properties inclusive"
@@ -5296,11 +5402,21 @@
               "x-minBytes": 2,
               "pattern": "\\S",
               "description": "Bounds: 1..4096 code points inclusive; 2..4096 UTF-8 bytes inclusive"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 4096,
+              "x-maxBytes": 4096,
+              "minLength": 1,
+              "x-minBytes": 2,
+              "pattern": "\\S",
+              "description": "Bounds: 1..4096 code points inclusive; 2..4096 UTF-8 bytes inclusive"
             }
           },
           "required": [
             "reproduction",
-            "root_cause"
+            "root_cause",
+            "note"
           ],
           "description": "Bounds: <=32 properties inclusive"
         }
@@ -5357,7 +5473,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "note": {
               "type": "string",
@@ -5375,7 +5491,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "result": {
               "type": "string",
@@ -5391,7 +5507,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "link": {
               "type": "string",
@@ -5400,7 +5516,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "required": [
@@ -5571,7 +5687,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "note": {
               "type": "string",
@@ -5589,7 +5705,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "result": {
               "type": "string",
@@ -5605,7 +5721,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "link": {
               "type": "string",
@@ -5614,7 +5730,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             }
           },
           "required": [
@@ -5677,9 +5793,20 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "after": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/id",
+                "description": "Bounds: 1..128 code points inclusive"
+              },
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "Bounds: 1..16 items inclusive"
+            },
+            "before": {
               "type": "array",
               "uniqueItems": true,
               "items": {
@@ -5697,7 +5824,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "helper": {
               "type": "string",
@@ -5706,7 +5833,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "A workflow reference list item with no Unicode White_Space characters and 2-128 UTF-8 bytes. Slashes are allowed because touched refs name repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "reviewed": {
               "type": "boolean"
@@ -5980,13 +6107,13 @@
           "maxProperties": 32,
           "properties": {
             "outcomes": {
-              "type": "string",
-              "maxLength": 4096,
-              "x-maxBytes": 4096,
-              "minLength": 1,
-              "x-minBytes": 2,
-              "pattern": "\\S",
-              "description": "Bounds: 1..4096 code points inclusive; 2..4096 UTF-8 bytes inclusive"
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/workflow_plan_outcome"
+              },
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "Bounds: 1..16 items inclusive"
             },
             "approach": {
               "type": "string",
@@ -6002,16 +6129,14 @@
               "items": {
                 "$ref": "#/$defs/workflow_design_decision"
               },
-              "minItems": 1,
+              "minItems": 0,
               "maxItems": 16,
-              "description": "Bounds: 1..16 items inclusive"
+              "description": "Bounds: 0..16 items inclusive"
             },
             "touches": {
               "type": "array",
-              "uniqueItems": true,
               "items": {
-                "$ref": "#/$defs/reference",
-                "description": "Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+                "$ref": "#/$defs/workflow_plan_touch"
               },
               "minItems": 1,
               "maxItems": 64,
@@ -6141,6 +6266,55 @@
         }
       }
     },
+    "resume_step_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "required",
+        "after",
+        "reviewed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{1,63}$"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{1,63}$"
+          },
+          "uniqueItems": true
+        },
+        "skill": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "helper": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewed": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "True when the step takes no further work. False while it has no attempt, while the required reviewed implement step waits for the final step's first attempt, or while a reviewed final step's latest attempt is not a pass; for nonterminal work, next_steps lists the open steps whose after-steps all have attempts."
+        }
+      }
+    },
     "workflow_plan_step": {
       "type": "object",
       "additionalProperties": false,
@@ -6202,8 +6376,7 @@
       "properties": {
         "note": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 4096
+          "minLength": 2
         },
         "completed_at": {
           "type": "string"

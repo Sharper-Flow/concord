@@ -225,11 +225,46 @@ type resumeInput struct {
 	WorkID string    `json:"work_id"`
 	Page   pageInput `json:"page"`
 	Limit  int       `json:"limit,omitempty"`
+	View   string    `json:"view,omitempty"`
 }
 
 type resumeCursor struct {
 	Digest string `json:"digest"`
 	Offset int    `json:"offset"`
+}
+
+func (r runtime) resumeDocument(ctx context.Context, in resumeInput) (any, store.ResultMeta, []byte, string, bool, error) {
+	var result any
+	var meta store.ResultMeta
+	schema := "resume_read_document"
+	switch in.View {
+	case "documents":
+		documents, err := store.ReadWorkflowDocuments(ctx, r.Store, in.WorkID)
+		if err != nil {
+			return nil, meta, nil, "", true, err
+		}
+		result, meta.SourceVersionWatermark, schema = documents, documents.SourceVersionWatermark, "resume_documents_document"
+	case "attempts":
+		resume, err := store.ReadWorkflowResumeAttempts(ctx, r.Store, in.WorkID)
+		if err != nil {
+			return nil, meta, nil, "", true, err
+		}
+		result, meta.SourceVersionWatermark = resume, resume.SourceVersionWatermark
+	default:
+		resume, err := store.ReadWorkflowResume(ctx, r.Store, in.WorkID)
+		if err != nil {
+			return nil, meta, nil, "", true, err
+		}
+		result, meta.SourceVersionWatermark = resume, resume.SourceVersionWatermark
+	}
+	doc, err := json.Marshal(result)
+	if err != nil {
+		return nil, meta, nil, "", false, err
+	}
+	if err := payloadschema.Validate(schema, doc); err != nil {
+		return nil, meta, nil, "", false, err
+	}
+	return result, meta, doc, mutationDocumentDigest(doc), false, nil
 }
 
 func (r runtime) readTraceResume(ctx context.Context, base agentcontract.Envelope, input []byte) (agentcontract.Envelope, error) {
@@ -253,24 +288,18 @@ func (r runtime) readTraceResume(ctx context.Context, base agentcontract.Envelop
 			return coreError(base, "invalid_cursor", "resume cursor is malformed", "restart_query", false), nil
 		}
 	}
-	resume, err := store.ReadWorkflowResume(ctx, r.Store, in.WorkID)
+	result, meta, doc, digest, readFailed, err := r.resumeDocument(ctx, in)
 	if err != nil {
-		return failureEnvelope(base, err), nil
-	}
-	meta := store.ResultMeta{SourceVersionWatermark: resume.SourceVersionWatermark}
-	doc, err := json.Marshal(resume)
-	if err != nil {
+		if readFailed {
+			return failureEnvelope(base, err), nil
+		}
 		return base, err
 	}
-	if err := payloadschema.Validate("resume_read_document", doc); err != nil {
-		return base, err
-	}
-	digest := mutationDocumentDigest(doc)
 	if inner != "" && (cursor.Digest != digest || cursor.Offset >= len(doc) || !utf8.RuneStart(doc[cursor.Offset])) {
 		return coreError(base, "invalid_cursor", "resume document changed or cursor offset is invalid; restart the read", "restart_query", false), nil
 	}
 	if inner == "" {
-		response, err := r.resultEnvelope(base, meta, resume)
+		response, err := r.resultEnvelope(base, meta, result)
 		if err != nil {
 			return response, err
 		}
@@ -325,11 +354,15 @@ func (r runtime) readTraceRelations(ctx context.Context, base agentcontract.Enve
 	if err := decodeOperationInput(input, &in); err != nil {
 		return base, err
 	}
-	q, err := r.Store.QueryQ8(ctx, store.Q8Request{Work: in.WorkID, RelationKinds: in.RelationKinds, Direction: in.Direction, Depth: in.Depth})
-	if err != nil {
-		return failureEnvelope(base, err), nil
+	limit := effectiveLimit(in.Limit, in.Page)
+	if limit == 0 {
+		limit = store.Q8GraphLimit
 	}
-	return r.q8(base, q)
+	binding := pageBinding(in, func(p *relationInput) { p.Page.Cursor = nil })
+	request := func(inner string, limit int) store.Q8Request {
+		return store.Q8Request{Work: in.WorkID, RelationKinds: in.RelationKinds, Direction: in.Direction, Depth: in.Depth, Limit: limit, Cursor: inner}
+	}
+	return pagedQuery(r, ctx, base, in.Page, limit, binding, request, r.Store.QueryQ8, r.q8)
 }
 
 // readTraceProjectRetirement answers concord_work_trace.project_retirement.
@@ -355,7 +388,7 @@ func (r runtime) readTraceProjectRetirement(ctx context.Context, base agentcontr
 	return r.resultEnvelope(base, store.ResultMeta{}, retirement)
 }
 
-func (r runtime) readDomain(ctx context.Context, base agentcontract.Envelope, input []byte, queryID string) (agentcontract.Envelope, error) {
+func (r runtime) readDomain(ctx context.Context, base agentcontract.Envelope, input []byte) (agentcontract.Envelope, error) {
 	var in domainReadInput
 	if err := decodeOperationInput(input, &in); err != nil {
 		return base, err
@@ -372,7 +405,13 @@ func (r runtime) readDomain(ctx context.Context, base agentcontract.Envelope, in
 	// a Product with no designated home keeps the domain read's own refusal.
 	switch r.Operation {
 	case "list":
-		result, err := r.Store.QueryDomainList(ctx, store.DomainListRequest{Product: product, Limit: effectiveLimit(in.Limit, in.Page), Cursor: deref(in.Page.Cursor)})
+		in.ProductID = product
+		binding := pageBinding(in, func(p *domainReadInput) { p.Page.Cursor = nil })
+		inner, err := r.unwrapCursor(ctx, cursorValue(in.Page), binding, "domains")
+		if err != nil {
+			return failureEnvelope(base, err), nil
+		}
+		result, err := r.Store.QueryDomainList(ctx, store.DomainListRequest{Product: product, Limit: effectiveLimit(in.Limit, in.Page), Cursor: inner})
 		if err != nil {
 			return failureEnvelope(base, err), nil
 		}
@@ -380,7 +419,7 @@ func (r runtime) readDomain(ctx context.Context, base agentcontract.Envelope, in
 		if err != nil {
 			return response, err
 		}
-		return r.wrapCursor(ctx, response, queryID+":"+product, "domains")
+		return r.wrapCursor(ctx, response, binding, "domains")
 	case "detail":
 		if in.DomainID == "" {
 			return coreError(base, "invalid_input", "Domain detail requires domain_id", "reread_entities", false), nil

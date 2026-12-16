@@ -11,11 +11,47 @@ import (
 	"github.com/sharper-flow/concord/internal/store"
 )
 
+func legacyResultPayload(t *testing.T, payload json.RawMessage) json.RawMessage {
+	t.Helper()
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &obj); err != nil {
+		t.Fatal(err)
+	}
+	var pins []store.WorkPin
+	if err := json.Unmarshal(obj["work_pins"], &pins); err != nil && obj["work_pins"] != nil {
+		t.Fatal(err)
+	}
+	intents := []agentcontract.NextIntent{}
+	if len(pins) > 0 {
+		intents = nextIntentsFromPin(pins[0])
+	}
+	obj["next_valid_intents"] = retryJSON(mutationResultIntents(intents))
+	return retryJSON(obj)
+}
+
+func legacyEnvelope(t *testing.T, response agentcontract.Envelope) agentcontract.Envelope {
+	t.Helper()
+	response.Result = legacyResultPayload(t, response.Result)
+	var doc struct {
+		Pins []store.WorkPin `json:"work_pins"`
+	}
+	if err := json.Unmarshal(response.Result, &doc); err != nil || len(doc.Pins) != 1 {
+		t.Fatal("legacy fixture has no pin")
+	}
+	intents := nextIntentsFromPin(doc.Pins[0])
+	response.NextValidIntents = &intents
+	return response
+}
+
 func TestLegacyWorkflowReplayUsesRetainedIndexResult(t *testing.T) {
 	ctx := t.Context()
 	r, grant, raw, first := committedWorkflowReplay(t)
 	opID := "workflow-" + mutationDigest(r.Tool, r.Operation, r.Envelope, raw)[7:31]
 	db := r.Store.DatabaseForTesting()
+	first = legacyEnvelope(t, first)
+	if _, err := db.Exec(`UPDATE idempotency_records SET result_payload=? WHERE op_id=?`, string(first.Result), opID); err != nil {
+		t.Fatal(err)
+	}
 	owner, err := readOperationResult(ctx, r.Store, opID)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +217,7 @@ func TestLegacyWorkflowReplayOwnerValidation(t *testing.T) {
 			r, grant, raw, first := committedWorkflowReplay(t)
 			opID := "workflow-" + mutationDigest(r.Tool, r.Operation, r.Envelope, raw)[7:31]
 			db := r.Store.DatabaseForTesting()
-			payload := string(first.Result)
+			payload := string(legacyResultPayload(t, first.Result))
 			if tc.payload != "" {
 				payload = tc.payload
 			}
@@ -425,17 +461,17 @@ func TestRetainedReplayKeepsCommittedEmptyChangedRefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runtime{Store: s, Authority: service, Envelope: mutationEnvelope(grant, scopeVersion), Tool: "concord_work_transition", Operation: "lifecycle"}
+	r := runtime{Store: s, Authority: service, Envelope: mutationEnvelope(grant, scopeVersion), Tool: "concord_work_transition", Operation: "lifecycle", Reader: grant}
 	op, _ := agentcontract.ValidateContractOperation(r.Tool, r.Operation)
 	raw, _ := json.Marshal(map[string]any{"work_id": "work-1", "target": "in_progress", "reason": "retain response fixture", "expected_version": 1, "idempotency_key": "retained-reconcile"})
 	digest := mutationDigest(r.Tool, r.Operation, r.Envelope, raw)
 	scope := map[string]any{"product_id": "product-1", "project_ids": []string{"project-1"}, "work_ids": []string{"work-1"}}
 	effects := 0
 	execute := func() agentcontract.Envelope {
-		response, err := r.executeMutation(ctx, agentcontract.NewBase(r.Tool, r.Operation), raw, digest, scope, nil, nil, func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
+		response, err := r.executeMutation(ctx, agentcontract.NewBase(r.Tool, r.Operation), raw, digest, &mutationPlan{scope: scope, effect: func(context.Context, *store.Transaction, Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 			effects++
 			return json.RawMessage(`{"changed_refs":[],"next_valid_intents":[]}`), nil, nil, nil
-		})
+		}})
 		if err != nil {
 			t.Fatalf("execute mutation: %v", err)
 		}
@@ -481,14 +517,14 @@ func TestRetainedReplayKeepsCommittedEmptyChangedRefs(t *testing.T) {
 func TestRetainedReplayRefusesUncapturedChangedRefs(t *testing.T) {
 	r := runtime{Tool: "concord_work_transition", Operation: "lifecycle"}
 	base := agentcontract.NewBase(r.Tool, r.Operation)
-	complete := agentcontract.NewOKMutation(base, mutationPayload(nil, nil), nil, nil)
+	complete := agentcontract.NewOKMutation(base, mutationPayload(nil), nil, nil)
 	scopeJSON, _ := json.Marshal(mutationResponseScope(nil, nil, complete, nil))
-	captured := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil, nil)), ChangedRefs: `[]`, AuthorizedScopeSnapshot: string(scopeJSON)})
+	captured := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil)), ChangedRefs: `[]`, AuthorizedScopeSnapshot: string(scopeJSON)})
 	if captured.Outcome != agentcontract.OutcomeOK || captured.ChangedRefs == nil || len(*captured.ChangedRefs) != 0 {
 		t.Fatalf("captured empty list did not replay: %+v", captured)
 	}
 	for _, changed := range []string{`null`, ``, `{}`} {
-		response := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil, nil)), ChangedRefs: changed, AuthorizedScopeSnapshot: string(scopeJSON)})
+		response := r.recordedMutationResult(base, store.MutationIdempotencyRecord{ResultPayload: string(mutationPayload(nil)), ChangedRefs: changed, AuthorizedScopeSnapshot: string(scopeJSON)})
 		if response.Outcome != agentcontract.OutcomeError || response.Error == nil || response.Error.Kind != "malformed_response" || response.Error.EffectState != agentcontract.EffectPossible || response.Error.RecoveryAction.Kind != "contact_operator" || response.Error.RetrySafe {
 			t.Fatalf("changed_refs=%q became success or a no-effect retry: %+v", changed, response)
 		}

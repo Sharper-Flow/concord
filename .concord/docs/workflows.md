@@ -115,8 +115,25 @@ observable outcome and proof strategy; independent Review judges the delivery.
 ### 2.1a Contract and plan
 
 Every work item carries a contract. The approved plan records
-the observable outcome and proof strategy. Work discovered outside the agreed
+the observable outcome and proof strategy. A newly recorded plan lists each outcome with its done condition, evidence and dependencies, each touched path with its role, and each decision with its status; a plan recorded earlier is served as stored. Work discovered outside the agreed
 scope forward-links as successor work under CD-0006 R1; it never substitutes.
+
+The driving agent can [insert a reviewed step as a prerequisite](../law/specs/workflow-engine-contract.md#12-workflow-types-prelude-and-step-admission)
+of eligible steps, which then wait for its completion. The
+[architecture-writing method](../../skills/concord-architecture-writing/SKILL.md#plan-an-architectural-change)
+uses this to put an independent plan review before implementation. The driving
+agent gets that review before approving the contract; the engine does not
+enforce that approval order.
+
+The default `concord_work_trace.resume` view summarizes each stored step,
+including derived `completed` and `reviewed` flags, without attempts.
+`view=attempts` reads the stored step plan including attempts.
+`view=documents` reads the retained plan, Clarify, diagnosis and removal-scope text with the
+work version at which each was recorded. Any view can use lossless fragments. These documents are read on
+demand, never injected at session boot
+([CD-0016](../law/decisions/CD-0016-context-continuity.md)).
+A retained document is a record, not approval evidence. A document recorded
+before a contract or type change is served as stored.
 
 Contract changes use [workflow-engine contract §4.1](../law/specs/workflow-engine-contract.md#41-ordinary-contract-updates).
 The update appends the next retained version without resetting the step or

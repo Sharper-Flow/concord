@@ -18,7 +18,7 @@ import (
 func testSnapshot() store.SessionResumeRead {
 	return store.SessionResumeRead{
 		WorkID: "work-1", ProductIdentity: []string{"product-1"}, SourceVersionWatermark: 42,
-		Resume: &store.WorkflowResumeRead{WorkID: "work-1", SourceVersionWatermark: 42, Version: 3, State: "intake", OpeningSteps: []string{"intake", "pick_type"}},
+		Resume: &store.WorkflowResumeRead{WorkID: "work-1", SourceVersionWatermark: 42, Version: 3, State: "intake", Status: "Triaging", OpeningSteps: []string{"intake", "pick_type"}},
 	}
 }
 
@@ -141,7 +141,7 @@ func largeResume(count int) *store.WorkflowResumeRead {
 	r.Type = "change"
 	r.OpeningSteps = nil
 	for i := 0; i < count; i++ {
-		r.Steps = append(r.Steps, store.WorkflowPlanStep{ID: fmt.Sprintf("step-%d", i), Required: true, After: []string{}, Reason: strings.Repeat("x", 2048)})
+		r.Steps = append(r.Steps, store.WorkflowResumeStep{ID: fmt.Sprintf("step-%d", i), Required: true, After: []string{}, Reason: strings.Repeat("x", 2048)})
 	}
 	return r
 }

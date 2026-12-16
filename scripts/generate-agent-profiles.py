@@ -5,29 +5,82 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 from pathlib import Path
+import install
 
 ROOT = Path(__file__).resolve().parents[1]
 UTILITY_MANIFEST = ROOT / "contracts/agent-utilities.v1.json"
 PRIMARY_PROFILES = ROOT / "contracts/agent-primary-profiles.v1.json"
 PRIMARY_PROFILES_SCHEMA = ROOT / "contracts/agent-primary-profiles.schema.json"
+WORKFLOW_TEMPLATES = ROOT / "contracts/workflow-step-templates.v1.json"
+# Conduct only primary sessions perform ships inside the generated primary
+# profiles, never in the shared corpus every agent loads (CD-0063 D2).
+PRIMARY_CONDUCT = ROOT / ".concord/roles/primary-conduct.md"
 PRIMARY_PROFILE_IDS = ("Concord-RTE", "Concord", "Concord-Planner")
 STEP_HELPER_IDS = ("concord-review", "concord-verify", "concord-implement", "concord-design", "concord-research")
-STASH_DENIALS = tuple(f"    {json.dumps(pattern)}: deny" for pattern in
-                     ("git stash *", "git * stash *", "*/git stash *", "*/git * stash *"))
-STEP_HELPER_BOUNDARY = """## Shared boundaries
+STEP_HELPER_TASKS = {
+    "concord-review": {"concord-review"},
+    "concord-verify": set(),
+    "concord-implement": {"concord-implement", "concord-design", "concord-verify"},
+    "concord-design": {"concord-implement", "concord-design", "concord-verify"},
+    "concord-research": {"concord-research", "concord-advisor"},
+}
+STASH_DENIALS = ("git stash *", "git * stash *", "*/git stash *", "*/git * stash *")
+STEP_HELPER_READ_ROUTE = ("read", "glob", "grep")
+STEP_HELPER_BOUNDARY = f"""## Shared boundaries
+
+Work only under the worktree the caller names, defaulting to the caller's
+worktree. Use absolute paths under that root and set it as the shell working
+directory for every command. Do not edit elsewhere.
 
 Command-text restrictions are hygiene, not a sandbox: do not use the CLI, a
 direct store connection, a wrapper, or a connected service to bypass your
 boundaries. A Task result is not a workflow transition or an evidence
 binding; the caller owns workflow state, evidence binding and delivery.
+Return to the caller, undecided, any decision that needs operator approval
+under CD-0243 D2, including an action that risks irreversible customer-data loss.
 
-Prefer file tools for repository reads, especially .concord paths, before running
-a command. When a command is refused, including a host permission denial or an
-admission failure, stop the whole task and return the exact command and refusal
-to the caller. Never retry, rewrite, repackage, or split the refused command, or
-switch tools to pursue the refused purpose. An admitted command that fails
-normally is not a refusal."""
+Wait for each delegated helper or utility's completed report before returning;
+idle with child work running is progress. Never poll or sleep; you may end your
+turn and the host wakes you with the next report.
+
+Start only the helpers your role names, each for a disjoint named part of your
+assignment. Edit-capable nested helpers run in parallel only on disjoint files.
+Integrate their results and return one result. A helper started by another helper
+starts only the utilities its own role names. Nested results are never review or
+verification evidence; you record no workflow state.
+
+Shell rules match text anywhere in a command, even inside a word, including paths,
+search terms and quoted strings, not just the program. The host can cancel a helper on its first refused
+command, losing all findings for the caller.
+
+Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
+for every file read, listing, line count and content search, never shell commands
+such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
+`python -c` readers. Use shell Git reads only when no dedicated tool answers:
+one plain `git` command per call, without pipes, chains or redirects. Text your
+rules deny after `git` or `gh`, such as `merge`, `push`, `tag`, `am` or `pr`,
+anywhere later in the command, even inside a longer word, search term or path
+such as `pre-push` or `stream`, refuses it unless a later allow rule names that
+form: use a dedicated tool for that read or return it to the caller. Use `gh`
+for GitHub reads only in the exact forms your rules allow; otherwise return the
+read to the caller. Scratch is a write, not a read, and requires write authority.
+
+Before calling a required shell check, screen its full command text, including
+paths, arguments, and script text, against your ordered permission rules and
+applicable known host rules. If incompatible, return the incompatible check to
+the caller before calling. Do not change its spelling, wrap it, or split it.
+
+Start with the first necessary assigned action or required setup; omit incidental
+preflight. When a command is refused, including a host permission denial or an
+admission failure, never retry, rewrite, repackage, or split the refused command.
+If the command only read or searched repository files, continue with only
+{", ".join(f"`{tool}`" for tool in STEP_HELPER_READ_ROUTE)}: that is the admitted route for that purpose. Otherwise stop the whole task
+and return the exact command and refusal to the caller; do not switch tools to
+pursue the refused purpose. A refusal a utility reports is its finding: continue
+your remaining work, never run its refused command yourself, and report the gap.
+An admitted command that fails normally is not a refusal."""
 spec = importlib.util.spec_from_file_location("agent_contract_generator", ROOT / "scripts/generate-agent-contracts.py")
 if spec is None or spec.loader is None:
     raise RuntimeError("unable to load shared contract helpers")
@@ -37,9 +90,7 @@ schema_validate = module.schema_validate
 
 
 def concord_tool_ids() -> list[str]:
-    manifest = json.loads((ROOT / "contracts/agent-tool-surface.v1.json").read_text())
-    host = json.loads((ROOT / "contracts/host-tool-surface.v1.json").read_text())
-    return sorted({entry["tool"] for entry in manifest["operations"]} | {entry["name"] for entry in host["tools"]})
+    return sorted(module.publication_tool_names(json.loads(module.MANIFEST.read_text()), json.loads(module.HOST_MANIFEST.read_text())))
 
 
 UTILITY_TOOL_KEYS = ("bash", "read", "glob", "grep", "edit", "write", "patch", "morph_edit", "task",
@@ -53,6 +104,14 @@ When the answer depends on unresolved law state, flag that part as unresolved
 and return it to the caller; continue only work independent of that law state.
 Candidate text outside the Product's current law folder is not accepted law.
 Keep source-text observations separate from the caller's resolved law context."""
+UTILITY_GIT_READ_GUIDANCE = """Write each as a bare `git <subcommand> ...`, one per call, in the
+   repository workdir. Shell refuses everything else, including `git blame`,
+   `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
+   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   Instead use `read` with offset/limit for files and directory listings;
+   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
+   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`."""
 UTILITY_BODY_TEMPLATES = {
     "explore": """This is a read-only repository exploration utility. Return a facts packet as
 plain text for the parent. Do not edit files, write files, patch files, mutate
@@ -73,24 +132,16 @@ parent can do directly, not a reason to start an investigation.
 
 ## Method
 
-1. Use `execute` when a connected MCP tool can improve repository exploration.
-   Inspect available tools with `Object.keys(tools)` or search for a relevant
-   tool by namespace, and call the exact tool path discovery returns. Which
-   tools are connected depends on host and Product configuration; discover
-   them by need rather than by name. Use read-only tools only, and verify
-   their results against repository sources.
-2. Read the repository structure with `glob` when no suitable connected tool
-   is available.
-3. Search for relevant symbols or text with `grep` when needed.
-4. Choose each next search from the evidence already found. Follow relevant
-   callers, owners, consumers, and tests; read only what answers the question.
-5. Answer history, status, or diff questions only with these commands:
+1. Discover connected tools by need with `search` inside `execute`; call the
+   exact path and signature. Use read-only tools and verify results against sources.
+2. Use `read` for known files and listings; `glob` or `grep` when no connected
+   discovery tool fits.
+3. Choose searches from evidence. Follow relevant callers, owners, consumers
+   and tests; read only what answers the question.
+4. The admitted shell commands are:
    {git_commands}.
-   Write each as a bare `git <subcommand> ...` call and set the bash `workdir`
-   parameter to the repository. The host refuses the whole command when any
-   part falls outside that list, so add no `git -C`, `cd`, `&&`, `;`, or pipe.
-   Bound output with Git's own options, such as `-n 20` or `--stat`.
-6. Stop when the question has a source-backed answer, or after {duration} of
+   {git_read_guidance}
+5. Stop when the question has a source-backed answer, or after {duration} of
    total wall time, whichever comes first. Report the facts you hold when the
    cap stops you.
 
@@ -180,20 +231,15 @@ supplied answer anchors to it, and the parent asked for an independent one.
 
 ## Method
 
-1. Restate the problem in your own words before you reason about it.
-2. Reach your own answer before you consider what the parent might want.
-3. Read the repository when the problem touches it: discover connected tools
-   by need and search through `execute` first, then use `glob` or `grep` when
-   needed. Read only what the problem needs.
-4. For history, status, or the current diff, use only these commands:
+1. Restate the problem before reasoning.
+2. Reach your answer before considering what the parent might want.
+3. When the problem touches the repository, discover connected tools by need
+   through `execute` first. Read only what the problem needs.
+4. The admitted shell commands are:
    {git_commands}.
-   Write each as a bare `git <subcommand> ...` call and set the bash `workdir`
-   parameter to the repository. The host refuses the whole command when any
-   part falls outside that list, so add no `git -C`, `cd`, `&&`, `;`, or pipe.
-   Bound output with Git's own options, such as `-n 20` or `--stat`.
-5. Stop when you hold a reasoned opinion, or after {duration} of total wall
-   time, whichever comes first. Report the opinion you hold when the cap stops
-   you.
+   {git_read_guidance}
+5. Stop at a reasoned opinion or {duration} of wall time, whichever comes first.
+   Report the opinion held at the cap.
 
 ## Report
 
@@ -232,21 +278,22 @@ def load_manifest(path: Path | None = None) -> dict:
 
 
 def utility_projection(utility: dict) -> str:
-    tools = [f"  {key}: {'true' if key in utility['allowed_tools'] else 'false'}" for key in UTILITY_TOOL_KEYS]
-    permissions = ['    "*": deny'] + [f'    "{command}": allow' for command in utility["allowed_commands"]]
-    permissions.extend(STASH_DENIALS)
+    grants = {key: "allow" if key in utility["allowed_tools"] else "deny" for key in UTILITY_TOOL_KEYS if key != "bash"}
+    permissions = [permission_rule(action, "*", effect) for action, effect in tool_grants(grants) if effect == "deny"]
+    # A last shell rule on "*" hides the shell tool; any later rule leaves it visible.
+    permissions.append(permission_rule("shell", "*", "deny"))
+    if utility["allowed_commands"]:
+        permissions.extend(permission_rule("shell", command, "allow") for command in utility["allowed_commands"])
+        permissions.extend(permission_rule("shell", pattern, "deny") for pattern in STASH_DENIALS)
     minutes, seconds = divmod(utility["time_seconds_max"], 60)
     duration = f"{minutes} minutes" if seconds == 0 else f"{utility['time_seconds_max']} seconds"
     commands = ", ".join(f"`{command.removesuffix(' *')}`" for command in utility["allowed_commands"])
-    body = UTILITY_BODY_TEMPLATES[utility["id"]].format(duration=duration, git_commands=commands, law_boundary=UTILITY_LAW_BOUNDARY).rstrip()
+    body = UTILITY_BODY_TEMPLATES[utility["id"]].format(duration=duration, git_commands=commands, law_boundary=UTILITY_LAW_BOUNDARY, git_read_guidance=UTILITY_GIT_READ_GUIDANCE).rstrip()
     return f"""---
 description: Concord {utility['id']} utility — {utility['purpose']}
 mode: subagent
 hidden: true
-tools:
-{chr(10).join(tools)}
-permission:
-  bash:
+permissions:
 {chr(10).join(permissions)}
 ---
 
@@ -273,34 +320,91 @@ def load_primary_profiles(manifest: dict, path: Path = PRIMARY_PROFILES) -> dict
         raise ValueError("profile registry must contain the closed ordered primary and step-helper set")
     utilities = {f"concord-{entry['id']}" for entry in manifest["utilities"]}
     known = set(concord_tool_ids())
+    helpers = {profile["id"]: profile for profile in profiles["profiles"] if profile["id"] in STEP_HELPER_IDS}
     for profile in profiles["profiles"]:
         expected_mode = "subagent" if profile["id"] in STEP_HELPER_IDS else "primary"
         if profile.get("mode", "primary") != expected_mode:
             raise ValueError(f"profile {profile['id']} must declare mode {expected_mode}")
         if set(profile["denied_concord_tools"]) - known or set(profile["tools"]) & known:
             raise ValueError(f"primary profile {profile['id']} has misplaced or unknown Concord tools")
-        if "concord_work_transition" in profile["denied_concord_tools"]:
+        if profile["id"] in STEP_HELPER_TASKS:
+            if "skills" not in profile:
+                raise ValueError(f"step helper {profile['id']} must declare skills")
+            for skill in profile["skills"]:
+                if not (ROOT / "skills" / skill / "SKILL.md").is_file():
+                    raise ValueError(f"step helper {profile['id']} names unknown skill {skill}")
+            task = profile["task"]
+            allowed = {"concord-explore", "concord-lookup"} | STEP_HELPER_TASKS[profile["id"]]
+            if (not task or task[0] != {"pattern": "*", "action": "deny"}
+                    or any(rule["action"] != "allow" for rule in task[1:])
+                    or {rule["pattern"] for rule in task[1:]} != allowed):
+                raise ValueError(f"step helper {profile['id']} must grant exactly its allowed tasks")
+        elif "concord_work_transition" in profile["denied_concord_tools"]:
             if any(rule["action"] == "allow" and rule["pattern"] not in utilities for rule in profile["task"]):
                 raise ValueError(f"primary profile {profile['id']} may allow only coordinator utilities")
-        if "edit" in profile and set(profile["tools"]) & {"edit", "write", "patch"}:
+        if "edit" in profile and set(profile["tools"]) & {"edit", "write", "patch", "apply_patch"}:
             raise ValueError(f"primary profile {profile['id']} has both path-scoped and tool-wide edit grants")
         if not (ROOT / profile["role_source"]).is_file():
             raise ValueError(f"missing role source: {profile['role_source']}")
+    # Every step helper can load skills named by shared instructions.
+    corpus_skills = {
+        skill
+        for name in install.INSTRUCTION_FILES
+        for skill in re.findall(r"`(concord-[a-z0-9-]+)`", (ROOT / ".concord/instructions" / name).read_text(encoding="utf-8"))
+        if (ROOT / "skills" / skill / "SKILL.md").is_file()
+    }
+    for helper, profile in helpers.items():
+        for skill in sorted(corpus_skills - set(profile["skills"])):
+            raise ValueError(f"step helper {helper} missing shared instruction skill {skill}")
+    # Structural cross-contract invariant: a template's helper can load its step skill.
+    templates = json.loads(WORKFLOW_TEMPLATES.read_text())
+    for workflow in templates["types"]:
+        for step in workflow["steps"]:
+            helper, skill = step.get("helper"), step.get("skill")
+            if helper in helpers and skill and skill not in helpers[helper]["skills"]:
+                raise ValueError(f"workflow {workflow['id']} step {step['id']}: helper {helper} missing skill {skill}")
     return profiles
 
 
+# OpenCode 2.4.1 names the bash and task tools shell and subagent, and checks
+# its write and patch tools against the edit action.
+V2_ACTIONS = {"bash": "shell", "task": "subagent", "write": "edit", "patch": "edit", "apply_patch": "edit"}
+
+
+def action_name(name: str) -> str:
+    return V2_ACTIONS.get(name, name)
+
+
+def tool_grants(grants: dict[str, str]) -> list[tuple[str, str]]:
+    """Project tool-wide grants to one effect per V2 action, in first-seen order."""
+    effects: dict[str, str] = {}
+    for tool, effect in grants.items():
+        action = action_name(tool)
+        if effects.setdefault(action, effect) != effect:
+            raise ValueError(f"tool grants give the {action} action both {effects[action]} and {effect}")
+    return list(effects.items())
+
+
+def permission_rule(action: str, resource: str, effect: str) -> str:
+    return "  - " + json.dumps({"action": action, "resource": resource, "effect": effect})
+
+
 def primary_projection(profile: dict, role_source: str) -> str:
-    lines = ["---", f"description: {json.dumps(profile['description'], ensure_ascii=False)}", f"mode: {profile.get('mode', 'primary')}", "permission:"]
-    lines.extend(f"  {tool}: {action}" for tool, action in profile["tools"].items())
+    lines = ["---", f"description: {json.dumps(profile['description'], ensure_ascii=False)}", f"mode: {profile.get('mode', 'primary')}", "permissions:"]
+    lines.extend(permission_rule(action, "*", effect) for action, effect in tool_grants(profile["tools"]) if action != "skill" or "skills" not in profile)
+    if "skills" in profile:
+        lines.append(permission_rule("skill", "*", "deny"))
+        lines.extend(permission_rule("skill", skill, "allow") for skill in profile["skills"])
     for key in ("edit", "bash", "task"):
         if key not in profile:
             continue
-        lines.append(f"  {key}:")
-        lines.extend(f"    {json.dumps(rule['pattern'])}: {rule['action']}" for rule in profile[key])
+        lines.extend(permission_rule(action_name(key), rule["pattern"], rule["action"]) for rule in profile[key])
         if key == "bash":
-            lines.extend(STASH_DENIALS)
-    lines.extend(f"  {tool}: deny" for tool in profile["denied_concord_tools"])
+            lines.extend(permission_rule("shell", pattern, "deny") for pattern in STASH_DENIALS)
+    lines.extend(permission_rule(tool, "*", "deny") for tool in profile["denied_concord_tools"])
     lines.extend(["---", "", role_source.rstrip("\n")])
+    if profile["id"] in PRIMARY_PROFILE_IDS:
+        lines.extend(["", PRIMARY_CONDUCT.read_text(encoding="utf-8").rstrip("\n")])
     if profile["id"] in STEP_HELPER_IDS:
         lines.extend(["", STEP_HELPER_BOUNDARY])
     return "\n".join(lines) + "\n"
@@ -336,9 +440,34 @@ def validate_agent_inventory(agents: Path, outputs: dict[Path, str]) -> None:
         raise ValueError("unprojected agent definitions: " + ", ".join(path.name for path in unexpected))
 
 
+# Budgets are the measured standing bytes plus 3% headroom, rounded up.
+def standing_loads(profiles: dict, manifest: dict, outputs: dict[Path, str]) -> dict:
+    table = json.loads(module.PUBLICATION_BYTES.read_text(encoding="utf-8"))
+    module.validate_publication_bytes(table, set(concord_tool_ids()))
+    tools = table["tools"]
+    shared = {"AGENTS.md": len((ROOT / "AGENTS.md").read_bytes())}
+    for name in install.INSTRUCTION_FILES:
+        path = ROOT / ".concord/instructions" / name
+        shared[f"instructions/{name}"] = len(path.read_bytes())
+    loads = {}
+    entries = [(profile["id"], profile, set(tools) - set(profile["denied_concord_tools"]))
+               for profile in profiles["profiles"]]
+    entries += [(f"concord-{utility['id']}", utility, set(utility["allowed_tools"]) & set(tools))
+                for utility in manifest["utilities"]]
+    for name, entry, exposed in entries:
+        text = outputs[ROOT / f".opencode/agents/{name}.md"]
+        body = text.split("\n---\n", 1)[1].strip()
+        parts = {"profile": len(body.encode("utf-8")), **shared,
+                 **{f"tool/{tool}": tools[tool] for tool in sorted(exposed)}}
+        loads[name] = {"bytes": sum(parts.values()), "budget": entry["standing_load_budget_bytes"],
+                       "contributors": parts}
+    return loads
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--report-load", action="store_true", help="print standing-load byte breakdown without writing")
     args = parser.parse_args()
     try:
         manifest = load_manifest()
@@ -349,6 +478,19 @@ def main() -> int:
         for utility in manifest["utilities"]:
             outputs[ROOT / f".opencode/agents/concord-{utility['id']}.md"] = utility_projection(utility)
         validate_agent_inventory(ROOT / ".opencode/agents", outputs)
+        loads = standing_loads(profiles, manifest, outputs)
+        if args.report_load:
+            print(json.dumps(loads, ensure_ascii=False, indent=2))
+        offenders = []
+        for name, load in loads.items():
+            if load["bytes"] > load["budget"]:
+                largest = sorted(load["contributors"].items(), key=lambda item: (-item[1], item[0]))[:3]
+                detail = ", ".join(f"{key}={value}" for key, value in largest)
+                offenders.append(f"{name}: {load['bytes']} bytes, budget {load['budget']} bytes; largest: {detail}")
+        if offenders:
+            raise ValueError("\n".join(offenders))
+        if args.report_load and not args.check:
+            return 0
         for path, text in outputs.items():
             if args.check:
                 if not path.is_file() or path.read_text() != text:

@@ -533,9 +533,14 @@ class GuidanceFixtureTests(unittest.TestCase):
         self.assertIn("If an effect is possible or unknown, reconcile it before resending", text)
         self.assertIn("a later no-effect refusal does not clear that uncertainty", text)
 
-    def test_shipped_guidance_matches_its_owned_source(self):
-        source = (self.ROOT / ".concord" / "roles" / "concord.md").read_text()
-        self.assertEqual(self.guidance().split("\n---\n", 1)[1].strip(), source.strip())
+    def test_shipped_guidance_matches_its_owned_sources(self):
+        # The generated body is the role source followed by the primary conduct
+        # the generator appends for primary profiles.
+        roles = self.ROOT / ".concord" / "roles"
+        expected = "\n\n".join(
+            (roles / name).read_text().strip() for name in ("concord.md", "primary-conduct.md")
+        )
+        self.assertEqual(self.guidance().split("\n---\n", 1)[1].strip(), expected)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ actions under [CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-
 
 ## Verification
 
-- `TestBudgetStateAbsentFromCurrentCorrectionAndAdmission` proves that no
-  attempt budget, escalation wall or convergence basis governs admission.
-  Committed law-folder snapshot validation checks this record's registration.
+- `adapter/opencode/v2-registration.test.ts#setup registers the catalog through the v2 tool editor`
+  checks the registered Concord tool names and the sole `context` session hook
+  (D1). Host review owns native Task execution; registration alone does not
+  establish what the host does when a Task starts or finishes.

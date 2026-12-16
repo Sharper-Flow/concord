@@ -54,11 +54,12 @@ re-litigate them silently.
 
 ### R0. Typed law relation authority
 
-- **Decision (2026-08-11):** accepted by CD-0015. Git knowledge
-  manifests remain the sole law authority. Decision/spec records may carry the
+- **Decision (2026-08-11):** accepted by CD-0015. The
+  [committed law folder](../law/constitution/law-folder-authority.md) is law.
+  Decision/spec records may carry the
   closed `supersedes`, `refines`, `subordinate_to`, and `conflicts_with`
-  relations in compatible manifest schema `1.1`; SQLite stores only their
-  transactional derived projection. `conflicts_with` never grants precedence.
+  relations as in-file metadata; SQLite holds no law projection.
+  `conflicts_with` never grants precedence.
 - **Workflow boundary:** `spec_mandate` remains the referenced law set and
   `law_modifies` is a bounded subset that explicitly enters the operator-approved
   amendment path. Unknown laws and unresolved explicit conflicts block planning
@@ -70,7 +71,7 @@ re-litigate them silently.
   precedence inference. No per-rule obligation field or heuristic persistence is
   introduced.
 
-### R1. Primary operator surface and ZLauncher role
+### R1. Primary operator surface
 - **Direction:** The primary operator surface follows the operating envelope
   in [`../law/constitution/priorities.md`](../law/constitution/priorities.md). A lightweight grid/table admin panel
   and a web UI remain optional projections.
@@ -263,7 +264,10 @@ re-litigate them silently.
   [`../law/specs/canonical-git-note-placement.md`](../law/specs/canonical-git-note-placement.md). This question is
   unrelated to that tier and must be named **context continuity** to avoid collision.
 - **Direction:** Explicit current-state reads, not summaries, supply authority.
-  `concord_work_trace.resume` supplies the step plan; item-scoped
+  `concord_work_trace.resume` defaults to the step summary without attempts;
+  `view=attempts` reads the stored step plan including attempts. `view=documents` reads the retained plan,
+  Clarify, diagnosis and removal-scope rows from SQLite on demand, outside session boot.
+  Any view can use lossless fragment transport. Item-scoped
   `concord_work_browse.list` with full detail supplies law context, pending
   handoff and native runs.
   Summaries remain advisory and may follow only a completed durable unit.
@@ -399,7 +403,7 @@ Accepted TS decisions do not by themselves authorize runtime/tool surfaces.
 > Follow-up implementation migrates stable component identities one-for-one into
 > canonical Domains and adds endpoint-specific Domain relations; historical PM3
 > evidence remains intact.
-| **PM4 Accepted 2026-08-05** Work lifecycle + relation semantics. *Binding:* [`../law/specs/product-memory-lifecycle-relations.md`](../law/specs/product-memory-lifecycle-relations.md). | Four states: `needed`, `in_progress`, `completed`, `cancelled`. Blocked/ready/active/terminal are derived. Relations include `parent`, `blocks`, `raised_from`, and `implements`; depends-on/blocked-by are inverse reads. | Local predecessor mapping + official/public Linear/Jira/Bugzilla/GitHub/Plane/Fossil models. | PM3 → **PM4 lifecycle/relation + PM5 input**, operator-approved. |
+| **PM4 Accepted 2026-08-05** Work lifecycle + relation semantics. *Binding:* [`../law/specs/product-memory-lifecycle-relations.md`](../law/specs/product-memory-lifecycle-relations.md). | Four states: `needed`, `in_progress`, `completed`, `cancelled`. Blocked/ready/active/terminal are derived. Relations include `parent`, `blocks`, `depends_on`, `raised_from`, and `implements`; `blocked_by` is the inverse label of `blocks`. | Local predecessor mapping + official/public Linear/Jira/Bugzilla/GitHub/Plane/Fossil models. | PM3 → **PM4 lifecycle/relation + PM5 input**, operator-approved. |
 > **PM4 is accepted and binding.** It fixes lifecycle, derived status, relation
 > direction/inverses, graph validation, reopen, and external-blocker
 > semantics. PM5 and the agent-surface contracts are accepted.

@@ -52,6 +52,68 @@ func workVersionForWorkflow(t *testing.T, s *store.Store) (int64, error) {
 	return version, err
 }
 
+func TestWorkflowInsertBeforeRetry(t *testing.T) {
+	ctx := context.Background()
+	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_transition"})
+	version := seedAgentWorkflow(t, s, grant)
+	scopeVersion, _, err := s.ScopeVersion(ctx, "project-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := mutationEnvelope(grant, scopeVersion)
+	input := retryJSON(map[string]any{
+		"work_id": "work-1", "expected_version": version, "action_id": "insert_step",
+		"fields":          map[string]any{"id": "plan-review", "after": []string{"clarify"}, "before": []string{"implement"}, "helper": "concord-review", "reviewed": true, "reason": "review plan"},
+		"idempotency_key": "insert-before-retry",
+	})
+	request := InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: input}
+	first, err := Dispatch(ctx, s, service, request, env)
+	if err != nil || first.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("initial insert response=%+v error=%+v err=%v", first, first.Error, err)
+	}
+	var firstVersion int64
+	var firstPlan string
+	if err := s.DatabaseForTesting().QueryRow(`SELECT w.version,i.step_plan FROM work_items w JOIN workflow_instances i ON i.work_id=w.id WHERE w.id='work-1'`).Scan(&firstVersion, &firstPlan); err != nil {
+		t.Fatal(err)
+	}
+	replay, err := Dispatch(ctx, s, service, request, env)
+	if err != nil || replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != string(first.Result) {
+		t.Fatalf("replay=%+v err=%v; want original result=%s", replay, err, first.Result)
+	}
+	var secondVersion int64
+	var secondPlan string
+	if err := s.DatabaseForTesting().QueryRow(`SELECT w.version,i.step_plan FROM work_items w JOIN workflow_instances i ON i.work_id=w.id WHERE w.id='work-1'`).Scan(&secondVersion, &secondPlan); err != nil {
+		t.Fatal(err)
+	}
+	var plan store.WorkflowStepPlan
+	if err := json.Unmarshal([]byte(secondPlan), &plan); err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, step := range plan.Steps {
+		if step.ID == "plan-review" {
+			count++
+		}
+	}
+	if firstVersion != secondVersion || firstPlan != secondPlan || count != 1 {
+		t.Fatalf("replay changed plan or version, or inserted %d review steps", count)
+	}
+}
+
+func TestWorkflowReplaySurvivesAmbientScopeDrift(t *testing.T) {
+	r, _, raw, first := committedWorkflowReplay(t)
+	before := workflowReplayEffectCounts(t, r.Store)
+	r.Envelope.ScopeVersion = "drifted-scope-version"
+	r.Envelope.RequestID = "replay-after-drift"
+	replay, err := Dispatch(context.Background(), r.Store, r.Authority, InvokeRequest{Tool: r.Tool, Operation: r.Operation, Input: raw}, r.Envelope)
+	if err != nil || replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != string(first.Result) {
+		t.Fatalf("replay=%+v error=%+v err=%v; want original result", replay, replay.Error, err)
+	}
+	if workflowReplayEffectCounts(t, r.Store) != before {
+		t.Fatal("replay changed durable progress")
+	}
+}
+
 func TestWorkflowReplayTransactionUsesCommittedResponse(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -62,7 +124,7 @@ func TestWorkflowReplayTransactionUsesCommittedResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := mutationEnvelope(grant, scopeVersion)
-	input := json.RawMessage(`{"work_id":"work-1","expected_version":` + strconv.FormatInt(version, 10) + `,"action_id":"record_plan","fields":{"outcomes":"Working outcome","approach":"Bounded change","decisions":[{"id":"decision:one","question":"Which approach?","choice":"One approach","rationale":"It fits","rejected":[]}],"touches":["file:one"],"merge_split":"One item","risks":"Bounded risk"},"idempotency_key":"tx-replay-owner"}`)
+	input := retryJSON(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_plan", "fields": agentPlanFields(), "idempotency_key": "tx-replay-owner"})
 	first, err := Dispatch(ctx, s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: input}, env)
 	if err != nil || first.Outcome != agentcontract.OutcomeOK {
 		t.Fatalf("initial workflow response=%+v err=%v", first, err)
@@ -71,25 +133,13 @@ func TestWorkflowReplayTransactionUsesCommittedResponse(t *testing.T) {
 	// metadata write, without reapplying the already committed action.
 	before := workflowReplayEffectCounts(t, s)
 	commits := s.DurableCommits()
-	var in actionMutationInput
-	if err := json.Unmarshal(input, &in); err != nil {
-		t.Fatal(err)
-	}
 	r := runtime{Store: s, Authority: service, Envelope: env, Tool: "concord_work_transition", Operation: "workflow_action"}
-	var response agentcontract.Envelope
-	var rejected, mutated bool
-	err = store.AuthorizeWorkflowActionAtBoundaryWithPreflightTx(ctx, s, store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID}, r.workflowActionReplayPreflight(ctx, agentcontract.NewBase(r.Tool, r.Operation), mutationDigest(r.Tool, r.Operation, env, input), grant, in, &response, &rejected), nil, func(*store.Transaction) error {
-		mutated = true
-		return nil
-	})
-	if mutated || workflowReplayEffectCounts(t, s) != before {
-		t.Fatalf("STOP: transaction replay repeated an effect: mutated=%t before=%+v after=%+v", mutated, before, workflowReplayEffectCounts(t, s))
+	response := workflowTransactionReplay(t, r, grant, input)
+	if workflowReplayEffectCounts(t, s) != before {
+		t.Fatalf("transaction replay repeated an effect: before=%+v after=%+v", before, workflowReplayEffectCounts(t, s))
 	}
-	if rejected {
-		t.Fatalf("transaction replay refused its committed response: response=%+v err=%v", response.Error, err)
-	}
-	if err != nil || response.Outcome != agentcontract.OutcomeOK || string(response.Result) != string(first.Result) {
-		t.Fatalf("transaction replay response=%+v err=%v, want original result=%s", response, err, first.Result)
+	if response.Outcome != agentcontract.OutcomeOK || string(response.Result) != string(first.Result) {
+		t.Fatalf("transaction replay response=%+v, want original result=%s", response, first.Result)
 	}
 	if err := response.Validate(); err != nil {
 		t.Fatalf("replay envelope: %v", err)
@@ -107,9 +157,7 @@ func TestWorkflowReplaySurvivesMissingSessionWorktree(t *testing.T) {
 	env := mutationEnvelope(grant, scope)
 	env.Worktree = t.TempDir()
 	env.Directory = env.Worktree
-	raw := retryJSON(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_plan", "idempotency_key": "replay-missing-worktree", "fields": map[string]any{
-		"outcomes": "Working outcome", "approach": "Bounded change", "decisions": []map[string]any{{"id": "decision:one", "question": "Which approach?", "choice": "One approach", "rationale": "It fits", "rejected": []string{}}}, "touches": []string{"file:one"}, "merge_split": "One item", "risks": "Bounded risk",
-	}})
+	raw := retryJSON(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_plan", "idempotency_key": "replay-missing-worktree", "fields": agentPlanFields()})
 	first := dispatchMutation(t, s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: raw}, env)
 	if first.Outcome != agentcontract.OutcomeOK {
 		t.Fatalf("initial workflow action: %+v", first.Error)
@@ -161,7 +209,7 @@ func TestWorkflowReplayStoresCommittedResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := mutationEnvelope(grant, scopeVersion)
-	input := json.RawMessage(`{"work_id":"work-1","expected_version":` + strconv.FormatInt(version, 10) + `,"action_id":"record_plan","fields":{"outcomes":"Working outcome","approach":"Bounded change","decisions":[{"id":"decision:one","question":"Which approach?","choice":"One approach","rationale":"It fits","rejected":[]}],"touches":["file:one"],"merge_split":"One item","risks":"Bounded risk"},"idempotency_key":"no-response-copy"}`)
+	input := retryJSON(map[string]any{"work_id": "work-1", "expected_version": version, "action_id": "record_plan", "fields": agentPlanFields(), "idempotency_key": "no-response-copy"})
 	response, err := Dispatch(context.Background(), s, service, InvokeRequest{Tool: "concord_work_transition", Operation: "workflow_action", Input: input}, env)
 	if err != nil || response.Outcome != agentcontract.OutcomeOK {
 		t.Fatalf("workflow response=%+v err=%v", response, err)
@@ -250,6 +298,15 @@ func TestWorkflowReplayOwnerClassifications(t *testing.T) {
 				}
 			}
 			if vector.scope != "" {
+				if vector.name == "missing response metadata" {
+					var retained string
+					if err := s.DatabaseForTesting().QueryRow(`SELECT result_payload FROM idempotency_records WHERE op_id=?`, opID).Scan(&retained); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := s.DatabaseForTesting().Exec(`UPDATE idempotency_records SET result_payload=? WHERE op_id=?`, string(legacyResultPayload(t, json.RawMessage(retained))), opID); err != nil {
+						t.Fatal(err)
+					}
+				}
 				if _, err := s.DatabaseForTesting().Exec(`UPDATE idempotency_records SET authorized_scope_snapshot=? WHERE op_id=?`, vector.scope, opID); err != nil {
 					t.Fatal(err)
 				}
@@ -303,19 +360,23 @@ func workflowTransactionReplay(t *testing.T, r runtime, grant Authority, raw jso
 		t.Fatal(err)
 	}
 	base := agentcontract.NewBase(r.Tool, r.Operation)
-	var response agentcontract.Envelope
-	var rejected, mutated bool
-	err := store.AuthorizeWorkflowActionAtBoundaryWithPreflightTx(context.Background(), r.Store, store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID}, r.workflowActionReplayPreflight(context.Background(), base, mutationDigest(r.Tool, r.Operation, r.Envelope, raw), grant, in, &response, &rejected), nil, func(*store.Transaction) error {
+	op, _ := agentcontract.ValidateContractOperation(r.Tool, r.Operation)
+	execution := mutationExecution{runtime: r, base: base, raw: raw, digest: mutationDigest(r.Tool, r.Operation, r.Envelope, raw), contractOp: op, dispatchGrant: grant}
+	var mutated bool
+	ctx := context.Background()
+	err := store.AuthorizeWorkflowActionAtBoundaryWithPreflightTx(ctx, r.Store, store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID}, func(tx *store.Transaction) (bool, error) {
+		return execution.replayPhase(ctx, tx, true)
+	}, nil, func(*store.Transaction) error {
 		mutated = true
 		return nil
 	})
 	if mutated {
 		t.Fatal("transaction replay reached the business mutation")
 	}
-	if err != nil && !rejected {
+	if err != nil && !execution.resultRejected {
 		return failureEnvelope(base, err)
 	}
-	return response
+	return execution.response
 }
 
 func TestIdempotencyAuthorityLifetimeReplay(t *testing.T) {
@@ -498,8 +559,9 @@ func TestWorkflowActionDispatchUsesStrictPreflightAuthApprovalAndReplayPath(t *t
 	if len(mutationPayload.WorkPins) != 1 || mutationPayload.WorkPins[0].Version != after || mutationPayload.WorkPins[0].WorkID != "work-1" {
 		t.Fatalf("mutation work pins=%+v, want post-state pin", mutationPayload.WorkPins)
 	}
-	if len(*first.NextValidIntents) == 0 || (*first.NextValidIntents)[0].ActionID == "" || (*first.NextValidIntents)[0].ExpectedVersion != after {
-		t.Fatalf("mutation intents=%+v, want derived action intents", *first.NextValidIntents)
+	intents := mutationPayload.WorkPins[0].NextValidIntents
+	if len(intents) == 0 || intents[0].ActionID == "" || intents[0].ExpectedVersion != after {
+		t.Fatalf("mutation intents=%+v, want derived action intents", intents)
 	}
 	var operations, records int
 	if err := s.DatabaseForTesting().QueryRow(`SELECT count(*) FROM durable_operations WHERE op_id LIKE 'workflow-%'`).Scan(&operations); err != nil {

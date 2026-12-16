@@ -108,7 +108,7 @@ Binding: [`../specs/agent-adapter-transport-contract.md`](../specs/agent-adapter
 
 ### D7. Result/error/evidence envelope
 
-Every tool returns strict `ok|pending|partial|error`. Core and adapter origins are
+Every tool returns strict `ok|error`. Core and adapter origins are
 disjoint. Pagination, omissions, warnings, effect certainty, and recovery are
 structural. Source versions bind cursors internally; required evidence stays bound
 to the store or appears in typed operation payloads. No success boolean or raw
@@ -192,3 +192,13 @@ evidence. A passing schema without state/authority evidence is insufficient.
 CD-0005 does not supersede CD-0002/CD-0003 storage/core decisions. It defines the
 agent boundary above them. Any change to D1–D9 follows TS8/TS9 and records explicit
 operator acceptance.
+
+## Verification
+
+- `internal/agentcontract.TestEnvelopeRejectsRetiredPublicationVariants` checks
+  that the decoder and published schema reject retired envelope outcomes (D7).
+- `internal/agent.TestGeneratedOperationsCarryManifestOwnedBoundaries` checks
+  that every generated operation carries consequence, input-schema, and
+  result-schema metadata (D8).
+- Surface review carries D1–D2's job-based tool granularity judgment: the
+  boundary depends on intent, authority and recovery, not tool count alone.

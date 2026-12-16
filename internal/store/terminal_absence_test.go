@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -46,25 +47,39 @@ func TestPublishedExecutionAbsenceReaders(t *testing.T) {
 func assertPublishedExecutionAbsenceReaders(t *testing.T, s *Store, home KnowledgeHome, commit, hash string) {
 	t.Helper()
 	ctx := t.Context()
-	for name, read := range map[string]func() error{
-		"actionable claim": func() error { return s.RequireActionableWork(ctx, "work-published", "worktree_claim") },
-		"pin":              func() error { _, err := ReadWorkPin(ctx, s, "work-published"); return err },
-		"session resume": func() error {
-			_, err := ReadSessionResume(ctx, s, "work-published", "")
-			return err
+	for name, read := range map[string]func(*testing.T) (any, error){
+		"actionable claim": func(_ *testing.T) (any, error) {
+			return nil, s.RequireActionableWork(ctx, "work-published", "worktree_claim")
 		},
-		"retirement": func() error {
-			_, err := EvaluateProjectSessionRetirement(ctx, s, "work-published", "proj-web", "session-reader", t.TempDir())
-			return err
+		"pin": func(_ *testing.T) (any, error) { return ReadWorkPin(ctx, s, "work-published") },
+		"session resume": func(t *testing.T) (any, error) {
+			value, err := ReadSessionResume(ctx, s, "work-published", "")
+			if value.Resume != nil || value.PendingProjectHandoff != nil || len(value.ProductIdentity) != 0 {
+				t.Errorf("session resume fabricated evidence or handoff: %+v", value)
+			}
+			return nil, err
 		},
-		"summary":   func() error { _, err := s.ReadWorkItemSummary(ctx, "work-published"); return err },
-		"history":   func() error { _, err := s.QueryQ7(ctx, Q7Request{Work: "work-published"}); return err },
-		"relations": func() error { _, err := s.QueryQ8(ctx, Q8Request{Work: "work-published"}); return err },
-		"scoped absence": func() error {
-			return publishedWorkAbsenceInScopeQ(ctx, s.db, "work-published", "prod-alpha", "proj-web", "test")
+		"retirement": func(t *testing.T) (any, error) {
+			value, err := EvaluateProjectSessionRetirement(ctx, s, "work-published", "proj-web", "session-reader", t.TempDir())
+			if value.RecordedHandoff || value.ArtifactsPreserved || len(value.Blockers) != 0 {
+				t.Errorf("retirement fabricated evidence or artifacts: %+v", value)
+			}
+			return nil, err
+		},
+		"summary":   func(_ *testing.T) (any, error) { return s.ReadWorkItemSummary(ctx, "work-published") },
+		"history":   func(_ *testing.T) (any, error) { return s.QueryQ7(ctx, Q7Request{Work: "work-published"}) },
+		"relations": func(_ *testing.T) (any, error) { return s.QueryQ8(ctx, Q8Request{Work: "work-published"}) },
+		"scoped absence": func(_ *testing.T) (any, error) {
+			return nil, publishedWorkAbsenceInScopeQ(ctx, s.db, "work-published", "prod-alpha", "proj-web", "test")
 		},
 	} {
-		t.Run(name, func(t *testing.T) { assertPublishedAbsence(t, read(), home, commit, hash) })
+		t.Run(name, func(t *testing.T) {
+			value, err := read(t)
+			assertPublishedAbsence(t, err, home, commit, hash)
+			if value != nil && !reflect.ValueOf(value).IsZero() {
+				t.Errorf("reader returned a nonzero value with absence: %+v", value)
+			}
+		})
 	}
 }
 

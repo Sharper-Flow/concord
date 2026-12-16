@@ -68,5 +68,10 @@ obligations executed.
 
 ## Verification
 
-Completion, upgrade, every terminal route, owner removal, restart and restore
-require integrated evidence on the implementing subject.
+- `internal/store.TestReportedCompletionDiscardsStepsAndPreservesDelivery`
+  checks D1 and D6's reported-link completion and step disposal: five
+  step-execution tables have no rows afterwards, while the completed plan,
+  delivery, evidence bindings, non-transition work columns and existing
+  receipts and operations remain.
+- `cmd/concord.TestUpgradePreservesLivingEvidence` compares historical
+  locators, content hashes and lesson tags across upgrade (D1 and D6).

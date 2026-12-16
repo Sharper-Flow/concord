@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sharper-flow/concord/internal/hostlease"
 	"github.com/sharper-flow/concord/internal/store"
 )
 
@@ -38,7 +37,7 @@ environment = os.environ.copy()
 environment.pop("CONCORD_DB_PATH", None)
 environment["XDG_DATA_HOME"] = str(paths.data_home)
 with installer.maintenance_lock(paths) as descriptor:
-    request = json.dumps({"maintenance_fd":descriptor,"require_no_sessions":True})
+    request = json.dumps({"maintenance_fd":descriptor})
     with (paths.data_root / "admission.lock").open("w+") as admission:
         fcntl.flock(admission, fcntl.LOCK_EX)
         with subprocess.Popen([sys.argv[3], "upgrade"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment, pass_fds=(descriptor,)) as first:
@@ -306,7 +305,7 @@ func TestInstallerRefusesMaintenanceWhileTheCoreHoldsIt(t *testing.T) {
 	repository := installerRepositoryRoot(t)
 	paths := newInteropPaths(t)
 	core := buildCoreFrom(t, repository, "v11.63.99-interop")
-	pendingBreakingStore(t, paths.dbPath, true)
+	pendingMigrationStore(t, paths.dbPath, true)
 
 	// Park the core behind the admission lock: its fence opening blocks
 	// there while it already holds the maintenance lock.
@@ -354,27 +353,5 @@ func TestInstallerRefusesMaintenanceWhileTheCoreHoldsIt(t *testing.T) {
 	held, err := maintenanceLockIsHeld(paths.dataRoot)
 	if err != nil || held {
 		t.Fatalf("the core must release the maintenance lock at exit: held=%v %v", held, err)
-	}
-}
-
-// The read-only plan cooperates with a held maintenance lock: it takes no
-// maintenance lock itself and creates no missing store, so an operator can
-// plan while a migration runs.
-func TestPlanReadsNoStoreIntoExistenceWhileMaintenanceIsHeld(t *testing.T) {
-	path, root := cliStoreRoot(t)
-	release, err := hostlease.AcquireMaintenance(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
-	code, out, errOut := runUpgradeStdin(t, `{"plan":true}`)
-	if code != 0 {
-		t.Fatalf("the read-only plan must succeed while maintenance is held: %s", errOut)
-	}
-	if !strings.Contains(out, `"fresh_store":true`) {
-		t.Fatalf("an absent store must plan as fresh: %s", out)
-	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("the plan must not create the missing store: %v", err)
 	}
 }

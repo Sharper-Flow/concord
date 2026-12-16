@@ -46,7 +46,6 @@ test("retained decision payload is closed and preserves nullable links", () => {
   expect(validateGeneratedPayload("retained_decision_record", { ...record, decision: "unknown" })).toBe(false)
   expect(validateGeneratedPayload("retained_decision_record", { ...record, extra: true })).toBe(false)
   expect(validateGeneratedPayload("retained_decision_record", { ...record, inputs: [] })).toBe(false)
-  expect(validateGeneratedPayload("retained_decision_record", { ...record, options_considered: Array(17).fill("one") })).toBe(false)
   for (const key of Object.keys(record)) {
     const incomplete: Record<string, unknown> = { ...record }
     delete incomplete[key]

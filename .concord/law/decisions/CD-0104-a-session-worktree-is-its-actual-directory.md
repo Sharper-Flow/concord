@@ -60,8 +60,9 @@ lease or editor exclusion.
 ## Verification
 
 - `internal/agent.TestEveryLiteralRefusalPairsAContractualRecovery` checks
-  literal refusal sites against the public recovery coupling.
-- Session preparation records no placement; current reads carry no verification
-  lease or effective target.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass on this record.
+  literal refusal sites against the public recovery coupling (D4).
+- `adapter/opencode/concord.test.ts#project resolution and envelopes use the live session directory`
+  checks that resolution and the call envelope use the live host directory
+  rather than the stale context directory (D1).
+- Host review checks host-owned placement and exclusion; review checks that
+  current reads and preparation do not add a locator or lease (D1, D2, D5).

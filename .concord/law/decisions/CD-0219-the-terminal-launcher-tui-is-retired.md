@@ -136,10 +136,6 @@ first-usable floor criterion.
 
 ## Verification
 
-- Folder membership proves the rule by construction: a record is its
-  document's file, and no retired artifact keeps a file under `.concord/law/`.
-- `python3 scripts/check-doc-links.py` proves no document links a retired
-  artifact.
-- `go test ./cmd/concord/ -run
-  TestSessionPrepare` proves the directory, context and probe obligations that CD-0093, CD-0176, CD-0252
-  and CD-0189 keep.
+- Review checks D1–D3's retirement and deletion and D4's surviving owners.
+- `python3 scripts/check-doc-links.py` checks relative Markdown links and
+  heading anchors, including links to deleted launcher artifacts.

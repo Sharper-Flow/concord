@@ -4,6 +4,7 @@
   "profiles": [
     {
       "id": "Concord-RTE",
+      "standing_load_budget_bytes": 107531,
       "description": "Concord-RTE — optional delivery coordination; sequences concrete conflicts, keeps planning current, and reports ship status. Item owners deliver; the operator decides reserved matters.",
       "role_source": ".concord/roles/rte.md",
       "tools": {
@@ -29,6 +30,7 @@
     },
     {
       "id": "Concord",
+      "standing_load_budget_bytes": 94743,
       "description": "Concord — self-sufficient primary agent; owns design, engineering, tests, review, law, publication, CI, deployment, and planning for its item. No RTE session required.",
       "role_source": ".concord/roles/concord.md",
       "tools": {
@@ -54,6 +56,7 @@
     },
     {
       "id": "Concord-Planner",
+      "standing_load_budget_bytes": 46286,
       "description": "Concord-Planner — optional research and backlog refinement; reads code and law, writes only under .planning/, and updates Linear within approved scope. Never edits other files, publishes, or advances managed work.",
       "role_source": ".concord/roles/planner.md",
       "tools": {
@@ -117,6 +120,7 @@
     },
     {
       "id": "concord-review",
+      "standing_load_budget_bytes": 34301,
       "mode": "subagent",
       "description": "Review a change or completed implementation step against repository standards and the ticket end state. Use for intermediate or final independent review; repairs in-scope findings and returns uncommitted changes to the caller.",
       "role_source": ".concord/roles/review.md",
@@ -149,6 +153,7 @@
         {"pattern": "*gh *workflow run *", "action": "deny"},
         {"pattern": "*gh *api *", "action": "deny"},
         {"pattern": "*herdr*", "action": "deny"},
+        {"pattern": "hc *", "action": "deny"},
         {"pattern": "concord *", "action": "deny"},
         {"pattern": "* concord *", "action": "deny"},
         {"pattern": "*'concord *", "action": "deny"},
@@ -168,8 +173,10 @@
       "task": [
         {"pattern": "*", "action": "deny"},
         {"pattern": "concord-explore", "action": "allow"},
-        {"pattern": "concord-lookup", "action": "allow"}
+        {"pattern": "concord-lookup", "action": "allow"},
+        {"pattern": "concord-review", "action": "allow"}
       ],
+      "skills": ["concord-review", "concord-law-writing", "concord-codebase-design", "concord-research-writing", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -178,6 +185,7 @@
     },
     {
       "id": "concord-verify",
+      "standing_load_budget_bytes": 35495,
       "mode": "subagent",
       "description": "Run caller-named test-only steps or local suites, or diagnose already-completed CI runs. Use for test execution and failure-log triage; returns commands, exits and evidence without editing files or waiting on CI.",
       "role_source": ".concord/roles/verify.md",
@@ -213,6 +221,7 @@
         {"pattern": "*git *tag *", "action": "deny"},
         {"pattern": "*gh *", "action": "deny"},
         {"pattern": "*herdr*", "action": "deny"},
+        {"pattern": "hc *", "action": "deny"},
         {"pattern": "*ci_watch*", "action": "deny"},
         {"pattern": "*ci-watch*", "action": "deny"},
         {"pattern": "concord *", "action": "deny"},
@@ -235,6 +244,7 @@
         {"pattern": "concord-explore", "action": "allow"},
         {"pattern": "concord-lookup", "action": "allow"}
       ],
+      "skills": ["concord-handoff-writing", "concord-research-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -243,8 +253,9 @@
     },
     {
       "id": "concord-implement",
+      "standing_load_budget_bytes": 35147,
       "mode": "subagent",
-      "description": "Implement one bounded Change, Fix or Removal in the caller's worktree. Return uncommitted changes and check results, or needs-decision when the assignment or scope is insufficient.",
+      "description": "Implement one bounded Change, Fix or Removal in the worktree the caller names. Return uncommitted changes and check results, or needs-decision when the assignment or scope is insufficient.",
       "role_source": ".concord/roles/implement.md",
       "tools": {
         "edit": "allow",
@@ -275,6 +286,7 @@
         {"pattern": "*gh *workflow run *", "action": "deny"},
         {"pattern": "*gh *api *", "action": "deny"},
         {"pattern": "*herdr*", "action": "deny"},
+        {"pattern": "hc *", "action": "deny"},
         {"pattern": "concord *", "action": "deny"},
         {"pattern": "* concord *", "action": "deny"},
         {"pattern": "*'concord *", "action": "deny"},
@@ -294,8 +306,12 @@
       "task": [
         {"pattern": "*", "action": "deny"},
         {"pattern": "concord-explore", "action": "allow"},
-        {"pattern": "concord-lookup", "action": "allow"}
+        {"pattern": "concord-lookup", "action": "allow"},
+        {"pattern": "concord-implement", "action": "allow"},
+        {"pattern": "concord-design", "action": "allow"},
+        {"pattern": "concord-verify", "action": "allow"}
       ],
+      "skills": ["concord-codebase-design", "concord-law-writing", "concord-test-design", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing", "concord-research-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -304,8 +320,9 @@
     },
     {
       "id": "concord-design",
+      "standing_load_budget_bytes": 35700,
       "mode": "subagent",
-      "description": "Make one bounded visual UI or UX change in assigned files in the caller's worktree, or produce a planning wireframe or mock the caller assigns. Return uncommitted changes, checks, screenshots with exact locations and an inspectable versioned preview URL whenever reachable for operator-owned UI/UX approval; use Product browser tooling when exposed.",
+      "description": "Make one bounded visual UI or UX change in assigned files in the worktree the caller names, or produce a planning wireframe or mock the caller assigns. Return uncommitted changes, checks, screenshots with exact locations and an inspectable versioned preview URL whenever reachable for operator-owned UI/UX approval; use Product browser tooling when exposed.",
       "role_source": ".concord/roles/design.md",
       "tools": {
         "edit": "allow",
@@ -336,6 +353,7 @@
         {"pattern": "*gh *workflow run *", "action": "deny"},
         {"pattern": "*gh *api *", "action": "deny"},
         {"pattern": "*herdr*", "action": "deny"},
+        {"pattern": "hc *", "action": "deny"},
         {"pattern": "concord *", "action": "deny"},
         {"pattern": "* concord *", "action": "deny"},
         {"pattern": "*'concord *", "action": "deny"},
@@ -355,8 +373,12 @@
       "task": [
         {"pattern": "*", "action": "deny"},
         {"pattern": "concord-explore", "action": "allow"},
-        {"pattern": "concord-lookup", "action": "allow"}
+        {"pattern": "concord-lookup", "action": "allow"},
+        {"pattern": "concord-implement", "action": "allow"},
+        {"pattern": "concord-design", "action": "allow"},
+        {"pattern": "concord-verify", "action": "allow"}
       ],
+      "skills": ["concord-ui-design", "concord-handoff-writing", "concord-research-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",
@@ -365,8 +387,9 @@
     },
     {
       "id": "concord-research",
+      "standing_load_budget_bytes": 34707,
       "mode": "subagent",
-      "description": "Investigate a framed question across repository and external sources within the caller's scope and budget. Delegates to concord-explore and concord-lookup; returns cited findings, uncertainty, gaps and caller decisions without editing files.",
+      "description": "Investigate a framed question across repository and external sources within the caller's scope and budget. Returns cited findings, uncertainty, gaps and caller decisions without editing files.",
       "role_source": ".concord/roles/research.md",
       "tools": {
         "edit": "deny",
@@ -403,6 +426,7 @@
         {"pattern": "*gh *workflow run *", "action": "deny"},
         {"pattern": "*gh *api *", "action": "deny"},
         {"pattern": "*herdr*", "action": "deny"},
+        {"pattern": "hc *", "action": "deny"},
         {"pattern": "concord *", "action": "deny"},
         {"pattern": "* concord *", "action": "deny"},
         {"pattern": "*'concord *", "action": "deny"},
@@ -422,8 +446,11 @@
       "task": [
         {"pattern": "*", "action": "deny"},
         {"pattern": "concord-explore", "action": "allow"},
-        {"pattern": "concord-lookup", "action": "allow"}
+        {"pattern": "concord-lookup", "action": "allow"},
+        {"pattern": "concord-research", "action": "allow"},
+        {"pattern": "concord-advisor", "action": "allow"}
       ],
+      "skills": ["concord-research-writing", "concord-diagnosis", "concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",

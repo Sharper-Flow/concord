@@ -18,12 +18,18 @@ const (
 	journalModeWAL     = "wal"
 )
 
-// BackupStartedContextKey carries a notification after live backup initialization.
+// BackupStartedContextKey carries a notification after initialization. A
+// func(int) callback also receives the count of completed nonterminal steps.
 type BackupStartedContextKey struct{}
 
-func notifyBackupStarted(ctx context.Context) {
-	if notify, ok := ctx.Value(BackupStartedContextKey{}).(func()); ok {
-		notify()
+func notifyBackupProgress(ctx context.Context, steps int) {
+	switch notify := ctx.Value(BackupStartedContextKey{}).(type) {
+	case func():
+		if steps == 0 {
+			notify()
+		}
+	case func(int):
+		notify(steps)
 	}
 }
 
@@ -75,7 +81,7 @@ func copyOnlineBackup(ctx context.Context, raw any, destinationURI string) error
 	if err != nil {
 		return failure(Unavailable, "backup", "cannot initialize SQLite online backup", true, "retry from a writable local filesystem", err)
 	}
-	notifyBackupStarted(ctx)
+	notifyBackupProgress(ctx, 0)
 	finished := false
 	finish := func() error {
 		if finished {
@@ -84,7 +90,7 @@ func copyOnlineBackup(ctx context.Context, raw any, destinationURI string) error
 		finished = true
 		return operation.Finish()
 	}
-	for retries := 0; ; {
+	for retries, steps := 0, 0; ; {
 		if err := ContextErr(ctx); err != nil {
 			_ = finish()
 			return failure(Unavailable, "backup", "online backup was interrupted", true, "discard the partial snapshot and retry", err)
@@ -94,6 +100,8 @@ func copyOnlineBackup(ctx context.Context, raw any, destinationURI string) error
 			if !more {
 				break
 			}
+			steps++
+			notifyBackupProgress(ctx, steps)
 			retries = 0
 			continue
 		}

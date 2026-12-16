@@ -93,10 +93,9 @@ func workflowEngineFixture(t *testing.T) (*store.Store, *Service, func(string, m
 	engine("record_diagnosis", map[string]any{
 		"reproduction": "The bounded defect reproduction statement.",
 		"root_cause":   "The bounded root cause statement.",
+		"note":         "Diagnosis recorded.",
 	})
-	engine("complete_step", map[string]any{"step_id": "diagnose", "note": "Diagnosis recorded."})
 	engine("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."})
-	engine("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
 	engine("record_plan", agentPlanFields())
 	contractFields := workflowContractFieldsForSeededRegistry(t, s)
 	contractFields["legislative_subjects"] = []string{"work-1"}

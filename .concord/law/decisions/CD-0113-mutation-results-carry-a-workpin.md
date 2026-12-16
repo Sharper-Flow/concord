@@ -77,9 +77,9 @@ required. Record-only writes hold the step and lifecycle. An action that admissi
 behind the operator's approval or the fresh review its own acceptance supplies
 counts as admitted, so the pin names that route
 ([CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d6-native-task-belongs-to-the-host)).
-A result that carries a pin takes its intents from the pin
-alone, so no hand-written intent reaches it. A result without a pin keeps the
-intents its operation writes, if any: reads that verify the write, never a work mutation.
+The pin carries these derived intents; neither the result payload nor the envelope
+repeats them. Without a pin, the envelope carries the intents its operation
+writes, if any: reads that verify the write, never a work mutation.
 
 ### D5. Structural tests
 
@@ -105,7 +105,7 @@ Scenario: a mutation returns its post-state
 Scenario: a session learns its next actions
   Given a work item at a state where the engine admits actions A1 and A2
   When a mutation returns the pin
-  Then next_valid_intents lists A1 and A2
+  Then the pin's next_valid_intents lists A1 and A2
   And each intent names its required fields and expected version
 
 Scenario: a session never reads the store around the surface
@@ -122,19 +122,22 @@ Scenario: intents stay honest
 
 ## Verification
 
-- Store tests derive the pin in one read-only transaction and prove the
-  version equals the committed `changed_refs` version.
-- Runtime tests prove every work mutation envelope carries the pin of each
-  listed work item that has one and one `work_pin_unavailable` notice that
-  counts those that have none, the mutation refuses when that pin cannot be
-  read, and every intent names an admitted action.
-- The generated payload schemas, the agent result envelope contract, and the adapter are
-  regenerated; the manifest digest changes once, in the same change.
-- Committed law-folder snapshot validation passes.
+- `internal/store.TestReadWorkPinUsesOneTransactionAndDeclaredStepActions`
+  compares the transactional pin to the read pin and checks the plan-step
+  actions and their expected version (D1, D3).
+- `internal/agent.TestEveryMutationResultGuardsWorkPins` checks mutation result
+  guards for matching pin versions and omission counts;
+  `internal/agent.TestMutationPinOmissionKeepsOtherWorkPins` checks that a
+  work item without a workflow does not omit another item's pin;
+  `internal/agent.TestMutationPinOmissionRequiresExactShape` checks the notice
+  shape; and `internal/agent.TestMutationPinMissingWorkRefuses` checks refusal
+  when a required pin cannot be read (D2, D5).
+- `internal/agent.TestWorkflowReplayKeepsCommittedPinAfterLaterVersion` checks
+  that a replay retains the committed pin and changed-ref version (D2).
 
 ## Out of scope
 
 - The refusal class `core response failed the generated TS7 contract` (31
   occurrences in the same shard): the core failing its own generated schema is
   a separate defect and carries its own issue.
-- The overlap gate approval volume tracked by issue #845.
+- Overlap gate approval volume.

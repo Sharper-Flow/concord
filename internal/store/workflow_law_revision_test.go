@@ -22,7 +22,7 @@ func TestWorkflowLawRevisionRecontractsThroughProductionRoutes(t *testing.T) {
 			if err := runVerdictActionAs(t, s, workID, "confirm_premise", json.RawMessage(`{}`), 0, actor); err != nil {
 				t.Fatalf("confirm predecessor premise: %v", err)
 			}
-			cutoverLawProjection(t, s)
+			cutoverCommittedLaw(t, s)
 			step := workflowPlanFixtureFrontier(t, s, workID)
 			binding, err := readWorkflowArchitectureBinding(t.Context(), s.db, workID, 1)
 			if err != nil {
@@ -92,7 +92,7 @@ func TestWorkflowLawRevisionDeletedLawRecoveryAtExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	actor := workflowActorForRef(t, s, approvedBy)
-	cutoverLawProjection(t, s)
+	cutoverCommittedLaw(t, s)
 	successor := pContractSuccessor(t, s, workID)
 	successor["spec_mandate"] = []string{}
 	successor["law_modifies"] = []string{}
@@ -115,7 +115,7 @@ func TestWorkflowLawRevisionAllowsTerminalLifecycleMutationAfterCutover(t *testi
 	t.Parallel()
 	workID := "law-terminal-route"
 	s, _ := seedLawRevisionContract(t, workID, "review")
-	cutoverLawProjection(t, s)
+	cutoverCommittedLaw(t, s)
 	version := readWorkVersion(t, s, workID)
 	var currentLifecycle string
 	if err := s.db.QueryRow(`SELECT lifecycle FROM work_items WHERE id=?`, workID).Scan(&currentLifecycle); err != nil {
@@ -141,7 +141,7 @@ func seedLawRevisionContract(t *testing.T, workID, frontier string) (*Store, Wor
 	return s, actor
 }
 
-func cutoverLawProjection(t *testing.T, s *Store) {
+func cutoverCommittedLaw(t *testing.T, s *Store) {
 	t.Helper()
 	home := lawChangeFixtureHome(t, s)
 	removeCommittedFixtureLaw(t, home)
@@ -156,7 +156,7 @@ func TestWorkflowLawRevisionRefusesProofReadBeforeCutover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cutoverLawProjection(t, s)
+	cutoverCommittedLaw(t, s)
 	_, err = lawSnapshotForSource(ctx, lawChangeFixtureHome(t, s), "test_snapshot_consistency")
 	requireFailureKind(t, err, KindInvalidOperation, "proof read before the cutover")
 	if !strings.Contains(err.Error(), "moved its committed law content after its verification") {

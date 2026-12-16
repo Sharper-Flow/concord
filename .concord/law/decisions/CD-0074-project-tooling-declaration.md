@@ -133,14 +133,23 @@ be structurally validated, drifts silently, and is already pointer-only by
 
 ## Verification
 
-- `.concord/tooling.v1.json` exists, validates against
-  `scripts/check-project-tooling.py`, and `python3 scripts/check-json.py`
-  passes.
-- `scripts/test-project-tooling.py` covers the failure modes (missing
-  manifest, manifest and referenced-path symlink escapes, unknown fields, bad
-  tiers, unhashable scalar values, duplicate ids, unsafe paths,
-  duplicate keys, schema-free adoption, JSON-whitespace-only text, raw-length
-  boundaries, schema/checker lexical agreement, and multiline invocations) and
-  runs in CI.
-- `python3 scripts/check-doc-links.py` and
-  `python3 scripts/check-agents-md.py` pass.
+- `scripts/test-project-tooling.py`'s `ProjectToolingTests` checks the manifest
+  contract: `test_schema_free_valid_adoption_passes`,
+  `test_missing_manifest_is_a_finding`, `test_unknown_tool_field_is_reported`,
+  `test_bad_tier_is_reported`, `test_duplicate_tool_id_is_reported`,
+  `test_duplicate_json_keys_are_rejected`,
+  `test_text_fields_reject_whitespace_only_values`,
+  `test_text_lengths_count_raw_characters`,
+  `test_invocation_must_be_a_single_line_without_controls`, and
+  `test_schema_matches_checker_contract` (D1, D2).
+- The same suite's `test_manifest_symlink_escape_is_reported`,
+  `test_config_path_symlink_escape_is_reported`,
+  `test_automation_path_symlink_escape_is_reported`,
+  `test_path_lexical_constraints_are_reported`,
+  `test_unresolvable_file_paths_are_reported`,
+  `test_resolvable_file_paths_pass`, and `test_file_paths_reject_directories`
+  check safe file resolution (D2, D5).
+- `ProjectToolingTests.test_cadence_is_rejected_as_methodology` checks that
+  cadence is not a manifest field; review carries the boundary against
+  methodology in free text and checks that the checker does not execute
+  declared tools or inspect automation contents (D3–D5).

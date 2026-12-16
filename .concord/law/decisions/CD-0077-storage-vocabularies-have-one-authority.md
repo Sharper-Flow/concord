@@ -155,19 +155,17 @@ binds the literal baseline rows to the contract instead.
 
 ## Verification
 
-- Store tests prove every registry row and policy bit, accepted rows, rejected
-  unknown values, and wrong-phase status refusal. CD-0082 D4 owns upgrade-window
-  proof.
-- Store composition tests prove the recorded successor meaning, the successor's
-  picked workflow type, and refusal of a successor without a picked type
-  (CD-0242 D2, D14).
-- An agent-surface test captures operator-kind `task` items, picks different
-  workflow types, forward-links the successor, and proves the operation refuses
-  a successor with no picked type.
-- Vocabulary tests cover every declared native-run pair and both work-kind policy
-  boundaries.
-- The native-run Python suite mutates baseline registry rows, trigger predicates,
-  registry immutability triggers, runtime guard calls, and generated output to
-  prove its closure validator fails.
-- The workflow scenario corpus passes with operator kinds at creation and
-  workflow types at type selection.
+- **D1–D3:** `go_test` anchor `internal/store.TestWorkKindPoliciesAndDatabaseRegistry`
+  checks work-kind rows and insertion refusals;
+  `internal/store.TestVocabularyRegistriesAreImmutable` checks insert, update and
+  delete refusal on both registries. `internal/store.TestNativeRunStatusVocabularyCoversEveryDeclaredPair`
+  checks the runtime pairs and failure classifications, and
+  `internal/store.TestNativeRunStatusVocabularyRejectsWrongPhaseAndUnknownStatus`
+  checks runtime refusal.
+- **D2–D3:** The `validator` anchor `scripts/check-native-run-statuses.py`
+  compares generated output, baseline rows and trigger predicates, and checks
+  the runtime guard marker. CD-0082 D4 owns upgrade-window proof.
+- **D4:** `go_test` anchor `internal/store.TestWorkflowForwardLinkRequiresTypedSuccessorAndRejectsCycle`
+  checks refusal without a picked plan and admission with one.
+- **D5–D6:** Review checks the scenario meanings and Product Row projection
+  against their owning records.

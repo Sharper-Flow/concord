@@ -117,10 +117,9 @@ func routineCoordinationDriveWorkflow(t *testing.T, s *store.Store, workID strin
 	act("record_diagnosis", map[string]any{
 		"reproduction": "The bounded defect reproduction statement.",
 		"root_cause":   "The bounded root cause statement.",
+		"note":         "Diagnosis recorded.",
 	})
-	act("complete_step", map[string]any{"step_id": "diagnose", "note": "Diagnosis recorded."})
 	act("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."})
-	act("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
 	act("record_plan", agentPlanFields())
 	fields := workflowContractFieldsFixture()
 	binding := workflowArchitectureBindingForSeededRegistry(t, s)

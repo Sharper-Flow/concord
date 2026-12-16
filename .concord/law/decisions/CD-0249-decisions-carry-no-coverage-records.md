@@ -95,7 +95,7 @@ are `go_test`, `scenario`, `validator`, `generated`, and `adapter_test`:
 
 | Kind | Value | Resolution |
 |---|---|---|
-| `go_test` | `<package>.TestName` | the test is declared in that package, or in a same-package helper that reaches a testing failure call, and `go test ./...` is a required CI step |
+| `go_test` | `<package>.Test<Name>` | the test is declared in that package, or in a same-package helper that reaches a testing failure call, and `go test ./...` is a required CI step |
 | `scenario` | corpus scenario ID | the ID is a unique direct entry in a `.concord/scenarios/` corpus and nothing defers it |
 | `validator` | `scripts/<prefix>-<name>.py` | the script exists and a required workflow invokes it directly or nests it through `scripts/check-json.py` |
 | `generated` | `<path>#<symbol>` | the symbol appears in an artifact carrying the generator marker |
@@ -151,17 +151,21 @@ excuse new dead material.
 
 ## Verification
 
-- `cmd/concord.TestUpgradeSnapshotPrecedesBreakingMigration` proves the upgrade
-  route verifies a snapshot before a breaking migration (D1).
+- `cmd/concord.TestUpgradeSnapshotPrecedesMigration` checks that the upgrade
+  starts a snapshot before migrating and that the reported snapshot verifies
+  and retains the pre-upgrade schema (D1).
 - `cmd/concord.TestUpgradeSnapshotFailureCommitsNothingAndClosesOwnedFence`
   proves a snapshot failure commits no migration (D1).
 - `internal/store.TestSchemaFloorUpgradeRollbackAndRecovery` proves a failed
   migration rolls back and the upgrade can recover (D1).
-- `python3 scripts/test-reachability.py` proves the reachability refusals in
-  both directions — an undeclared unreachable subject and a declaration that
-  has become reachable — and that state obligations and the live-issue rule
-  hold for exceptions (D2).
+- `python3 scripts/test-reachability.py` checks undeclared unreachable subjects,
+  stale declarations, invalid exception states, missing reasons or issues,
+  and closed or absent outstanding issue pointers (D2).
 - `python3 scripts/test-update-issue-state.py` proves an outstanding pointer
   that names a closed issue is a finding (D2).
-- `python3 scripts/test-evidence-anchors.py` proves each anchor kind's
-  resolution and required-check wiring (D3).
+- `scripts/test-evidence-anchors.py` checks D3's adapter-test resolution,
+  unique non-deferred scenario identity, validator invocation and nesting,
+  and Go projection failure handling.
+- `scripts/test-project-tooling.py` checks a generated symbol's binding to an
+  artifact reader and scenario-to-consumer bindings (D3). Review judges whether
+  the cited assertions prove the obligation.

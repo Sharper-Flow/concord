@@ -70,7 +70,8 @@ surface.
 ## Rejected alternatives
 
 **Iterate on the shipped interactive launcher.** Rejected: the operator judged
-the gap too wide, and issue 908 deleted the surface rather than iterating.
+the gap too wide, and [CD-0219](CD-0219-the-terminal-launcher-tui-is-retired.md)
+deleted the surface rather than iterating.
 
 **Keep a Concord entry route beside the host start.** Rejected: session start
 and resume belong to the host (CD-0078), and a second launch entry keeps that
@@ -87,10 +88,11 @@ write authority beside the typed mutation surface.
 
 ## Verification
 
-- `go test ./cmd/concord/ -run
-  'TestRemovedLaunchEntriesRefuseWithoutExecuting|TestRemovedLaunchArgvZeroDoesNotForward'`
-  proves the removed entry verbs reach no launch and start no process.
-- [The Domain registry checker](../../../scripts/check-domain-registry.py) checks
-  that law-record Domain fields and Domain registry entries resolve to declared
-  Domains and current law; [the document link checker](../../../scripts/check-doc-links.py)
-  checks bounded relative Markdown paths and heading anchors.
+- `cmd/concord.TestRemovedLaunchEntriesRefuseWithoutExecuting` checks selected
+  removed entry arguments refuse without reading stdin or opening authority
+  storage, and selected names do not appear in usage.
+  `cmd/concord.TestRemovedLaunchArgvZeroDoesNotForward` checks the argv[0]
+  route refuses without opening authority storage (D1, D3).
+- `cmd/concord.TestSessionPrepareMultiProject` checks unchanged receipt and
+  revision counts during boot preparation (D4). Review checks the broader D1–D4
+  placement, continuity, dispatch and write boundaries.

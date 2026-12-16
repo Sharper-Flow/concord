@@ -114,7 +114,11 @@ only caller expiry would bound.
 
 ## Verification
 
-- Every refusal named in D1 has a test at authorization, including the trunk
-  firewall, `cross_scope`, and manifest-digest refusals.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass.
+- **D1:** `go_test` anchor `internal/agent.TestAuthorizeRefusesMutationOnMainWorktree`
+  checks the main-checkout refusal for three mutating capabilities.
+  `internal/agent.TestWorkflowActionCrossProductRequiresCapability` checks
+  cross-Product action admission and typed refusal with and without
+  `cross_scope`. `cmd/concord.TestManifestMismatchDoesNotCreateStore` checks
+  the typed digest refusal before store creation.
+- **D2, D7–D8:** Review checks removal of the grant-token path and the
+  authorization-time scope boundary against the current call path.

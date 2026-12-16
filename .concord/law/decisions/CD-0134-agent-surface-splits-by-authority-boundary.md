@@ -113,7 +113,6 @@ The migration performs these ordered changes in one accepted Git change:
 3. Rebind each active Product-changing work footprint to the parent or its affected children.
 4. Replace child-specific architecture relation tuples and retain governing law IDs.
 5. Recompute the registry and manifest digests and regenerate every dependent artifact.
-6. Rebuild the SQLite Domain projection from the new Git authority before child-scoped reads become current.
 
 The migration does not add aliases, fallback homes, or old-registry compatibility. A changed generated digest fails closed under TS8 until the adapter and core use the matching artifacts.
 
@@ -121,9 +120,9 @@ CD-0082 makes later migration demand-driven. This decision requires the registry
 
 ### D6. No runtime split occurs in this change
 
-This record decides the target architecture only. It does not edit `.concord/docs/knowledge/domain-registry.json`, change law homes, update work bindings, or rebuild the SQLite projection.
+This record decides the target architecture only. It does not edit `.concord/docs/knowledge/domain-registry.json`, change law homes, or update work bindings.
 
-The registry and projection migration require a separate implementation change with the deterministic checks named in TS8 and TS9.
+The registry migration requires a separate implementation change with the deterministic checks named in TS8 and TS9.
 
 ## Consequences
 
@@ -135,8 +134,9 @@ The registry and projection migration require a separate implementation change w
 
 ## Verification
 
-- Committed law-folder snapshot validation validates the record's metadata,
-  law home, and relation shape.
-- `scripts/check-json.py` runs the repository JSON and generated-contract validators.
-
-The checks validate this decision record and its current registry state. They do not claim that the split migration has happened.
+- `scripts/check-domain-registry.py` checks Domain law ownership, home and
+  applicability resolution, relation endpoints and governing-law resolution,
+  and root and parent structure (D1 condition 3, D4).
+- Review judges whether proposed boundaries earn a split, whether relations
+  reflect behavior, and whether the migration is complete (D1–D6). Registry
+  validation alone does not establish those claims.

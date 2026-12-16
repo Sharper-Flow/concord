@@ -80,6 +80,9 @@ one condition stays outside this route and makes no claim from it.
 
 ## Verification
 
-- The committed law folder resolves this decision by its record identity.
-- Repository validators check the decision path, content hash, evidence paths, and product-root law fields.
-- The decision changes no engine code, gate, admission rule, or workflow step.
+- D1 and D2 prescribe session conduct: independent review checks the five
+  conditions, the operator's approval, and the reconciled contract, evidence
+  and terminal record. Review checks that a named typed remedy is used when
+  available and that any restart claim has reload evidence.
+- D3: independent review checks that the repair adds no bypass or fabricated
+  workflow state and that existing gates and required records remain in force.

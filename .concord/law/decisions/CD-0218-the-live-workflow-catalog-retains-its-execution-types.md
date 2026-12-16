@@ -51,8 +51,8 @@ The store keeps current state, finite snapshots, and attribution facts ([CD-0242
 New execution picks one of four workflow types after intake: `change`, `fix`,
 `research`, or `removal`, whose required steps come from the template contract
 [`contracts/workflow-step-templates.v1.json`](../../../contracts/workflow-step-templates.v1.json)
-and are copied into the item's own step plan (CON-1574; the
-workflow-engine-contract §2). There is no per-kind family default: the work
+and are copied into the item's own step plan
+([workflow engine contract §2](../specs/workflow-engine-contract.md#2-workflow-type-templates-and-step-plans)). There is no per-kind family default: the work
 kind stays capture metadata and the driving agent picks the type. No
 compatibility alias maps a retired family ref to a type. A retired ref refuses
 before any capture or contract write.
@@ -67,7 +67,11 @@ claim, timer service, or new authority for external effects.
 Each type's template sets its required steps, fix keeps diagnosis and the
 regression test that fails before the fix, and no agent waives a required step
 or an operator approval. The driving agent may insert steps between required
-steps; insertion never removes or rewrites a required step.
+steps; an insertion may add itself as the last prerequisite of required steps
+with no recorded execution start, checkpoint or completion attempt. An
+insertion never otherwise rewrites a required step and never removes one.
+The [workflow engine contract](../specs/workflow-engine-contract.md#12-workflow-types-prelude-and-step-admission)
+specifies eligible steps and the plan-write check.
 
 ### D3. Ordinary writes preserve authority and proof
 
@@ -117,8 +121,8 @@ Native Task remains host-owned; workflow result recording keeps scope and
 safety checks ([CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d6-native-task-belongs-to-the-host)).
 
 Do not publish this draft with only a prose exception to still-accepted rules.
-The publication owner must update old record status, manifest identities,
-content hashes, successor relations, and consumer-cutover evidence together.
+The publication owner must update superseded law files, successor relations,
+and consumer-cutover evidence together in the reviewed pull request.
 Other simplification scopes must use the same legislative identities rather
 than publish competing overrides.
 
@@ -137,23 +141,11 @@ than publish competing overrides.
 ```
 
 ```gherkin
-  Given rejection and admitted retry intent committed before acknowledgement loss
-  When the coordinator reconciles the original operation
-  Then the retained attempt is returned without another host launch
-```
-
-```gherkin
-  Given a completed item recorded before the workflow-type cutover
+  Given a completed item
   When the store reads that item back
   Then every retained actor, subject and evidence remain unchanged
   And execution state collected under CD-0242 D2 returns typed absence with the canonical outcome locator
   And the reader never fabricates historical evidence or a live artifact reference
-```
-
-```gherkin
-  Given a nonterminal retired-family pin has no approved cutover disposition
-  When the simplified release checks activation readiness
-  Then activation refuses before a live store mutation
 ```
 
 ```gherkin
@@ -176,14 +168,14 @@ than publish competing overrides.
 ## Consequences
 
 Live law publication, consumer disposition, and release activation require D5's authority.
-At that boundary, old record status, manifest identities, content hashes,
-successor relations, and consumer-cutover evidence update together, never before.
+At that boundary, superseded law files, successor relations, and consumer-cutover
+evidence update together in the reviewed pull request, never before.
 
 CD-0007 governs bootstrap, platform, and authority duties.
 CD-0012 governs explicit end-state, non-vacuity, immutable approval, and
 independent acceptance. CD-0013 governs current-state workflow recording,
-declared actions, and independent acceptance. CD-0039 D1 through D4 and D7 through
-D9 govern attributed reports, failures, and effects.
+declared actions, and independent acceptance. CD-0039 D1 through D4 and D9
+govern attributed reports and effects.
 
 CD-0077 governs operator kind separation, stored historical names, and immutable
 migration checksums. CD-0198 governs evidence, approval, and start floors.
@@ -191,38 +183,12 @@ migration checksums. CD-0198 governs evidence, approval, and start floors.
 An architecture spike requires a separate reviewed and accepted decision. D5 cutover must
 resolve that obligation through an approved successor set.
 
-Retired families keep no live capture eligibility; that refusal activates with the
-set at the D5 boundary.
-
 ## Verification
 
-- Committed law-folder snapshot validation proves the record's metadata,
-  content digest, and folder placement agree.
-- `python3 scripts/check-doc-links.py` proves document links hold; law
-  placement is folder membership under `.concord/law/`.
-- Verification-inventory update only; obligations are unchanged. Current type
-  selection and admission checks are in
-  [`workflow_plan_dispatch_test.go`](../../../internal/store/workflow_plan_dispatch_test.go)
-  and [`workflow_plan_preflight_test.go`](../../../internal/store/workflow_plan_preflight_test.go).
-- Criterion 2 keeps its diagnosis anchors:
-  `go test ./internal/store/ -run TestRecordDiagnosisRefusalsLeaveZeroWrites`
-  and `go test ./internal/store/ -run TestRecordDiagnosisRecordsAllSectionsAtomically`.
-- Criterion 3 keeps its retry anchors:
-  `go test ./internal/store/ -run TestCombinedRejectRetryDispatchesThroughTheDispatchOwner`
-  and `go test ./internal/store/ -run TestRetryLaunchFailureAfterCommittedIntentStaysTruthful`.
-- Criterion4 distinguishes retained-state readback from collected-state absence under CD-0242 D2 and D14.
-  Retained actors, subjects and evidence are read as recorded, without replay or relabeling.
-  Collected execution state returns typed absence and its canonical outcome locator.
-  `internal/store.TestPublishedExecutionAbsenceReaders` binds the collected-state witnesses.
-- For current plan actions and pins, see
-  [`workflow_plan_actions_test.go`](../../../internal/store/workflow_plan_actions_test.go)
-  and [`workpin_plan_test.go`](../../../internal/store/workpin_plan_test.go).
-  This pointer does not assert proof of the historical-pin readiness scenario.
-- Criterion 6 keeps its completion anchor:
-  `go test ./internal/store/ -run TestWorkflowCompletionRequiresCurrentExplicitImpactVerdict`.
-- Criterion 7 requires ordinary-update recovery coverage under
-  [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates),
-   including unchanged workflow position, retained evidence and current-proof validity.
-
-These runtime witnesses establish enforcement, not live consumer disposition,
-supersession publication or release activation. D5 still governs those operator actions.
+- D1: `internal/agent.TestCaptureOpensIntakeForEveryWorkKind` checks intake without a type or plan for all five kinds. `internal/agent.TestPickTypeCopiesEachTemplateAndCaptureKindSetsNone` checks exact template copies for all four types through dispatch. `internal/store.TestWorkflowStepPlanTemplatesCopyValid` checks valid, ordered, required, unattempted steps; `internal/store.TestWorkflowStepPlanTypePickRefusesNonTemplatePlan` checks refusal of altered template copies.
+- D1 and criterion 1: `internal/agent.TestCaptureNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` checks refusal of one retired family field; `internal/agent.TestPickTypeNamingARetiredWorkflowFamilyRefusesBeforeAnyWrite` checks four retired type values. Both compare table row counts. The `approve_contract` input schema has no workflow family or type ref field.
+- D2: `internal/store.TestWorkflowStepPlanCompletionOrderingAndImmutability` checks refusal of required-step removal and prerequisite changes. `internal/store.TestWorkflowInsertBeforeUnstartedStep` checks insertion as the last prerequisite; `internal/store.TestWorkflowInsertBeforeStartedOrCheckpointed` and `internal/store.TestWorkflowStepPlanEdgeInsertionRefusesCompletedTarget` check refusals for started, checkpointed and completed targets.
+- D2: The [fix template](../../../contracts/workflow-step-templates.v1.json) requires diagnosis. A regression test that fails before the fix is a [conduct rule](../../instructions/completion.md) judged by Review.
+- Criterion 2: `internal/store.TestRecordDiagnosisRefusalsLeaveZeroWrites` checks refusal without a diagnosis event or step advance; `internal/store.TestRecordDiagnosisRecordsAllSectionsAtomically` is the positive control.
+- Criterion 3: `internal/store.TestReportedCompletionDiscardsStepsAndPreservesDelivery` checks delivery and evidence-binding rows, completed instance and lifecycle state, pre-completion receipts and operations, and non-transition work columns. `internal/store.TestPublishedIssueLinksSurviveWithRetainedLinkage` checks issue identity and authorization scope from a seeded archived linkage, and issue identity after outcome-note deletion. `internal/store.TestPublishedExecutionAbsenceReaders` checks typed absence from that seeded linkage with the canonical home, note path, commit and hash, without fabricated values; `internal/store.TestPublishedExecutionAbsenceProjectGuards` checks selected out-of-scope reads do not reveal the note path.
+- Criterion 4: `internal/agent.TestContractRevisionPreservesExecutionAndLegislativeSubjects` checks through dispatch that a running fix item's `revise_intent` commits the next contract version without changing its step, plan or evidence rows, and that confirmation and completion succeed with that proof under [workflow-engine contract §4.1](../specs/workflow-engine-contract.md#41-ordinary-contract-updates).

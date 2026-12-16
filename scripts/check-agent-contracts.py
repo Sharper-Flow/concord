@@ -73,6 +73,13 @@ SKILL_REFERENCES = {
         "repository_mode": ".concord/law/decisions/CD-0255-per-project-repository-mode.md",
     },
     # Portable engineering methods (CD-0246 D1 and D3).
+    "concord-adhoc-run": {
+        "admission": ".concord/law/decisions/CD-0246-concord-ships-portable-engineering-methods.md",
+        "approval": ".concord/law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md",
+        "outside_work": ".concord/law/decisions/CD-0122-concord-workflow-scope-and-defect-repair.md",
+        "planning": ".concord/law/decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md",
+        "steps": ".concord/law/specs/workflow-engine-contract.md",
+    },
     "concord-grill-me": {
         "admission": ".concord/law/decisions/CD-0246-concord-ships-portable-engineering-methods.md",
     },
@@ -204,10 +211,6 @@ def validate_host_pin(pin: object, schema: dict, findings: list[str]) -> dict | 
             findings.append(f"adapter host pin: outstanding allowance {allowance['file']} {allowance['code']} carries no tracking issue")
         if not outstanding and "issue" in allowance:
             findings.append(f"adapter host pin: {allowance['state']} allowance {allowance['file']} {allowance['code']} must not carry an issue")
-    runtime_version = pin["runtime_probe"]["host_version"]
-    plugin_versions = [package["version"] for package in pin["packages"] if package["name"] == "@opencode-ai/plugin"]
-    if plugin_versions and runtime_version != plugin_versions[0]:
-        findings.append(f"adapter host pin: runtime probe version does not match @opencode-ai/plugin ({runtime_version} != {plugin_versions[0]})")
     return None if findings else pin
 
 
@@ -247,8 +250,10 @@ def stage_host_workspace(bun: str, pin: dict, workspace: Path) -> str | None:
     # drift this manifest removes: the reviewed declarations and the installed
     # ones would coincide only until the next publish.
     specifiers = [f"{package['name']}@{package['version']}" for package in pin["packages"]]
+    # --no-cache bypasses Bun's npm manifest cache, whose expired entries can
+    # stall resolution; the install still resolves the exact pins above.
     try:
-        installed = subprocess.run([bun, "add", "--exact", *specifiers], cwd=workspace, capture_output=True, text=True, timeout=300)
+        installed = subprocess.run([bun, "add", "--exact", "--no-cache", *specifiers], cwd=workspace, capture_output=True, text=True, timeout=300)
     except (OSError, subprocess.SubprocessError) as exc:
         return f"host declarations could not be installed: {exc}"
     if installed.returncode:
@@ -1015,7 +1020,7 @@ for (const fixture of corpus.fixtures) {{ if (!validateGeneratedPayload(fixture.
             staged.mkdir()
             for name in ADAPTER_FILES:
                 shutil.copy2(ROOT / "adapter/opencode" / name, staged / name)
-            adapter = subprocess.run([bun, "build", "concord.ts", "--outdir", str(staged / "out"), "--external", "@opencode-ai/plugin", "--target", "bun"], cwd=staged)
+            adapter = subprocess.run([bun, "build", "concord.ts", "--outdir", str(staged / "out"), "--external", "@opencode/plugin", "--target", "bun"], cwd=staged)
             if adapter.returncode:
                 print("shipped adapter file set is not import-closed; see scripts/install.py ADAPTER_FILES", file=sys.stderr)
                 return adapter.returncode

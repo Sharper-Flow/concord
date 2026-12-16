@@ -615,10 +615,10 @@ func validateValueKeywords(value any, schema map[string]any, path string) error 
 // validateObjectKeywords enforces the object keywords at one instance path.
 // The structural scan collects every missing required field and, when
 // additionalProperties is false, every undeclared key, and returns one
-// refusal that names them all: missing fields in declared order, then
-// undeclared keys sorted by name. Each segment keeps the per-field message
-// callers match. Value keywords keep stop-at-first behavior, visit map
-// keys in lexical order, and run only after the structure is complete.
+// refusal: missing fields in declared order, then undeclared keys sorted by
+// name. A bounded refusal counts whole segments that do not fit. Value keywords
+// keep stop-at-first behavior, visit map keys in lexical order, and run only
+// after the structure is complete.
 func validateObjectKeywords(object map[string]any, schema map[string]any, root map[string]any, path string) (map[string]bool, error) {
 	evaluated := map[string]bool{}
 	properties, _ := schema["properties"].(map[string]any)
@@ -655,29 +655,28 @@ func validateObjectKeywords(object map[string]any, schema map[string]any, root m
 
 func validateObjectFieldset(object, schema, properties, patterns map[string]any, path string) error {
 	segments := make([]error, 0)
+	var requiredNames []string
 	if required, ok := schema["required"].([]any); ok {
 		for _, raw := range required {
 			name, _ := raw.(string)
-			if _, exists := object[name]; !exists {
-				segments = append(segments, withGuidance(fmt.Errorf("missing required %s.%s", path, name), schemaPropertyName(schema, name)))
-			}
+			requiredNames = append(requiredNames, name)
 		}
 	}
+	var declared func(string) bool
 	if additionalPropertiesFalse, ok := schema["additionalProperties"].(bool); ok && !additionalPropertiesFalse {
-		unknown := make([]string, 0)
-		for key := range object {
+		declared = func(key string) bool {
 			if _, exists := properties[key]; exists {
-				continue
+				return true
 			}
-			if matchesPattern(patterns, key) {
-				continue
-			}
-			unknown = append(unknown, key)
+			return matchesPattern(patterns, key)
 		}
-		sort.Strings(unknown)
-		for _, key := range unknown {
-			segments = append(segments, unknownPropertyError(path, key, schema))
-		}
+	}
+	missing, unknown := ObjectFieldNames(object, requiredNames, declared)
+	for _, name := range missing {
+		segments = append(segments, withGuidance(fmt.Errorf("missing required %s.%s", path, name), schemaPropertyName(schema, name)))
+	}
+	for i, key := range unknown {
+		segments = append(segments, unknownPropertyError(path, key, schema, i == 0))
 	}
 	if len(segments) > 0 {
 		return joinSchemaFailures("", segments)

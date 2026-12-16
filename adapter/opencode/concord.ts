@@ -1,38 +1,54 @@
 import { clientRef } from "./credentials"
-import { contractOperations, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
-import { activeManifestDigest, adoptManifestDigest, resolveDiskManifestDigest } from "./manifest-pin"
+import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
 import { validateGeneratedEnvelope, validateGeneratedPayload, envelopeFailurePath, payloadFailurePath } from "./generated-contract-tests"
-import { sessionDirectoryReader } from "./session-directory"
 import { concordBinaryPath, CoreBinaryUnavailable } from "./core-runtime"
-import { hostLeaseFault } from "./host-lease"
 import { reconstructMutationResult } from "./mutation-result"
 
 type ToolContext = {
   sessionID: string
   messageID: string
   agent: string
-  directory: string
-  worktree: string
-  abort: AbortSignal
-  metadata: (input: { title?: string; metadata?: { [key: string]: any } }) => void
-  ask: (request: { permission: string; patterns: string[]; always: string[]; metadata: { [key: string]: any } }) => Promise<void>
+  signal: AbortSignal
+  sessionDirectory: () => Promise<string>
 }
-type ToolResult = string | { output: string; title?: string; metadata?: Record<string, unknown>; attachments?: unknown[] }
-const requestToolNames = new WeakMap<object, string>()
-function tool<T extends { args: object; execute: (args: any, context: ToolContext) => Promise<ToolResult> }>(definition: T): T {
-  const toolName = requestToolNames.get(definition.args)
-  if (!toolName) return definition
-  const execute = definition.execute
-  return { ...definition, execute: async (args: any, context: ToolContext): Promise<ToolResult> => {
-    const request: unknown = args?.request
-    if (request === null || typeof request !== "object" || Array.isArray(request)) {
-      const operation = typeof args?.operation === "string" && contractOperations.some((candidate) => candidate.tool === toolName && candidate.id === `${toolName}.${args.operation}`) ? args.operation : ""
-      const requestID = `${context.sessionID}-${context.messageID}`
-      const envelope = adapterError(toolName, operation, requestID, "invalid_request_wrapper", "Missing or invalid request wrapper: submit {request: {operation, input}}.")
-      return encodeHostResult(toolName, operation, requestID, envelope)
+type ToolResult = { content: string; metadata: Record<string, unknown> }
+function tool<T extends { name: string; description: string }>(definition: T) {
+  return {
+    ...definition,
+    options: { codemode: false as const },
+    input: registeredInputSchema(definition.name),
+    execute: async (args: unknown, context: ToolContext): Promise<ToolResult> => {
+      const request = record(args) ? args.request : undefined
+      if (!record(request)) {
+        const requestID = `${context.sessionID}-${context.messageID}`
+        const operation = record(args) && typeof args.operation === "string" && contractOperations.some((item) => item.tool === definition.name && item.id === `${definition.name}.${args.operation}`) ? args.operation : ""
+        return encodeHostResult(definition.name, operation, requestID, adapterError(definition.name, operation, requestID, "invalid_request_wrapper", requestWrapperMessage(args, request)))
+      }
+      return executeHostTool(definition.name, request as HostToolArgs, context)
+    },
+  }
+}
+
+function requestWrapperMessage(args: unknown, request: unknown): string {
+  let diagnosis: string
+  if (!record(args) || !Object.hasOwn(args, "request")) {
+    const keys = record(args) ? Object.keys(args) : []
+    const shown: string[] = []
+    let bytes = 0
+    for (const key of keys) {
+      const quoted = JSON.stringify(key)
+      const size = Buffer.byteLength(quoted) + 2
+      if (bytes + size > 512) break
+      shown.push(quoted)
+      bytes += size
     }
-    return execute(args, context)
-  } }
+    const suffix = shown.length < keys.length ? `${shown.length ? ", " : ""}additional keys omitted` : ""
+    diagnosis = keys.length ? `Missing request wrapper; top-level keys received: ${shown.join(", ")}${suffix}.` : "Missing request wrapper; no top-level keys received."
+  } else {
+    const type = request === null ? "null" : Array.isArray(request) ? "array" : typeof request
+    diagnosis = `Invalid request wrapper: received ${type}.`
+  }
+  return `${diagnosis} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`
 }
 
 const MAX_STDERR = 8192
@@ -42,40 +58,19 @@ const CLI_INPUT_REFUSAL_EXIT = 64
 const MAX_SALVAGE_BYTES = 16_384
 
 type HostToolArgs = Record<string, unknown> & { operation: string; input: Record<string, unknown> }
-type HostToolCall = { request: HostToolArgs | { request: HostToolArgs } }
-
-// opencode 1.18.30's Code Mode bridge delivers the published arguments to
-// plugin tool execute wrapped one extra time under the schema's own
-// `request` property: {request: {request: {operation, input}}}. No legitimate
-// HostToolArgs carries a `request` property, so that key is the discriminator. Both host shapes
-// normalize here, at the single boundary between host delivery and the
-// shared transport.
-//
-// The bridge can also deliver that wrapper without the published top-level
-// `operation`, which leaves a caller's copy inside `input` as the only
-// surviving name. No tool input payload declares an `operation` property, so
-// the key names the operation and never the payload: it is recovered when the
-// top-level name is absent, and always removed before the payload reaches the
-// core, which keeps sole authority over whether the named operation is
-// admissible.
-function hostRequest(args: HostToolCall): HostToolArgs {
-  const outer: unknown = args["request"]
-  let delivered = outer
-  if (outer !== null && typeof outer === "object" && "request" in outer) {
-    const inner: unknown = (outer as { request: unknown }).request
-    if (inner !== null && typeof inner === "object") delivered = inner
-  }
-  return withOperationNamed(delivered as HostToolArgs)
-}
-
-function withOperationNamed(delivered: HostToolArgs): HostToolArgs {
-  const input: unknown = delivered?.input
-  if (input === null || typeof input !== "object" || !("operation" in input)) return delivered
-  const { operation: named, ...payload } = input as Record<string, unknown>
-  const operation = typeof delivered.operation === "string" ? delivered.operation : named
-  return { ...delivered, ...(typeof operation === "string" ? { operation } : {}), input: payload }
-}
 type JSONSchema = Record<string, unknown>
+const publicationLegend = "Schema notation: endpoints are inclusive; cp = Unicode code points; B = UTF-8 bytes; ex = example."
+
+function publicationPatterns(): { label: string; pattern: string }[] {
+  return ["reference", "law_id"].flatMap((name, index) => {
+    const pattern = (payloadSchemas as Record<string, JSONSchema>)[name]?.pattern
+    return typeof pattern === "string" ? [{ label: `P${index + 1}`, pattern }] : []
+  })
+}
+
+function publicationNotation(): string {
+  return [publicationLegend, ...publicationPatterns().map(({ label, pattern }) => `${label} = string matching ${pattern}.`)].join(" ")
+}
 type CoreConcordEnvelope = Record<string, unknown>
 type HostConcordEnvelope = CoreConcordEnvelope
 
@@ -181,8 +176,6 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
   const result: Record<string, unknown> = {}
   for (const [key, child] of Object.entries(schema)) {
     if (key === "$defs" || key === "definitions") continue
-    // The generated description already carries this complete illustrative value.
-    // Keep the canonical, validated examples annotation without publishing it twice.
     if (key === "examples" && typeof schema.description === "string" && schema.description.includes("Accepted shape:")) continue
     if (key === "properties" && typeof child === "object" && child !== null && !Array.isArray(child)) {
       result[key] = Object.fromEntries(Object.entries(child as Record<string, unknown>).map(([name, property]) => [name, publishClosedSchema(property, resolving)]))
@@ -220,8 +213,6 @@ function publishSchemaAlternative(value: unknown, resolving = new Set<string>())
   return schema
 }
 
-// Only schema-valued positions are traversed. Property maps and annotation
-// objects cannot become references: their keys are not schema keywords.
 function mapPublicationChildren(schema: JSONSchema, visit: (child: JSONSchema) => JSONSchema): JSONSchema {
   const result = { ...schema }
   for (const key of ["properties", "patternProperties"]) {
@@ -240,10 +231,6 @@ function mapPublicationChildren(schema: JSONSchema, visit: (child: JSONSchema) =
   return result
 }
 
-// A containing object and a selected oneOf member both apply. Identical
-// properties and common requireds therefore need only one constraint owner.
-// Closed children still declare shared property names with empty schemas,
-// because additionalProperties does not inherit names from its parent.
 function factorPublication(schema: JSONSchema): JSONSchema {
   const node = mapPublicationChildren(schema, factorPublication)
   const branches = node.oneOf as JSONSchema[] | undefined
@@ -349,7 +336,93 @@ function internPublication(schema: JSONSchema): JSONSchema {
   return Object.keys(definitions).length ? { ...result, $defs: definitions } : result
 }
 
+// Compact only the complete suffix emitted by the canonical guidance renderer.
+// Unrecognized bounds or examples leave the original description unchanged.
+export function compactPublicationGuidance(description: string, schema: JSONSchema = {}): string {
+  const marker = "Accepted shape: "
+  const start = description.indexOf(marker)
+  const prefix = start < 0 ? "" : description.slice(0, start)
+  const guidance = start < 0 ? description : description.slice(start + marker.length)
+  const exampleMarker = "; example: "
+  const exampleAt = start < 0 ? -1 : guidance.lastIndexOf(exampleMarker)
+  if (start >= 0 && exampleAt < 0) return description
+  const example = exampleAt < 0 ? "" : guidance.slice(exampleAt + exampleMarker.length)
+  if (exampleAt >= 0) {
+    try { JSON.parse(example) } catch { return description }
+  }
+  let shape = exampleAt < 0 ? guidance : guidance.slice(0, exampleAt)
+  const boundsAt = shape.indexOf("Bounds: ")
+  if (start < 0 && boundsAt !== 0) return description
+  if (boundsAt >= 0) {
+    // A pattern may itself contain the delimiter. Do not interpret it as a
+    // bounds segment unless the schema has bounds and the delimiter is unique.
+    if (shape.includes(" matching ") && (!["minLength", "maxLength", "x-minBytes", "x-maxBytes", "minItems", "maxItems", "minProperties", "maxProperties", "minimum", "maximum"].some((key) => key in schema) || boundsAt !== shape.lastIndexOf("Bounds: "))) return description
+    const before = shape.slice(0, boundsAt)
+    const clauses = shape.slice(boundsAt + 8).split("; ")
+    const converted: string[] = []
+    for (const clause of clauses) {
+      const match = /^(?:(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)|(>=|<=)(-?\d+(?:\.\d+)?)) (code points|UTF-8 bytes|items|properties|value) inclusive$/.exec(clause)
+      if (!match) return description
+      const unit = match[5] === "code points" ? "cp" : match[5] === "UTF-8 bytes" ? "B" : match[5]
+      converted.push(`${match[1] !== undefined ? `${match[1]}..${match[2]}` : `${match[3]}${match[4]}`} ${unit}`)
+    }
+    shape = before + converted.join("; ")
+  }
+  if (start < 0) return shape
+  if (shape.startsWith("one of ")) {
+    try {
+      const values = JSON.parse(`[${shape.slice(7)}]`)
+      if (Array.isArray(values)) shape = `one of ${values.map((value) => JSON.stringify(value)).join(",")}`
+    } catch { /* Keep an unrecognized shape intact. */ }
+  }
+  const item = schema.items as JSONSchema | undefined
+  const pattern = typeof schema.pattern === "string" ? schema.pattern : item?.pattern
+  for (const alias of publicationPatterns()) {
+    if (pattern !== alias.pattern) continue
+    for (const lead of ["string matching ", "array of string matching "]) {
+      const exact = lead + alias.pattern
+      if (shape === exact || shape.startsWith(`${exact}; `)) {
+        shape = `${lead === "string matching " ? "" : "array of "}${alias.label}${shape.slice(exact.length)}`
+      }
+    }
+  }
+  return `${prefix}${shape}; ex ${example}`
+}
+
+function compactPublication(node: JSONSchema): JSONSchema {
+  const result = mapPublicationChildren(node, compactPublication)
+  if (typeof result.description === "string") result.description = compactPublicationGuidance(result.description, result)
+  return result
+}
+
+type ActionTeachingGroup = { actions: string[]; note: string; text: string; fieldFree: boolean }
+
+// Share only annotations that are identical at every named canonical variant.
+// If a variant changes, retain all of that group's original descriptions.
+function sharedActionTeaching(): ActionTeachingGroup[] {
+  const groups = [
+    { actions: ["checkpoint_execution", "frame_research", "record_conclusion", "record_finding", "start_execution"], fieldFree: true },
+    { actions: ["bind_evidence", "record_report"], fieldFree: false },
+  ]
+  return groups.flatMap(({ actions, fieldFree }) => {
+    const schemas = actions.map((action) => {
+      const variant = workflowActionPublicVariants.find((item) => item.action_id === action)
+      return variant ? (payloadSchemas as Record<string, JSONSchema>)[variant.schema] : undefined
+    })
+    const notes = schemas.map((schema) => schema?.description)
+    if (!notes.every((note) => typeof note === "string" && note.length > 0)) return []
+    const note = (notes as string[]).reduce((shortest, current) => current.length < shortest.length ? current : shortest)
+    if (!schemas.every((schema) => schema?.description === note || (!fieldFree && typeof schema?.description === "string" && schema.description.startsWith(`${note} `)))) return []
+    if (fieldFree && !schemas.every((schema) => {
+      const fields = (schema?.properties as Record<string, JSONSchema> | undefined)?.fields
+      return typeof fields?.maxProperties === "number" && fields.description === `${note} Bounds: <=${fields.maxProperties} properties inclusive` && Object.keys((fields.properties as object) ?? {}).length === 0
+    })) return []
+    return [{ actions, note, fieldFree, text: `${actions.join(", ")}: ${note}` }]
+  })
+}
+
 export function publishedRequestSchema(toolName: string): JSONSchema {
+  const teaching = toolName === "concord_work_transition" ? sharedActionTeaching() : []
   const operations = contractOperations.filter((operation: any) => operation.tool === toolName)
   if (operations.length === 0) throw new Error(`tool ${toolName} has no generated operations`)
   const branchFor = (operationName: string, input: JSONSchema): JSONSchema => ({
@@ -366,11 +439,24 @@ export function publishedRequestSchema(toolName: string): JSONSchema {
     if (operation.id !== "concord_work_transition.workflow_action") return branchFor(operationName, publishClosedSchema((payloadSchemas as Record<string, unknown>)[schemaName(operation.input_schema)]))
     const variants = workflowActionPublicVariants.map((variant) => {
       const input = publishSchemaAlternative((payloadSchemas as Record<string, unknown>)[variant.schema])
-      return { ...input, description: [input.description, `workflow_action action ${variant.action_id}: closed action-discriminated variant`].filter(Boolean).join("\n") }
+      const group = teaching.find((item) => item.actions.includes(variant.action_id))
+      if (group && typeof input.description === "string" && (input.description === group.note || input.description.startsWith(`${group.note} `))) {
+        const remainder = input.description.slice(group.note.length).trimStart()
+        if (remainder) input.description = remainder
+        else delete input.description
+        if (group.fieldFree) {
+          const properties = { ...(input.properties as Record<string, JSONSchema>) }
+          const fields = { ...properties.fields }
+          fields.description = (fields.description as string).slice(group.note.length + 1)
+          properties.fields = fields
+          input.properties = properties
+        }
+      }
+      return input
     })
-    return branchFor(operationName, { type: "object", oneOf: variants })
+    return branchFor(operationName, { type: "object", description: "workflow_action: closed variants selected by action_id.", oneOf: variants })
   })
-  return internPublication(factorPublication({
+  const schema: JSONSchema = {
     type: "object",
     additionalProperties: false,
     required: ["operation", "input"],
@@ -379,29 +465,18 @@ export function publishedRequestSchema(toolName: string): JSONSchema {
       input: { type: "object" },
     },
     oneOf: branches,
-  }))
+  }
+  if (toolName === "concord_work_transition") schema.description = "Shared notation and action rules are in this tool's description."
+  return internPublication(factorPublication(toolName === "concord_work_transition" ? compactPublication(schema) : schema))
 }
 
-// OpenCode wraps plain argument entries in properties. JSON pointers resolve
-// against that complete argument root, not the nested request document, so the
-// definition hook moves its table to the root without changing runtime args.
-export async function publishRequestDefinition(
-  input: { toolID: string },
-  output: { description: string; parameters: unknown; jsonSchema?: unknown },
-): Promise<void> {
-  if (!contractOperations.some((operation) => operation.tool === input.toolID)) return
-  const { $defs, ...request } = publishedRequestSchema(input.toolID)
-  output.jsonSchema = { type: "object", properties: { request }, required: ["request"], ...($defs ? { $defs } : {}) }
-}
-
-function argsSchema(toolName: string): any {
-  const args = { request: publishedRequestSchema(toolName) }
-  requestToolNames.set(args, toolName)
-  return args
+export function registeredInputSchema(toolName: string): JSONSchema {
+  const { $defs, ...request } = publishedRequestSchema(toolName)
+  return { type: "object", properties: { request }, required: ["request"], ...($defs ? { $defs } : {}) }
 }
 
 function baseEnvelope(toolName: string, operation: string) {
-  return { schema_version: "1.0", manifest_digest: activeManifestDigest(), origin: "adapter", tool: toolName, operation, outcome: "error", next_cursor: null, omissions: [], warnings: [] }
+  return { schema_version: "1.0", manifest_digest: manifestDigest, origin: "adapter", tool: toolName, operation, outcome: "error", next_cursor: null, omissions: [], warnings: [] }
 }
 
 // Producers select a closed tuple key; the generated envelope schema validates
@@ -417,7 +492,6 @@ export const adapterErrorTuples = {
   cancelled_no_effect: { kind: "cancelled", adapter_reason: "cancelled_no_effect", effect_state: "none", recovery: "retry_same_request" },
   manifest_mismatch: { kind: "transport_failure", adapter_reason: "manifest_mismatch", effect_state: "none", recovery: "contact_operator" },
   context_resolution_failed: { kind: "transport_failure", adapter_reason: "context_resolution_failed", effect_state: "none", recovery: "contact_operator" },
-  host_lease_missing: { kind: "transport_failure", adapter_reason: "host_lease_missing", effect_state: "none", recovery: "contact_operator" },
   unknown_effect: { kind: "operation_conflict", adapter_reason: "unknown_effect", effect_state: "possible", recovery: "reconcile_operation" },
   session_directory_unreadable: { kind: "transport_failure", adapter_reason: "session_directory_unreadable", effect_state: "none", recovery: "retry_same_request" },
   invalid_cli_input: { kind: "invalid_input", adapter_reason: "invalid_cli_input", effect_state: "none", recovery: "correct_request" },
@@ -607,7 +681,7 @@ function salvageDetails(raw: string): Record<string, unknown> | undefined {
 // describes the whole response rather than one member, and version skew is
 // classified at the call site before this detail reaches an operator.
 function coreResponseFailure(response: any, toolName: string, operation: string): string | null {
-  if (!response || typeof response !== "object" || response.schema_version !== "1.0" || response.manifest_digest !== activeManifestDigest() || response.origin !== "core" || response.tool !== toolName || response.operation !== operation || !["ok", "error"].includes(response.outcome)) return "the envelope identity"
+  if (!response || typeof response !== "object" || response.schema_version !== "1.0" || response.manifest_digest !== manifestDigest || response.origin !== "core" || response.tool !== toolName || response.operation !== operation || !["ok", "error"].includes(response.outcome)) return "the envelope identity"
   if (!validateGeneratedEnvelope(response)) return `member ${envelopeFailurePath(response)} failed the generated envelope contract`
   if (response.outcome === "error") return null
   if (response.result !== undefined) {
@@ -625,7 +699,7 @@ function coreResponseFailure(response: any, toolName: string, operation: string)
 // module. The condition is deterministic, so it is classified instead of
 // folded into malformed_core_response.
 function isVersionSkew(response: any): boolean {
-  return !!response && typeof response === "object" && response.schema_version === "1.0" && response.origin === "core" && typeof response.manifest_digest === "string" && response.manifest_digest !== activeManifestDigest()
+  return !!response && typeof response === "object" && response.schema_version === "1.0" && response.origin === "core" && typeof response.manifest_digest === "string" && response.manifest_digest !== manifestDigest
 }
 
 function operationIsMutation(toolName: string, operation: string): boolean {
@@ -644,18 +718,10 @@ function unknownOutcomeEnvelope(toolName: string, operation: string, requestID: 
   return adapterError(toolName, operation, requestID, transportFailure ? "io_failure_retry" : "malformed_core_response_retry", message, details)
 }
 
-// One classifier for a thrown runner error at any invoke stage: the first
-// invoke and the version-skew retry. invokeRan marks
-// the version-skew retry: its first child already ran and may have committed,
-// so a missing binary on the retry no longer proves an absent effect and
-// every mutation throw there takes the mutation classification. A read cannot
-// have written, so it keeps the transport event the error names. A mutation
-// whose child started may have committed before the abort, the timeout, or
-// the crash killed it, so the refusal takes the operation's unknown-outcome
-// classification: a possible effect with the reconcile recovery.
-function invokeRunnerFailureEnvelope(toolName: string, operation: string, requestID: string, error: unknown, signal: AbortSignal, invokeRan: boolean) {
+// A missing binary or a read cannot have written; a started mutation may have.
+function invokeRunnerFailureEnvelope(toolName: string, operation: string, requestID: string, error: unknown, signal: AbortSignal) {
   const failure = runnerFailure(error, signal)
-  if ((failure.key === "missing_binary" && !invokeRan) || !operationIsMutation(toolName, operation)) {
+  if (failure.key === "missing_binary" || !operationIsMutation(toolName, operation)) {
     return failureEnvelope(toolName, operation, requestID, failure, "spawn_failure")
   }
   return unknownOutcomeEnvelope(toolName, operation, requestID, true, failure.message)
@@ -669,15 +735,15 @@ function selectedProductID() {
 type AmbientContext = { projectID: string; productIDs: string[]; scopeVersion: string; mainWorktree: boolean }
 
 function concordCallEnvelope(context: ToolContext, sessionDirectory: string, ambient: AmbientContext, selectedProduct: string) {
-  return { schema_version: "1.0", request_id: `${context.sessionID}-${context.messageID}`, client_ref: clientRef(), principal_ref: "", session_ref: context.sessionID, agent_ref: context.agent, directory: sessionDirectory, worktree: sessionDirectory, ambient_project_id: ambient.projectID, selected_product_id: selectedProduct, scope_version: ambient.scopeVersion, manifest_digest: activeManifestDigest() }
+  return { schema_version: "1.0", request_id: `${context.sessionID}-${context.messageID}`, client_ref: clientRef(), principal_ref: "", session_ref: context.sessionID, agent_ref: context.agent, directory: sessionDirectory, worktree: sessionDirectory, ambient_project_id: ambient.projectID, selected_product_id: selectedProduct, scope_version: ambient.scopeVersion, manifest_digest: manifestDigest }
 }
 
-async function resolveAmbientContext(context: Pick<ToolContext, "abort">, sessionDirectory: string): Promise<AmbientContext> {
+async function resolveAmbientContext(context: Pick<ToolContext, "signal">, sessionDirectory: string): Promise<AmbientContext> {
   let result
   try {
-    result = await runner.run([concordBinaryPath(), "project-resolve"], JSON.stringify({ directory: sessionDirectory, worktree: sessionDirectory }), context.abort)
+    result = await runner.run([concordBinaryPath(), "project-resolve"], JSON.stringify({ directory: sessionDirectory, worktree: sessionDirectory }), context.signal)
   } catch (error) {
-    throw runnerFailure(error, context.abort)
+    throw runnerFailure(error, context.signal)
   }
   if (result.exitCode !== 0) throw new AdapterFailure("io_failure_operator", result.stderr.slice(0, MAX_STDERR))
   let response
@@ -690,9 +756,11 @@ async function resolveAmbientContext(context: Pick<ToolContext, "abort">, sessio
 
 async function resolveSessionDirectory(context: ToolContext): Promise<string> {
   try {
-    return await sessionDirectoryReader().sessionDirectory(context.sessionID, context.abort)
+    const directory = await context.sessionDirectory()
+    if (typeof directory !== "string" || !directory) throw new Error("session directory is missing")
+    return directory
   } catch (error) {
-    if (context.abort.aborted) throw runnerFailure(error, context.abort)
+    if (context.signal.aborted) throw runnerFailure(error, context.signal)
     throw new AdapterFailure("session_directory_unreadable", error instanceof Error ? error.message : String(error))
   }
 }
@@ -704,20 +772,15 @@ async function resolveSessionDirectory(context: ToolContext): Promise<string> {
 async function invokeConcordOperationRaw(toolName: string, args: HostToolArgs, context: ToolContext): Promise<CoreConcordEnvelope> {
   const operation = args.operation
   const requestID = `${context.sessionID}-${context.messageID}`
-  // CD-0111 D2: a session that could not claim its host lease runs closed.
-  // The installer would treat it as absent and could remove the release it
-  // runs, so no core call leaves before the lease exists.
-  const leaseFault = hostLeaseFault()
-  if (leaseFault) return adapterError(toolName, operation, requestID, "host_lease_missing", `${leaseFault}; no operation ran`)
   let ambient: AmbientContext
   let sessionDirectory: string
   try { sessionDirectory = await resolveSessionDirectory(context) } catch (error) { return failureEnvelope(toolName, operation, requestID, error, "context_resolution_failed") }
   try { ambient = await resolveAmbientContext(context, sessionDirectory) } catch (error) { return failureEnvelope(toolName, operation, requestID, error, "context_resolution_failed") }
   const selectedProduct = selectedProductID() || (ambient.productIDs.length === 1 ? ambient.productIDs[0] : "")
   const envelope: any = concordCallEnvelope(context, sessionDirectory, ambient, selectedProduct)
-  const run = async (input: any) => runner.run([concordBinaryPath(), "invoke"], JSON.stringify({ call_envelope: envelope, tool: toolName, operation, input }), context.abort)
+  const run = async (input: any) => runner.run([concordBinaryPath(), "invoke"], JSON.stringify({ call_envelope: envelope, tool: toolName, operation, input }), context.signal)
   let result: any
-  try { result = await run(args.input) } catch (error) { return invokeRunnerFailureEnvelope(toolName, operation, requestID, error, context.abort, false) }
+  try { result = await run(args.input) } catch (error) { return invokeRunnerFailureEnvelope(toolName, operation, requestID, error, context.signal) }
   if (result.exitCode !== 0 && !result.stdout.trim()) {
     if (result.exitCode === CLI_INPUT_REFUSAL_EXIT && result.stdout === "") return cliInputRefusal(toolName, operation, requestID, result.stderr)
     return unknownOutcomeEnvelope(toolName, operation, requestID, true, result.stderr.slice(0, MAX_STDERR))
@@ -726,47 +789,9 @@ async function invokeConcordOperationRaw(toolName: string, args: HostToolArgs, c
   try { response = singleJSON(result.stdout) } catch (error) {
     return unknownOutcomeEnvelope(toolName, operation, requestID, false, String(error), salvageDetails(result.stdout))
   }
-  const skewRefusal = () => {
-    const disk = resolveDiskManifestDigest()
-    const diskDetail = disk === null ? "the digest on disk could not be read" : `the adapter files on disk stamp ${disk}`
-    // CD-0111 D4: no refusal names a session restart. The session's core and
-    // contract pin to one release (D1), so a digest the retry could not heal
-    // is a defect; the operator gets both digests.
-    const skewDetail = `core contract digest ${response.manifest_digest} does not match this adapter's ${activeManifestDigest()}; ${diskDetail}; under the pinned release pair this mismatch is a defect, so contact the operator with both digests`
-    if (!operationIsMutation(toolName, operation)) return adapterError(toolName, operation, requestID, "manifest_mismatch", skewDetail)
-    return adapterError(toolName, operation, requestID, "unknown_effect", `${skewDetail}, then reconcile this operation`)
-  }
   const contractFailure = coreResponseFailure(response, toolName, operation)
   if (contractFailure && isVersionSkew(response)) {
-    // Version skew self-heal (issue #885). A release that lands mid-session
-    // leaves this process pinning the previous contract digest, and a session
-    // resumed by id restores that pin even across a process restart. When the
-    // files on disk stamp exactly the digest the core answered with, only the
-    // pin is stale: adopt the disk digest and retry the same request once.
-    // Reads retry freely; a mutation's replay is absorbed by the core's
-    // idempotency, so the retry cannot double-apply.
-    const disk = resolveDiskManifestDigest()
-    if (disk !== null && disk === response.manifest_digest && adoptManifestDigest(disk)) {
-      envelope.manifest_digest = activeManifestDigest()
-      let retryResult: any
-      try { retryResult = await run(args.input) } catch (error) { return invokeRunnerFailureEnvelope(toolName, operation, requestID, error, context.abort, true) }
-      if (retryResult.exitCode !== 0 && !retryResult.stdout.trim()) {
-        if (retryResult.exitCode === CLI_INPUT_REFUSAL_EXIT && retryResult.stdout === "" && !operationIsMutation(toolName, operation)) return cliInputRefusal(toolName, operation, requestID, retryResult.stderr)
-        return unknownOutcomeEnvelope(toolName, operation, requestID, true, retryResult.stderr.slice(0, MAX_STDERR))
-      }
-      let retryResponse: any
-      try { retryResponse = singleJSON(retryResult.stdout) } catch (error) {
-        return unknownOutcomeEnvelope(toolName, operation, requestID, false, String(error), salvageDetails(retryResult.stdout))
-      }
-      if (!coreResponseFailure(retryResponse, toolName, operation)) {
-        response = retryResponse
-      } else {
-        response = retryResponse
-        return skewRefusal()
-      }
-    } else {
-      return skewRefusal()
-    }
+    return adapterError(toolName, operation, requestID, "manifest_mismatch", `This session's adapter predates the installed Concord core; adapter digest ${manifestDigest}; core digest ${response.manifest_digest}; restart the session to load the installed release.`)
   } else if (contractFailure) {
     return unknownOutcomeEnvelope(toolName, operation, requestID, false, `core response failed the generated TS7 contract: ${contractFailure}`, salvageDetails(result.stdout))
   }
@@ -835,7 +860,7 @@ function encodeHostResult(toolName: string, operation: string, requestID: string
   // Final host exit: the serialized bytes must carry a schema-valid
   // adapter-origin envelope, after any replacement.
   validateAdapterEnvelope(settled, requestID)
-  return { title: toolName, output: JSON.stringify(settled), metadata: {} }
+  return { content: JSON.stringify(settled), metadata: {} }
 }
 
 async function encodeHostToolResult(toolName: string, args: HostToolArgs, context: ToolContext, envelope: HostConcordEnvelope): Promise<ToolResult> {
@@ -861,14 +886,10 @@ function boundedUTF8(value: string, maxBytes: number): string {
   return new TextDecoder().decode(Buffer.from(value).subarray(0, maxBytes))
 }
 
-export const product_view = tool({ description: "Concord product view", args: argsSchema("concord_product_view"), execute: (args: HostToolCall, context: ToolContext): Promise<ToolResult> => executeHostTool("concord_product_view", hostRequest(args), context) })
-export const work_browse = tool({ description: "Concord work browse", args: argsSchema("concord_work_browse"), execute: (args: HostToolCall, context: ToolContext): Promise<ToolResult> => executeHostTool("concord_work_browse", hostRequest(args), context) })
-export const work_trace = tool({ description: "Concord work trace", args: argsSchema("concord_work_trace"), execute: (args: HostToolCall, context: ToolContext): Promise<ToolResult> => executeHostTool("concord_work_trace", hostRequest(args), context) })
-export const work_define = tool({ description: "Concord work define", args: argsSchema("concord_work_define"), execute: (args: HostToolCall, context: ToolContext): Promise<ToolResult> => executeHostTool("concord_work_define", hostRequest(args), context) })
-export const domain = tool({ description: "Concord domain", args: argsSchema("concord_domain"), execute: (args: HostToolCall, context: ToolContext): Promise<ToolResult> => executeHostTool("concord_domain", hostRequest(args), context) })
-export const work_transition = tool({ description: "Concord work transition. Use operation workflow_action for declared workflow actions, including record_review. Route discovery does not prove admission at the current workflow step.", args: argsSchema("concord_work_transition"), execute: (args: HostToolCall, context: ToolContext): Promise<ToolResult> => executeHostTool("concord_work_transition", hostRequest(args), context) })
-export const work_relate = tool({
-  description: "Concord work relate",
-  args: argsSchema("concord_work_relate"),
-  execute: (args: HostToolCall, context: ToolContext): Promise<ToolResult> => executeHostTool("concord_work_relate", hostRequest(args), context),
-})
+export const product_view = tool({ name: "concord_product_view", description: "Concord product view" })
+export const work_browse = tool({ name: "concord_work_browse", description: "Concord work browse" })
+export const work_trace = tool({ name: "concord_work_trace", description: "Concord work trace" })
+export const work_define = tool({ name: "concord_work_define", description: "Concord work define" })
+export const domain = tool({ name: "concord_domain", description: "Concord domain" })
+export const work_transition = tool({ name: "concord_work_transition", description: ["Concord work transition. Use operation workflow_action for declared workflow actions, including record_review. Route discovery does not prove admission at the current workflow step.", publicationNotation(), ...sharedActionTeaching().map((group) => group.text)].join("\n") })
+export const work_relate = tool({ name: "concord_work_relate", description: "Concord work relate" })

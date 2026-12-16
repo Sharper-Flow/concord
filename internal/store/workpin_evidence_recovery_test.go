@@ -8,6 +8,7 @@ import (
 func TestWorkPinAdvertisesOrdinaryEvidenceBinding(t *testing.T) {
 	ctx := context.Background()
 	f := newAcceptanceRecoveryFixture(ctx, t)
+	assertWorkflowPlanFixtureFrontier(t, f.store, f.workID, []string{"implement", "review"})
 
 	pin, err := ReadWorkPin(ctx, f.store, f.workID)
 	if err != nil {
@@ -32,6 +33,7 @@ func TestWorkPinAdvertisesOrdinaryEvidenceBinding(t *testing.T) {
 func TestWorkPinAdvertisesEvidenceBindingWhenNothingIsOutstanding(t *testing.T) {
 	ctx := context.Background()
 	f := newAcceptanceRecoveryFixture(ctx, t)
+	assertWorkflowPlanFixtureFrontier(t, f.store, f.workID, []string{"implement", "review"})
 
 	pin, err := ReadWorkPin(ctx, f.store, f.workID)
 	if err != nil {

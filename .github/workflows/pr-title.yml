@@ -1,10 +1,11 @@
 name: PR title
 
 # The repository merges by squash with squash_merge_commit_title=PR_TITLE, so
-# this title becomes the commit subject on main verbatim, and scripts/release.py
-# computes the next version from those subjects. A title outside the
-# Conventional Commit grammar releases nothing and says nothing, without
-# failing. This check makes that consequence visible before the merge.
+# this title becomes the commit subject on main verbatim. scripts/release.py
+# uses conventional subjects to determine the next version. Changes to files
+# the script tracks as shipped also cause at least a patch release: a docs:
+# change to a shipped skill does, but editing the installation guide alone does
+# not. This check rejects titles outside the required grammar.
 #
 # The merge_group trigger runs the same guard when the pull request enters the
 # merge queue. The queue builds the squashed commit before the merge, and that

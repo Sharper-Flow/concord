@@ -19,8 +19,7 @@ Date: 2026-08-24
 CD-0002 binds the durable git tier with four rules — markdown only,
 distillation rather than mirroring, no duplication with SQLite, no process
 exhaust — and a size intent: a page, not hundreds of kilobytes. Nothing
-checked any of them. Issue #181 asked whether those rules are executable law
-or documented intent.
+checked any of them.
 
 The controlled trial that motivated this record held the same rules in
 prose, and drifted into committing 49.9 MB of JSON state blobs across 526

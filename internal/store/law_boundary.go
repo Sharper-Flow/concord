@@ -146,7 +146,7 @@ func (s *Store) verifyLawSourceSnapshot(ctx context.Context, home KnowledgeHome)
 // cohort, or one live work whose exact historical contract is approved,
 // Product-changing, and admits the law. A held negative refuses the
 // verification; an unknown declared work is unverified, not negative, and
-// keeps its declared tier. The manifest read and the home role resolution
+// keeps its declared tier. The law folder read and the home role resolution
 // happen outside the transaction, so no Git work runs inside it.
 func (s *Store) validateSnapshotLegislatedAuthority(ctx context.Context, snapshot *lawFolderSnapshot) error {
 	legislated := false
@@ -714,7 +714,7 @@ func checkMandatedLawsAtSingleHome(ctx context.Context, q queryer, homeProjectID
 		}
 	}
 	if len(missing) != 0 {
-		return mandatedLawProjectionFailure(ctx, q, []KnowledgeHome{source}, missing)
+		return mandatedLawMissingFailure(ctx, q, []KnowledgeHome{source}, missing)
 	}
 	if err := checkSingleHomeLawConflicts(snapshot, mandated, modified, authority, allowAmendment); err != nil {
 		return err
@@ -732,12 +732,12 @@ func bareLawID(reference string) string {
 	return reference
 }
 
-// mandatedLawProjectionFailure diagnoses a missing mandated ID without
+// mandatedLawMissingFailure diagnoses a missing mandated ID without
 // probing Git inside the consequential transaction. The law folder snapshot
 // carries only law, so an absent ID is either outside the folder or not
 // committed at the verified revision; a matching archived work note names
 // the not-law record the caller mandated instead.
-func mandatedLawProjectionFailure(ctx context.Context, q queryer, sources []KnowledgeHome, missing []string) error {
+func mandatedLawMissingFailure(ctx context.Context, q queryer, sources []KnowledgeHome, missing []string) error {
 	commits := make([]string, 0, len(sources))
 	for _, source := range sources {
 		commit := "unverified"
@@ -1133,7 +1133,7 @@ func checkMandatedLawsAcrossSources(ctx context.Context, q queryer, sources []Kn
 		}
 	}
 	if len(missing) != 0 {
-		return mandatedLawProjectionFailure(ctx, q, sources, missing)
+		return mandatedLawMissingFailure(ctx, q, sources, missing)
 	}
 	modifiedSet := make(map[string]bool, len(modified))
 	for _, id := range modified {

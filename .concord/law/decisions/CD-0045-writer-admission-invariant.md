@@ -75,7 +75,7 @@ majority-of-rounds rules; the latency control round; production-like pacing
 and its unpaced refusal; and configuration used only by those mechanisms.
 Retire their classifier, control, pacing, status, measurement, and obsolete
 configuration tests. CD-0051 and CD-0057 are retired in full, including their
-law files and knowledge records.
+law files.
 
 This retirement does not remove the fifteen base correctness scenarios, the
 unpaced 1000-write ten-process correctness population in D2, accepted-population
@@ -93,9 +93,11 @@ timing verdict. Correctness remains a required check.
 
 ## Verification
 
-- `internal/store/conformance_test.go` retains the fifteen base scenarios and
-  the unpaced 1000-write ten-process population with exact-effect assertions.
-- `internal/store/conformance_status_test.go` verifies population resolution,
-  the CI tripwire, and accepted-population zero-escaped-busy behavior.
-- `python3 scripts/check-json.py`, `python3 scripts/check-doc-links.py`, and
-  `python3 scripts/check-public-content.py` pass.
+- `internal/store.TestTenProcessAcceptanceConformance` runs the base scenarios
+  and the unpaced ten-process population with exact-effect assertions (D2).
+- `internal/store.TestWritePopulationRequiresExactlyTenWorkersAndThousandAcceptedWrites`
+  rejects an incomplete or unsuccessful write population (D2).
+- `internal/store.TestConformanceCorrectnessGateScopesBusyEscapesToAcceptedPopulation`
+  checks the accepted-population busy rule, and
+  `internal/store.TestConformanceCorrectnessGateKeepsAbsoluteTermsUnconditional`
+  checks lost writes and invariant violations for both populations (D2).

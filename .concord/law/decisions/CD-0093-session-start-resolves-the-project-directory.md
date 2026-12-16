@@ -36,9 +36,8 @@ identity check, and registry probe must run.
 The substitution defect this record closed did not begin as a managed-session
 question. A session asserted an agent identity against one registry while the
 host executed another, because the two steps ran in different directories.
-Issues #426, #428, #430, and #466 closed earlier instances of that class, and
-issue #664 recorded the cost: the refusal arrived only after the session had
-already started.
+Earlier instances of that class were closed, but a refusal still arrived only
+after the session had already started.
 
 One work directory governs the
 context read, the agent definition resolution, and the registry probe, and
@@ -80,8 +79,8 @@ managed action starts on a fallback directory or a degraded probe.
 
 An agent handle the current directory's registry does not register refuses on
 the same terms. CD-0049 D4 already admits no degraded start for agent
-identity, and #664 records the cost of learning about a substituted executor
-after the session is running rather than before.
+identity; learning about a substituted executor after the session is running
+is too late.
 
 ### D4. Probe the calling host
 
@@ -99,9 +98,8 @@ per-Project host environment.
 
 - A managed session operates in the host-placed directory whose Project and work
   scope preparation verified; identity and context use that same directory.
-- The agent substitution class #426, #428, #430, and #466 closed stays
-  closed, because the identity check and the probe share one active
-  directory.
+- The agent substitution class stays closed, because the identity check and
+  the probe share one active directory.
 - CD-0079 answers the directory-to-Project question with the read-only
   `project-resolve` verb. This record opens no operator read path.
 
@@ -120,14 +118,17 @@ has one owner (CD-0088 D1).
 
 ## Verification
 
-- `TestSessionPrepareMultiProject` and
-  `TestSessionPrepareRefusesForeignScopeBeforeCallbacks` cover D1: host-created
-  checkouts resolve their Project without claim rows; foreign work and Product
-  scope refuse before identity callbacks.
-- `TestSessionPrepareProbesTheCallingHostOnce` covers D2 and D3: preparation
-  probes the calling host once in the current work directory and refuses an
-  unregistered agent handle.
-- `go test ./cmd/concord/ -run TestDeterministicHostRegistryRefusalsExit2`
-  proves D3: probe and registry refusals are typed and deterministic.
-- `python3 scripts/check-json.py` and `python3 scripts/check-doc-links.py`
-  pass.
+- `cmd/concord.TestSessionPrepareMultiProject` checks admission from two member
+  Project worktrees, refusal from both main checkouts before callbacks, and
+  unchanged receipt and revision counts for boot reads.
+  `cmd/concord.TestSessionPrepareRefusesForeignScopeBeforeCallbacks` checks
+  foreign Product and nonmember Project refusals before callbacks.
+- `cmd/concord.TestSessionPrepareProbesTheCallingHostOnce` checks one probe
+  and refusal of an unregistered handle in the active worktree.
+  `cmd/concord.TestSessionPrepareRunsIdentityBeforeBoot` checks identity precedes
+  boot and a failed registry callback prevents both.
+- `cmd/concord.TestDeterministicHostRegistryRefusalsExit2` checks nonzero probe
+  exit and missing executable refusals before identity.
+  `cmd/concord.TestTimedOutRegistryProbeTypedAndExit1` checks a typed timeout
+  and refusal before identity.
+- Review checks the host-owned environment boundary in D5.

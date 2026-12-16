@@ -57,5 +57,3 @@ admitted skills without recording or attesting subagent execution.
 ## Verification
 
 - `python3 scripts/check-agent-contracts.py` checks shipped-skill admission.
-- Committed law-folder snapshot validation checks the record's identity, and
-  the folder derives its content digest from the committed bytes.

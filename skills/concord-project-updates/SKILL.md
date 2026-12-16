@@ -13,7 +13,7 @@ Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.c
 
 ## Linear records: writing and placement
 
-Follow the shared `records.md` instructions for the Linear writing standard and
+Follow `records.md` and the primary profile's conduct for the Linear writing standard and
 placement.
 
 ### Example: whole-project progress
@@ -38,7 +38,8 @@ After:
 The coordination project's description holds the current assigned scope,
 cross-stream dependencies, sequencing, directives and drain summary. Project
 status updates cover only progress, major completions, operator-facing blockers
-and achievements of the project as a whole. Do not use status updates for routine
+and achievements of the project as a whole, not the owner's completion report.
+Do not use status updates for routine
 assignments, acknowledgements, drain records, approval quotes, per-item status
 or coordination directives. Link owning delivery records instead of copying
 their requirements, evidence or status lists.

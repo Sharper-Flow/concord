@@ -9,10 +9,8 @@ import (
 	"testing"
 )
 
-// Shared committed-fixture helpers for the workflow law tests. Every retired
-// SQL law/Domain projection row a workflow fixture used to seed is replaced
-// by real committed bytes in the synthetic home these helpers write: the law
-// folder and the independent Domain registry the pre-transaction proof reads
+// Shared committed-fixture helpers for workflow law tests write the law folder
+// and independent Domain registry read by the pre-transaction proof
 // (law-folder-authority.md, Committed reads).
 
 // workflowFixtureLawPaths maps the fixture law IDs a workflow home commits to
@@ -45,8 +43,7 @@ func committedLawFileHash(t *testing.T, repo, relativePath string) string {
 const workflowArchitectureFixtureRegistry = `{"schema_version":"1.0","product_key":"product","root_domain_id":"product-root:product","domains":[{"domain_id":"product-root:product","name":"Product","purpose":"Governs the synthetic fixture Product.","status":"current","architecture_relations":[]},{"domain_id":"root","name":"Root","purpose":"Fixture root child Domain.","status":"current","parent_domain_id":"product-root:product","architecture_relations":[]},{"domain_id":"child","name":"Child","purpose":"Fixture child Domain.","status":"current","parent_domain_id":"product-root:product","architecture_relations":[{"kind":"depends_on","target_domain_id":"root","governing_law_ids":["spec:one"]}]},{"domain_id":"child-alpha","name":"Affected child","purpose":"The approved affected child.","status":"current","parent_domain_id":"product-root:product","architecture_relations":[]}]}` + "\n"
 
 // commitWorkflowFixtureRegistry re-commits one registry revision into the
-// fixture home. It is the retained replacement for a projection-row mutation:
-// a committed registry change is the only way a registry read changes.
+// fixture home. A registry read changes when the committed registry changes.
 func commitWorkflowFixtureRegistry(t *testing.T, home KnowledgeHome, registryJSON string) {
 	t.Helper()
 	writeKnowledgeFile(t, home.RepoPath, knowledgeRegistryPath, registryJSON)
@@ -54,8 +51,7 @@ func commitWorkflowFixtureRegistry(t *testing.T, home KnowledgeHome, registryJSO
 }
 
 // commitFixtureLawFile commits one law file into the home under the fixture
-// path of its ID. It is the retained replacement for a law_subjects row: the
-// law exists when its file is on the default branch.
+// path of its ID. The law exists when its file is on the default branch.
 func commitFixtureLawFile(t *testing.T, home KnowledgeHome, lawID, content string) {
 	t.Helper()
 	path, ok := workflowFixtureLawPaths[lawID]
@@ -75,9 +71,8 @@ func workflowFixtureDecisionsLawPath(lawID string) string {
 }
 
 // commitWorkflowFixtureLaw commits one decisions-tier fixture law with
-// caller-authored front matter and body. It is the retained replacement for a
-// law_subjects insert and for a projection-row amendment: committed new bytes
-// are the only way a law's revision, tier, or Domain homes change.
+// caller-authored front matter and body. Its revision, tier, and Domain homes
+// come from the committed file.
 func commitWorkflowFixtureLaw(t *testing.T, home KnowledgeHome, lawID, content string) {
 	t.Helper()
 	writeKnowledgeFile(t, home.RepoPath, workflowFixtureDecisionsLawPath(lawID), content)

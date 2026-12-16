@@ -248,3 +248,12 @@ such as network filesystems or multi-machine writes that this local test cannot 
 - Git worktrees: <https://git-scm.com/docs/git-worktree>
 - Beads dependencies/federation: <https://beads.gascity.com/core-concepts/dependencies>, <https://beads.gascity.com/multi-agent/federation>
 - DBOS architecture: <https://docs.dbos.dev/architecture>
+
+## Verification
+
+- `internal/store.TestTenProcessAcceptanceConformance` checks ten-process
+  concurrent access, version conflicts, same-key retries, unsupported payload
+  refusal, precommit termination, and online backup and restore (D4, D7).
+- Host tools carry D1's worktree creation, placement, recovery and removal
+  under [CD-0088 D1](CD-0088-host-owned-work-bootstrap-preserves-pre-readiness-authority.md#d1-host-tools-own-worktree-isolation):
+  Git worktrees are host resources, not Product authority.

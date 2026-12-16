@@ -52,6 +52,7 @@ safe workflow recording or execution of your own managed item.
 
 ## Portable engineering methods
 
+- [Ad-hoc run](concord-adhoc-run/SKILL.md): run a build or fix request through the workflow's steps outside the engine when the repository's Product has no Linear team; the pull request is the record.
 - [Diagram writing](concord-diagram-writing/SKILL.md): decide when to draw a
   diagram and write or review readable Mermaid.
 - [Instruction writing](concord-instruction-writing/SKILL.md): write, edit, or
@@ -70,8 +71,9 @@ safe workflow recording or execution of your own managed item.
   find and rank shallow modules and structural friction across a codebase.
 - [Work shaping](concord-work-shaping/SKILL.md): triage a request and decompose
   it into independently verifiable outcomes.
-- [Clarify decisions](concord-grill-me/SKILL.md): stress-test an idea, plan, or
-  design by resolving material decisions in dependency order.
+- [Clarify purpose and decisions](concord-grill-me/SKILL.md): establish the
+  purpose of work, then resolve material decisions in dependency order; also
+  grill an idea, plan, or design on request.
 - [Retrospective](concord-retrospective/SKILL.md): move a recurring correction
   to the instruction, check, or document that can hold it; publish a Product lesson.
 - [Review](concord-review/SKILL.md): review a step or change against repository
@@ -124,6 +126,7 @@ Cite-only sources are linked here, never copied: the skill names the WCAG 2.2
 success criteria it checks and this README pins their W3C links —
 [1.4.3 contrast (minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html),
 [1.4.11 non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html),
+[1.4.12 text spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html),
 [2.4.7 focus visible](https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html),
 [2.4.11 focus not obscured (minimum)](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html),
 [2.5.8 target size (minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
@@ -138,7 +141,7 @@ as a related thin fetch-wrapper, never adapted.
 
 Ticket writing, PR writing, research writing and handoff writing adapt to-tickets,
 pr, research and handoff from [mattpocock/skills](https://github.com/mattpocock/skills/commit/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d)
-and keep the upstream MIT notice in each skill's `LICENSE`. Project updates is
+and keep the upstream MIT notice in each skill's `LICENSE`. Project updates and ad-hoc run are
 original Concord text carrying the repository license.
 
 Adoption adapts the brownfield onboarding order and the common-mistakes table

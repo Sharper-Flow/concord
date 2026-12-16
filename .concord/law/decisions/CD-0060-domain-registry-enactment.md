@@ -3,9 +3,7 @@
   "id": "CD-0060",
   "title": "The Domain registry enacts seven child Domains",
   "authority": {
-    "tier": "legislated",
-    "legislated_by": "work-8d7bd788b2890355460bb5b7",
-    "contract_version": 1
+    "tier": "derived"
   },
   "home_domain_id": "product-memory",
   "applies_to_domain_ids": []
@@ -15,15 +13,14 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-22
-- **Scope:** Domain registry population; law-record homing; the CD-0222 D9.1
-  migration delta
+- **Scope:** Domain registry population; law-record homing
 - **Approval:** Operator accepted the drafted decision as written on 2026-08-22;
   the public record is
   [PR #393 comment](https://github.com/Sharper-Flow/concord/pull/393#issuecomment-5383612548)
 - **Related:** CD-0222 D2/D3/D9, CD-0002, CD-0013, CD-0015, CD-0036,
   issue #337
 - **Preserves:** CD-0222 D3's one-home invariant; Git as the sole writer of
-  Domain identity; the derived-projection role of SQLite
+  Domain identity
 
 ## Context
 
@@ -56,9 +53,9 @@ The registry declares seven child Domains under `product-root:concord`:
 durable-authority        SQLite authority, current rows, snapshots, migrations
 workflow-engine          workflow contracts, actions, reviewed steps, terminal law
 agent-surface            typed tool surface, lanes, transport, result envelope
-product-memory           knowledge index, law records, retention
+product-memory           Git knowledge home, law records, retention
 work-coordination        work-item semantics, relations, claims, observations
-operator-surface         terminal launcher, CLI verbs, installation
+operator-surface         CLI verbs, operator diagnostics, installation
 repository-verification  the authority a repository check may hold
 ```
 
@@ -112,15 +109,12 @@ ground.
 
 ## Consequences
 
-- The knowledge manifest and the registry shard carry eight Domain entries: the
-  root and seven children. `.concord/docs/knowledge/domain-registry.json` is the shard;
-  the aggregate is generated from it.
+- `.concord/docs/knowledge/domain-registry.json` is the only carrier of Domain
+  entries and holds the root and the seven children this record enacts.
 - Every current law record declares `home_domain_id`. No current law is unhomed,
-  which satisfies the CD-0222 D9.2 requirement for the manifest version that
-  makes the one-home invariant mandatory.
+  which satisfies CD-0222 D9.2.
 - Twenty-one records gain `applies_to_domain_ids`.
 - Domain-scoped reads over law now return partitioned results. Before this
   record every such read returned the whole corpus.
-- The registry content hash changes, so every projection keyed by it rebuilds.
 - Adding a Domain later stays cheap. Adding one before its law exists does not
   become acceptable.

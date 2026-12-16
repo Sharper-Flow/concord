@@ -61,7 +61,6 @@ func TestAgentWorkflowCompositionUsesSelectedSuccessorFamily(t *testing.T) {
 	}
 	compositionPrelude(sourceID, "change")
 	compositionAction(t, ctx, s, service, env, sourceID, "record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."})
-	compositionAction(t, ctx, s, service, env, sourceID, "complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."})
 	compositionRecordPlan(t, ctx, s, service, env, sourceID)
 	// approve first: CD-0203 D1 forbids closing the contract step without a contract
 	contractFields := workflowContractFieldsFixture()

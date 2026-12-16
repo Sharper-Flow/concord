@@ -6,11 +6,10 @@ import { basename, join } from "node:path"
 import { fixtureTempRoot, requireOwnedFixtureRun, runFixtureProcess } from "./fixture-temp-root"
 requireOwnedFixtureRun()
 import ConcordAdapterPlugin from "./concord-plugin"
-import { configureConcordAdapter, invokeConcordOperation, work_transition } from "./concord"
+import { configureConcordAdapter } from "./concord"
 import { configureCoreBinary, type CoreRunner } from "./core-runtime"
-import { configureHostLease } from "./host-lease"
 import { manifestDigest } from "./generated-contracts"
-import { sessionDirectoryReader, SESSION_ROUTE } from "./session-directory"
+import { fakeV2Context } from "./v2-context.fixture"
 import { dbValue, fixturePublicKeyBase64, type JSONRecord } from "./end-to-end.fixture"
 
 // The core owns capture, session identity, work state and handoff state. Git
@@ -44,6 +43,13 @@ interface HandoffHost {
   sessions: Record<string, { directory: string; metadata: JSONRecord; messages: JSONRecord[]; parentID?: string }>
   taskCalls: number
   lostConsumeAcknowledgement?: boolean
+}
+
+let registeredTools: any[] = []
+let hostContext: ReturnType<typeof fakeV2Context>["context"]
+
+async function invokeConcordOperation(name: string, request: any, context: any): Promise<JSONRecord> {
+  return parseToolResult(await registeredTools.find((tool) => tool.name === name).execute({ request }, context))
 }
 
 async function runProcess(argv: string[], input = "", cwd?: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
@@ -80,50 +86,26 @@ function realCoreRunner(binary: string, dbPath: string, childEnv: Record<string,
 async function fakeHostControlPlane(seed: Array<[string, string]>, runner: CoreRunner, retained?: HandoffHost) {
   const host = retained ?? { sessions: {}, taskCalls: 0 }
   for (const [id, directory] of seed) host.sessions[id] ??= { directory, metadata: {}, messages: [] }
-  configureHostLease({
-    release: { coreBinary: "concord", releaseRoot: "/releases/v11.0.0" },
-    runner: {
-      async run(argv: string[]) {
-        if (argv[1] === "host-lease") {
-          return { exitCode: 0, stdout: JSON.stringify({ pid: process.pid, pid_start: 1, release_root: "/releases/v11.0.0", core_binary: "concord", schema_version: 93, manifest_digest: manifestDigest, directory: seed[0][1], worktree: seed[0][1] }), stderr: "" }
-        }
-        throw new Error("unexpected host-lease invocation: " + argv.join(" "))
-      },
-    } as never,
-  })
   configureConcordAdapter({ runner })
-  return await ConcordAdapterPlugin({
-    directory: seed[0][1],
-    client: {
-      _client: {
-        get: async ({ url, path }: { url?: string; path?: Record<string, unknown> }) => {
-          const id = String(path?.id ?? "")
-          const session = host.sessions[id]
-          if (!session) return { data: { message: "session missing" }, response: new Response(null, { status: 404 }) }
-          expect(url).toBe(SESSION_ROUTE)
-          return { data: { id, ...session }, response: new Response(null, { status: 200 }) }
-        },
-        post: async ({ url }: { url: string; path?: Record<string, unknown>; body?: unknown }) => {
-          throw new Error(`Concord must not create or relocate host sessions: ${url}`)
-        },
-        patch: async () => { throw new Error("Concord must not change host sessions") },
-      },
-    },
-    serverUrl: new URL("https://example.invalid"),
-  } as never)
+  const fake = fakeV2Context(async ({ sessionID }) => {
+    const session = host.sessions[sessionID]
+    if (!session) throw new Error("session missing")
+    return { location: { directory: session.directory } }
+  })
+  const context = { ...fake.context, location: { ...fake.context.location, directory: seed[0][1] as typeof fake.context.location.directory } }
+  hostContext = context
+  registeredTools = fake.tools
+  await ConcordAdapterPlugin.setup(context)
 }
 
-const contextFor = (sessionID: string, directory: string) =>
+type HostCallContext = Omit<Parameters<typeof import("./concord").product_view.execute>[1], "sessionDirectory">
+const contextFor = (sessionID: string): HostCallContext =>
   ({
     sessionID,
     messageID: "message-1",
     agent: AGENT,
-    directory,
-    worktree: directory,
-    abort: new AbortController().signal,
-    metadata: () => {},
-    ask: async () => {},
-  }) as any
+    signal: new AbortController().signal,
+  })
 
 interface HandoffFixture {
   root: string
@@ -150,7 +132,7 @@ async function bootHandoffFixture(root: string, restartWitness = false): Promise
   await mkdir(join(homeRoot, ".config", "opencode", "agents"), { recursive: true })
   await writeFile(join(homeRoot, ".config", "opencode", "agents", `${AGENT}.md`), `${AGENT} synthetic definition\n`)
   const probe = join(binRoot, "opencode")
-  await Bun.write(probe, `#!/bin/sh\necho '{"agent":{"${AGENT}":{"mode":"all","disable":false}}}'\n`)
+  await Bun.write(probe, `#!/bin/sh\necho '[{"id":"${AGENT}","name":"${AGENT}","description":"Synthetic agent","mode":"all","hidden":false,"permissions":[{"action":"*","resource":"*","effect":"allow"}],"request":{"settings":{},"headers":{},"body":{}}}]'\n`)
   await chmod(probe, 0o755)
   const childEnv = { HOME: homeRoot, PATH: `${binRoot}:${process.env.PATH ?? ""}` }
   const binary = join(binRoot, "concord")
@@ -219,11 +201,11 @@ async function bootHandoffFixture(root: string, restartWitness = false): Promise
     url: "https://linear.app/example/issue/CON-9001",
     idempotency_key: "handoff-e2e-capture",
   }
-  const capture = await invoke("concord_work_define", "capture", captureInput, contextFor(SOURCE_SESSION, repoSource))
+  const capture = await invoke("concord_work_define", "capture", captureInput, contextFor(SOURCE_SESSION))
   expect(capture.outcome, JSON.stringify(capture)).toBe("ok")
   const workID = (capture.changed_refs as JSONRecord[]).find((ref) => ref.entity_kind === "work_item")?.id as string
   expect(workID).toBeTruthy()
-  const replay = await invoke("concord_work_define", "capture", captureInput, contextFor(SOURCE_SESSION, repoSource))
+  const replay = await invoke("concord_work_define", "capture", captureInput, contextFor(SOURCE_SESSION))
   expect(replay.outcome, JSON.stringify(replay)).toBe("ok")
   expect(replay.changed_refs).toEqual(capture.changed_refs)
   expect(dbValue(dbPath, "SELECT count(*) AS n FROM work_items").n).toBe(1)
@@ -234,7 +216,7 @@ async function bootHandoffFixture(root: string, restartWitness = false): Promise
   host.sessions[SOURCE_SESSION].directory = sourceWorktree
   const seed: Array<[string, string]> = [[SOURCE_SESSION, sourceWorktree], [RECEIVE_SESSION, receiveWorktree], ...(restartWitness ? [] : [[RECEIVE_SESSION_B, receiveWorktree] as [string, string]])]
   await fakeHostControlPlane(seed, runner, host)
-  const sourceContext = contextFor(SOURCE_SESSION, sourceWorktree)
+  const sourceContext = contextFor(SOURCE_SESSION)
   const version = () => dbValue(dbPath, `SELECT version FROM work_items WHERE id='${workID}'`).version as number
 
   const memberships = await invoke("concord_work_relate", "set_memberships", { work_id: workID, expected_version: await version(), memberships: [{ project_id: SOURCE_PROJECT, role: "primary" }, { project_id: RECEIVE_PROJECT, role: "secondary" }], idempotency_key: "handoff-e2e-memberships" }, sourceContext)
@@ -248,14 +230,12 @@ async function bootHandoffFixture(root: string, restartWitness = false): Promise
   })
   await walk("pick_type", { type: "fix", reason: "The fixture reproduces a defect." })
   // CD-0198 D2: the typed diagnosis carries reproduction and root cause.
-  await walk("record_diagnosis", { reproduction: "The defect reproduces from a clean store.", root_cause: "The defect is the fold's own pool." })
-  await walk("complete_step", { step_id: "diagnose", note: "Diagnosis recorded." }, "complete-diagnosis")
+  await walk("record_diagnosis", { reproduction: "The defect reproduces from a clean store.", root_cause: "The defect is the fold's own pool.", note: "Diagnosis recorded." })
   await walk("record_clarify", { resolved_questions: [], note: "No operator questions remain." })
-  await walk("complete_step", { step_id: "clarify", note: "Clarification complete." }, "complete-clarify")
   await walk("record_plan", {
-    outcomes: "The bounded handoff crosses Projects.", approach: "Exercise the real handoff route.",
-    decisions: [{ id: "decision:handoff", question: "How should the route run?", choice: "Use the real core.", rationale: "The handoff gates must remain active.", rejected: [] }],
-    touches: ["adapter/opencode"], merge_split: "One bounded item.", risks: "The handoff may fail its preservation checks.",
+    outcomes: [{ id: "outcome:handoff", statement: "The bounded handoff crosses Projects.", done_condition: "The handoff completes.", evidence: "Handoff tests.", depends_on: [] }], approach: "Exercise the real handoff route.",
+    decisions: [],
+    touches: [{ path: "adapter/opencode", role: "change" }], merge_split: "One bounded item.", risks: "The handoff may fail its preservation checks.",
   })
   const domainList = await invoke("concord_domain", "list", { product_id: PRODUCT_ID, page: { cursor: null, limit: 10 } }, sourceContext)
   expect(domainList.outcome).toBe("ok")
@@ -299,9 +279,9 @@ async function prepareSession(fixture: HandoffFixture, directory: string): Promi
 }
 
 async function readAddressedHandoff(fixture: HandoffFixture, sessionID: string): Promise<JSONRecord> {
-  const directory = await sessionDirectoryReader().sessionDirectory(sessionID)
+  const directory = (await hostContext.session.get({ sessionID })).location.directory
   expect(directory).toBe(fixture.receiveWorktree)
-  const listing = await invokeConcordOperation("concord_work_browse", { operation: "list", input: { product_id: PRODUCT_ID, work_ids: [fixture.workID], detail: "full" } }, contextFor(sessionID, directory!))
+  const listing = await invokeConcordOperation("concord_work_browse", { operation: "list", input: { product_id: PRODUCT_ID, work_ids: [fixture.workID], detail: "full" } }, contextFor(sessionID))
   expect(listing.outcome, JSON.stringify(listing)).toBe("ok")
   const result = listing.result as JSONRecord
   expect(result.items).toHaveLength(1)
@@ -313,9 +293,6 @@ async function readAddressedHandoff(fixture: HandoffFixture, sessionID: string):
 
 afterEach(async () => {
   configureConcordAdapter({ reset: true })
-  configureHostLease({ reset: true })
-  await ConcordAdapterPlugin({})
-  configureHostLease({ reset: true })
   delete process.env.CONCORD_DB_PATH
 })
 
@@ -393,11 +370,11 @@ routeDeclaration("prepares, consumes, and retires through the real core routes",
     await prepareSession(fixture, sourceWorktree)
     await prepareSession(fixture, receiveWorktree)
     expect(dbValue(dbPath, `SELECT state FROM project_handoffs WHERE handoff_id='${handoffID}'`).state).toBe("recorded")
-    const foreign = await invoke("concord_work_transition", "project_handoff_consume", { work_id: workID, handoff_id: handoffID, idempotency_key: "handoff-foreign-project" }, contextFor(SOURCE_SESSION, sourceWorktree))
+    const foreign = await invoke("concord_work_transition", "project_handoff_consume", { work_id: workID, handoff_id: handoffID, idempotency_key: "handoff-foreign-project" }, contextFor(SOURCE_SESSION))
     expect(foreign.outcome, JSON.stringify(foreign)).toBe("error")
     expect((foreign.error as JSONRecord).effect_state).toBe("none")
     expect(dbValue(dbPath, `SELECT state FROM project_handoffs WHERE handoff_id='${handoffID}'`).state).toBe("recorded")
-    const receiveContext = contextFor(RECEIVE_SESSION, receiveWorktree)
+    const receiveContext = contextFor(RECEIVE_SESSION)
     const rendered = await readAddressedHandoff(fixture, RECEIVE_SESSION)
     expect(rendered.handoff_id).toBe(handoffID)
     expect(rendered.bounded_job).toContain("verify the receiving repository's adapter surface")
@@ -446,7 +423,7 @@ routeDeclaration("prepares, consumes, and retires through the real core routes",
     expect(renderedB.bounded_job).toContain("verify the receiving repository's adapter surface")
     expect(renderedB.next_action).toContain("consume the handoff")
     const consumeKeyB = "handoff-e2e-consume-receiver-b"
-    const consumedB = await consumeHandoff(workID, renderedB.handoff_id, consumeKeyB, contextFor(RECEIVE_SESSION_B, receiveWorktree))
+    const consumedB = await consumeHandoff(workID, renderedB.handoff_id, consumeKeyB, contextFor(RECEIVE_SESSION_B))
     expect(consumedB).toMatchObject({ outcome: "ok", result: { handoff_id: handoffID, already_consumed: true } })
     expect(host.sessions[RECEIVE_SESSION_B].directory).toBe(receiveWorktree)
     expect(captured.invoke?.tool).toBe("concord_work_transition")
@@ -460,7 +437,7 @@ routeDeclaration("prepares, consumes, and retires through the real core routes",
 
     // Retirement checks handoff and artifacts. Host
     // checkout placement is not a Concord completion predicate.
-    const retirement = await invoke("concord_work_trace", "project_retirement", { work_id: workID }, contextFor(SOURCE_SESSION, sourceWorktree))
+    const retirement = await invoke("concord_work_trace", "project_retirement", { work_id: workID }, contextFor(SOURCE_SESSION))
     expect(retirement.outcome, JSON.stringify(retirement)).toBe("ok")
     const readiness = retirement.result as JSONRecord
     expect(readiness.state, JSON.stringify(readiness)).toBe("ready_to_close_or_replace")
@@ -472,7 +449,7 @@ routeDeclaration("prepares, consumes, and retires through the real core routes",
     const artifact = await Bun.file(fixture.artifactPath).text()
     try {
       await Bun.write(fixture.artifactPath, "tampered handoff artifact\n")
-      const damaged = await invoke("concord_work_trace", "project_retirement", { work_id: workID }, contextFor(SOURCE_SESSION, sourceWorktree))
+      const damaged = await invoke("concord_work_trace", "project_retirement", { work_id: workID }, contextFor(SOURCE_SESSION))
       expect(damaged.outcome, JSON.stringify(damaged)).toBe("ok")
       const damagedReadiness = damaged.result as JSONRecord
       expect(damagedReadiness.state).toBe("pending")
@@ -495,14 +472,14 @@ const RESTART_WITNESS = "restarts the handoff host and continues the original re
 
 function parseToolResult(result: any): JSONRecord {
   try {
-    return JSON.parse(String(result.output).split("\n")[0]) as JSONRecord
+    return JSON.parse(String(result.content).split("\n")[0]) as JSONRecord
   } catch {
-    throw new Error(`unparsable tool output: ${String(result.output).slice(0, 2000)}`)
+    throw new Error(`unparsable tool output: ${String(result.content).slice(0, 2000)}`)
   }
 }
 
 async function consumeHandoff(workID: string, handoffID: string, key: string, context: any): Promise<JSONRecord> {
-  return parseToolResult(await work_transition.execute({ request: { operation: "project_handoff_consume", input: { work_id: workID, handoff_id: handoffID, idempotency_key: key } } }, context))
+  return invokeConcordOperation("concord_work_transition", { operation: "project_handoff_consume", input: { work_id: workID, handoff_id: handoffID, idempotency_key: key } }, context)
 }
 
 function assertReceiverCounts(fixture: HandoffFixture): void {
@@ -565,7 +542,7 @@ routeDeclaration(RESTART_WITNESS, async () => {
     const rendered = await readAddressedHandoff(fixture, RECEIVE_SESSION)
     expect(rendered).toMatchObject(expectedHandoff)
     host.lostConsumeAcknowledgement = true
-    const uncertain = await consumeHandoff(workID, rendered.handoff_id, "handoff-restart-consume", contextFor(RECEIVE_SESSION, fixture.receiveWorktree))
+    const uncertain = await consumeHandoff(workID, rendered.handoff_id, "handoff-restart-consume", contextFor(RECEIVE_SESSION))
     expect(uncertain, JSON.stringify(uncertain)).toMatchObject({ outcome: "error", error: { kind: "operation_conflict", adapter_reason: "unknown_effect", effect_state: "possible" } })
     expect(uncertain.error.message).toContain("synthetic lost handoff-consume acknowledgement")
     expect(host.lostConsumeAcknowledgement).toBe(false)
@@ -573,7 +550,7 @@ routeDeclaration(RESTART_WITNESS, async () => {
     expect(consumedCount()).toBe(1)
     fixture.originalHandoff = handoff()
   } else if (phase === "continue") {
-    const context = contextFor(RECEIVE_SESSION, fixture.receiveWorktree)
+    const context = contextFor(RECEIVE_SESSION)
     await prepareSession(fixture, fixture.receiveWorktree)
     const rendered = await readAddressedHandoff(fixture, RECEIVE_SESSION)
     expect(rendered).toMatchObject(expectedHandoff)

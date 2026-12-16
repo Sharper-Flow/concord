@@ -10,11 +10,11 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "Historical locator preservation is a read and upgrade property. Integrated evidence must cover archived_work, content_hash, lesson_tags and frozen historical scope."
+      "exemption": "See Verification: upgrade preserves the locator, hash, tags and Product and Project scope."
     },
     {
       "criterion": 2,
-      "exemption": "Current-state population composition and unreachable refusal are query properties. Q2/Q3 read retained current-state rows only; no historical-tier union or coverage composition exists to measure."
+      "exemption": "See Verification: a Q3 list includes a terminal holder alongside its live recapture, and an unavailable store refuses as unreachable without rows."
     }
   ]
 }
@@ -84,6 +84,7 @@ linked to the old one without changing the historical note.
 | Data | Consumer and applicability | Removal condition |
 |---|---|---|
 | terminal current-state identity and reported delivery link | exact work readers and retained delivery state | explicit work removal under its owning contract |
+| retained plan, removal-scope, Clarify and diagnosis documents | explicit `concord_work_trace.resume` documents view for plan, removal-scope, Clarify and diagnosis; the list step's completion gate for the removal scope | explicit work removal under its owning contract; completion retains them as current state |
 | operation results and effect receipts | retries and reconciliation of the original intent | CD-0242 D2's documented end of the retry/reconciliation consumer |
 | historical notes and locator projections | historical readers return the recorded locator and authorize it through frozen scope | Git owns notes; retained projections restore as current state ([PM6 §3](canonical-git-note-placement.md#3-historical-locator)), with no replacement surface |
 | verified snapshots | PM10 restore and unfinished recovery | documented count/age bound, never the newest verified snapshot or one recovery needs |
@@ -107,6 +108,12 @@ promise.
 
 ## Verification
 
-Criterion bindings name the query and upgrade boundaries that need
-evidence. Candidate source anchors do not establish execution or full coverage;
-integrated conformance evidence remains outstanding.
+`cmd/concord.TestUpgradePreservesLivingEvidence` compares the `archived_work`
+locator, `content_hash`, `lesson_tags` and retained Product and Project scope
+rows across upgrade (criterion 1).
+
+`internal/agent.TestWorkListLinearKeyMatchesTerminalHolder` checks that a Q3
+list includes a terminal holder alongside its live recapture, and
+`internal/agent.TestUnavailableStoreRefusalMarshalsAsUnreachable` checks that
+an unavailable-store failure becomes an `unreachable` refusal carrying no rows
+(criterion 2).

@@ -3,9 +3,9 @@ package store
 // The workflow law context must resolve its file locators against the
 // Product's registered knowledge home, not against another repository.
 // Every locator the context carries must open as a regular file in the
-// knowledge home's checkout, under a shard layout that checkout actually
-// carries (CD-0194 D5), and a required source that no longer resolves must
-// refuse typed instead of advertising an unreadable locator.
+// knowledge home's checkout, under the law folder layout (CD-0194 D1), and a
+// required source that no longer resolves must refuse typed instead of
+// advertising an unreadable locator.
 
 import (
 	"context"
@@ -250,7 +250,7 @@ func readLawOnlyContext(t *testing.T, s *Store, workID string, mandate []string)
 	return readWorkflowLawContext(ctx, tx, workID, &WorkflowReadContract{Version: 1, SpecMandate: mandate})
 }
 
-// A bound law document the projection still records must open as a regular
+// A bound law document the contract records must open as a regular
 // file inside the knowledge home checkout: the context refuses typed rather
 // than advertise a locator the reading agent cannot open.
 func TestLawContextRefusesRemovedBoundLawDocument(t *testing.T) {

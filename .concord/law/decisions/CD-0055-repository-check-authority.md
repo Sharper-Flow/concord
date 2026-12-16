@@ -141,9 +141,11 @@ warn-only guard over an invisible hang is noise nobody reads.
 ## Verification
 
 - `scripts/check-reachability.py` remains required in `.github/workflows/ci.yml`.
-- `internal/store.TestTxScope` proves the transaction-scope invariant.
+- `internal/store.TestTxScope` scans the production store packages for
+  transaction-scope findings. `internal/store.TestTxScopePropertiesBite`
+  checks that the scanner detects transaction-and-store handles,
+  multi-statement transaction closures, and interface-handle nil comparisons.
 - `internal/store.TestStoreBoundaryRepoIsClean` checks the production tree, and
   `internal/store.TestStoreBoundaryFixtureViolations` proves the boundary's
   finding classes and allowed scopes through the toolchain parser.
-- The required Go suite runs those tests. This record's Verification section names them
-  with the reachability checker as its surviving anchors.
+- Review assesses proposed checks against D1–D4.

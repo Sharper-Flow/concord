@@ -19,7 +19,6 @@ import (
 
 // Workflow event names are deliberately closed. Adding one is a contract change.
 const (
-	WorkflowDefinitionSelected = "workflow.definition_selected"
 	WorkflowContractApproved   = "workflow.contract_approved"
 	WorkflowOverlapResolved    = "workflow.overlap_resolved"
 	WorkflowContractSuperseded = "workflow.contract_superseded"
@@ -90,6 +89,7 @@ type workflowDiagnosisRecordedPayload struct {
 	WorkflowVersionFields
 	Reproduction string `json:"reproduction"`
 	RootCause    string `json:"root_cause"`
+	Note         string `json:"note,omitempty"`
 }
 
 type workflowActorRecordedPayload struct {
@@ -569,7 +569,23 @@ func foldWorkflowDiagnosisRecorded(ctx context.Context, tx *sql.Tx, event Event)
 	if !workflowString(p.Reproduction, 4096) || !workflowString(p.RootCause, 4096) {
 		return newFailure(KindInvalidPayload, "fold_event", "diagnosis_recorded has invalid reproduction or root-cause sections", false, "record every required diagnosis section")
 	}
-	return advanceWorkflowVersion(ctx, tx, event, p.WorkflowVersionFields)
+	// Events recorded before the note field existed carry no note.
+	if p.Note != "" && !workflowString(p.Note, 4096) {
+		return newFailure(KindInvalidPayload, "fold_event", "diagnosis_recorded has an invalid note", false, "record a note of 2 to 4096 bytes")
+	}
+	if err := advanceWorkflowVersion(ctx, tx, event, p.WorkflowVersionFields); err != nil {
+		return err
+	}
+	document, err := json.Marshal(struct {
+		Reproduction string `json:"reproduction"`
+		RootCause    string `json:"root_cause"`
+		Note         string `json:"note,omitempty"`
+	}{p.Reproduction, p.RootCause, p.Note})
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO workflow_diagnosis_records(work_id,work_version,payload,recorded_at,actor,event_ref) VALUES(?,?,?,?,?,?) ON CONFLICT(work_id) DO UPDATE SET work_version=excluded.work_version,payload=excluded.payload,recorded_at=excluded.recorded_at,actor=excluded.actor,event_ref=excluded.event_ref`, event.SubjectID, *p.ResultingVersion, string(document), event.OccurredAt.UTC().Format(time.RFC3339Nano), event.Actor, event.EventID)
+	return workflowProjectionError(err, "cannot record workflow diagnosis")
 }
 
 func foldWorkflowActorRecorded(ctx context.Context, tx *sql.Tx, event Event) error {
@@ -807,7 +823,26 @@ func foldWorkflowActionCheckpointed(ctx context.Context, tx *sql.Tx, event Event
 	if !workflowCheckpointWriterAdmitted(executionActor, p.ActorRef, found) {
 		return newFailure(KindUnauthorized, "fold_event", "checkpoint actor does not hold the workflow writing authority", false, "checkpoint through the workflow actor that holds the writing authority")
 	}
+	checkpointID, err := workflowCheckpointAtEpochTx(ctx, tx, event.SubjectID, p.StepID, expectedEpoch)
+	if err != nil {
+		return err
+	}
+	if checkpointID != "" {
+		return newFailure(KindIllegalLifecycleTransition, "fold_event", fmt.Sprintf("step %s epoch %d already has checkpoint %s", p.StepID, expectedEpoch, checkpointID), false, "reread the work item and choose from its next valid intents; this attempt's checkpoint is already recorded")
+	}
 	return persistWorkflowCheckpointTx(ctx, tx, event, p)
+}
+
+func workflowCheckpointAtEpochTx(ctx context.Context, tx *sql.Tx, workID, stepID string, epoch int64) (string, error) {
+	var checkpointID string
+	err := tx.QueryRowContext(ctx, `SELECT checkpoint_id FROM workflow_checkpoints WHERE work_id=? AND step_id=? AND attempt_epoch=?`, workID, stepID, epoch).Scan(&checkpointID)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", workflowProjectionError(err, "cannot inspect the workflow checkpoint epoch")
+	}
+	return checkpointID, nil
 }
 
 func persistWorkflowCheckpointTx(ctx context.Context, tx *sql.Tx, event Event, p workflowActionCheckpointedPayload) error {
@@ -1221,10 +1256,8 @@ func foldWorkflowEvidenceBound(ctx context.Context, tx *sql.Tx, event Event) err
 	// unverified — the gate is on consumption, not existence.
 	if p.EvidenceKind == "native_run" {
 		var state string
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(verification_state,'unverified') FROM workflow_native_runs WHERE work_id=? AND observation_id=?`, event.SubjectID, p.ImmutableSubjectRef).Scan(&state)
-		if err == sql.ErrNoRows {
-			err = tx.QueryRowContext(ctx, `SELECT verification_state FROM external_observations WHERE work_id=? AND observation_id=?`, event.SubjectID, p.ImmutableSubjectRef).Scan(&state)
-		}
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT verification_state FROM external_observations WHERE work_id=? AND observation_id=? AND subject_kind='native_run'),'unverified')
+			WHERE EXISTS (SELECT 1 FROM workflow_native_runs WHERE work_id=? AND observation_id=?)`, event.SubjectID, p.ImmutableSubjectRef, event.SubjectID, p.ImmutableSubjectRef).Scan(&state)
 		if err == sql.ErrNoRows {
 			return newFailure(KindMissingEvidence, "fold_event", "native_run evidence names no captured attributed record on this work", false, "verify the attributed record before binding it as completion evidence")
 		} else if err != nil {

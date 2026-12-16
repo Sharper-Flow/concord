@@ -1,10 +1,7 @@
 package store
 
-// The retained record taxonomy rules the committed law read still enforces:
-// a non-law record authors no law-home fields, and law_relations stay a
-// decision/spec graph. Status and dispositions retired with the manifest
-// document: the law folder derives status from placement and knows nothing
-// of dispositions.
+// A non-law record authors no law-home fields, and law_relations form a
+// decision/spec graph. The law folder derives status from placement.
 
 import (
 	"encoding/json"
@@ -36,7 +33,7 @@ func TestNonLawRecordsCannotAuthorLawHomeFields(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			front := `{"id":"record-1","title":"Record","authority":{"tier":"derived"},"kind":"` + kind + `","home_domain_id":"product-root:concord","applies_to_domain_ids":[]}`
 			record := taxonomyLawRecord(t, front)
-			if err := validateManifestLawHome(record, taxonomyRegistry()); err == nil {
+			if err := validateLawHome(record, taxonomyRegistry()); err == nil {
 				t.Fatalf("%s authored a law home", kind)
 			}
 		})
@@ -53,12 +50,12 @@ func TestLawRelationsRemainDecisionAndSpecOnly(t *testing.T) {
 	byID := map[string]KnowledgeRecord{"CO-0001": constitution, "CD-0001": decision}
 	seen := map[string]bool{}
 	graph := map[string][]string{}
-	if err := validateManifestRecordRelations(constitution, byID, seen, graph); err == nil {
+	if err := validateLawRecordRelations(constitution, byID, seen, graph); err == nil {
 		t.Fatal("a constitution authored a law relation")
 	}
 	seen = map[string]bool{}
 	graph = map[string][]string{}
-	if err := validateManifestRecordRelations(decision, byID, seen, graph); err != nil {
+	if err := validateLawRecordRelations(decision, byID, seen, graph); err != nil {
 		t.Fatalf("a decision's own relation was refused: %v", err)
 	}
 }

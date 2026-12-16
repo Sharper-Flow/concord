@@ -332,8 +332,8 @@ func TestLawGraphRelationsRejectInvalidShapes(t *testing.T) {
 			byID["b"] = b
 			seen := map[string]bool{}
 			graph := map[string][]string{}
-			if err := validateManifestRecordRelations(a, byID, seen, graph); err == nil {
-				if err := validateManifestRecordRelations(b, byID, seen, graph); err == nil {
+			if err := validateLawRecordRelations(a, byID, seen, graph); err == nil {
+				if err := validateLawRecordRelations(b, byID, seen, graph); err == nil {
 					t.Fatal("invalid law relation accepted")
 				}
 			}
@@ -345,10 +345,10 @@ func TestLawGraphRelationsRejectInvalidShapes(t *testing.T) {
 		byID["b"] = b
 		seen := map[string]bool{}
 		graph := map[string][]string{}
-		if err := validateManifestRecordRelations(a, byID, seen, graph); err != nil {
+		if err := validateLawRecordRelations(a, byID, seen, graph); err != nil {
 			t.Fatal(err)
 		}
-		if err := validateManifestRecordRelations(b, byID, seen, graph); err != nil {
+		if err := validateLawRecordRelations(b, byID, seen, graph); err != nil {
 			t.Fatal(err)
 		}
 		if !graphHasCycle(graph) {
@@ -362,7 +362,7 @@ func TestLawGraphRelationsRejectInvalidShapes(t *testing.T) {
 		byID["lesson"] = lesson
 		seen := map[string]bool{}
 		graph := map[string][]string{}
-		if err := validateManifestRecordRelations(lesson, byID, seen, graph); err == nil {
+		if err := validateLawRecordRelations(lesson, byID, seen, graph); err == nil {
 			t.Fatal("a non-subject record authored a law relation")
 		}
 	})

@@ -43,6 +43,12 @@ fallback directory nor an inferred work identity.
 
 ## Verification
 
-- `cmd/concord.TestSessionPrepare` cases prove the directory, identity, and
-  registry checks under CD-0093.
-- Committed law-folder snapshot validation passes.
+- `cmd/concord.TestSessionPrepareMultiProject` checks member worktree admission
+  and main checkout refusal before callbacks.
+  `cmd/concord.TestSessionPrepareRefusesWrongDirectoryBeforeIdentity` checks
+  main checkout refusal before identity.
+  `cmd/concord.TestSessionPrepareRunsIdentityBeforeBoot` checks identity runs
+  before boot, and `cmd/concord.TestSessionPrepareProbesTheCallingHostOnce`
+  checks one registry probe and unregistered-handle refusal.
+- Review checks that directory placement and work identity have no fallback
+  authority outside the active work directory and explicit work ID.

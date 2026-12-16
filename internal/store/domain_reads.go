@@ -148,7 +148,7 @@ func domainRegistryView(snapshot *lawFolderSnapshot, registry KnowledgeDomainReg
 	}
 }
 
-// domainRegistryStatus applies the projection's status default: a registry
+// domainRegistryStatus applies the registry's status default: a registry
 // entry without an authored status is current.
 func domainRegistryStatus(status string) string {
 	if status == "" {
@@ -157,7 +157,7 @@ func domainRegistryStatus(status string) string {
 	return status
 }
 
-// domainRegistryRelationState applies the projection's state default: a
+// domainRegistryRelationState applies the registry's state default: a
 // relation without an authored state is active.
 func domainRegistryRelationState(state string) string {
 	if state == "" {
@@ -174,11 +174,22 @@ func (s *Store) QueryDomainList(ctx context.Context, req DomainListRequest) (Dom
 	if s == nil || s.db == nil {
 		return out, newFailure(KindUnavailable, "C22.DomainList", "store is not open", false, "open a store before reading Domains")
 	}
+	// Read the watermark before the home resolves, so a write between the two
+	// leaves the continuation cursor stale rather than vouching for unseen state.
+	watermark, err := storeRevision(ctx, s.db)
+	if err != nil {
+		return out, err
+	}
 	snapshot, committed, err := s.loadDomainSnapshot(ctx, req.Product, "C22.DomainList")
 	if err != nil {
 		return out, err
 	}
-	return queryDomainList(req, snapshot, committed)
+	out, err = queryDomainList(req, snapshot, committed)
+	if err != nil {
+		return out, err
+	}
+	out.SourceVersionWatermark = watermark
+	return out, nil
 }
 
 func queryDomainList(req DomainListRequest, snapshot *lawFolderSnapshot, committed KnowledgeDomainRegistry) (DomainListResult, error) {
@@ -191,9 +202,12 @@ func queryDomainList(req DomainListRequest, snapshot *lawFolderSnapshot, committ
 	if limit < 1 || limit > domainListMaxLimit {
 		return out, newFailure(KindInvalidFilter, "C22.DomainList", "Domain list limit is out of bounds", false, "use a limit between 1 and 100")
 	}
-	cursorName, cursorID, err := decodeDomainCursor(req.Cursor)
+	cursorName, cursorID, cursorCommit, err := decodeDomainCursor(req.Cursor)
 	if err != nil {
 		return out, err
+	}
+	if req.Cursor != "" && cursorCommit != snapshot.CommitOID() {
+		return out, newFailure(KindInvalidCursor, "C22.DomainList", "Domain registry commit changed since the first page", false, "restart_query")
 	}
 	current := currentSnapshotDomains(committed)
 	sort.Slice(current, func(i, j int) bool {
@@ -216,16 +230,15 @@ func queryDomainList(req DomainListRequest, snapshot *lawFolderSnapshot, committ
 	if len(out.Domains) > limit {
 		out.Domains = out.Domains[:limit]
 		last := out.Domains[len(out.Domains)-1]
-		next := encodeDomainCursor(last.Name, last.DomainID)
+		next := encodeDomainCursor(last.Name, last.DomainID, snapshot.CommitOID())
 		out.NextCursor = &next
 	}
 	out.Registry = registry
-	out.ResultMeta = ResultMeta{}
 	return out, nil
 }
 
 // currentSnapshotDomains lists the committed registry's current Domains in
-// registry order with the projected status default applied.
+// registry order with the status default applied.
 func currentSnapshotDomains(registry KnowledgeDomainRegistry) []DomainSummary {
 	out := make([]DomainSummary, 0, len(registry.Domains))
 	for _, domain := range registry.Domains {
@@ -238,23 +251,23 @@ func currentSnapshotDomains(registry KnowledgeDomainRegistry) []DomainSummary {
 	return out
 }
 
-func decodeDomainCursor(cursor string) (string, string, error) {
+func decodeDomainCursor(cursor string) (string, string, string, error) {
 	if cursor == "" {
-		return "", "", nil
+		return "", "", "", nil
 	}
 	raw, err := base64.StdEncoding.DecodeString(cursor)
 	if err != nil {
-		return "", "", newFailure(KindInvalidFilter, "C22", "Domain cursor is malformed", false, "continue from the previous page cursor")
+		return "", "", "", newFailure(KindInvalidFilter, "C22", "Domain cursor is malformed", false, "continue from the previous page cursor")
 	}
-	parts := strings.SplitN(string(raw), "\x1f", 2)
-	if len(parts) != 2 {
-		return "", "", newFailure(KindInvalidFilter, "C22", "Domain cursor is malformed", false, "continue from the previous page cursor")
+	parts := strings.Split(string(raw), "\x1f")
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return "", "", "", newFailure(KindInvalidFilter, "C22", "Domain cursor is malformed", false, "continue from the previous page cursor")
 	}
-	return parts[0], parts[1], nil
+	return parts[0], parts[1], parts[2], nil
 }
 
-func encodeDomainCursor(name, id string) string {
-	return base64.StdEncoding.EncodeToString([]byte(name + "\x1f" + id))
+func encodeDomainCursor(name, id, commit string) string {
+	return base64.StdEncoding.EncodeToString([]byte(name + "\x1f" + id + "\x1f" + commit))
 }
 
 // QueryDomainDetail returns one Domain with its current law page and typed
@@ -364,8 +377,7 @@ func snapshotOrderedList(snapshot *lawFolderSnapshot) []KnowledgeRecord {
 }
 
 // domainExistsCurrent resolves one current Domain from the committed
-// registry. A deprecated or unknown Domain refuses typed, exactly as the
-// projected read did.
+// registry. A deprecated or unknown Domain returns a typed refusal.
 func domainExistsCurrent(registry KnowledgeDomainRegistry, domain string) (DomainSummary, error) {
 	var summary DomainSummary
 	for _, entry := range registry.Domains {

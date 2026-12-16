@@ -54,7 +54,7 @@ Concord must reopen this decision when any of these occurs:
 - an escaped `SQLITE_BUSY`, lost/duplicate effect, or invariant violation;
 - queueing materially blocks ordinary operator work on the supported deployment;
 - the deployment scope stops being one local installation;
-- backup, restore, rebuild, or upgrade evidence fails.
+- backup, restore, or upgrade evidence fails.
 
 Future reviews must compare the same operation population and establish correctness.
 A single-writer IPC boundary is the first bounded comparison when
@@ -77,15 +77,20 @@ measure host isolation. Every correctness failure fails the run independently.
 
 ## Evidence
 
-- PR #16 implements the ten-process harness, idempotency, and PM10
-  backup/restore evidence.
-- Issue #17 records contended-host and isolated-runner populations separately.
-- Required-check runs completed with all correctness invariants satisfied.
+- Required-check runs of the ten-process conformance test completed with all
+  correctness invariants satisfied.
 
 ## Consequences
 
-- PR #16 may merge as conformance evidence.
-- Issues #3 and #17 may close.
 - Conformance evidence preserves population identity and exact-effect
   correctness without a write-latency verdict.
 - This decision does not authorize snapshots, a daemon, or distributed deployment.
+
+## Verification
+
+- `internal/store.TestTenProcessAcceptanceConformance` runs the ten-process
+  correctness scenarios and the 1000-write population, checks exact effects
+  and retries, and verifies online backup and restore.
+- Architecture review carries the Decision's SQLite retention and the Falsifier
+  interpretation's reopen judgment: workload and deployment changes require a
+  comparison, not a test of the present implementation alone.

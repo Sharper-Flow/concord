@@ -15,10 +15,14 @@ Identify the base, the candidate, the assigned step, and the permitted repair
 scope. Include uncommitted changes when they are part of the assigned candidate.
 Establish whether the caller requested an intermediate or final review.
 
-Read the ticket's end state or approved plan and the repository's applicable
-standards, including contribution guidance and local instructions for affected
-files. Follow their references where the change depends on them. Return missing
-inputs to the caller rather than inventing requirements from the diff.
+For managed work, read the recorded plan through the explicit documents view
+in [context continuity](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0016-context-continuity.md).
+The recorded plan is not approval evidence. Reconstruct and verify any fragments before parsing the plan's `document`
+string. Use the ticket for unmanaged work or when the complete result has no
+plan. Read the repository's applicable standards, including contribution
+guidance and local instructions for affected files. Follow their references
+where the change depends on them. Return missing inputs to the caller rather
+than inventing requirements from the diff.
 
 For the final review of an architectural change, or of a change that altered
 a documented boundary, flow, or state authority, load the shipped
@@ -28,6 +32,22 @@ the delivered change, and check that any work-record explanation for no update
 is supported. A missing required destination or unsupported explanation is a
 finding that blocks delivery. Ordinary work with no architectural outputs owes
 no architecture documents solely for this review.
+
+### A recorded plan as the candidate
+
+When the assigned candidate is a recorded plan rather than code, read it through
+the explicit documents view named in
+[context continuity](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0016-context-continuity.md)
+and name its recorded work version and the base commit it was written against.
+Check the ticket end state, the repository standards the implementation will
+meet, and the governing law: every outcome has a checkable done condition and
+evidence, its dependencies name outcomes that exist, the touched paths cover the
+callers and readers, and every operator-reserved decision is settled or routed.
+For a plan that adds or changes a repository check, including what blocks lint
+or CI, load the shipped `concord-codebase-design` skill and apply its Check
+authority method. A missing or invalid authority class or blocking justification
+is a finding; so is blocking beyond the check's authority.
+Return pass, fixed with the corrections the owner records, or blocked.
 
 ## Review two axes
 
@@ -43,6 +63,12 @@ explain their concrete cost rather than promoting a preference into a standard.
 
 Use existing automated results for rules they cover. Spend review attention on
 what those checks cannot decide, not on duplicating their diagnostics.
+
+For implementation that adds or changes a repository check, including what
+blocks lint or CI, load the shipped `concord-codebase-design` skill and apply its
+Check authority method to the check and its plan. A missing or invalid authority
+class or blocking justification is a finding; so is blocking beyond the check's
+authority.
 
 ### Ticket end state or plan
 

@@ -231,17 +231,21 @@ func TestCommitBoundaryTruth(t *testing.T) {
 				case "migration":
 					op, detail = "migrate", "cannot commit schema migration"
 					path := filepath.Join(t.TempDir(), "migration.db")
-					seed := openMigratedTo(t, path, 200)
+					seed := openMigratedTo(t, path, migrations[len(migrations)-2].Version)
 					_ = seed.Close()
 					db, connector = commitBoundaryDB(t, path, landed)
 					if !landed {
 						connector.cancel, connector.rollbackFault = cancel, unprovedRollback
-						connector.cancelSQL = "INSERT INTO schema_migrations (version, name, checksum, applied_at, breaking)"
+						connector.cancelSQL = "INSERT INTO schema_migrations (version, name, checksum, applied_at)"
 					}
-					err = migrateOnce(ctx, db, migrateForUpgrade, nil, func() time.Time { return time.Unix(1, 0) })
+					var versions []int
+					versions, err = migrateOnce(ctx, db, migrateForUpgrade, func() time.Time { return time.Unix(1, 0) })
+					if len(versions) != 0 {
+						t.Errorf("failed commit returned versions %v", versions)
+					}
 					witness = func() int {
 						var n int
-						if e := db.QueryRow("SELECT count(*) FROM schema_migrations WHERE version=201").Scan(&n); e != nil {
+						if e := db.QueryRow("SELECT count(*) FROM schema_migrations WHERE version=?", migrations[len(migrations)-1].Version).Scan(&n); e != nil {
 							t.Fatal(e)
 						}
 						return n

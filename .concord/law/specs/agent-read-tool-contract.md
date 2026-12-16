@@ -10,15 +10,15 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "The closed operation union is a surface identity property, not a scenario outcome. It is proved by the generated manifest drift validator scripts/check-agent-contracts.py together with ValidateContractOperation in internal/agentcontract/generated_contracts.go, exercised by TestDispatchProductResolveReturnsGeneratedPayload (internal/agent/runtime_test.go)."
+      "exemption": "Unknown-operation refusal is a dispatch property below scenario grain; see Verification for the tested cases."
     },
     {
       "criterion": 2,
-      "exemption": "Cursor binding is a dispatch property below scenario grain. The guarantee is proved by TestAuthenticatedCursorBindsOperationAndRejectsTampering (internal/agent/runtime_test.go)."
+      "exemption": "Cursor binding is below scenario grain; see Verification for decoder evidence."
     },
     {
       "criterion": 3,
-      "scenario": "AJ1-ambient-ready-work"
+      "exemption": "Independent review carries read-only behavior because no check covers every read operation; see Verification for the probe guard."
     }
   ]
 }
@@ -33,10 +33,10 @@
 > **Does not decide:** mutation tools (TS4), ambient context or authorization
 > envelope (TS5), transport (TS6), [shared success/error envelope](agent-result-envelope.md), schema
 > evolution (TS8).
-> **Amended direction:** CD-0222 retires component as an authority identity, and
-> CD-0042 requires #197 to replace component filters/context directly with Domain
-> on the pre-go-live primary path. Component inputs are not a compatibility
-> contract; new Domain writes remain unauthorized until #197 lands.
+> **Amended direction:** CD-0222 makes Domain the canonical architectural identity
+> and retires component as an authority identity. Under CD-0042, the pre-go-live
+> primary path uses Domain rather than component inputs; component inputs are
+> not a compatibility contract.
 > **Amended by [CD-0242](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) D2:** the `history` read
 > serves recorded mutations within the store's finite retained categories; no
 > event history or replay exists.
@@ -90,7 +90,7 @@ scope, or what is happening across that Product now.
 
 `resolve` may use ambient context under TS5, but never guesses when a Project maps
 to multiple Products. `snapshot` is an aggregate orientation view—not an unbounded
-work listing and not a launcher-row contract.
+work listing.
 
 ### 2.2 `concord_work_browse`
 
@@ -122,8 +122,8 @@ related to other work—not when it wants a current work list.
 | Operation | product-memory-query | Required/optional inputs | Typed payload |
 |---|---|---|---|
 | `history` | Q7 | `work_id`; direction; optional record kinds; cursor/limit | `work_event_page`: recorded mutations within the store's finite retained categories, with versions, actor, reason, and evidence references ([CD-0242 D2](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)) |
-| `relations` | Q8 | `work_id`; closed relation kinds; direction; depth 1–3 | `work_relation_graph`: bounded canonical nodes/edges and inverses |
-| `resume` | — | `work_id`; cursor/limit | the stored step plan and resume fragments |
+| `relations` | Q8 | `work_id`; closed relation kinds; direction; depth 1–3; cursor/limit | `work_relation_graph`: bounded canonical nodes/edges and inverses |
+| `resume` | — | `work_id`; optional `view`; cursor/limit | the step summary by default, the stored step plan with attempts (`view=attempts`), or the retained plan, Clarify, diagnosis and removal-scope documents (`view=documents`), with resume fragments ([CD-0016](../decisions/CD-0016-context-continuity.md)) |
 
 History and relation traversal share singular work scope, explanatory intent,
 bounded graph/sequence behavior, and provenance-oriented recovery. They remain
@@ -223,14 +223,13 @@ An existing table, CLI command, or API endpoint is not sufficient evidence.
 
 ## Verification
 
-- Criterion 1 is proved by the generated manifest drift validator
-  `scripts/check-agent-contracts.py` together with `ValidateContractOperation`
-  in `internal/agentcontract/generated_contracts.go`, exercised by
-  `TestDispatchProductResolveReturnsGeneratedPayload`
-  (`internal/agent/runtime_test.go`).
-- Criterion 2 is proved by
-  `TestAuthenticatedCursorBindsOperationAndRejectsTampering`
-  (`internal/agent/runtime_test.go`).
-- Criterion 3 is proved by the absent-probe guard of the same runner, which
-  fails any `absent` assertion a binding did not actively probe; the guard's
-  own test is `TestEvaluateAbsentRequiresProbe`.
+- `internal/agent.TestRetiredPlanningOperationsRefuseBeforeEffects` checks
+  refusal and unchanged selected store state for named retired operations,
+  including read operations (criterion 1).
+- `internal/agent.TestAuthenticatedCursorBindsOperationAndRejectsTampering`
+  checks store cursor decoding rejects a different tool and operation and a
+  tampered token (criterion 2).
+- Independent review checks that read operations write nothing, because no
+  check covers every read operation. `internal/agent.TestEvaluateAbsentRequiresProbe`
+  checks that the corpus runner rejects an absent-effect assertion without a
+  recorded probe (criterion 3).

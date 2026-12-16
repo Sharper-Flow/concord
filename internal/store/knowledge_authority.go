@@ -158,7 +158,7 @@ func committedKnowledgeAuthorityDefaults() (*knowledgeAuthorityDefaults, error) 
 func validateKnowledgeAuthorityDefault(record KnowledgeRecord) error {
 	defaults, err := committedKnowledgeAuthorityDefaults()
 	if err != nil {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest", "knowledge authority defaults are unavailable: "+err.Error(), false, "repair the committed cohort asset")
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "knowledge authority defaults are unavailable: "+err.Error(), false, "repair the committed cohort asset")
 	}
 	if record.Authority.LegislatedBy != defaults.vehicleWorkID {
 		return nil
@@ -168,11 +168,11 @@ func validateKnowledgeAuthorityDefault(record KnowledgeRecord) error {
 		return nil
 	}
 	if defaults.members[member] {
-		return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest",
+		return newFailure(KindInvalidNoteProof, validateLawRecordOp,
 			fmt.Sprintf("vehicle claim for %s must carry contract_version %d", record.ID, defaults.vehicleContractVersion),
 			false, "declare the frozen vehicle contract version or leave the default cohort's law to D5")
 	}
-	return newFailure(KindInvalidNoteProof, "parse_knowledge_manifest",
+	return newFailure(KindInvalidNoteProof, validateLawRecordOp,
 		fmt.Sprintf("vehicle claim for %s (%s) is outside the frozen legislated-by-default cohort", record.ID, record.Kind),
 		false, "declare a work-backed legislative reference or restore the record to the default cohort")
 }
@@ -187,7 +187,7 @@ func (d *knowledgeAuthorityDefaults) isKnowledgeAuthorityDefault(record Knowledg
 	return d.members[knowledgeAuthorityMember{RecordID: record.ID, Kind: record.Kind}]
 }
 
-// resolveKnowledgeLegislatedAuthorityTx resolves one manifest record's
+// resolveKnowledgeLegislatedAuthorityTx resolves one law record's
 // declared legislative reference inside the caller's transaction. The frozen
 // default-cohort vehicle resolves
 // first: a default-cohort member at the vehicle version carries its

@@ -304,7 +304,7 @@ This decision produces:
   `concord_work_transition.workflow_action` is required under TS8 once the engine
   ships.
 - Each item's step plan is a durable artifact; every plan write passes the one
-  plan-write check before it saves (CON-1574; the workflow-engine-contract §2.3).
+  plan-write check before it saves (the workflow-engine-contract §2.3).
 
 ### What this forecloses
 
@@ -355,3 +355,14 @@ completion follows D10.
 | `.concord/law/constitution/priorities.md` | New decision-tracker row; no priority reordering. |
 | `.concord/docs/rollout-plan.md` | New entry condition: workflow engine shipped before any non-trivial advancement through `workflow_action`. |
 | `.concord/docs/README.md` | Companion-table row; status prose adjusted. |
+
+## Verification
+
+- `internal/store.TestWorkflowForwardLinkRequiresTypedSuccessorAndRejectsCycle`
+  checks that untyped and cyclic successors are refused without changing the
+  work version and that a typed successor creates a forward link (D7–D8).
+- `internal/store.TestSmallImplementationCompletionRetainsDeliveryAndConfirmation`
+  checks completed state retains delivery and premise confirmation (D10).
+- Independent Review carries D11's judgment of the accumulated solution because
+  a recorded step cannot judge the solution. Host permissions carry D11's
+  host-controlled effects because Concord does not execute native tools.

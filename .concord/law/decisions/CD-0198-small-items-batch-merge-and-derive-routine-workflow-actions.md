@@ -35,9 +35,13 @@ authenticated coordinator identity. Concord attests no subagent identity.
 
 ### D2. The fix type records one typed diagnosis
 
-`record_diagnosis` records the reproduction and root-cause sections atomically,
-each with its fields and guards. The record holds the diagnose step; the step
-completes only through `complete_step` with the typed diagnosis recorded.
+`record_diagnosis` records the reproduction, root cause and a required note
+atomically, each with its guards. While the diagnose step is on the plan
+frontier, unreviewed and unattempted, the record also closes that step in the
+same transaction, with the note as its attempt note. Otherwise the record
+corrects the document under
+[workflow-engine contract §4.2](../specs/workflow-engine-contract.md#42-ordinary-retry-and-record-correction)
+and appends no attempt.
 
 ### D3. The fenced implement start derives the step-start fact
 
@@ -63,7 +67,14 @@ No worker-failure record, combined worker acceptance or retry launcher exists.
 
 ## Verification
 
-- `go test ./internal/store ./internal/agent` checks diagnosis completeness and
-  fenced `start_execution` starts.
-- Committed law-folder snapshot validation checks the record's identity and
-  content digest.
+- `internal/store.TestDiagnosisDocumentReadThrough` checks the retained
+  reproduction, root cause and note; `internal/store.TestRecordDiagnosisRecordsAllSectionsAtomically`
+  checks that a diagnosis advances the frontier; and
+  `internal/store.TestRecordDiagnosisRefusalsLeaveZeroWrites` checks malformed
+  sections refuse without advancing or changing the work version (D2).
+- `internal/store.TestOrdinaryDiagnosisReplacementRollback` checks diagnosis
+  correction, rollback after a failed replacement, and the retained attempt
+  note without an additional attempt (D2).
+- `internal/store.TestNativeExecutionStartFenceAndAtomicRefusals` checks the
+  implement start's epoch and actor fence and that refused starts leave them
+  unchanged (D3).

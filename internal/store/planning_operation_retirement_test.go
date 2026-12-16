@@ -137,3 +137,26 @@ func TestOverlapBlocksRemovesWorkFromReady(t *testing.T) {
 		t.Fatalf("ready IDs after the blocker went terminal = %v, want ready-blocked released", ids)
 	}
 }
+
+func TestDependsOnDoesNotBlockReadyWork(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, _ := seedOverlapProjection(t, "dependent", "dependency", false)
+	setWorkLifecycleForTesting(t, s, "dependent", "needed")
+	setWorkLifecycleForTesting(t, s, "dependency", "needed")
+	seedOverlapGuardRelation(t, s, "dependent", "dependency", "depends_on")
+
+	result, err := s.QueryQ3(ctx, Q3Request{Product: "product", Project: "project", WorkIDs: []string{"dependent", "dependency"}, Detail: "full"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ready := map[string]bool{}
+	for _, item := range result.Items {
+		if item.Ready && !item.Blocked {
+			ready[item.ID] = true
+		}
+	}
+	if len(result.Items) != 2 || !ready["dependent"] || !ready["dependency"] {
+		t.Fatalf("work = %+v, want both endpoints ready and not blocked", result.Items)
+	}
+}

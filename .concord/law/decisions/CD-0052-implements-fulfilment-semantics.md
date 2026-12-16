@@ -81,5 +81,3 @@ cheapest honest state and is reversible if a consumer lands.
 - `internal/store.TestRelationKindsEnforceTheirOwnGraphRules` exercises the
   per-kind cycle rejection and the `implements` cycle exemption (two-node
   cycle permitted).
-- Validators: `check-json.py`, `check-doc-links.py`,
-  `check-public-content.py`.

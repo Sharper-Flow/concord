@@ -142,10 +142,12 @@ type historyInput struct {
 	Limit       int       `json:"limit,omitempty"`
 }
 type relationInput struct {
-	WorkID        string   `json:"work_id"`
-	RelationKinds []string `json:"relation_kinds"`
-	Direction     string   `json:"direction"`
-	Depth         int      `json:"depth"`
+	WorkID        string    `json:"work_id"`
+	RelationKinds []string  `json:"relation_kinds"`
+	Direction     string    `json:"direction"`
+	Depth         int       `json:"depth"`
+	Page          pageInput `json:"page"`
+	Limit         int       `json:"limit,omitempty"`
 }
 type workIDInput struct {
 	WorkID string `json:"work_id"`
@@ -165,6 +167,7 @@ type runtime struct {
 	Budget                 budgetInput
 	Reader                 Authority
 	mutationIdempotencyKey string
+	workflowAdmission      *workflowActionAdmission
 }
 
 // Dispatch validates the generated input schema, revalidates TS5 authority,
@@ -180,18 +183,18 @@ func Dispatch(ctx context.Context, s *store.Store, authority *Service, request I
 	// results publish pins too. Attach disclosure before size admission and
 	// replay, not after a mutation has committed its response.
 	if operationUsesCurrentLaw(op) {
+		home := "the Product's designated Git knowledge home"
+		if env.SelectedProductID != "" && s != nil {
+			if resolved, err := s.ResolveKnowledgeQueryHome(ctx, env.SelectedProductID); err == nil && resolved.RepoPath != "" {
+				home += " at " + resolved.RepoPath
+			}
+		}
 		base.Warnings = append(base.Warnings, agentcontract.Notice{
 			Kind: "law_remote_freshness_unchecked", SourceID: "origin/HEAD",
-			Details: map[string]any{"message": "Current law uses locally fetched origin/HEAD; remote freshness is unchecked. At the designated Git home, run git fetch origin and retry; no checkout advance is required."},
+			Details: map[string]any{"message": fmt.Sprintf("For this result, remote freshness is unchecked; this disclosure appears on every law-dependent call using locally fetched origin/HEAD. An owner can run git fetch origin at %s and retry: fetch updates the local law reference a later call resolves; no checkout advance is required.", home)},
 		})
 	}
-	if op.ID == "concord_work_transition.workflow_action" {
-		var refusal *agentcontract.Envelope
-		ctx, refusal = preflightDispatchWorkflowAction(ctx, s, authority, request, env, op, base)
-		if refusal != nil {
-			return *refusal, nil
-		}
-	} else if err := agentcontract.ValidateOperationPayload(request.Tool, request.Operation, request.Input, false); err != nil {
+	if err := agentcontract.ValidateOperationPayload(request.Tool, request.Operation, request.Input, false); err != nil {
 		return coreError(base, "invalid_input", err.Error(), "correct_request", false), nil
 	}
 	ctx, cancel, budget, budgetErr := applyBudget(ctx, op, request.Input)
@@ -228,42 +231,10 @@ func operationUsesCurrentLaw(op agentcontract.ContractOperation) bool {
 	return slices.Contains(agentcontract.GeneratedPayloadRules[op.ResultSchema].Properties, "work_pins")
 }
 
-func preflightDispatchWorkflowAction(ctx context.Context, s *store.Store, authority *Service, request InvokeRequest, env CallEnvelope, op agentcontract.ContractOperation, base agentcontract.Envelope) (context.Context, *agentcontract.Envelope) {
-	refuse := func(out agentcontract.Envelope) (context.Context, *agentcontract.Envelope) { return ctx, &out }
-	// Generated outer-shape validation rejects duplicate or missing action
-	// fields. Semantic workflow payload validation follows actor authorization.
-	if err := agentcontract.ValidateOperationPayload(request.Tool, request.Operation, request.Input, false); err != nil {
-		return refuse(coreError(base, "invalid_input", err.Error(), "correct_request", false))
-	}
-	var strictAction actionMutationInput
-	if err := decodeOperationInput(request.Input, &strictAction); err != nil {
-		return refuse(coreError(base, "invalid_input", err.Error(), "", false))
-	}
-	if len(strictAction.WorkID) < 2 || len(strictAction.WorkID) > 128 {
-		return refuse(coreError(base, "invalid_input", "workflow action work_id is malformed", "", false))
-	}
-	if s == nil || authority == nil {
-		return refuse(coreError(base, "unreachable", "workflow authority is not available", "contact_operator", true))
-	}
-	// The workflow actor tuple and the idempotency partition both key on
-	// principal_ref, which is derived from the registered client rather
-	// than accepted from input. Identity
-	// authorization therefore precedes the preflight; Product and Project
-	// scope stay out of it, because scope is validated after the budget.
-	actorInv := Invocation{ClientRef: env.ClientRef, SessionRef: env.SessionRef, AgentRef: env.AgentRef, Directory: env.Directory, Worktree: env.Worktree, ManifestDigest: env.ManifestDigest, HostAssertionDigest: env.HostAssertionDigest, RequiredCapability: op.Capability, RequiredOperation: request.Operation}
-	actor, actorErr := authority.Authorize(ctx, actorInv)
-	if actorErr != nil {
-		return refuse(failureEnvelope(base, actorErr))
-	}
-	if err := preflightWorkflowActionRequest(ctx, s, request.Input, env, actor); err != nil {
-		return refuse(failureEnvelope(base, err))
-	}
-	return ctx, nil
-}
-
 func dispatchAuthorizedRequest(ctx context.Context, s *store.Store, authority *Service, request InvokeRequest, env CallEnvelope, op agentcontract.ContractOperation, base agentcontract.Envelope, budget budgetInput) (agentcontract.Envelope, error) {
 	inv := envelopeInvocation(env, op.Capability, request.Operation)
-	if op.Kind != agentcontract.OperationRead && op.ID != "concord_work_transition.workflow_action" {
+	var admission *workflowActionAdmission
+	if op.Kind != agentcontract.OperationRead {
 		if _, identityExtractErr := extractMutationWorkIdentity(request.Input); identityExtractErr != nil {
 			return base, identityExtractErr
 		}
@@ -279,6 +250,13 @@ func dispatchAuthorizedRequest(ctx context.Context, s *store.Store, authority *S
 				return failureEnvelope(base, replayErr), nil
 			}
 			return replay, nil
+		}
+		if hook := mutationStateAdmission(op); hook != nil {
+			var refusal *agentcontract.Envelope
+			admission, refusal = hook(ctx, r, base, request.Input, identityGrant, op)
+			if refusal != nil {
+				return *refusal, nil
+			}
 		}
 	}
 	if env.ScopeVersion == "" {
@@ -303,11 +281,11 @@ func dispatchAuthorizedRequest(ctx context.Context, s *store.Store, authority *S
 	if err := validateRequestedScope(ctx, s, env, grant, request, op.Kind); err != nil {
 		return failureEnvelope(base, err), nil
 	}
-	r := runtime{Store: s, Authority: authority, Envelope: env, Tool: request.Tool, Operation: request.Operation, Budget: budget, Reader: grant, mutationIdempotencyKey: idempotencyKey(request.Input)}
+	r := runtime{Store: s, Authority: authority, Envelope: env, Tool: request.Tool, Operation: request.Operation, Budget: budget, Reader: grant, mutationIdempotencyKey: idempotencyKey(request.Input), workflowAdmission: admission}
 	if op.Kind != agentcontract.OperationRead {
 		return r.mutate(ctx, base, request.Input, grant, op)
 	}
-	return r.read(ctx, base, request.Input, op.QueryID)
+	return r.read(ctx, base, request.Input)
 }
 
 // budgetFailure carries the distinction applyBudget must report: a
@@ -768,8 +746,6 @@ func mapFailureKind(kind store.FailureKind) string {
 	case store.KindProjectionConflict:
 		// Conflicting projection identities require coordination, not fault recovery.
 		return "operation_conflict"
-	case store.KindIndexDegraded:
-		return "degraded_not_allowed"
 	}
 	// A store kind whose value is already a public kind passes through; the
 	// cases above are the genuine renames. Collapsing one to internal_error
@@ -829,8 +805,8 @@ func cursorValue(page pageInput) string {
 	return *page.Cursor
 }
 
-func (r runtime) read(ctx context.Context, base agentcontract.Envelope, input []byte, queryID string) (agentcontract.Envelope, error) {
-	response, err := r.readResult(ctx, base, input, queryID)
+func (r runtime) read(ctx context.Context, base agentcontract.Envelope, input []byte) (agentcontract.Envelope, error) {
+	response, err := r.readResult(ctx, base, input)
 	if err != nil {
 		return response, err
 	}
@@ -864,7 +840,7 @@ func readSizeRefusal(response agentcontract.Envelope, size int) agentcontract.En
 	return out
 }
 
-func (r runtime) readResult(ctx context.Context, base agentcontract.Envelope, input []byte, queryID string) (agentcontract.Envelope, error) {
+func (r runtime) readResult(ctx context.Context, base agentcontract.Envelope, input []byte) (agentcontract.Envelope, error) {
 	switch r.Tool + "." + r.Operation {
 	case "concord_product_view.resolve":
 		return r.readProductResolve(ctx, base, input)
@@ -883,7 +859,7 @@ func (r runtime) readResult(ctx context.Context, base agentcontract.Envelope, in
 	case "concord_work_trace.project_retirement":
 		return r.readTraceProjectRetirement(ctx, base, input)
 	case "concord_domain.list", "concord_domain.detail":
-		return r.readDomain(ctx, base, input, queryID)
+		return r.readDomain(ctx, base, input)
 	default:
 		return base, errors.New("unsupported read operation")
 	}
@@ -894,12 +870,6 @@ func nonEmpty(v string) []string {
 		return nil
 	}
 	return []string{v}
-}
-func deref(v *string) string {
-	if v == nil {
-		return ""
-	}
-	return *v
 }
 func historyDirection(v string) string {
 	if v == "incoming" {
@@ -1159,7 +1129,11 @@ func (r runtime) q8(base agentcontract.Envelope, q store.Q8Result) (agentcontrac
 	for _, e := range q.Edges {
 		edges = append(edges, map[string]any{"from": e.Source, "to": e.Target, "kind": e.Kind, "depth": e.Depth, "relation_id": e.RelationID})
 	}
-	return r.resultEnvelope(base, q.ResultMeta, map[string]any{"nodes": []any{}, "edges": edges})
+	nodes := make([]workSummary, 0, len(q.Nodes))
+	for _, w := range q.Nodes {
+		nodes = append(nodes, summary(w))
+	}
+	return r.resultEnvelope(base, q.ResultMeta, map[string]any{"nodes": nodes, "edges": edges})
 }
 
 // SignedCursor remains an agent-facing alias while the authority owns its

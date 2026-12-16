@@ -23,7 +23,7 @@ func retryJSON(value any) json.RawMessage {
 }
 
 func agentPlanFields() map[string]any {
-	return map[string]any{"outcomes": "Working outcome", "approach": "Bounded change", "decisions": []map[string]any{{"id": "decision:one", "question": "Which approach?", "choice": "One approach", "rationale": "It fits", "rejected": []string{}}}, "touches": []string{"file:one"}, "merge_split": "One item", "risks": "Bounded risk"}
+	return map[string]any{"outcomes": []map[string]any{{"id": "outcome:one", "statement": "Working outcome", "done_condition": "Works", "evidence": "Tests", "depends_on": []string{}}}, "approach": "Bounded change", "decisions": []map[string]any{{"id": "decision:one", "question": "Which approach?", "choice": "One approach", "rationale": "It fits", "rejected": []string{}, "status": "settled"}}, "touches": []map[string]any{{"path": "file:one", "role": "change"}}, "merge_split": "One item", "risks": "Bounded risk"}
 }
 
 func mustScopeVersion(t *testing.T, s *store.Store) string {
@@ -235,7 +235,6 @@ func advanceCapturedWorkToContract(t *testing.T, s *store.Store, service *Servic
 	dispatch("record_intake", map[string]any{"outcome": "proceed"}, "intake")
 	dispatch("pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}, "type")
 	dispatch("record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}, "clarify")
-	dispatch("complete_step", map[string]any{"step_id": "clarify", "note": "Clarification complete."}, "complete-clarify")
 	return dispatch("record_plan", agentPlanFields(), "plan")
 }
 
@@ -244,7 +243,7 @@ func TestArchitectureBindingSchemaPreservesCurrentIdentifierBounds(t *testing.T)
 	domainID := strings.Repeat("d", 256)
 	lawID := strings.Repeat("l", 256)
 	mandateLawID := strings.Repeat("l", 128)
-	obligationID := strings.Repeat("o", 256)
+	obligationID := "verification"
 	binding := workflowArchitectureBindingFixture()
 	binding["home_domain_id"] = domainID
 	binding["affected_domain_ids"] = []string{domainID}
@@ -359,6 +358,12 @@ func seedAgentPlanFrontier(t testing.TB, s *store.Store, workID string, planType
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	if target == "review" {
+		pin, err := store.ReadWorkPin(context.Background(), s, workID)
+		if err != nil || pin.Step != "review" {
+			t.Fatalf("review fixture pin step = %q, want review: %v", pin.Step, err)
+		}
+	}
 }
 
 func agentPlanFixtureJSON(t testing.TB, planType store.WorkflowStepPlanType, target string) string {
@@ -384,7 +389,11 @@ func agentPlanFixtureJSON(t testing.TB, planType store.WorkflowStepPlanType, tar
 		t.Fatalf("workflow type %s has no step %q", planType, target)
 	}
 	frontier := store.WorkflowStepPlanFrontier(plan)
-	if len(frontier) != 1 || frontier[0].ID != target {
+	valid := len(frontier) == 1 && frontier[0].ID == target
+	if target == "review" {
+		valid = len(frontier) == 2 && frontier[0].ID == "implement" && frontier[1].ID == "review"
+	}
+	if !valid {
 		t.Fatalf("unexpected plan frontier: %+v", frontier)
 	}
 	raw, err := json.Marshal(plan)

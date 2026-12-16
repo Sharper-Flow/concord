@@ -14,9 +14,7 @@ import (
 
 // Domain detail reads the bounded open window from existing journal events.
 // Dismissed rows remain durable but do not enter the open observation payload.
-// The seed is committed registry content only: the retired SQL Domain
-// projection does not exist, and the fold resolves the Domain from the
-// pre-transaction registry proof (law-folder-authority.md, Committed reads).
+// The fold resolves the Domain from a pre-transaction committed registry proof.
 func TestDomainDetailReadsExistingOpenObservations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -75,8 +73,8 @@ func TestDomainDetailReadsExistingOpenObservations(t *testing.T) {
 	}
 }
 
-// A committed-registry observation succeeds with no SQL Domain projection
-// rows, and a wrong or deprecated Domain refuses with no row written.
+// A committed-registry observation succeeds, and a wrong or deprecated Domain
+// refuses with no row written.
 func TestDomainObservationResolvesFromCommittedRegistryProof(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -114,8 +112,7 @@ func TestDomainObservationResolvesFromCommittedRegistryProof(t *testing.T) {
 		}
 	}
 
-	// The current root Domain accepts the observation from the committed
-	// registry alone: no projection row was populated anywhere.
+	// The current root Domain accepts the observation from the committed registry.
 	current := domainObservation("dob:0000000000000001", "product-root:product-1")
 	if err := store.ApplyOperation(verified, s, store.Operation{Events: []store.Event{current}}); err != nil {
 		t.Fatalf("committed registry observation refused: %v", err)
@@ -145,12 +142,9 @@ func TestDomainObservationResolvesFromCommittedRegistryProof(t *testing.T) {
 	assertRetiredDomainProjectionAbsent(t, s)
 }
 
-// assertRetiredDomainProjectionAbsent pins the schema 174 retirement of the
-// SQL Domain projection and the legacy law index: the tables do not exist, so
-// they cannot hold rows. The registry the observation fold validates against
-// is committed content read through the pre-transaction proof, never a
-// populated projection (law-folder-authority.md, Committed reads; no second
-// law index or SQLite law cache exists).
+// assertRetiredDomainProjectionAbsent checks the rule that no second law index
+// or SQLite law cache exists. The observation fold validates against committed
+// content through the pre-transaction registry proof.
 func assertRetiredDomainProjectionAbsent(t *testing.T, s *store.Store) {
 	t.Helper()
 	for _, table := range []string{"domain_registries", "domains", "domain_architecture_relations", "law_domain_homes", "law_subjects"} {
@@ -159,7 +153,7 @@ func assertRetiredDomainProjectionAbsent(t *testing.T, s *store.Store) {
 			t.Fatal(err)
 		}
 		if present {
-			t.Fatalf("retired Domain projection table %s still exists, want it dropped by the law index retirement", table)
+			t.Fatalf("table %s exists; no second law index or SQLite law cache is permitted", table)
 		}
 	}
 }

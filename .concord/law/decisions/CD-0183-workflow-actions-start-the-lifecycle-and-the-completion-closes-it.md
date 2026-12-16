@@ -32,8 +32,7 @@ A workflow completion recorded `workflow.completed` and left the work item
 `in_progress`. The lifecycle and the Linear status stranded while the instance
 showed completed. The lifecycle moved only when an external-effect step began,
 so it no longer named execution once any action could start an item. A lifecycle `completed` target could also bypass the workflow
-completion gate, which stranded items whose workflow had already finished
-(CON-221, CON-192).
+completion gate, which stranded items whose workflow had already finished.
 
 ## Decision
 
@@ -91,14 +90,15 @@ items completable (CD-0094 D2). A `cancelled` target is unchanged. Recorded rows
 
 ## Verification
 
-- `TestFirstWorkflowActionStartsLifecycle` proves D1: the first action moves
-  the lifecycle, enqueues the Linear update, and the item stops reading ready.
-- `TestExecutionStartRecordsTheInstanceFact` proves D2: the external-effect
-  step records execution start and the item stays in progress.
-- `TestWorkflowCompleteClosesLifecycle` proves D3, and
-  `TestTerminalLifecycleLeavesACompletedInstanceAlone` proves the instance
-  keeps its completed record.
-- `TestTerminalLifecycleRefusesCompletedWhileWorkflowLive` proves the D4
-  refusal and its remedy.
-- `python3 scripts/check-migration-compatibility.py` checks retained migrations
-  against the baseline-seeded schema.
+- `internal/store.TestFirstWorkflowActionStartsLifecycle` checks the first
+  action moves the lifecycle and removes readiness (D1).
+- `internal/store.TestExecutionStartRecordsTheInstanceFact` checks that the
+  external-effect start sets the instance fact;
+  `internal/store.TestExecutionStartKeepsFirstStartTime` checks that the first
+  start wins (D2).
+- `internal/store.TestWorkflowCompleteClosesLifecycle` checks the completed
+  lifecycle and instance stamps;
+  `internal/store.TestWorkflowCompleteRefusesNonCompletedTerminalState`
+  checks invalid terminal payload refusal without effect (D3).
+- `internal/store.TestTerminalLifecycleRefusesCompletedWhileWorkflowLive`
+  checks the typed refusal, completion remedy and unchanged rows (D4).

@@ -17,7 +17,7 @@
 exception after the supported-model evidence gate was surfaced as unavailable.
 **Type:** Epic reachability implementation and TS8/TS9 amendment.
 **Issue:** [#128](https://github.com/Sharper-Flow/concord/issues/128).
-**Amended by:** [CD-0222 D9](CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md#d9-migration-reaches-the-clean-vocabulary-compatibility-is-bounded)
+**Amended by:** [CD-0222 D9](CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md#d9-domain-is-the-only-architecture-vocabulary)
 removes the Epic agent tool that D1 added.
 **Current surface authority:** [CD-0042](CD-0042-pre-go-live-single-path.md),
 [TS8](../specs/agent-tool-surface-evolution.md), and
@@ -59,7 +59,8 @@ intentional route; no create-time narrative bypass is added.
 **D3. TS9 has one narrow exception.** For this `2.3.0 → 3.0.0` change only, the
 paired supported-model trial requirement is waived. The substitute evidence is:
 
-- the named, accepted Epic outcome and #128's unreachable-surface proof;
+- the named, accepted Epic outcome and proof that no agent operation could call
+  the store's Epic reads and writes;
 - positive and rejection-path agent-boundary tests for every operation;
 - generated manifest/schema/fixture/Go/TypeScript drift checks;
 - explicit Product-scope preflight before Epic creation; and
@@ -91,11 +92,6 @@ reachable.
 
 ## Verification
 
-- Contract version/digest negotiation accepts 3.0.0 and refuses 2.x before grant
-  issuance.
-- Every Epic operation has generated schema fixtures and agent-boundary positive or
-  rejection coverage.
-- An ambiguous/multi-Product Epic create leaves no work item behind.
-- Entry mutation writes the typed parent relation and ordered `epic_entries`
-  provenance in one transaction.
-- `bin/oc-test full` and contract drift checks pass.
+- Review carries D3's one-time TS9 exception and its limits: the operator's
+  approval applies only to the stated surface change and is not model-trial
+  evidence or authority for another exception.

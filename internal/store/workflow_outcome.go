@@ -9,15 +9,9 @@ import (
 	"strings"
 )
 
-// MaxWorkflowActionPayloadBytes is the whole-action payload decode budget,
-// independent of the agent request transport limit. The widest-shape
-// derivation in internal/agent pins it to one next power of two, so a shape
-// growth fails the derivation instead of the store decode.
-const MaxWorkflowActionPayloadBytes = 2 * 1024 * 1024
-
-// maxWorkflowActionPayloadBytes is the package-local alias of the shared
-// action payload ceiling.
-const maxWorkflowActionPayloadBytes = MaxWorkflowActionPayloadBytes
+// maxWorkflowActionPayloadBytes is the whole-action payload decode budget,
+// independent of the agent request transport limit.
+const maxWorkflowActionPayloadBytes = 2 * 1024 * 1024
 
 const maxWorkflowJSONDepth = 64
 const maxWorkflowJSONContainerEntries = 128

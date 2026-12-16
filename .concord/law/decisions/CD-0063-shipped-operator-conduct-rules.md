@@ -39,8 +39,8 @@ no negation, so a project can add instruction but never remove it. Agent
 definitions carry no instruction field, so an agent cannot scope what reaches
 it either.
 
-Concord-authored conduct needs an explicit installed instruction path to reach
-host sessions. Merely storing its source does not load it.
+Shared Concord-authored conduct needs an explicit installed instruction path to
+reach host sessions. Merely storing its source does not load it.
 
 ## Decision
 
@@ -87,6 +87,10 @@ A relative entry resolves by walking up from the project and yields nothing when
 absent; an absolute entry always loads. Only the project-scoped registration
 keeps an always-on corpus out of unrelated projects.
 
+The always-on corpus carries conduct every agent needs. Conduct only primary
+sessions perform ships in the generated primary profiles and loads for those
+agents unconditionally.
+
 Agents have no path key. They are discovered from fixed directories or
 redirected wholesale by environment, so no per-project pointer exists. The
 installer places generated definitions in the central OpenCode agents directory.
@@ -121,8 +125,9 @@ restate repository law. One rule has one home.
 ### D5. The host loads conduct
 
 The installed conduct corpus reaches agents through the host's instruction
-loading path. Concord records no dispatch provenance manifest and does not
-attest which conduct a native Task subagent loaded (CD-0242 D6).
+loading path. Primary-only conduct reaches primary sessions through their
+generated profiles. Concord records no dispatch provenance manifest and does
+not attest which conduct a native Task subagent loaded (CD-0242 D6).
 
 ### D6. User customization stays outside shipped definitions
 
@@ -161,8 +166,9 @@ the user layer and restores the shipped definition before retrying.
 
 - A Concord project receives the corpus by reference. Upgrading the installation
   changes every project at once, with no per-project edit.
-- A project that is not a Concord project receives no conduct instruction,
+- A project that is not a Concord project receives no corpus instruction,
   because the always-on surface is registered per project rather than globally.
+  Invoking a centrally installed primary profile loads its primary-only conduct.
 - Corpus content is fixed per release under the data root and reproducible from
   the artifact.
 - Pointers must survive an upgrade. Referencing a version-pinned path would
@@ -200,16 +206,25 @@ private prior history and host tool coupling into a public release.
 
 ## Verification
 
-- `.concord/law/decisions/CD-0063-shipped-operator-conduct-rules.md` exists and is
-  registered exactly once as the law record in `.concord/law/decisions/`.
-- A test installs, asserts the project pointer and the central agents directory,
-  uninstalls, and asserts both are reversed.
-- A test proves an upgrade leaves an existing project pointer resolving to the
-  new version without editing that project.
-- A test proves a project without the pointer receives no corpus instruction.
-- A test installs, adds user agent configuration and instructions, upgrades,
-  repairs, and uninstalls while preserving the user layer and unrelated agents.
-  An opt-in real-host probe checks the resolved model, tool setting, permissions,
-  and instruction registration before and after an upgrade adds competing defaults.
-- `python3 scripts/check-json.py`, `python3 scripts/check-doc-links.py`, and
-  `python3 scripts/check-public-content.py` pass.
+- `scripts/test-installer.py` (`InstallerTests.test_install_links_each_existing_worktree_to_the_conduct_corpus`)
+  checks the project instruction pointer, and
+  `InstallerTests.test_uninstall_preserves_jsonc_comments_in_worktree_config`
+  checks its removal while preserving user configuration (D2).
+- `scripts/test-installer.py` (`InstallerTests.test_install_places_instructions_and_agents_in_version_tree_and_manifest`
+  and `InstallerTests.test_uninstall_removes_central_agents_and_current_symlink`)
+  checks central agent placement and removal (D2).
+- `scripts/test-installer.py` (`InstallerTests.test_upgrade_switches_stable_root_without_rewriting_project`)
+  checks that an upgrade moves the stable pointer without rewriting the project (D2).
+- `scripts/test-installer.py` (`InstallerTests.test_project_never_linked_has_no_config`)
+  checks that an unlinked project receives no project configuration. The host
+  owns instruction loading and its behavior outside a linked project (D2, D5).
+- `scripts/test-installer.py` (`InstallerTests.test_user_agent_layers_survive_upgrade_repair_and_uninstall`)
+  checks user configuration, instruction bytes, and unrelated agents across
+  those operations (D6). The host owns effective agent resolution; the test's
+  optional real-host probe exercises that resolution when configured.
+- `scripts/test-generate-agent-profiles.py`
+  (`ProfileTests.test_primary_conduct_reaches_primary_profiles_only` and
+  `ProfileTests.test_profiles_retain_source_and_permissions`) checks that each
+  generated primary profile carries the primary conduct once and no step helper
+  or utility does (D2, D5). `scripts/generate-agent-profiles.py --check` holds
+  the generated profiles byte-equal to their role and conduct sources.

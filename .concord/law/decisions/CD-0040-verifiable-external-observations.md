@@ -37,8 +37,8 @@ evidence, and historical-pin requirements remain unchanged.
 
 Concord records facts about state it does not own: Git positions, worktrees,
 provider/native outcomes, recovery artifacts, and
-inventories. A record may be internally valid and wrong about the present. Issue
-#89 was prompted by three versions of that failure: a stale recovery artifact
+inventories. A record may be internally valid and wrong about the present. Three
+versions of that failure prompted this decision: a stale recovery artifact
 would have restored superseded services, the same artifact omitted part of its
 population from birth, and a plausible checkout had been replaced by an old
 snapshot before an audit trusted it.
@@ -72,7 +72,7 @@ An applicability scope answers where a finding or record applies.
 It does not answer what an observation examined. An external observation carries
 both when applicability matters:
 
-- **applicability scope:** Product/Project/component/tag reach;
+- **applicability scope:** Product/Project/Domain/tag reach;
 - **observed universe:** exact subjects, query/filter/shard/authorization scope,
   snapshot anchor, and traversal coverage.
 
@@ -207,7 +207,7 @@ commit proof and volatile provider status.
 
 At read time, age beyond the declared bound changes freshness to stale and
 requires review. Elapsed time does not prove divergence, failure, absence, or
-never-completable state. This follows #87: time changes attention posture only;
+never-completable state. Time changes attention posture only;
 authority still comes from evidence.
 
 ### D8. Expected divergence must be declared before the check
@@ -249,7 +249,7 @@ operator-approved exception bound to the exact operation digest, subject, scope,
 and versions. The exception authorizes that one action despite missing proof; it
 never changes the record to verified or hides the omission.
 
-### D11. CD-0039 is amended before implementation
+### D11. Native-run reports carry the shared capture component
 
 Every CD-0039 native-run report embeds the shared capture component. Its
 `reporting_authority_ref`, native subject, evidence, asserted time, and status
@@ -260,11 +260,6 @@ A native status may be read as an attributed report while unverified.
 Any later completion, safety conclusion, or consequential action that consumes
 it follows D9. Reads never present `rolled_back` without its reporter and
 verification/freshness state.
-
-CD-0039 has no implementation or in-flight consumers, so this is a compatible
-law amendment at the cheapest point in its lifetime. CD-0039 and CD-0040 land in
-the same TS8 major implementation rather than adding verification in a second
-migration.
 
 ### D12. Surface and existing-record obligations
 
@@ -307,7 +302,7 @@ D8 keeps the default strict while allowing an earlier approved exception.
 **Verifier-selected expectation.** It lets the reporting party excuse its own
 mismatch.
 
-**Advisory-only staleness.** It recreates #89: a well-formed stale record remains
+**Advisory-only staleness.** It leaves a well-formed stale record
 actionable.
 
 **Blocking reads.** It destroys historical evidence and prevents diagnosis.
@@ -317,20 +312,16 @@ SSRF, and provider-semantics authority without a concrete accepted need.
 
 ## Verification
 
-- Deterministic tests cover verified match, stale verification, temporary
-  unreachable, permanently unverifiable, expected divergence, and unexpected
-  divergence.
-- Coverage tests include complete singleton, complete pinned collection,
-  truncated pagination, changing snapshot token, duplicate identities,
-  filtered/partial authorization, open provider query, and bounded stream.
-- Twelve observed items against an exact total of fifteen cannot validate as
-  complete; an unknown total cannot validate as complete.
-- Absence is impossible without D4's scope, anchor, completion, identity, and
-  omission checks.
-- Unverified records remain readable and visibly degraded; consequential use
-  refuses before any effect.
-- Operator exception is single-use/bounded and does not change verification
-  state.
-- Only accepted Git probes run inside Concord; non-Git reports remain attributed.
-- CD-0039 native-run reads always carry attribution and
-  verification/freshness state.
+- `internal/store.TestVerificationFoldCoversTheRequiredMatrix` checks matched,
+  unreachable, unavailable, expected-divergence, and unexpected-divergence
+  state folds (D6, D8). `internal/store.TestExternalObservationCaptureAndVerify`
+  checks reporter and verifier attribution and expected divergence (D6, D8).
+- `internal/store.TestObservedUniverseRejectsUnearnedCompleteness` refuses
+  missing anchors, twelve identities against an exact total of fifteen,
+  unknown totals, and omissions;
+  `internal/store.TestObservedUniverseAcceptsEarnedCompleteness`
+  accepts a witnessed, anchored collection and partial coverage (D4).
+- `internal/store.TestNativeRunVerificationParticipationAndEvidenceGate`
+  checks that a native-run report reads unverified, refuses binding as
+  completion evidence with `stale_requires_review`, and binds after
+  verification (D9, D11).

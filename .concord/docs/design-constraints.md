@@ -162,8 +162,9 @@ default. Ownership and architecture are recorded facts, not active integrations.
 
 **Direction.** Typed, schema-validated state is the canonical ownership form.
 The Product Git knowledge home owns shared Domain identity, hierarchy, and
-architecture relations; SQLite projects that law. Domains are never derived from tags, paths,
-or external planning membership. See
+architecture relations; each read uses the committed registry and SQLite holds
+no copy. Domains are never derived from tags, paths, or external planning
+membership. See
 [`product-data-model.md`](./product-data-model.md) and
 [`capability-placement.md`](./capability-placement.md).
 

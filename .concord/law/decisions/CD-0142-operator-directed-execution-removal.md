@@ -124,11 +124,19 @@ This route neither closes the planning goal nor enacts outside effects. It grant
 
 ## Verification
 
-- `internal/store.TestWorkRemovalReconcilesUnknownCommitOutcome` and
-  `internal/agent.TestDefaultCheckoutShelvingRemoval` verify projection
-  removal, audit retention, and idempotent retry.
-- `internal/store.TestWorkRemovalRefusesMissingSafetyEvidence` verifies a required
-  removal gate.
-- `go test ./internal/store -run 'TestWorkRemoval'` verifies removal.
-- `python3 scripts/generate-agent-contracts.py --check` verifies generated
-  contract projections after this decision is indexed.
+- D1: `internal/store.TestWorkRemovalCancellationKeepsReasonDistinct` checks
+  the cancellation reason, receipt and absence of a transition event.
+- D2 and D3: `internal/store.TestWorkRemovalRefusesMissingSafetyEvidence`
+  checks missing artifact verification; `internal/store.TestWorkRemovalLinearHandoffRequiresRecordedIdentity`
+  checks recorded Linear identity and Product matching.
+- D4 and D6: `internal/agent.TestDefaultCheckoutShelvingRemoval` checks identity
+  removal, committed receipt and replay after restart.
+  `internal/agent.TestDefaultCheckoutShelvingManagedRestore` checks cancellation
+  evidence, retained handoff and identity absence after backup restore.
+  `internal/store.TestWorkRemovalReconcilesUnknownCommitOutcome` checks
+  reconciliation of a committed receipt after a lost acknowledgement.
+- D5: `internal/store.TestWorkLivenessKeepsDecisionAndProgressEvidence` checks
+  unknown host state and retained progress; `internal/store.TestBrowseLivenessParity`
+  checks those read projections across lifecycle states.
+- D3 planning writes and host liveness observations require review of their
+  respective external evidence; Concord does not make the Linear call.

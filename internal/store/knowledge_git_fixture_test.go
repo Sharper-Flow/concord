@@ -67,8 +67,8 @@ const fixtureLawFolderRegistry = `{"schema_version":"1.0","product_key":"product
 
 // fixtureLawFolderLaw is one minimal committed law homed at the fixture
 // registry's root child Domain — the Domain every workflow binding fixture
-// affects, matching the law_domain_homes row the retired projection seeded. A
-// child-homed law states no product-wide rationale; only root-homed law does.
+// affects. A child-homed law states no product-wide rationale; only root-homed
+// law does.
 func fixtureLawFolderLaw(id string) string {
 	return "---\n" +
 		`{"id":"` + id + `","title":"Fixture folder law ` + id + `","authority":{"tier":"derived"},"home_domain_id":"root","applies_to_domain_ids":[]}` + "\n" +
@@ -77,8 +77,7 @@ func fixtureLawFolderLaw(id string) string {
 
 // writeFixtureLawSource commits a minimal valid law folder and Domain registry
 // into a synthetic home, so a later pre-transaction verification reads a
-// real committed snapshot from it instead of a seeded projection watermark.
-// Laws land under decisions/.
+// real committed snapshot from it. Laws land under decisions/.
 func writeFixtureLawSource(t *testing.T, home KnowledgeHome, lawIDs ...string) {
 	t.Helper()
 	writeFixtureTierLawSource(t, home, "decisions", lawIDs...)

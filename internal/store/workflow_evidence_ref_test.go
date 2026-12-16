@@ -77,7 +77,7 @@ func TestWorkflowActionEvidenceRefsMergeToASet(t *testing.T) {
 	t.Parallel()
 	pull := "https://github.com/Sharper-Flow/concord/pull/1200"
 	refs, err := workflowActionEvidenceRefs(
-		WorkflowActionExecutionRequest{ActionID: "record_reproduction", EvidenceRefs: []string{pull, pull}},
+		WorkflowActionExecutionRequest{ActionID: "record_report", EvidenceRefs: []string{pull, pull}},
 		[]byte(`{}`),
 	)
 	if err != nil {

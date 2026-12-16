@@ -113,7 +113,7 @@ impact or overlap dependencies.
 ## Alternatives considered
 
 - Repair the mirror: fix outbox reclaim, title limits, and membership comments.
-  The operator rejected this route under CON-801, because each repair keeps a
+  The operator rejected this route because each repair keeps a
   second planning copy.
 - Keep a local-only mode for Products without Linear. This keeps the full
   planning store for one route that no current Product uses.
@@ -129,12 +129,13 @@ impact or overlap dependencies.
 
 ## Verification
 
-- Committed law-folder snapshot validation validates the record graph.
-- `python3 scripts/check-pr-linear-link.py` enforces D5 on each pull request.
-- `internal/agent.TestDispatchIssueLinkRecordStoresReportedIdentity` exercises
-  D3's record-only issue identity through the public dispatch boundary.
-- `internal/store.TestUpgradePreservesRetainedWork` exercises preservation of
-  surviving work across an upgrade.
-- `cmd/concord.TestCutoverBaselineCoreBreakingUpgradePreservesLivingEvidence`
-  exercises verified snapshot and living-evidence preservation across a
-  breaking upgrade.
+- D5: `python3 scripts/check-pr-linear-link.py` rejects closing phrases in
+  titles and bodies and requires a `Related to` line on `work/work-*`
+  branches.
+- D3: `internal/agent.TestDispatchIssueLinkRecordStoresReportedIdentity`
+  checks the reported key, UUID and URL are stored through public dispatch,
+  and checks replay and an idempotency conflict.
+- D8: `internal/store.TestUpgradePreservesRetainedWork` checks one surviving
+  work row across migration.
+- D8: `cmd/concord.TestUpgradePreservesLivingEvidence` checks a verified
+  snapshot and selected surviving evidence across an upgrade.

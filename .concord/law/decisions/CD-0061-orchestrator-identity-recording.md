@@ -66,8 +66,11 @@ follow CD-0243's approval boundary and the accepted law-amendment path.
 
 ## Verification
 
-- Concurrent preparations with a resolvable, registered active-agent definition
-  succeed without changing identity receipts or the store revision.
-- A prepared managed session with no resolvable orchestrator definition refuses
-  with a typed diagnostic naming required identity, observed identity, and
-  searched paths, and writes nothing.
+- `cmd/concord.TestSessionPrepareRunsIdentityBeforeBoot` checks identity before
+  boot and unchanged effect-receipt counts on success and registry failure (D4).
+- `cmd/concord.TestConcurrentSessionPreparationsDoNotWriteIdentity` checks
+  concurrent preparations succeed without changing effect receipts or the
+  store revision (D4).
+- `cmd/concord.TestOrchestratorIdentityRefusalRecordsNothing` checks that an
+  absent definition reports the required agent and searched directories without
+  creating a database, and that an unregistered handle is refused (D4).

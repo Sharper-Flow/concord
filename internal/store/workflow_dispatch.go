@@ -86,7 +86,7 @@ func finishWorkflowActionTx(ctx context.Context, tx *sql.Tx, request WorkflowAct
 	result.OperationID = request.OperationID
 	result.ResultingVersion = request.ExpectedVersion + int64(len(operationResult.EventIDs))
 	changedRef := map[string]any{"entity_kind": "work_item", "id": request.WorkID, "version": result.ResultingVersion}
-	resultMap := map[string]any{"changed_refs": []any{changedRef}, "next_valid_intents": []any{}, "operation_id": request.OperationID}
+	resultMap := map[string]any{"changed_refs": []any{changedRef}, "operation_id": request.OperationID}
 	result.Result, _ = json.Marshal(resultMap)
 	durableChangedRef, _ := json.Marshal(changedRef)
 	if _, err := tx.ExecContext(ctx, `UPDATE durable_operations SET result_kind='completed',result_payload=?,changed_refs=?,completed_at=? WHERE op_id=? AND attempt_epoch=?`, string(result.Result), workflowJSON([]string{string(durableChangedRef)}), request.Now.UTC().Format(time.RFC3339Nano), request.OperationID, 1); err != nil {
@@ -128,7 +128,67 @@ func validateWorkflowPlanActionPayload(actionID string, raw json.RawMessage) (ma
 			return nil, err
 		}
 	}
+	if actionID == "record_plan" {
+		if err := validateWorkflowPlanClosure(fields); err != nil {
+			return nil, err
+		}
+	}
 	return fields, nil
+}
+
+func validateWorkflowPlanClosure(fields map[string]json.RawMessage) error {
+	var outcomes []struct {
+		ID        string   `json:"id"`
+		DependsOn []string `json:"depends_on"`
+	}
+	var touches []struct {
+		Path string `json:"path"`
+	}
+	var decisions []struct {
+		Status   string `json:"status"`
+		Approval *struct {
+			EvidenceRef *string `json:"evidence_ref"`
+		} `json:"approval"`
+	}
+	if json.Unmarshal(fields["outcomes"], &outcomes) != nil || json.Unmarshal(fields["touches"], &touches) != nil || json.Unmarshal(fields["decisions"], &decisions) != nil {
+		return newFailure(KindInvalidPayload, "workflow_action", "record_plan closure fields are invalid", false, "supply a valid plan")
+	}
+	refuse := func(detail string) error {
+		return newFailure(KindInvalidPayload, "workflow_action", detail, false, "supply a closed plan")
+	}
+	ids := make(map[string]bool, len(outcomes))
+	for _, outcome := range outcomes {
+		if ids[outcome.ID] {
+			return refuse("outcomes must have unique ids")
+		}
+		ids[outcome.ID] = true
+	}
+	for _, outcome := range outcomes {
+		for _, dependency := range outcome.DependsOn {
+			if dependency == outcome.ID || !ids[dependency] {
+				return refuse("depends_on must name another outcome in the plan")
+			}
+		}
+	}
+	paths := make(map[string]bool, len(touches))
+	for _, touch := range touches {
+		if paths[touch.Path] {
+			return refuse("touches must have unique paths")
+		}
+		paths[touch.Path] = true
+	}
+	for _, decision := range decisions {
+		if decision.Status == "operator_question" && decision.Approval == nil {
+			return refuse("operator_question requires approval")
+		}
+		if decision.Status == "settled" && decision.Approval != nil && decision.Approval.EvidenceRef == nil {
+			return refuse("settled approval requires evidence_ref")
+		}
+		if decision.Approval != nil && decision.Approval.EvidenceRef != nil && decision.Status != "settled" {
+			return refuse("approval evidence_ref requires a settled decision")
+		}
+	}
+	return nil
 }
 
 func applyWorkflowPlanActionTx(ctx context.Context, tx *sql.Tx, scope *writeScope, request WorkflowActionExecutionRequest) (WorkflowActionExecutionResult, error) {
@@ -138,6 +198,9 @@ func applyWorkflowPlanActionTx(ctx context.Context, tx *sql.Tx, scope *writeScop
 		return result, err
 	}
 	if err := normalizeWorkflowActionRequest(&request); err != nil {
+		return result, err
+	}
+	if err := requireAlreadyHandledVerification(request); err != nil {
 		return result, err
 	}
 	actor, err := WorkflowActorRef(request.Actor)
@@ -194,6 +257,25 @@ func applyWorkflowPlanActionTx(ctx context.Context, tx *sql.Tx, scope *writeScop
 	return finishWorkflowActionTx(ctx, tx, request, operationResult)
 }
 
+func requireAlreadyHandledVerification(request WorkflowActionExecutionRequest) error {
+	if request.ActionID != "record_intake" {
+		return nil
+	}
+	fields, err := workflowActionObject(request.Payload)
+	if err != nil {
+		return err
+	}
+	if workflowFieldStringDefault(fields, "outcome", "") != string(WorkflowIntakeAlreadyHandled) {
+		return nil
+	}
+	for i, kind := range request.EvidenceKinds {
+		if kind == "verification" && i < len(request.EvidenceRefs) && strings.TrimSpace(request.EvidenceRefs[i]) != "" {
+			return nil
+		}
+	}
+	return newFailure(KindMissingEvidence, "workflow_action", "already_handled requires verification evidence", false, "provide_evidence")
+}
+
 func workflowPlanActionEventsTx(ctx context.Context, tx *sql.Tx, request WorkflowActionExecutionRequest, action WorkflowActionDefinition, plan *WorkflowStepPlan, currentStep, actor string, evidenceRefs []string, version int64) ([]Event, error) {
 	planKinds := map[string]string{"record_intake": WorkflowIntakeRecorded, "pick_type": WorkflowTypePicked, "insert_step": WorkflowStepInserted, "complete_step": WorkflowStepCompleted, "record_review": WorkflowStepCompleted}
 	if kind, ok := planKinds[request.ActionID]; ok {
@@ -208,7 +290,16 @@ func workflowPlanActionEventsTx(ctx context.Context, tx *sql.Tx, request Workflo
 		if request.ActionID == "complete_step" || request.ActionID == "record_review" {
 			values["actor"] = actor
 		}
-		return []Event{workflowTypedEvent(request.OperationID+":semantic", kind, request.WorkID, actor, request.Now, version, values)}, nil
+		events := []Event{workflowTypedEvent(request.OperationID+":semantic", kind, request.WorkID, actor, request.Now, version, values)}
+		if request.ActionID == "record_intake" && workflowFieldStringDefault(fields, "outcome", "") == string(WorkflowIntakeAlreadyHandled) {
+			// The intake event starts the lifecycle before this transition folds.
+			payload, err := json.Marshal(map[string]any{"from": "in_progress", "to": "completed", "reason": "already handled at intake", "evidence_refs": request.EvidenceRefs, "expected_version": version + 1, "resulting_version": version + 2})
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, Event{EventID: request.OperationID + ":transition", Kind: "work.transitioned", SubjectType: SubjectWorkItem, SubjectID: request.WorkID, Actor: actor, OccurredAt: request.Now.UTC(), PayloadVersion: 1, Payload: payload})
+		}
+		return events, nil
 	}
 	return assemblePlanWorkflowActionEventsTx(ctx, tx, request, action, plan, currentStep, actor, evidenceRefs, version)
 }
@@ -235,9 +326,8 @@ func readWorkflowActionStateTx(ctx context.Context, tx *sql.Tx, workID string, e
 	currentStep = "intake"
 	if plan != nil {
 		currentStep = ""
-		frontier := WorkflowStepPlanFrontier(*plan)
-		if len(frontier) > 0 {
-			currentStep = frontier[0].ID
+		if step, ok := workflowPlanCurrentStep(*plan); ok {
+			currentStep = step.ID
 		}
 	}
 	return currentStep, state, nil
@@ -322,7 +412,7 @@ func workflowSemanticActionEvents(ctx context.Context, tx *sql.Tx, planType Work
 		return workflowApproveContractEvents(ctx, tx, planType, request, actor, fields, eventID, expected)
 	case "record_diagnosis":
 		return workflowRecordDiagnosisEvents(request, actor, fields, eventID, expected)
-	case "bind_evidence", "record_report", "approve_operation":
+	case "bind_evidence", "record_report":
 		return workflowEvidenceBindingEvents(request, actor, fields, eventID, expected)
 	case "confirm_premise":
 		return workflowConfirmPremiseEvents(ctx, tx, planType, request, actor, fields, eventID, expected)

@@ -105,7 +105,7 @@ Source: [voice](../../instructions/voice.md), lines 3–24.
 
 ### Asking
 
-Source: [asking](../../instructions/asking.md).
+Source: [asking](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/.concord/instructions/asking.md).
 
 | ID | Lines (bytes); trigger and intended behavior | Enforcement; static evidence need | Disposition; HYPOTHESIS; cases |
 |---|---|---|---|

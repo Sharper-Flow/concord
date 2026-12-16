@@ -10,7 +10,7 @@
   "criterion_bindings": [
     {
       "criterion": 1,
-      "exemption": "No corpus scenario can express criterion 1's violating plan writes because dispatched actions compose well-formed writes. The production plan-write validator ValidateStepPlanWrite is covered by TestWorkflowStepPlanCompletionOrderingAndImmutability in internal/store/workflow_step_plan_test.go. The frontier admission refusal of a non-frontier incomplete step, shared by complete_step and record_review, is covered by TestWorkflowReviewFrontierAdmission in internal/store/workflow_review_attempt_test.go."
+      "exemption": "The Verification section identifies validator refusals and a frontier admission refusal relevant to criterion 1."
     },
     {
       "criterion": 2,
@@ -117,10 +117,12 @@ payloads are typed objects, never free-form maps; unknown keys are refused
 
 ### 2.1 One template contract
 
-Each workflow type's ordered required steps — with each step's method skill,
-helper, and reviewed flag, and the actions admitted on it — are listed once in
+Each workflow type's ordered required steps — with each step's status label,
+method skill, helper, reviewed flag, and admitted actions — are listed once in
 the machine-readable contract
 [`contracts/workflow-step-templates.v1.json`](../../../contracts/workflow-step-templates.v1.json).
+The work pin and default resume read serve the current step's label, the intake label before type pick,
+Done or Cancelled when terminal, or an inserted step's humanized ID.
 The plan schema sits in the same contract. Code reads it. Law and docs hold no
 hand-written copy of a type's steps. The contract changes only through the law
 route. There is no per-kind fixed step chain, no definition registry, and no
@@ -128,6 +130,17 @@ definition digest: a copied plan never changes when a template changes.
 
 The closed type set is `change`, `fix`, `research`, and `removal`. Only Change
 and Fix carry the six-part architectural plan at their plan step.
+
+When an agent records the six-part architectural plan, each outcome has a
+statement, done condition, evidence and dependencies. Outcome IDs and touched
+paths are unique within the record. Each dependency names another outcome in
+the same record. Each touched path names its role: change, caller, reader,
+triggered check or law. The approach, merge split and risks are prose.
+
+Each decision records its status. A decision awaiting the operator records the
+approval class or reservation and its consequence, without citing an answer.
+A settled decision that carries those approval details cites the record that
+holds the operator's answer.
 
 ### 2.2 Per-item plan
 
@@ -145,9 +158,13 @@ completes. Nothing is written on a start, checkpoint, retry or read.
 Each plan write is a single row update under the item's expected version.
 Before it saves, one function compares the new plan with the old one and
 refuses the write if the plan fails its schema, contains a cycle, removes a
-required step or changes a step's `after` edges, completes a step before every
-step it comes after, or alters a completed step. A repeated step adds another
-attempt instead of altering it. A type switch keeps completed steps and adds
+required step, improperly changes a step's `after` edges, completes a step
+before every step it comes after, or alters a completed step. Only an insertion
+under [section 12](#12-workflow-types-prelude-and-step-admission) can append
+its id to existing `after` edges. That write keeps the type and existing step
+order, appends exactly one incomplete optional step, and changes no other
+edges, metadata or attempts. A repeated step adds another attempt instead of
+altering it. A type switch keeps completed steps and adds
 the new type's missing required steps; it never removes a step. A switch adds no
 Clarify step to a stored plan that never held one: a copied plan never changes
 when a template changes, and plans carry no template-version marker. When a
@@ -160,23 +177,37 @@ holds; stored `after` edges of existing steps never change.
 A step's `helper` names the step subagent that does that step's work. At a step
 that carries a helper, the driving agent hands the step's work to that
 helper through native Task and records the outcome. The driving agent keeps the
-plan, the commits, and the workflow records. The exception is a bounded inline
-edit: edit inline only for a single-file fix totaling at most five added or
-removed lines. Count the whole fix, not individual tool calls; do not divide a
-larger change to fit this limit. After three inline fixes in one session,
-delegate all further implementation changes to the current step's helper
-through Task. The exception covers doing the work, never its review: a reviewed
-step still needs the independent review of
+plan, the commits, and the workflow records. The inline-edit exception permits
+the driving agent to edit inline only when the change adds no behavior,
+obligation, file, public contract or schema and restructures no code. Line
+count and the number of such edits do not decide the case. Delegate any other
+change, and any change needing investigation the driving agent has not already
+done, to the step's helper through Task. Do not describe a change narrowly to
+fit the exception. The exception covers doing the work, never its review: a
+reviewed step still needs the independent review of
 [section 6](#6-independent-review). The step's completion note says which case
-applied: the helper that did the work, or the bounded inline-edit exception. No
-field, action or check beyond that note records or verifies the case.
+applied: the helper that did the work, or the inline-edit exception.
+When `record_clarify` or `record_diagnosis` closes its step
+([section 12.1](#121-action-to-event-mapping)), the record's required note is
+that completion note. No field, action or check beyond that note records or
+verifies the case.
 
 Implementation runs as a loop of slices. Each slice is delegated to the
 `implement` step's helper — `concord-design` when the slice is visual work —
-and each slice is followed by a `concord-review` of that slice. Slices run in
-parallel only when their files are disjoint; each parallel slice gets its own
-review. The combined change gets one final clean `concord-review` before
-completion.
+and each slice is followed by a `concord-review` of that slice in its worktree.
+Independent slices may run in parallel when their files are disjoint or each
+has its own worktree; dependent slices run in sequence. Each slice runs its
+checks in its worktree through the repository's existing host admission; checks
+within one worktree run serially. After integration, the combined change gets
+one final clean `concord-review` in the item worktree before completion.
+
+The driving session may use host tools to create a worktree and branch for each
+slice from the item branch's committed tip. The helper works only in the
+worktree the caller names and leaves its changes uncommitted there. The driving
+session commits on the slice branch and integrates it into the item branch
+after slice review. The driving session removes the slice worktree and branch
+with host tools only when the slice worktree is clean and its head is reachable
+from the item branch. Concord stores no worktree locator.
 
 Required steps carry their helper in the template contract
 ([section 2.1](#21-one-template-contract)). An inserted step may name any step
@@ -185,6 +216,12 @@ subagent as its helper: `concord-implement`, `concord-design`,
 serves diagnosis and investigation, `concord-verify` serves test-only work and
 CI failure triage, and `concord-design` may also produce wireframes or mocks
 during planning.
+
+A step helper may start the helpers allowed by
+[CD-0256](../decisions/CD-0256-step-helpers-may-start-allowlisted-step-helpers.md)
+for a disjoint part of its own assignment. Nested results return to the parent
+helper and never become the step's review or verification evidence. The driving
+agent alone records workflow state.
 
 ## 3. Workflow instance state machine
 
@@ -199,7 +236,7 @@ during planning.
 | `running`, `blocked` | `running` | action start or checkpoint, or recoverable reserved `workflow.action_failed` | one expected-version-checked transaction |
 | `running` | `blocked` | nonrecoverable reserved `workflow.action_failed` | one expected-version-checked transaction |
 | `running`, `blocked` | `completed` | ordered completion gate succeeds | one internal transaction |
-| `intake`, `running`, `blocked` | `cancelled` | explicit authorized cancellation | one expected-version-checked transaction |
+| `intake`, `running`, `blocked` | `cancelled` | explicit authorized cancellation, or a terminal work-item transition under [§5.2](#52-current-row-effects) | one expected-version-checked transaction |
 | `completed`, `cancelled` | `running`, or `intake` when no plan exists | explicit work reopen | the reopen's expected-version-checked transaction |
 
 The reserved `workflow.action_failed` record writes `running` for a recoverable
@@ -235,7 +272,7 @@ the rows below do not repeat this pair.
 | `workflow.action_started` | `work_id`, `step_id`, `action_id`, `attempt_epoch`, `accepted_inputs_digest`, `idempotency_identity` (2–128), `actor_ref` |
 | `workflow.action_checkpointed` | `work_id`, `step_id`, `step_kind` (`internal_sqlite`, `cross_authority`, or `external_effect`), `attempt_epoch`, `checkpoint_payload` (typed action checkpoint, max 16 KiB), `resume_cursor` (0–2048), `actor_ref`, `request_id` |
 | `workflow.action_completed` | `work_id`, optional `action_id`, `step_id`, `attempt_epoch`, `result_evidence_refs` (0–32), `changed_refs` (0–32), `actor_ref`. It rejects undeclared current-step actions. |
-| `workflow.diagnosis_recorded` | `work_id`, `reproduction` (2–4096), `root_cause` (2–4096) |
+| `workflow.diagnosis_recorded` | `work_id`, `reproduction` (2–4096), `root_cause` (2–4096), `note` (2–4096; events recorded before the field existed omit it) |
 | `workflow.action_failed` | `work_id`, `step_id`, `attempt_epoch`, `failure_kind` (closed agent-result-envelope error kind), `recoverable` (boolean), `actor_ref` |
 | `workflow.evidence_bound` | `work_id`, `evidence_kind`, `immutable_subject_ref`, and required `producer_watermark`; the authenticated binding supplies attribution. For `evidence_kind=native_run` the `immutable_subject_ref` is the record's `xobs:` observation and the attributed record must be verified (CD-0040 D9), so the binding fails closed until a verification record answers the observation. |
 | `workflow.native_run_recorded` | `work_id`, `run_id` (1–128), `native_subject_ref` (1–2048 opaque non-secret), `subject_digest` (core-derived), `phase` (`start`/`health`/`rollback`/`cleanup`, fixed by the action ID), `status` (closed per-phase vocabulary), `evidence_ref`, `evidence_digest`, `asserted_at` (RFC3339, within the two-minute report skew bound), `reporting_authority_ref` (the authenticated actor's client, never caller input), `actor_ref`, and the embedded CD-0040 capture component: `capture_method`, the closed `observed_universe` structure (one item, exactly scoped, complete by closed-structure digest — validated by the shared D4 rules when recorded and read), the derived content-hashed `freshness_policy_ref`/`divergence_policy_ref` from the reviewed per-kind register, and the `observation_id` the run's phases share. The mutation registers that observation in `external_observations` as its shared provenance home, so one verification record answers every phase row and the attributed read (`NativeRunReport`) carries the derived verification state. |
@@ -376,11 +413,14 @@ existing `work_items(id)` key; actor references point to `workflow_actors`.
 
 Every retained workflow record names its reader. The plan and removal-scope
 documents gate their owning step's completion (`requireWorkflowPlanDocumentTx`);
-the clarify document gates the Clarify step through the same gate; the delivery
+the clarify document gates the Clarify step through the same gate; the gate requires the current document and that it is a JSON object, and validation at recording owns its shape;
+`concord_work_trace.resume` with `view=documents` reads the retained plan,
+Clarify, diagnosis and removal-scope documents and their recorded work versions; the delivery
 assertion gates completion and the retained `record_delivery` admission
 (`requireWorkflowCompletionFactsTx`, `workflowPlanTerminalAdmissionTx`); the
-diagnosis gates the diagnose step; the prelude's intake outcome drives opening
-admission and the resume and work-pin derivation; legislative subjects and the
+recorded diagnosis exit, not the diagnosis document, gates the diagnose step;
+the prelude's intake outcome drives opening admission and the resume and
+work-pin derivation; legislative subjects and the
 contract version feed legislated authority resolution (`knowledge_authority`).
 A recorded fact with no gate and no reader is retired, not stored.
 
@@ -392,6 +432,7 @@ Each instance carries its own step plan ([section 2](#2-workflow-type-templates-
 |---|---|---|
 | `workflow_instances` | `work_id TEXT`, `workflow_type TEXT NULL`, `step_plan TEXT NULL`, `instance_state TEXT`, `execution_actor_ref TEXT NULL`, `started_at TEXT NULL`, `completed_at TEXT NULL`, `last_checkpoint_at TEXT NULL` | PK `work_id`; FK work; FK actor nullable; checks type enum or null, plan JSON object or null, state enum |
 | `workflow_clarify_records` | `work_id TEXT`, `work_version INTEGER`, `payload TEXT`, `recorded_at TEXT NULL`, `actor TEXT NULL`, `event_ref TEXT NULL` | PK `work_id`; FK work and nullable actor, both `ON DELETE RESTRICT`; `work_version` is non-null and positive; `payload` is non-null, valid JSON and an object; insert, update and delete require the write guard |
+| `workflow_diagnosis_records` | `work_id TEXT`, `work_version INTEGER`, `payload TEXT`, `recorded_at TEXT NULL`, `actor TEXT NULL`, `event_ref TEXT NULL` | PK `work_id`; FK work and nullable actor, both `ON DELETE RESTRICT`; `work_version` is non-null and positive; `payload` is non-null, valid JSON and an object; insert, update and delete require the write guard |
 | `workflow_contracts` | `work_id TEXT`, `contract_version INTEGER`, `consequence_class TEXT`, `approved_at TEXT`, `approved_by TEXT`, `superseded_by INTEGER NULL`, `spec_mandate TEXT`, `law_modifies TEXT`, `law_boundary_version INTEGER`, `self_repair_json TEXT`, `supersession_seq INTEGER`, `last_healthy_seq INTEGER`, `changes_product_truth INTEGER NULL`, `legislative_subjects TEXT` | PK `(work_id,contract_version)`; FK work and approved actor; self-FK superseded contract |
 | `workflow_actors` | `actor_ref TEXT`, `principal_ref TEXT`, `client_ref TEXT`, `agent_ref TEXT`, `session_ref TEXT`, `actor_class TEXT`, `first_seen_at TEXT` | PK `actor_ref`; UNIQUE tuple `(principal_ref,client_ref,agent_ref,session_ref)`; checks nonempty tuple and `actor_class IN ('agent','operator')` |
 | `workflow_checkpoints` | `work_id TEXT`, `checkpoint_id TEXT`, `step_id TEXT`, `step_kind TEXT`, `attempt_epoch INTEGER`, `accepted_inputs_digest TEXT`, `result_evidence_refs TEXT`, `resume_cursor TEXT`, `idempotency_identity TEXT`, `actor_ref TEXT`, `request_id TEXT`, `recorded_at TEXT` | PK `(work_id,checkpoint_id)`; UNIQUE `(work_id,step_id,attempt_epoch)` and `(work_id,idempotency_identity)`; FK work/actor; closed step-kind check |
@@ -437,9 +478,10 @@ Workflow state is current rows written by each mutation in one transaction, and 
 | Record | Current-row effect |
 |---|---|
 | intake recorded | insert the intake record row (its outcome) |
-| clarify recorded | insert or replace the `workflow_clarify_records` row with the step document, work version, time, actor and event reference |
+| clarify recorded | insert or replace the `workflow_clarify_records` row with the step document, work version, time, actor and event reference; on an unattempted, unreviewed frontier clarify step, append its attempt with the record's note in the same transaction |
+| diagnosis recorded | insert or replace the `workflow_diagnosis_records` row with reproduction, root cause, note, work version, time, actor and event reference; on an unattempted, unreviewed frontier diagnose step, append its attempt with the record's note in the same transaction; existing diagnosis exits are not backfilled |
 | type picked | write the item's step plan in one row update through the plan-write check (§2.3); the initial pick copies the type's template; a later pick adds the new type's missing required steps only |
-| step inserted | add the inserted step through the plan-write check; an existing step never changes |
+| step inserted | add the inserted step and append its id as the last prerequisite of each step it names under [section 12](#12-workflow-types-prelude-and-step-admission) in one plan write; change nothing else about existing steps |
 | step completed | append the step's attempt through the plan-write check; the frontier derives from completions, and no step pointer is stored |
 | contract recorded/updated | insert the immutable contract version; an ordinary update atomically makes the next version current under §4.1 |
 | actor recorded | insert once; a different tuple for an existing `actor_ref` is refused |
@@ -447,7 +489,7 @@ Workflow state is current rows written by each mutation in one transaction, and 
 | evidence bound | write to the existing evidence authority; it is not copied into a workflow-only authority |
 | premise confirmed | insert operator confirmation |
 | successor linked | write the existing `forward_link` relation; workflow state remains independent |
-| completed | retain terminal current-state identity and reported delivery links and dispose workflow step records atomically after the completion transaction's prior clauses pass; no publication, closure hash or deferred cleanup |
+| completed | retain terminal current-state identity, reported delivery links and the workflow documents (plan, removal-scope, Clarify and diagnosis) and dispose workflow step records atomically after the completion transaction's prior clauses pass; no publication, closure hash or deferred cleanup |
 | work item terminal (`work.transitioned` to `completed` or `cancelled`) | close a live instance in the same transaction: `cancelled` and completed-by-lifecycle both record `cancelled` because the completion gate never ran; an instance already terminal keeps its record |
 
 ## 6. Independent Review
@@ -585,13 +627,34 @@ dispatcher performs this order:
 4. Validate authorization and any evidence the action binds. A cross-scope action
    requires `cross_scope`; otherwise the core returns `unauthorized`.
 5. Check the durable idempotency identity. A replay of the same operation
-   returns the original envelope without a second effect; a conflicting payload
-   returns `idempotency_conflict`.
+   returns the original authoritative envelope without transient plan
+   diagnostics or a second effect; a conflicting payload returns
+   `idempotency_conflict`.
 6. Execute the admitted graph mutation in one SQLite transaction, recording its
    operation result and effect receipts. External execution remains native-owned.
 7. Construct the [agent result envelope](agent-result-envelope.md) with `outcome`,
-   warnings, and recovery metadata; retain bound evidence in the store. Refusals are `error`; no fallback advancement
-   path exists.
+   warnings, and recovery metadata; retain bound evidence in the store. Refusals
+   are `error`; no fallback advancement path exists. After a fresh successful
+   `record_plan` commit, the core may add transient planned-write overlap
+   warnings under [CD-0084 D5](../decisions/CD-0084-tool-results-are-host-tool-results.md#d5-the-host-owns-sessions-and-tool-availability-the-agent-writes-completion).
+   The comparison uses a single post-commit snapshot, the granted `product_read`
+   capability, and the authenticated ambient Project. It binds the single-Project
+   source plan to the commit's receipt and compares only exact `change`-role paths with
+   current, single-Project, needed or in-progress Change or Fix peers in that
+   Project. A peer's latest plan must have a receipt and no later membership
+   replacement. The core selects at most 100 candidate plans in work ID order,
+   with one look-ahead, and examines at most 64 touches per plan. It returns at
+   most 13 matching path and peer pairs in path then work ID order, each in a
+   `planned_path_overlap` warning with the peer work ID as `source_id` and the
+   path in `details.path`. A separate Project-scoped
+   `planned_path_overlap_incomplete` warning reports a scan or result cap or
+   an individually skipped unusable peer. The comparison has a 250 ms
+   post-commit budget that may only shorten the request's remaining deadline.
+   Read denial, comparison failure or timeout omits the advisory. If the whole
+   advisory cannot fit the available warning slots and serialized envelope,
+   the core omits it. These warnings are point-in-time advice, not an
+   exhaustive claim, and are neither retained nor replayed; their omission
+   changes neither the authoritative result nor the mutation's effect.
 
 | Internal condition | agent-result-envelope error kind | Required recovery action |
 |---|---|---|
@@ -616,28 +679,48 @@ validation rather than being downgraded to prose or generic success.
 ## 12. Workflow types, prelude, and step admission
 
 Every workflow starts with **intake**: the driving session records one of
-four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). The outcomes
-`already_handled`, `decline` and `split_or_merge` end or replace the item without
-picking a type. Then the type is picked (`change`, `fix`, `research` or `removal`)
+four outcomes (`proceed`, `already_handled`, `decline`, `split_or_merge`). Recording
+`already_handled` requires verification evidence and, in the same operation,
+transitions the item to `completed` with that evidence; the instance records
+`cancelled` under the work-item-terminal row of [§5.2](#52-current-row-effects).
+An item at intake whose recorded
+outcome is `already_handled` may also complete through the ordinary lifecycle
+transition. `decline` and `split_or_merge` are recorded only; the owner then
+cancels the item with a reason. The work pin serves this cancellation as a
+lifecycle intent requiring `target` and `reason`; it names no workflow action,
+so it carries no `action_id`, unlike the workflow-action intents of
+[CD-0113 D3](../decisions/CD-0113-mutation-results-carry-a-workpin.md#d3-intents-are-derived-not-authored). For
+`proceed`, the type is picked (`change`, `fix`, `research` or `removal`)
 and its required steps, including **Clarify** before the type's planning step,
 are copied from the template contract into the item's plan
 ([section 2](#2-workflow-type-templates-and-step-plans)).
 
-**Inserted steps.** Between required steps the driving agent may insert a step
-into the item's plan, and the engine does not refuse it. An inserted step
-anchors itself by declaring its own `after` edges; an existing step's `after`
-edges never change. A send-back is a new inserted step after the current one,
-never an edge pointing backwards, so the plan stays a DAG.
+**Inserted steps.** The driving agent may insert an optional step into the
+item's plan. An inserted step anchors itself by declaring its own `after`
+edges. It may also name one to sixteen distinct existing steps that have no
+recorded execution start, checkpoint or completion attempt. Each named step
+then gains the inserted step as its last prerequisite in the same plan write.
+Nothing else about existing steps changes.
+Eligibility follows the records the item retains: cancellation removes execution
+starts and checkpoints, so after a reopen an incomplete step is eligible again,
+while a retained completion attempt keeps a step ineligible.
+A send-back inserts a new step after the current one instead of changing
+completed steps.
 
 **No skip move.** After a step completes, the agent either proceeds to a next
 step or inserts a step. Nothing skips a required step. The three ending intake
 outcomes, and the final clean review repeating until one needs no fixes, are not skips.
 
 **Reviewed steps.** From implementation onward, a step passes only when a
-`concord-review` native subagent has passed it or fixed it. The step's
+`concord-review` native subagent has passed it or fixed it. An inserted step
+marked reviewed passes the same way wherever it sits. The step's
 completion record keeps the reviewer, result, commit and link. A final clean
 review needs no fixes before completion. Each step names its method skill and
 the resume read shows it; no check verifies that a skill was loaded.
+On the implement step, a review recorded with `record_review` is a slice review
+and leaves the step open on the frontier with its declared actions; the final
+review step is ready once implement has an attempt. The step closes when the
+final review step records its first attempt.
 
 **Contract steps.** The step that declares `approve_contract` passes only
 through the approval it hosts: while the item holds no active workflow
@@ -646,27 +729,33 @@ approval ([CD-0203 D1](../decisions/CD-0203-the-admission-model-folds-every-cond
 Contractless completions already recorded stay valid; their items keep the §4.2
 completed-plan approval recovery.
 
-**Completion follows the plan.** An item completes only when every required
-step in its plan is completed.
+**Completion follows the plan.** An item with a plan completes only when every
+required step in its plan is completed; an `already_handled` intake completes
+without a plan.
 
 ### 12.1 Action-to-event mapping
 
 The current action catalog and plan admission govern availability. Except for
 plan writes, starts and execution checkpoints, semantic events are
 followed by `workflow.action_completed`; this records the action, not completion
-of a plan step. `record_review` and `complete_step` use the same step-attempt writer.
+of a plan step. `record_review`, `complete_step`, and a `record_clarify` or
+`record_diagnosis` that closes its step use the same step-attempt writer. That
+record closes its step only while the step is on the plan frontier, unreviewed
+and unattempted; any other such record is a §4.2 correction and appends no
+attempt. `complete_step` remains declared on clarify and diagnose; on a
+completed step it appends a repeated attempt.
 
 | Action IDs | Semantic event mapping |
 |---|---|
-| `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively |
-| `record_clarify`, `record_plan`, `record_removal_scope` | `workflow.clarify_recorded`, `workflow.plan_recorded`, `workflow.removal_scope_recorded`, respectively, plus `workflow.action_completed` |
-| `approve_contract`, `record_diagnosis` | `workflow.contract_approved`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed` |
+| `record_intake`, `pick_type`, `insert_step`, `complete_step` | `workflow.intake_recorded`, `workflow.type_picked`, `workflow.step_inserted`, `workflow.step_completed`, respectively; `already_handled` also appends `work.transitioned` to `completed` carrying the operation's evidence |
+| `record_clarify`, `record_diagnosis` | `workflow.clarify_recorded`, `workflow.diagnosis_recorded`, respectively, plus `workflow.action_completed`; also `workflow.step_completed` when the record closes its unattempted, unreviewed frontier step |
+| `record_plan`, `record_removal_scope`, `approve_contract` | `workflow.plan_recorded`, `workflow.removal_scope_recorded`, `workflow.contract_approved`, respectively, plus `workflow.action_completed`; `record_plan` does not close the plan step |
 | `record_review` | `workflow.step_completed` with the reviewed attempt |
 | `bind_evidence`, `record_report` | `workflow.evidence_bound` plus `workflow.action_completed` |
 | `confirm_premise`, `link_successor` | `workflow.premise_confirmed`, `workflow.successor_linked`, respectively, plus `workflow.action_completed` |
 | `frame_research`, `record_finding`, `record_conclusion`, `record_delivery` | `workflow.action_completed`; delivery carries its assertion and links |
 | `start_execution` | `workflow.action_started` |
-| `checkpoint_execution`, `checkpoint_refine`, `checkpoint_repair` | `workflow.action_checkpointed` |
+| `checkpoint_execution` | `workflow.action_checkpointed` |
 | `complete` | `workflow.completed` and the terminal lifecycle transition, after the completion gate |
 
 Whole-work delivery still requires complete parent admission, integration
@@ -708,8 +797,8 @@ The contract does not invent audience storage or a new workflow type.
 ## Acceptance criteria
 
 - Given a plan write that removes a required step, changes a step's after
-  edges, completes a step before every step it comes after, or alters a
-  completed step
+  edges outside the insertion exception (§§2.3, 12), completes a step before
+  every step it comes after, or alters a completed step
   When the write reaches the plan-write check (§2.3, `ValidateStepPlanWrite`)
   Then the engine refuses with invalid_input, records no plan change, and the
   stored plan is unchanged. A dispatched `complete_step` naming a step that is
@@ -721,39 +810,42 @@ The contract does not invent audience storage or a new workflow type.
   Then terminal metadata, lifecycle change, reported delivery links and the
   completion record commit together or not at all.
 
+- Given an insertion that names steps to run after it
+  When the engine applies the insertion
+  Then, if the insertion id is new, every named step exists and has no recorded
+  execution start, checkpoint or completion attempt, each named step gains the
+  inserted step as its last prerequisite when the write passes §2.3. If the
+  insertion id already exists, or a named step does not exist or has a recorded
+  execution start, checkpoint or completion attempt, the engine names the reused
+  id, or the step and cause, in an invalid_input refusal. The work version and
+  stored plan remain unchanged on refusal.
+
 ## Verification
 
-`TestWorkflowScenarioCorpusExecutesExactProductionActions`
-(`internal/store/workflow_conformance_test.go`) executes the scenarios in
+`internal/store.TestWorkflowScenarioCorpusExecutesExactProductionActions` executes the scenarios in
 `.concord/scenarios/workflow-engine.v1.json`, using production dispatch for
 workflow actions and reading prepared state for capture.
 
-- Section 3's blocked exits are proved through public dispatch by
-  `TestWorkflowStartExecutionMovesBlockedInstanceToRunning`,
-  `TestWorkflowCheckpointExecutionMovesBlockedInstanceToRunning`, and
-  `TestWorkflowCompleteMovesBlockedInstanceToCompleted`.
-  `TestTerminalLifecycleClosesTheWorkflowInstance` proves intake-to-cancelled.
-  All four are in `internal/store/workflow_instance_terminal_test.go`.
-- Criterion 1 is proved against the production `ValidateStepPlanWrite` validator
-  by `TestWorkflowStepPlanCompletionOrderingAndImmutability`
-  (`internal/store/workflow_step_plan_test.go`), which asserts each of the four
-  violating writes refuses. The refusal kind is `KindInvalidOperation`, which
-  surfaces as `invalid_input` at the agent boundary, and the validator runs
-  before the plan is stored (`internal/store/workflow_plan_storage.go`), so a
-  refused write records no plan change. Dispatched actions compose
-  well-formed writes, so no corpus scenario can express these violating writes.
-  The criterion's dispatch half is the frontier admission refusal:
-  `TestWorkflowReviewFrontierAdmission`
-  (`internal/store/workflow_review_attempt_test.go`) drives the admission
-  `complete_step` shares with `record_review`
-  (`internal/store/workflow_preflight.go`) and asserts a step neither on the
-  frontier nor completed refuses; the refusal kind is
-  `KindIllegalLifecycleTransition`, which surfaces as `invalid_transition` at
-  the agent boundary.
-- `WF37-action-availability-before-register` proves the separate refusal of an
-  action before a workflow type is picked, with `invalid_transition` and no
-  fallback; it does not prove criterion 1.
-- Criterion 2 is proved by the bound `WF19-completion-one-transaction`
-  scenario, which fails a completion inside its transaction and asserts that
-  no completion record, terminal metadata, or lifecycle change
-  remains.
+- `internal/store.TestWorkflowStartExecutionMovesBlockedInstanceToRunning` and
+  `internal/store.TestWorkflowCheckpointExecutionMovesBlockedInstanceToRunning`
+  check the respective blocked-to-running actions. `internal/store.TestWorkflowCompleteMovesBlockedInstanceToCompleted`
+  checks blocked-to-completed; `internal/store.TestTerminalLifecycleClosesTheWorkflowInstance`
+  checks cancellation from intake (§3).
+- `internal/store.TestWorkflowStepPlanCompletionOrderingAndImmutability`
+  checks validator refusals for out-of-order completion, alteration of a
+  completed attempt, a changed `after` edge and removal of a required step.
+  `internal/store.TestWorkflowReviewFrontierAdmission` checks that
+  `record_review` admission refuses a non-frontier incomplete step
+  (criterion 1).
+- `WF37-action-availability-before-register` checks that `confirm_premise`
+  before type pick returns `invalid_transition` and leaves state unchanged.
+- `WF19-completion-one-transaction` injects a completion append conflict and
+  asserts no completion effect or terminal metadata remains and the lifecycle
+  stays in progress (criterion 2).
+- `internal/store.TestWorkflowInsertBeforeUnstartedStep` checks that insertion
+  appends its ID to two unstarted steps' prerequisites.
+  `internal/store.TestWorkflowInsertBeforeRefusals` checks missing, completed,
+  cyclic and reused-ID refusals without changing the plan or work version.
+  `internal/store.TestWorkflowInsertBeforeStartedOrCheckpointed` checks the
+  named start and checkpoint refusals and unchanged plan and version
+  (criterion 3).

@@ -21,3 +21,7 @@ Independent Review judges whether the work delivered its stated outcome,
 including whether the claimed result already held before execution. A
 caller-supplied label is not proof of the state of the world. Concord does not
 decide vacuity through an approval-time predicate check.
+
+## Verification
+
+Independent Review judges whether the work delivered its stated outcome (D1).

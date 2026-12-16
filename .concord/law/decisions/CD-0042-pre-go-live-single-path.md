@@ -129,12 +129,14 @@ removes agent-surface compatibility machinery, not structural decoding informati
 
 ## Verification
 
-- The agent manifest has no semantic surface version or deprecation section.
-- Generated Go and TypeScript contracts expose one manifest digest and no
-  `ManifestVersion`/`manifestVersion` constant.
-- Signed grant assertions, persisted grants, invocations, session boot, and result
-  envelopes bind the digest without surface-range or envelope-version negotiation.
-- No runtime SemVer parser, old agent-surface replay upcaster, or old/new compatibility
-  matrix remains.
-- `AJ5-resolve-domain-overlap`, all product-memory-query/TS1 deterministic scenarios, generated-contract
-  checks, full tests, and conformance pass.
+- Review of the agent manifest and generated contracts carries the absence of
+  semantic surface versions, deprecation sections, and
+  `ManifestVersion`/`manifestVersion` constants (D2).
+- `cmd/concord.TestManifestMismatchDoesNotCreateStore` checks that a mismatched
+  invocation digest receives an unauthorized refusal without creating the
+  store (D2).
+- Review of runtime code carries the absence of a SemVer parser, old
+  agent-surface replay upcaster, and old/new compatibility matrix (D3).
+- `internal/agent.TestAgentJobsCorpus`, scenario `AJ5-resolve-domain-overlap`,
+  checks that an ordinary relation cannot resolve overlap and that dispatched
+  resolution records the directed dependency (D5).

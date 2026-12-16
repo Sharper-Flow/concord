@@ -227,23 +227,30 @@ this correction. Promotion still requires D2. The D5 cohort stays closed.
 
 ## Verification
 
-- A schema test rejects a record whose `authority.tier` is `legislated` and
-  whose `legislated_by` or `contract_version` is absent.
-- A store test proves that each non-default legislative claim meets D2's
-  Product-changing condition and record-kind reference rules.
-- A store test refuses a non-default claim backed only by a read-law mandate,
-  and reports an absent work as unverified without changing the tier.
-- A law-metadata test refuses non-work IDs and out-of-cohort D5 vehicle claims.
-- A store test proves that a conflict a `derived` record declares records a
-  contract revision line and raises no operator approval requirement.
-- A store test proves that a conflict a `legislated` record declares still raises
-  the legislative moment at approval.
-- The store's committed-law read enforces the authority grammar and the D5
-  vehicle claim on every record, and resolves every other declared
-  legislative reference through D2 when it verifies a law folder before a
-  consequential transaction; the AuthorityGrammar, LawEstablishment and
-  KnowledgeAuthorityDefault store test families prove it.
-- No automated census compares the committed cohort asset against the law
-  folder: the knowledge index that carried it retired with #2215. Membership
-  removals since then rode the retiring pull requests; the dedicated repairs
-  #2266 and #2312 each recorded a full-member census run at review.
+- `internal/store.TestLawEstablishmentRefusesNonProductChangingContract`
+  checks the Product-changing condition (D2, D6).
+- `internal/store.TestLawEstablishmentAcceptsProductChangingContractAdmittingTheLaw`
+  checks decision admission through a named modification (D2, D6).
+- `internal/store.TestLawEstablishmentAcceptsExactSubjectAdmissionForNonDecisionKind`
+  and `internal/store.TestLawEstablishmentRefusesNonDecisionLawModifiesAdmission`
+  check subject admission and the record-kind distinction (D2, D6).
+- `internal/store.TestLawEstablishmentAdmitsDecisionAndConstitutionThroughLawAdditions`
+  and `internal/store.TestLawEstablishmentRefusesSpecThroughLawAdditionsOnly`
+  check the additions distinction (D2, D6).
+- `internal/store.TestLawEstablishmentRefusesUnapprovedExactVersion` checks
+  the exact approved version; `internal/store.TestLawEstablishmentKeepsDerivedLawAndTheMissingAuthorityLegacyRule`
+  checks that an unknown work does not refuse establishment (D6).
+- `internal/store.TestAuthorityGrammarRefusesNonWorkLegislatedBy`,
+  `internal/store.TestAuthorityGrammarRefusesMalformedWorkSuffix` and
+  `internal/store.TestAuthorityGrammarRefusesNonPositiveOrBooleanVersion`
+  check the work-ID and positive-version grammar;
+  `internal/store.TestAuthorityGrammarKeepsTheDerivedRule` checks that a
+  `derived` record carrying legislative fields refuses (D3, D6).
+- `internal/store.TestTierAdmittedConflictRecordsTheContractRevisionLine`
+  checks that revising the `derived` declaring end records the revision line
+  in the approved contract, an unrevised conflict refuses, and a `legislated`
+  declarer refuses the derived revision at approval (D4).
+- `internal/store.TestValidateKnowledgeAuthorityDefaultEnforcesTheFrozenClaim`
+  checks member, version, and non-member vehicle claims (D5).
+- Independent review checks the closed cohort against the committed law folder
+  and reviews corrections and law-change authority (D4, D5, D7).

@@ -39,11 +39,11 @@ func foldWorkflowPlanRecorded(ctx context.Context, tx *sql.Tx, event Event) erro
 	if err := admitWorkflowPlanDocumentTx(ctx, tx, event, p.WorkflowVersionFields, "plan", "record_plan"); err != nil {
 		return err
 	}
-	var exists int
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM workflow_plan_records WHERE work_id=?)`, event.SubjectID).Scan(&exists); err != nil {
-		return workflowProjectionError(err, "cannot read workflow plan record")
+	exists, err := workflowPlanRecordExists(ctx, tx, event.SubjectID)
+	if err != nil {
+		return err
 	}
-	if exists != 0 && fields["reason"] == nil {
+	if exists && fields["reason"] == nil {
 		return newFailure(KindInvalidPayload, "fold_event", "plan revision requires a reason", false, "supply the reason for the plan revision")
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO workflow_plan_records(work_id,work_version,payload,recorded_at,actor,event_ref) VALUES(?,?,?,?,?,?) ON CONFLICT(work_id) DO UPDATE SET work_version=excluded.work_version,payload=excluded.payload,recorded_at=excluded.recorded_at,actor=excluded.actor,event_ref=excluded.event_ref`, event.SubjectID, *p.ResultingVersion, string(p.Document), event.OccurredAt.UTC().Format(time.RFC3339Nano), event.Actor, event.EventID)
@@ -51,6 +51,14 @@ func foldWorkflowPlanRecorded(ctx context.Context, tx *sql.Tx, event Event) erro
 		return workflowProjectionError(err, "cannot write workflow plan record")
 	}
 	return nil
+}
+
+func workflowPlanRecordExists(ctx context.Context, q queryer, workID string) (bool, error) {
+	var exists bool
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM workflow_plan_records WHERE work_id=?)`, workID).Scan(&exists); err != nil {
+		return false, workflowProjectionError(err, "cannot read workflow plan record")
+	}
+	return exists, nil
 }
 
 func foldWorkflowRemovalScopeRecorded(ctx context.Context, tx *sql.Tx, event Event) error {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -254,6 +255,10 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 	if isTerminalLifecycle(state) || isTerminalLifecycle(pin.Lifecycle) {
 		return state, nil
 	}
+	records, err := workflowCurrentRecords(ctx, tx, workID)
+	if err != nil {
+		return "", err
+	}
 	ids := []string{"insert_step", "pick_type"}
 	if WorkflowStepPlanComplete(*plan) {
 		ids = append(ids, "complete")
@@ -287,7 +292,48 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 			}
 		}
 	}
-	return state, workPinAddCatalogIntents(pin, ids)
+	var retainedActions []string
+	for action := range records {
+		// Review is admitted as a step attempt, not as a retained record.
+		if action == "record_review" {
+			continue
+		}
+		if _, retained := workflowRetainedRecordOwner(plan, action, records); retained {
+			retainedActions = append(retainedActions, action)
+		}
+	}
+	slices.Sort(retainedActions)
+	ids = append(ids, retainedActions...)
+	if !slices.Contains(ids, "record_review") {
+		for _, step := range plan.Steps {
+			err := workflowPlanStepAttemptAdmissionTx(ctx, tx, workID, plan, step.ID, "record_review")
+			if err == nil {
+				ids = append(ids, "record_review")
+				break
+			}
+			var failure *Failure
+			if !errors.As(err, &failure) || failure.Kind != KindIllegalLifecycleTransition {
+				return "", err
+			}
+		}
+	}
+	if err := workPinAddCatalogIntents(pin, ids); err != nil {
+		return "", err
+	}
+	if workPinContainsAction(pin.NextValidIntents, "record_plan") {
+		exists, err := workflowPlanRecordExists(ctx, tx, workID)
+		if err != nil {
+			return "", err
+		}
+		if exists {
+			for i := range pin.NextValidIntents {
+				if pin.NextValidIntents[i].ActionID == "record_plan" {
+					pin.NextValidIntents[i].RequiredFields = append(pin.NextValidIntents[i].RequiredFields, "reason")
+				}
+			}
+		}
+	}
+	return state, nil
 }
 
 func workPinCompletedPlanIntentsTx(ctx context.Context, tx *sql.Tx, workID string, plan *WorkflowStepPlan) ([]string, error) {

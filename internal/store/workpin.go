@@ -268,18 +268,38 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 		}
 		ids = append(ids, completed...)
 	}
+	frontierIDs, err := workPinFrontierActionIDsTx(ctx, tx, workID, plan, frontier)
+	if err != nil {
+		return "", err
+	}
+	ids = append(ids, frontierIDs...)
+	ids, err = workPinReplacementActionIDsTx(ctx, tx, workID, plan, records, ids)
+	if err != nil {
+		return "", err
+	}
+	if err := workPinAddCatalogIntents(pin, ids); err != nil {
+		return "", err
+	}
+	if err := workPinRequirePlanRevisionReasonTx(ctx, tx, workID, pin); err != nil {
+		return "", err
+	}
+	return state, nil
+}
+
+func workPinFrontierActionIDsTx(ctx context.Context, tx *sql.Tx, workID string, plan *WorkflowStepPlan, frontier []WorkflowPlanStep) ([]string, error) {
+	var ids []string
 	for _, step := range frontier {
 		actions := workflowPlanStepActions(plan, step)
 		var checkpointID string
 		if slices.ContainsFunc(actions, func(action string) bool { return builtinActionPolicies[action].EventShape == ActionEventCheckpoint }) {
 			_, epoch, started, err := latestWorkflowActionStartAt(ctx, tx, workID, step.ID, 0)
 			if err != nil {
-				return "", err
+				return nil, err
 			}
 			if started {
 				checkpointID, err = workflowCheckpointAtEpochTx(ctx, tx, workID, step.ID, epoch)
 				if err != nil {
-					return "", err
+					return nil, err
 				}
 			}
 		}
@@ -292,6 +312,10 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 			}
 		}
 	}
+	return ids, nil
+}
+
+func workPinReplacementActionIDsTx(ctx context.Context, tx *sql.Tx, workID string, plan *WorkflowStepPlan, records map[string]bool, ids []string) ([]string, error) {
 	var retainedActions []string
 	for action := range records {
 		// Review is admitted as a step attempt, not as a retained record.
@@ -313,17 +337,18 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 			}
 			var failure *Failure
 			if !errors.As(err, &failure) || failure.Kind != KindIllegalLifecycleTransition {
-				return "", err
+				return nil, err
 			}
 		}
 	}
-	if err := workPinAddCatalogIntents(pin, ids); err != nil {
-		return "", err
-	}
+	return ids, nil
+}
+
+func workPinRequirePlanRevisionReasonTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin) error {
 	if workPinContainsAction(pin.NextValidIntents, "record_plan") {
 		exists, err := workflowPlanRecordExists(ctx, tx, workID)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if exists {
 			for i := range pin.NextValidIntents {
@@ -333,7 +358,7 @@ func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, p
 			}
 		}
 	}
-	return state, nil
+	return nil
 }
 
 func workPinCompletedPlanIntentsTx(ctx context.Context, tx *sql.Tx, workID string, plan *WorkflowStepPlan) ([]string, error) {

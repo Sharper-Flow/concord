@@ -836,21 +836,21 @@ func foldWorkflowActionCheckpointed(ctx context.Context, tx *sql.Tx, event Event
 func workflowWriterRefusalTx(ctx context.Context, tx *sql.Tx, stepID, actorRef string) error {
 	if actorRef == "" {
 		return newFailure(KindUnauthorized, "fold_event",
-			fmt.Sprintf("step %s has no workflow writing authority holder", stepID), false,
-			fmt.Sprintf("call start_execution on step %s from this session to open the first attempt", stepID))
+			fmt.Sprintf("step %s cannot be written: no workflow actor holds the writing authority", stepID), false,
+			fmt.Sprintf("call start_execution on step %s from this session to open an attempt under this session", stepID))
 	}
 	var session sql.NullString
 	err := tx.QueryRowContext(ctx, `SELECT session_ref FROM workflow_actors WHERE actor_ref=?`, actorRef).Scan(&session)
 	if err != nil && err != sql.ErrNoRows {
 		return workflowProjectionError(err, "cannot read the workflow writing authority holder")
 	}
-	holder := actorRef
+	holder := "workflow actor " + actorRef
 	if session.Valid && session.String != "" {
-		holder = session.String
+		holder = "session " + session.String
 	}
 	return newFailure(KindUnauthorized, "fold_event",
-		fmt.Sprintf("step %s workflow writing authority is held by %s", stepID, holder), false,
-		fmt.Sprintf("call start_execution on step %s from this session to open the next attempt under this session and stop the holder writing to the step", stepID))
+		fmt.Sprintf("step %s cannot be written: the work item's workflow writing authority is held by %s", stepID, holder), false,
+		fmt.Sprintf("call start_execution on step %s from this session to open the next attempt under this session; the holder then loses writing authority on this work item", stepID))
 }
 
 func workflowCheckpointAtEpochTx(ctx context.Context, tx *sql.Tx, workID, stepID string, epoch int64) (string, error) {

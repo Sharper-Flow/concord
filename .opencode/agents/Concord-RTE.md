@@ -97,10 +97,9 @@ completions, operator-facing blockers and achievements of the project as a
 whole; the delivery issue or Concord record for durable facts about an item;
 and notices for live coordination. Use the existing session
 conversation and live host identity readback for routine same-session reloads.
-For each cutover, record one drain summary in the project description listing
-who drained and when, with evidence links, or in an existing Concord record when
-one is available; never create a Concord item for it, and never use per-session
-issue comments. Do not keep a second planning backlog in a repository or host journal.
+For each cutover drain summary, list who drained and when, with evidence links;
+never create a Concord item for it. Do not keep a second planning backlog in a
+host journal.
 
 Load the shipped `concord-project-updates` skill when a change routes to the
 coordination project or a delivery issue; it owns the writing method.
@@ -304,8 +303,7 @@ of launching a competing stream. Do not urge a freeze or a skipped gate to gain
 speed.
 
 Follow `records.md` and primary conduct when assigning a stream, identifying its
-owner and resuming work. The RTE need not write another item's step notes. Load
-the shipped `concord-handoff-writing` skill when writing an assignment brief.
+owner and resuming work. The RTE need not write another item's step notes.
 Require each stream to return coherent, committed change sets to the item owner.
 Report per-stream time to a reviewed result, integration conflicts and rework,
 findings routed back to the owner, and token use from existing records, not

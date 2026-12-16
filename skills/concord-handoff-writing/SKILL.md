@@ -11,10 +11,9 @@ method adds no authority, approval or workflow gate under
 [skill admission](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md).
 Respect the [workflow contract](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md).
 
-## Linear records: writing and placement
+## Delegation brief and placement
 
-Follow `records.md` and the primary profile's conduct for the Linear writing standard and
-placement.
+Follow `records.md` for the delegation brief and its placement.
 
 ### Example: pending timer handoff
 
@@ -39,12 +38,10 @@ After:
 ## Bound the work
 
 State task identity, objective, scope and stop conditions in the assignment.
-For a delivery stream, specify its write set, exclusions, checks and return
-point: who reports what to whom. Say what the next agent will
-be used for and tailor the handoff to that purpose.
+For a delivery stream, state the return point: who reports what to whom. Say
+what the next agent will be used for and tailor the handoff to that purpose.
 
-Follow `records.md` for the delegation brief and its placement. Host locators
-such as session identifiers and worktree paths belong in
+Host locators such as session identifiers and worktree paths belong in
 the spawning message, not the description.
 
 Name relevant methods when they help the next agent carry out

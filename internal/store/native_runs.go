@@ -197,7 +197,10 @@ type NativeRunReport struct {
 // consumer fails closed at workflow.evidence_bound until the observation is
 // verified.
 func readWorkflowNativeRunsTx(ctx context.Context, tx *sql.Tx, workID string) ([]NativeRunReport, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT run_id,phase,status,event_id,reporting_authority_ref,actor_ref,native_subject_ref,subject_digest,evidence_ref,evidence_digest,asserted_at,recorded_at,COALESCE(observation_id,''),COALESCE(verification_state,'unverified') FROM workflow_native_runs WHERE work_id=? ORDER BY run_id,phase`, workID)
+	rows, err := tx.QueryContext(ctx, `SELECT n.run_id,n.phase,n.status,n.event_id,n.reporting_authority_ref,n.actor_ref,n.native_subject_ref,n.subject_digest,n.evidence_ref,n.evidence_digest,n.asserted_at,n.recorded_at,COALESCE(n.observation_id,''),COALESCE(o.verification_state,'unverified')
+		FROM workflow_native_runs n
+		LEFT JOIN external_observations o ON o.work_id=n.work_id AND o.observation_id=n.observation_id AND o.subject_kind='native_run'
+		WHERE n.work_id=? ORDER BY n.run_id,n.phase`, workID)
 	if err != nil {
 		return nil, wrapFailure(KindUnavailable, "native_runs", "cannot read native run reports", true, "retry once the database is readable", err)
 	}

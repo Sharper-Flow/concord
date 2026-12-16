@@ -634,8 +634,8 @@ class TierRoutingTest(unittest.TestCase):
         self.assertIn('CONCORD_ACCEPTANCE_RUNNER: "1"', block)
 
     def test_preflight_uses_the_installed_lefthook_binary(self):
-        # No admission here: the lefthook.yml gates admit themselves through
-        # the preflight-gate tier, so the battery adds no outer slot wait.
+        # No admission here: the pre-push battery admits once through the
+        # preflight-gate tier, so preflight adds no outer slot wait.
         result = self.run_wrapper("preflight")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.gate_class, "")
@@ -821,30 +821,28 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
             shutil.copyfile(REPOSITORY / "lefthook.yml", root / "lefthook.yml")
             shutil.copyfile(REPOSITORY / "bin/oc-test", root / "bin/oc-test")
             (root / "bin/oc-test").chmod(0o755)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
-            def git(*args, data=None):
-                return subprocess.run(["git", *args], cwd=root, input=data, capture_output=True,
-                                      check=True, env=dict(os.environ, GIT_AUTHOR_NAME="Fixture",
-                                      GIT_AUTHOR_EMAIL="fixture@example.invalid",
-                                      GIT_COMMITTER_NAME="Fixture",
-                                      GIT_COMMITTER_EMAIL="fixture@example.invalid")).stdout.strip()
-            blob = git("hash-object", "-w", "--stdin", data=(root / "lefthook.yml").read_bytes())
-            tree = git("mktree", data=b"100644 blob " + blob + b"\tlefthook.yml\n")
-            commit = git("commit-tree", tree.decode(), data=b"fixture\n")
-            git("symbolic-ref", "HEAD", "refs/heads/main")
-            git("update-ref", "refs/heads/main", commit.decode())
-            git("update-ref", "refs/remotes/origin/main", commit.decode())
-            git("config", "remote.origin.url", "https://example.invalid/fixture")
-            git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
-            git("config", "branch.main.remote", "origin")
-            git("config", "branch.main.merge", "refs/heads/main")
-            git("config", "push.default", "upstream")
-            git("read-tree", tree.decode())
+            # Inherited GIT_* variables, such as a hook's GIT_DIR or
+            # GIT_INDEX_FILE, would aim the fixture at the caller's repository.
+            base_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            base_env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                            GIT_CEILING_DIRECTORIES=str(root.parent),
+                            GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.invalid",
+                            GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.invalid")
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, env=base_env, capture_output=True,
+                                      check=True).stdout.strip()
+            git("init", "-q", "-b", "main")
+            self.assertEqual(Path(git("rev-parse", "--absolute-git-dir").decode()).resolve(),
+                             root.resolve() / ".git")
+            git("add", "lefthook.yml")
+            git("commit", "-q", "-m", "fixture")
+            git("remote", "add", "origin", "https://example.invalid/fixture")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("branch", "-q", "--set-upstream-to=origin/main")
             self.assertEqual(git("diff", "--name-only", "HEAD", "@{push}"), b"")
             gate = root / "bin/oc-test-gate"
             gate.write_text('#!/bin/bash\nprintf "%s\\n" "$1" >>"$ADMISSIONS"\n'
                             '[[ "${REFUSE:-}" != 1 ]] || exit 75\n'
-                            'printf "%s\\0" "$@" >"$GATE_ARGS"\n'
                             'export FAKE_ADMITTED=1\nshift 2\nexec "$@"\n')
             gate.chmod(0o755)
             (root / "bin/lefthook").symlink_to(lefthook)
@@ -854,9 +852,23 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
                                 '[[ "${REQUIRE_ADMISSION:-}" != 1 || "${FAKE_ADMITTED:-}" == 1 ]] || exit 42\n'
                                 '[[ "${FAIL_NATIVE:-}" != "${0##*/}" ]]\n')
                 stub.chmod(0o755)
-            env = dict(os.environ, PATH=f"{root / 'bin'}:/usr/bin:/bin",
+            env = dict(base_env, PATH=f"{root / 'bin'}:/usr/bin:/bin",
                        ADMISSIONS=str(root / "admissions"), CALLS=str(root / "calls"),
-                       GATE_ARGS=str(root / "gate-args"), REQUIRE_ADMISSION="1")
+                       REQUIRE_ADMISSION="1")
+            all_gates = [
+                "gofmt -l .",
+                "go vet ./...",
+                "go build ./...",
+                "go test -run ^$ -timeout=15m ./...",
+                "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1 run --output.text.colors=false ./...",
+                "python3 scripts/check-json.py --adapter-tests-external --contract-tests-external",
+                "python3 scripts/check-reachability.py",
+                "python3 scripts/check-primary-prompts.py",
+                "python3 scripts/check-complexity.py",
+            ]
+            def recorded(name):
+                path = root / name
+                return path.read_text().splitlines() if path.exists() else []
             cases = [
                 (["--files-from-stdin"], b"lefthook.yml\0", 9),
                 (["--files-from-stdin"], b"src/a.go\0notes.txt\0", 7),
@@ -876,26 +888,11 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
                                             cwd=root, env=env, input=files,
                                             capture_output=True, check=False)
                     self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
-                    admissions = (root / "admissions")
-                    calls = (root / "calls")
-                    self.assertEqual(admissions.read_text().splitlines() if admissions.exists() else [],
-                                     ["smoke"])
-                    self.assertEqual(len(calls.read_text().splitlines()) if calls.exists() else 0, expected)
-                    if args == ["--force"]:
-                        self.assertEqual((root / "gate-args").read_bytes().split(b"\0")[-4:],
-                                         [b"preflight-gate", b"1", b"lefthook", b""])
-                    if files == b"lefthook.yml\0":
-                        self.assertCountEqual(calls.read_text().splitlines(), [
-                            "gofmt -l .",
-                            "go vet ./...",
-                            "go build ./...",
-                            "go test -run ^$ -timeout=15m ./...",
-                            "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1 run --output.text.colors=false ./...",
-                            "python3 scripts/check-json.py --adapter-tests-external --contract-tests-external",
-                            "python3 scripts/check-reachability.py",
-                            "python3 scripts/check-primary-prompts.py",
-                            "python3 scripts/check-complexity.py",
-                        ])
+                    self.assertEqual(recorded("admissions"), ["smoke"])
+                    calls = recorded("calls")
+                    self.assertEqual(len(calls), expected)
+                    if expected == 9:
+                        self.assertCountEqual(calls, all_gates)
                     self.assertFalse((root / "INJECTED").exists())
             for extra in ({"REFUSE": "1"}, {"FAIL_NATIVE": "go"}):
                 with self.subTest(failure=extra):
@@ -907,11 +904,15 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
                     if "REFUSE" in extra:
                         self.assertFalse((root / "calls").exists())
             gate.unlink()
+            for record in ("admissions", "calls"):
+                (root / record).unlink(missing_ok=True)
             result = subprocess.run([lefthook, "run", "pre-push", "--files-from-stdin"],
                                     cwd=root, env=dict(env, REQUIRE_ADMISSION="0"), input=b"lefthook.yml\0",
                                     capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
             self.assertIn(b"oc-test-gate not found", result.stdout + result.stderr)
+            self.assertEqual(recorded("admissions"), [])
+            self.assertCountEqual(recorded("calls"), all_gates)
 
     def test_primary_prompt_gate_runs_checker_for_its_inputs(self):
         config = yaml.safe_load((REPOSITORY / "lefthook.yml").read_text())

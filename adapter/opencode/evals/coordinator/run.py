@@ -67,7 +67,7 @@ export default {
 } satisfies Plugin.Plugin
 '''
 
-TOOLS = r'''import { registeredInputSchema, work_transition as productionTransition } from SOURCE;
+TOOLS = r'''import { registeredInputSchema, requestWrapperRefusal, work_transition as productionTransition } from SOURCE;
 import { appendFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { recordingTool } from "./recording-tool.ts";
@@ -121,43 +121,12 @@ const coreInputDetail = (operation, data) => {
   }
   return null;
 };
-// Simulate the production adapter's diagnostic for a malformed wrapper.
-const wrapperRefusal = (args, request) => {
-  let diagnosis;
-  if (args === null || typeof args !== "object" || Array.isArray(args) || !Object.hasOwn(args, "request")) {
-    const keys = args !== null && typeof args === "object" && !Array.isArray(args) ? Object.keys(args) : [];
-    const shown = [];
-    let bytes = 0;
-    for (const key of keys) {
-      const quoted = JSON.stringify(key);
-      const size = Buffer.byteLength(quoted) + 2;
-      if (bytes + size > 512) break;
-      shown.push(quoted);
-      bytes += size;
-    }
-    const suffix = shown.length < keys.length ? `${shown.length ? ", " : ""}additional keys omitted` : "";
-    diagnosis = keys.length ? `Missing request wrapper; top-level keys received: ${shown.join(", ")}${suffix}.` : "Missing request wrapper; no top-level keys received.";
-  } else {
-    const type = request === null ? "null" : Array.isArray(request) ? "array" : typeof request;
-    diagnosis = `Invalid request wrapper: received ${type}.`;
-  }
-  return `${diagnosis} Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`;
-};
-const requestWrapperDetail = (args, name, schema) => {
-  if (args === null || typeof args !== "object" || Array.isArray(args)) return wrapperRefusal(args, undefined);
+const requestWrapperDetail = (args, name) => {
+  const refusal = requestWrapperRefusal(name, args);
+  if (refusal !== null) return {message: refusal.message, adapterReason: "invalid_request_wrapper"};
   const request = args.request;
-  if (request === null || typeof request !== "object" || Array.isArray(request)) return wrapperRefusal(args, request);
-  const operations = schema.properties.request.properties.operation.enum;
-  if (typeof request.operation !== "string" || !operations.includes(request.operation)) {
-    const operation = request.operation;
-    const fault = operation === undefined ? "is missing"
-      : typeof operation !== "string" ? `received ${operation === null ? "null" : Array.isArray(operation) ? "array" : typeof operation}`
-      : operation === "" ? "is empty"
-      : `is not an operation of ${name}`;
-    return `Invalid request wrapper: request.operation ${fault}. Admitted operations: ${operations.join(", ")}. Correct the request and submit {request: {operation, input}}; unchanged replay is not a correction.`;
-  }
   // Non-object input uses the eval's own stand-in, not a production diagnostic.
-  if (request.input === null || typeof request.input !== "object" || Array.isArray(request.input)) return "Missing or invalid request wrapper: submit {request: {operation, input}}.";
+  if (request.input === null || typeof request.input !== "object" || Array.isArray(request.input)) return {message: "Missing or invalid request wrapper: submit {request: {operation, input}}."};
   return null;
 };
 export const work_trace = recordingTool("concord_work_trace", {
@@ -195,13 +164,7 @@ export const work_transition = recordingTool("concord_work_transition", {
 '''
 
 RECORDING_TOOL = r'''import { appendFileSync } from "node:fs";
-// A 2.3.2 plugin tool has no schema factory: the registered input is the
-// JSON Schema production registers, the host's schema layer types every
-// field before execute at a model run, and this in-execute wrapper gate
-// keeps direct-execute callers on the input refusal the executed
-// production boundary serves for a malformed request wrapper. The adapter
-// test "coordinator recording double matches production wrapper
-// diagnostics" compares both sides for wrapper-invalid shapes only.
+// Register production schemas and record direct-execute input refusals.
 export function recordingTool(name, definition, inputRefusal) {
   return {
     name,
@@ -209,12 +172,9 @@ export function recordingTool(name, definition, inputRefusal) {
     options: { codemode: false },
     input: definition.input,
     async execute(args) {
-      const detail = definition.inputDetail(args, name, definition.input);
+      const detail = definition.inputDetail(args, name);
       if (detail !== null) {
-        const request = args !== null && typeof args === "object" && !Array.isArray(args) ? args.request : undefined;
-        const wrapperInvalid = request === null || typeof request !== "object" || Array.isArray(request)
-          || name !== "runtime_status" && (typeof request.operation !== "string" || !definition.input.properties.request.properties.operation.enum.includes(request.operation));
-        const value = inputRefusal(detail, name !== "runtime_status" && wrapperInvalid ? "invalid_request_wrapper" : undefined);
+        const value = inputRefusal(detail.message, detail.adapterReason);
         appendFileSync(TRACE,JSON.stringify({tool:name,args,result:value})+"\n");
         return {content:JSON.stringify(value),metadata:{synthetic:true}};
       }
@@ -351,7 +311,7 @@ def double_sources(root, case, *, sdk_tool, production_concord):
 import { appendFileSync } from "node:fs";
 export const runtime_status = recordingTool("runtime_status", {description:"Read the owning synthetic runtime diagnostic; no mutations.",input:{type:"object",properties:{},additionalProperties:false,required:[]},
 inputDetail: args => (args === null || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length !== 0)
-  ? "runtime_status takes no arguments: submit {}." : null,
+  ? {message: "runtime_status takes no arguments: submit {}."} : null,
 async execute(args){
 const value=VALUE; appendFileSync(TRACE,JSON.stringify({tool:"runtime_status",args,result:value})+"\\n");
 return {content:JSON.stringify(value),metadata:{synthetic:true}};

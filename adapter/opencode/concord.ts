@@ -18,20 +18,27 @@ function tool<T extends { name: string; description: string }>(definition: T) {
     options: { codemode: false as const },
     input: registeredInputSchema(definition.name),
     execute: async (args: unknown, context: ToolContext): Promise<ToolResult> => {
-      const request = record(args) ? args.request : undefined
-      if (!record(request)) {
+      const refusal = requestWrapperRefusal(definition.name, args)
+      if (refusal) {
         const requestID = `${context.sessionID}-${context.messageID}`
-        const operation = record(args) && typeof args.operation === "string" && contractOperations.some((item) => item.tool === definition.name && item.id === `${definition.name}.${args.operation}`) ? args.operation : ""
-        return encodeHostResult(definition.name, operation, requestID, adapterError(definition.name, operation, requestID, "invalid_request_wrapper", requestWrapperMessage(args, request)))
+        return encodeHostResult(definition.name, refusal.operation, requestID, adapterError(definition.name, refusal.operation, requestID, "invalid_request_wrapper", refusal.message))
       }
-      const operations = contractOperations.filter((item) => item.tool === definition.name).map((item) => item.id.slice(definition.name.length + 1))
-      if (typeof request.operation !== "string" || !operations.includes(request.operation)) {
-        const requestID = `${context.sessionID}-${context.messageID}`
-        return encodeHostResult(definition.name, "", requestID, adapterError(definition.name, "", requestID, "invalid_request_wrapper", operationWrapperMessage(definition.name, request.operation, operations)))
-      }
-      return executeHostTool(definition.name, request as HostToolArgs, context)
+      return executeHostTool(definition.name, (args as { request: HostToolArgs }).request, context)
     },
   }
+}
+
+export function requestWrapperRefusal(toolName: string, args: unknown): { operation: string; message: string } | null {
+  const request = record(args) ? args.request : undefined
+  if (!record(request)) {
+    const operation = record(args) && typeof args.operation === "string" && contractOperations.some((item) => item.tool === toolName && item.id === `${toolName}.${args.operation}`) ? args.operation : ""
+    return { operation, message: requestWrapperMessage(args, request) }
+  }
+  const operations = contractOperations.filter((item) => item.tool === toolName).map((item) => item.id.slice(toolName.length + 1))
+  if (typeof request.operation !== "string" || !operations.includes(request.operation)) {
+    return { operation: "", message: operationWrapperMessage(toolName, request.operation, operations) }
+  }
+  return null
 }
 
 function operationWrapperMessage(toolName: string, operation: unknown, operations: string[]): string {

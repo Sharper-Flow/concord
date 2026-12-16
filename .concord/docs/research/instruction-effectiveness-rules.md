@@ -45,9 +45,11 @@ for each group and each branch, freeze fixtures and budget sessions separately.
   emits stash command-pattern denials and describes helper refusal boundaries;
   [projection](../../../scripts/generate-agent-profiles.py#L290-L304) appends
   denials. Pattern restrictions are not a sandbox.
-- `E2`: [profile manifest](../../../contracts/agent-primary-profiles.v1.json#L244-L303)
-  denies named workflow-writing tools and command patterns to the implement
-  helper. That is not proof that all mutation routes are impossible.
+- `E2`: the `concord-implement` profile in the
+  [profile manifest](../../../contracts/agent-primary-profiles.v1.json) denies
+  named workflow-writing tools (`denied_concord_tools`) and command patterns
+  (`bash`) to the implement helper. That is not proof that all mutation routes
+  are impossible.
 - `E3`: [repository guidance checker](../../../scripts/check-agents-md.py#L130-L165)
   checks a line budget, certain backticked paths and exact CI command copies.
   The [checker description](../../../scripts/check-agents-md.py#L20-L46) reports

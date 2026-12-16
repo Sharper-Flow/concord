@@ -1139,6 +1139,76 @@ class MethodSkillTests(unittest.TestCase):
                     shutil.copy(ROOT / "skills" / name / "LICENSE", license_path)
 
 
+class AdhocStepTests(unittest.TestCase):
+    def test_generator_check_reports_step_projection_drift(self):
+        target = ROOT / "skills/concord-adhoc-run/steps.md"
+        original = Path.read_text
+        def stale(path, *args, **kwargs):
+            if path == target:
+                return "stale"
+            return original(path, *args, **kwargs)
+        errors = io.StringIO()
+        with unittest.mock.patch.object(Path, "read_text", stale), \
+             unittest.mock.patch.object(sys, "argv", ["generate-agent-contracts.py", "--check"]), \
+             redirect_stderr(errors), redirect_stdout(io.StringIO()):
+            result = generator.main()
+        self.assertEqual(result, 1)
+        self.assertIn("generated contract drift: skills/concord-adhoc-run/steps.md", errors.getvalue())
+
+    def test_projection_matches_contract(self):
+        path = ROOT / "skills/concord-adhoc-run/steps.md"
+        self.assertTrue(path.is_file(), "release step projection is missing")
+        content = path.read_text(encoding="utf-8")
+        templates = lane_checker._load_json(ROOT / "contracts/workflow-step-templates.v1.json")
+        sections = re.split(r"(?m)^## (\w+)\n", content)
+        self.assertEqual(sections[1::2], ["change", "fix"])
+        for name, section in zip(sections[1::2], sections[2::2]):
+            steps = next(item["steps"] for item in templates["types"] if item["id"] == name)
+            rows = [line for line in section.splitlines() if line.startswith("| ")][1:]
+            expected = [
+                [step["id"], step["status"], step["skill"], step["helper"] or "—",
+                 str(step["reviewed"]).lower()]
+                for step in steps
+            ]
+            self.assertEqual([[cell.strip().strip("`") for cell in row.strip("|").split("|")]
+                              for row in rows], expected)
+
+    def test_support_links_are_limited_to_existing_same_skill_files(self):
+        name = "concord-adhoc-run"
+        content = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            skill = root / "skills" / name
+            skill.mkdir(parents=True)
+            (skill / "steps.md").write_text("steps")
+            (skill / "unadmitted.md").write_text("not admitted")
+            other = root / "skills/concord-diagnosis"
+            other.mkdir()
+            (other / "LICENSE").write_text("other skill")
+            with unittest.mock.patch.object(lane_checker, "ROOT", root):
+                def findings(target):
+                    return lane_checker.shipped_skill_content_findings(
+                        content + f"\n[fixture]({target})\n", skill_name=name,
+                        commands=set(), operations=MethodSkillTests.OPERATIONS,
+                    )
+                self.assertEqual(findings("steps.md"), [])
+                for target in ("unadmitted.md", "missing.md", "../steps.md",
+                               "../concord-diagnosis/LICENSE", "./steps.md",
+                               "steps.md#other"):
+                    with self.subTest(target=target):
+                        self.assertTrue(any(f"checkout: {target}" in f for f in findings(target)))
+                (skill / "steps.md").unlink()
+                self.assertTrue(any("checkout: steps.md" in f for f in findings("steps.md")))
+
+    def test_extra_support_file_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            skills = Path(directory) / "skills"
+            shutil.copytree(ROOT / "skills", skills)
+            (skills / "concord-adhoc-run/unadmitted.md").write_text("extra")
+            findings = lane_checker.shipped_skill_inventory_findings(skills)
+            self.assertTrue(any("concord-adhoc-run/unadmitted.md: unadmitted file" in f for f in findings))
+
+
 class TicketWritingStepTableTests(unittest.TestCase):
     def setUp(self):
         self.content = (ROOT / "skills/concord-ticket-writing/SKILL.md").read_text(encoding="utf-8")

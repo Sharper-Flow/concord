@@ -158,6 +158,7 @@ SKILL_REFERENCES = {
 ADMITTED_SKILLS = frozenset(SKILL_REFERENCES)  # CD-0245 D1, CD-0246 D3
 # Each skill adapting upstream MIT-licensed method text keeps its notice.
 SKILL_SUPPORT_FILES = {name: frozenset({"LICENSE"}) for name in ADMITTED_SKILLS}
+SKILL_SUPPORT_FILES["concord-adhoc-run"] |= {"steps.md"}
 SKILL_REFERENCE = re.compile(r"https://github\.com/Sharper-Flow/concord/(?:tree|blob)/main/(\.concord/law/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md)(?:#[a-z0-9-]+)?")
 
 HOST_PIN = ROOT / ".concord/docs/adapter-host-pin.v1.json"
@@ -721,6 +722,8 @@ def shipped_skill_content_findings(content: str, *, skill_name: str, commands: s
         match = SKILL_REFERENCE.fullmatch(target)
         if match:
             references.add(match[1])
+        elif target in SKILL_SUPPORT_FILES[skill_name] and (ROOT / "skills" / skill_name / target).is_file():
+            continue
         else:
             findings.append(f"reference must resolve to current main canonical law, not an adopting checkout: {target}")
     findings.extend(f"missing canonical {label} reference: {path}" for label, path in SKILL_REFERENCES[skill_name].items() if path not in references)

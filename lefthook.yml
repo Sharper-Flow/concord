@@ -79,6 +79,14 @@ pre-push:
         - scripts/check-reachability.py
         - ".concord/docs/reachability-exceptions.v1.json"
       run: bin/oc-test preflight-gate -- python3 scripts/check-reachability.py
+    check-primary-prompts:
+      glob:
+        - ".opencode/agents/*.md"
+        - "examples/opencode/agents/*.md"
+        - .concord/instructions/evidence.md
+        - scripts/check-primary-prompts.py
+        - lefthook.yml
+      run: bin/oc-test preflight-gate -- python3 scripts/check-primary-prompts.py
     check-complexity:
       glob:
         - "*.go"

@@ -773,6 +773,19 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
     lefthook.yml runs through the preflight-gate tier, and the battery keeps
     its within-push serialization."""
 
+    def test_primary_prompt_gate_runs_checker_for_its_inputs(self):
+        config = yaml.safe_load((REPOSITORY / "lefthook.yml").read_text())
+        gate = config["pre-push"]["commands"]["check-primary-prompts"]
+        self.assertEqual(gate["run"],
+                         "bin/oc-test preflight-gate -- python3 scripts/check-primary-prompts.py")
+        self.assertEqual(set(gate["glob"]), {
+            ".opencode/agents/*.md",
+            "examples/opencode/agents/*.md",
+            ".concord/instructions/evidence.md",
+            "scripts/check-primary-prompts.py",
+            "lefthook.yml",
+        })
+
     def test_every_pre_push_gate_runs_through_admission(self):
         config = yaml.safe_load((REPOSITORY / "lefthook.yml").read_text())
         commands = config["pre-push"]["commands"]

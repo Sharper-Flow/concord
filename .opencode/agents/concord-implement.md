@@ -3,7 +3,6 @@ description: "Implement one bounded Change, Fix or Removal in the worktree the c
 mode: subagent
 permissions:
   - {"action": "edit", "resource": "*", "effect": "allow"}
-  - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
   - {"action": "execute", "resource": "*", "effect": "allow"}

@@ -225,6 +225,8 @@ The host selects the role names explicitly and owns its launch defaults.
 The profiles and examples omit model routing, credentials, and named research providers.
 They carry only portable posture, authority, and minimum permission boundaries.
 The host supplies machine-specific tool grants and permission overrides.
+The profiles grant no tool-wide read permission. The host's read policy governs
+reads, including OpenCode's default ask for `.env` files.
 
 ### D4. Conduct and handoffs stay portable
 
@@ -245,6 +247,9 @@ Utility results never become managed review or verification evidence.
 
 ## Verification
 
+- `scripts/test-generate-agent-profiles.py`, in
+  `ProfileTests.test_every_profile_keeps_default_env_read_ask`, checks each
+  profile preserves OpenCode's default read policy for `.env` files (D3).
 - `scripts/check-primary-prompts.py` checks profile and example permission
   probes and portable text boundaries.
   Independent review checks instruction meaning and portable boundaries (D2–D4).

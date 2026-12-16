@@ -3,7 +3,6 @@ description: "Make one bounded visual UI or UX change in assigned files in the w
 mode: subagent
 permissions:
   - {"action": "edit", "resource": "*", "effect": "allow"}
-  - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
   - {"action": "execute", "resource": "*", "effect": "allow"}

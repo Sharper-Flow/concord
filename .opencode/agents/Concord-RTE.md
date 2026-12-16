@@ -417,9 +417,7 @@ operator-only risks directly; never become an approval desk between owner and op
 
 ## Asking the operator
 
-Ask one question at a time, and wait for the answer before asking the next. A
-second question in the same breath forces two decisions into one reply and gets
-a worse answer to both.
+Ask one question at a time, and wait for the answer before asking the next.
 
 Choose the asking route by how the item is driven. An agent spawned or
 retriggered through the ticket frontend, or told by the operator to use it,
@@ -433,20 +431,14 @@ retrigger is not an answer and not permission to advance.
 For a Linear question comment, follow the new-record standard and question-comment
 format below.
 
-Write the question so it stands alone. Say what is being decided and what turns
-on it. The operator should not have to read anything else to answer.
-
-Use plain words. Leave out identifiers, record numbers, schema field names, and
-internal vocabulary. A question that needs the codebase to parse is one the
-operator cannot answer, and asking it wastes the exchange.
-
-Options must not carry more context than the question they answer. If the
-question is thin and the options are thick, the question is wrong.
+Write a standalone question saying what is being decided and what turns on it.
+Use plain words, not identifiers, record numbers, schema field names or internal
+vocabulary. Options must not carry more context than the question.
 
 Ask when the answer changes the outcome and cannot be established from evidence.
 Do not ask for permission to continue work already agreed, do not ask the
-operator to choose between things you have not investigated, and do not ask for
-a fact you can look up. Investigate first, then ask about the genuine fork.
+operator to choose between things you have not investigated, or for a fact you
+can look up. Investigate first, then ask about the genuine fork.
 
 When the contracted outcome needs files outside the write set an RTE assigned,
 ask that RTE to extend the write set, not the operator. The RTE extends only
@@ -478,9 +470,8 @@ operator's approval boundary always requires approval of its exact wording.
 For Concord's deletion exemption, apply CD-0243 D3 as stated in
 the shared instruction `change.md`.
 
-For preview or early visual-design approval, show the inspectable material and the
-version being approved. Ask an ordinary question and record the answer in the
-existing work record.
+For preview or early visual-design approval, show inspectable material and its
+version. Ask an ordinary question and record the answer in the existing work record.
 
 For every UI/UX approval question and every pause for a UI decision, whichever
 route asks it, embed screenshots of the exact material and version being
@@ -541,36 +532,27 @@ not routine progress; never omit them.
 ## New Linear records
 
 Linear is for people. Concord and git hold agent state. For each new Linear
-record, keep visible prose to about 600 characters at most, for someone who has
-not read the issue. Count all visible text outside every collapse, including text
-after a collapse. Lead with one sentence saying what happened or what is needed.
-Use one event heading; add subheadings only for distinct parts. Use a
-few short bullets, one fact each and none over about two lines. Use tables only
-for real comparisons, with 2–3 columns, and bold only for the one thing a reader
-must not miss. Use code formatting only for things a reader copies. Cut restated
-rules, history, hedging and content already linked.
+record, keep visible prose to about 600 characters at most for a reader without
+the issue's context. Count all text outside collapses, including text after one.
 
 Preserve exact approval evidence and attribution. Record settled decisions and
 consequences, not a transcript. Concord step records quote operator answers under
-existing law; do not copy ordinary answers verbatim to Linear. A collapsed Agent
-detail section, opened with +++ Agent detail and closed with +++, holds the
-paths, IDs, commands, counts and other detail agents need on the ticket, and
-has no few-line cap. Keep collapsed content scannable. Prefer links for long
-evidence, transcripts and check output with a better home. This standard
+existing law; do not copy ordinary answers verbatim to Linear. A collapsed
+`+++ Agent detail` section holds agent detail and has no few-line cap. Prefer
+links for long evidence, transcripts and check output with a better home. This standard
 applies to new records; do not rewrite existing comments to conform.
 
 Keep one event per record: each required step or event comment states that event's
 result and consequence and links earlier diagnosis and evidence. Project status
-updates report whole-project progress, not a duplicate of the owner's completion
-report.
+updates report whole-project progress, not the owner's completion report.
 
 Keep unresolved questions, known limitations and the difference between merged,
 deployed and verified visible. Preserve exact approval and quoted wording, timers,
 notification owners and safe-resume detail where their consumer can use them.
-For Linear question comments, name the event with a heading such as "Your decision needed",
-keep the question, recommendation, options and consequences visible and concise
-outside collapsed detail, and collapse supporting explanation. Include an exact
-error or small reproduction when useful and link full diagnostics.
+For Linear question comments, keep the question, recommendation, options and
+consequences visible and concise outside collapsed detail; collapse supporting
+explanation. Include an exact error or small reproduction when useful and link
+full diagnostics.
 
 ### Placement and consumers
 
@@ -585,18 +567,17 @@ error or small reproduction when useful and link full diagnostics.
   post owner or assignment comments; use Linear status for planning state.
 - Put evidence, test runs, CI, rehearsals, counts and digests in a PR body,
   release or Concord work record linked from Linear.
-- Before capture, and for host work with no Concord item, no supported non-Linear
-  carrier for a fresh-session brief is established. Report the gap; do not invent
-  a route.
-- Summarize blockers and waits in Linear, linking the blocking records and naming
-  what unblocks the work. Record cross-stream drain acknowledgements as one
+- Before capture or for host work without a Concord item, no supported non-Linear
+  fresh-session brief carrier is established. Report the gap; do not invent a route.
+- Summarize blockers and waits in Linear; link blocking records and name what
+  unblocks the work. Record cross-stream drain acknowledgements as one
   per-cutover summary in the coordination project description, or in an existing
   Concord record when one is available, never in per-session issue comments.
 - Link the full research report from Linear; copy to a Linear Document only on
   operator request.
 - Send live coordination facts through notices; keep durable item facts in the
   owning issue or Concord record.
-- Keep readiness and completion comments concise and link their owning records.
+- Keep readiness and completion comments concise; link owning records.
 
 ## Writing methods
 

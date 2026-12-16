@@ -16,6 +16,16 @@ Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.c
 Follow `records.md` and the primary profile's conduct for the Linear writing standard and
 placement.
 
+Lead with one sentence saying what happened or is needed. Use one event heading;
+subheadings are for distinct parts. Use a few short bullets, one fact each and none
+over about two lines. Tables are for real comparisons, with 2–3 columns; bold
+only the one thing the reader must not miss, and use code formatting only for things to
+copy. Cut restated rules, history, hedging and linked content.
+
+Open collapsed detail with +++ Agent detail and close with +++. Keep paths,
+IDs, commands, counts and other agent detail scannable there. For a question
+comment, name the event with a heading such as "Your decision needed".
+
 ### Example: rehearsal result
 
 Before: a store path, a full commit SHA, two backup IDs and six row counts, with

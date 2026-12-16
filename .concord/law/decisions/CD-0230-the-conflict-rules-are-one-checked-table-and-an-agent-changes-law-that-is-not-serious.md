@@ -187,9 +187,9 @@ A follow-up item that a rule creates is a Linear issue linking the change that
 raised it. The D3 settlement record names the rule and the follow-up item.
 Together these links form the ledger: a reader can find each follow-up from the
 raising change and check whether it closed, as goal E requires. Review checks
-the links where follow-ups are filed. No labels, persistent Linear views, store record or
-programmed check are kept: CD-0213 keeps planning facts in Linear and the D3
-record already names the rule.
+the links where follow-ups are filed. The ledger uses no label, saved Linear
+view, store record or programmed check: CD-0213 keeps planning facts in Linear,
+and the D3 record already names the rule.
 
 ## Alternatives considered
 
@@ -223,9 +223,9 @@ law-modification admission through public dispatch, not publication or the
 substance of a reason. Review owns the consequence-class and reason judgments.
 That admission check does not detect code that contradicts current law without a law edit;
 review and goal A's spot checks own that detection.
-Work outside the workflow carries no Concord authority under CD-0122 D1.
-Its pull request's independent review and required CI carry D4's judgments;
-Concord records nothing for that work.
+Work outside the workflow has no Concord workflow authority or evidence under
+CD-0122 D1. Its pull request's independent review and required CI carry D4's
+judgments.
 
 P5 uses the existing operator boundary: the agent asks the operator directly
 when the choice falls within a CD-0243 D2 class. Whether a class applies
@@ -321,12 +321,12 @@ linked review result supplies that application evidence.
 in-scope repair, unverified fix, and dropped and claimed follow-up
 cases for independent application of the existing review method,
 which judges in-scope repair and follow-up filing that the check does not decide.
+
 D3 has no dedicated carrier. Review records an applied rule as a finding whose
 statement starts `conflict-rule:<rule ID>` in the `record_review` note. Nothing
 checks that statement form. Final review checks settlements visible in the
-pull request or work record. No
-mechanism detects a conflict an agent never reports; goal A's spot checks are
-the remaining check.
+pull request or work record. No mechanism detects a conflict an agent never
+reports; goal A's spot checks are the remaining check.
 
 The remaining enforcement and proof is assigned below:
 
@@ -334,9 +334,9 @@ The remaining enforcement and proof is assigned below:
 |---|---|
 | D3's letter-versus-intent conflict | Recorded review carries the duty where the conflict is visible in the evidence. The law-side review cases exercise raised and silently applied conflicts, not conflicts an agent never reports. |
 | R2, A2 row 2 | The coordinator records the waiting change with `resolve_overlap` and names the shared step in its reason. A `blocks` resolution removes the waiting change from ready while the blocker is needed. Re-resolving the pair as `depends_on` releases it explicitly; a terminal blocker also releases it. `internal/store.TestOverlapBlocksRemovesWorkFromReady`, `internal/store.TestOverlapReResolutionReleasesBlockedWork` and `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` prove the effects and directed sequencing. No test checks that the reason names the right step; review checks the coordinator's judgment. |
-| A2 row 4 | The approved contract's architecture binding records the decision to add a Domain in `domain_additions`. `internal/store.TestArchitectureBindingCurrentValidationFailures` refuses an undeclared Domain in its `unknown domain` case; `internal/store.TestArchitectureBindingRejectsRegisteredDomainAdditionsAtAnyStatus` refuses re-adding a registered Domain. Final review judges whether the decision is right and checks P12's applicable approval. |
-| D4 and D5; CD-0243 runtime alignment | Recorded review carries D4's reason, tier and published-law judgments and the applicable approval-class judgment; the operator boundary carries required approvals. Review does not establish prevention of external data loss or automatic six-class inference. Contract-time consent does not establish informed approval of a specific loss. A read-only audit found no runtime consent gate outside the six classes. `internal/agent.TestOrdinaryTerminalLifecycleNeedsNoConsent` and `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` prove consent-free routine operations, not whole-record alignment. Review carries future drift; a later mismatch is an implementation gap under CD-0243 D6. |
-| A2 row 6; D6 | Recorded review carries unrelated-failure handling: the change does not fix the failure inline, and a bug item links the change. No synthetic case file proves that application. The coordinator schedules a shipping-blocking bug first with a `blocks` resolution from the bug to the change; the readiness tests in the R2 row prove the effect. D6 and review carry the follow-up ledger and its links. |
+| A2 row 4 | The approved contract's architecture binding records the decision to add a Domain in `domain_additions`. `internal/store.TestArchitectureBindingCurrentValidationFailures` refuses an undeclared Domain in its `unknown domain` case; `internal/store.TestArchitectureBindingRejectsRegisteredDomainAdditionsAtAnyStatus` refuses re-adding a registered Domain. Final review judges whether the decision is right and checks P12's applicable approval. A boundary move uses the P4 and P6 review above. |
+| D4 and D5; CD-0243 runtime alignment | Recorded review carries D4's reason, tier and published-law judgments and the applicable approval-class judgment; the operator boundary carries required approvals. Review does not establish prevention of external data loss or automatic six-class inference. Contract-time consent does not establish informed approval of a specific loss. `internal/agent.TestOrdinaryTerminalLifecycleNeedsNoConsent` and `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` prove consent-free routine operations; no test proves that every runtime consent gate falls within the six classes. Review carries future drift; a later mismatch is an implementation gap under CD-0243 D6. |
+| A2 row 6; D6 | Recorded review carries unrelated-failure handling: the change does not fix the failure inline, and a bug item links the change. No synthetic case file proves that application. The coordinator schedules a shipping-blocking bug first with a `blocks` resolution from the bug to the change; the readiness tests in the R2 row prove the effect. `resolve_overlap` records it only after both items hold an approved contract in the same Product. D6 and review carry the follow-up ledger and its links. |
 
 The surviving outcomes still need executable proof or an explicit
 owning law disposition. CD-0242 D4–D7 replaces the old

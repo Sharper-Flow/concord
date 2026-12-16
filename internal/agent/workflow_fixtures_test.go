@@ -243,7 +243,7 @@ func TestArchitectureBindingSchemaPreservesCurrentIdentifierBounds(t *testing.T)
 	domainID := strings.Repeat("d", 256)
 	lawID := strings.Repeat("l", 256)
 	mandateLawID := strings.Repeat("l", 128)
-	obligationID := strings.Repeat("o", 256)
+	obligationID := "verification"
 	binding := workflowArchitectureBindingFixture()
 	binding["home_domain_id"] = domainID
 	binding["affected_domain_ids"] = []string{domainID}

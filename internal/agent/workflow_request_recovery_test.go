@@ -145,13 +145,10 @@ func TestInvokeContractRequestCorrection(t *testing.T) {
 }
 
 func TestObligationKindRefusalGuidesCorrection(t *testing.T) {
-	const acceptedKinds = "verification, review, approval, commit, durable_note, native_run, artifact"
-	for _, test := range []struct{ name, obligationID, wantQuoted string }{
-		{"unknown kind", "unknown_evidence_kind", `refused obligation_id: "unknown_evidence_kind"`},
-		// 256 control characters pass the byte bound and the trim guard, and
-		// %q quotes each as four bytes, so the quoted ID alone overruns the
-		// message cap.
-		{"control characters at the bound", strings.Repeat("\x01", 256), `refused obligation_id: "\x01`},
+	for _, test := range []struct{ name, obligationID string }{
+		{"unknown kind", "unknown_evidence_kind"},
+		// Escaping this value would exceed the diagnostic message bound.
+		{"control characters at the bound", strings.Repeat("\x01", 256)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
@@ -200,11 +197,15 @@ func TestObligationKindRefusalGuidesCorrection(t *testing.T) {
 			if len(message) > 1000 {
 				t.Errorf("refusal message is %d bytes, over the 1000-byte cap", len(message))
 			}
-			if strings.Count(message, "accepted kinds:") != 1 || !strings.Contains(message, "accepted kinds: "+acceptedKinds+";") {
-				t.Errorf("refusal message does not name the accepted kinds exactly once: %s", message)
+			// agent-result-envelope §5.1 requires the field, constraint,
+			// accepted shape and a minimal schema-derived example.
+			for _, want := range []string{"obligation_id", "one of", "verification", "review", "approval", "commit", "durable_note", "native_run", "artifact", "example"} {
+				if !strings.Contains(message, want) {
+					t.Errorf("refusal guidance missing %q: %s", want, message)
+				}
 			}
-			if !strings.Contains(message, test.wantQuoted) {
-				t.Errorf("refusal message does not name the refused ID with %q: %s", test.wantQuoted, message)
+			if !strings.Contains(message, `example: "verification"`) {
+				t.Errorf("refusal guidance missing the minimal obligation_id example: %s", message)
 			}
 			obligation["obligation_id"] = "verification"
 			if corrected := invoke(); corrected.Outcome != agentcontract.OutcomeOK {

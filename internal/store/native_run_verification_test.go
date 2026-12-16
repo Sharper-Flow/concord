@@ -66,8 +66,8 @@ func joinStrings(values []string) string {
 }
 
 // CD-0040 D11 verification participation, end to end: a native-run record
-// embeds the shared component, a verification event answering its observation
-// folds into both projections, and the D9 consumption gate refuses
+// embeds the shared component, a verification event answers its observation
+// in native-run reports, and the D9 consumption gate refuses
 // workflow.evidence_bound(native_run) until — and only until — the record is
 // verified.
 func TestNativeRunVerificationParticipationAndEvidenceGate(t *testing.T) {
@@ -142,8 +142,7 @@ func TestNativeRunVerificationParticipationAndEvidenceGate(t *testing.T) {
 		}
 	}
 
-	// The verification event names the shared observation; the fold answers
-	// both the generic record and the native-run rows bound to it.
+	// The verification event names the shared observation.
 	if err := s.Transact(ctx, func(tx *Transaction) error {
 		return appendExternalObservationVerificationTx(ctx, tx, workID, "principal-1", time.Date(2026, 8, 20, 12, 2, 0, 0, time.UTC), ExternalObservationVerification{
 			ObservationID: observationID, VerificationMethod: VerifyTrustedClientReport,
@@ -165,8 +164,20 @@ func TestNativeRunVerificationParticipationAndEvidenceGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	reports = readNativeRuns(t, s, workID)
-	if len(reports) != 3 || reports[0].Phase != "cleanup" || reports[0].ObservationID != observationID || !reports[0].Unverified {
-		t.Fatalf("later phase did not share the observation with an unverified phase projection: %+v", reports)
+	var copiedState string
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT verification_state FROM workflow_native_runs WHERE work_id=? AND phase='cleanup'`, workID).Scan(&copiedState); err != nil {
+		t.Fatal(err)
+	}
+	if copiedState != string(VerificationUnverified) {
+		t.Fatalf("late cleanup copied state = %q, want unverified", copiedState)
+	}
+	if len(reports) != 3 || reports[0].Phase != "cleanup" || reports[0].ObservationID != observationID {
+		t.Fatalf("later phase did not share the observation: %+v", reports)
+	}
+	for _, report := range reports {
+		if report.VerificationState != string(VerificationVerified) || report.Unverified {
+			t.Fatalf("phase %s did not read verified: %+v", report.Phase, report)
+		}
 	}
 	// The shared verified observation admits a phase reported after verification.
 	if err := s.Transact(ctx, func(tx *Transaction) error {
@@ -234,6 +245,58 @@ func TestNativeRunEvidenceRejectsVerifiedOtherObservation(t *testing.T) {
 	if !errors.As(err, &failure) || failure.Kind != KindMissingEvidence {
 		t.Fatalf("binding verified environment observation as native_run: got %v, want KindMissingEvidence", err)
 	}
+}
+
+func TestNativeRunVerificationRequiresMatchingObservation(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, err := Open(ctx, t.TempDir()+"/concord.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	workID := seedNativeRunFixture(t, s)
+	actor := WorkflowActor{PrincipalRef: "principal-1", ClientRef: "client-1", AgentRef: "agent-1", SessionRef: "session-1", ActorClass: ActorAgent}
+	event, err := buildNativeRunEvent("op:start", workID, actor, time.Date(2026, 8, 20, 12, 0, 0, 0, time.UTC), 2, "start", "run-gate-1", "routing://prod", "started", "https://evidence.invalid/run", "sha256:"+repeatHex("a"), "2026-08-20T12:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Transact(ctx, func(tx *Transaction) error {
+		_, err := applyWorkflowOperationTx(ctx, tx.tx, Operation{Events: []Event{event}}, newWriteScope(tx.tx))
+		if err != nil {
+			return err
+		}
+		_, err = ApplyOperationTx(ctx, tx, Operation{Events: storeFixtureEvents("other", "work-other", "Other")[3:]})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reports := readNativeRuns(t, s, workID)
+	if len(reports) != 1 || reports[0].ObservationID == "" {
+		t.Fatalf("initial report and observation identity: %+v", reports)
+	}
+	observationID := reports[0].ObservationID
+	assertState := func(name, want string) {
+		t.Helper()
+		reports := readNativeRuns(t, s, workID)
+		if len(reports) != 1 || reports[0].VerificationState != want || reports[0].Unverified != (want != string(VerificationVerified)) {
+			t.Fatalf("%s: reports = %+v, want state %s", name, reports, want)
+		}
+	}
+	execInFold(t, s, `UPDATE workflow_native_runs SET verification_state='verified' WHERE work_id='work-gate'`)
+	assertState("stale phase state", string(VerificationUnverified))
+	execInFold(t, s, `UPDATE external_observations SET verification_state='verified' WHERE observation_id='`+observationID+`'`)
+	assertState("matching observation", string(VerificationVerified))
+	execInFold(t, s, `UPDATE workflow_native_runs SET observation_id=NULL WHERE work_id='work-gate'`)
+	assertState("legacy null observation", string(VerificationUnverified))
+	execInFold(t, s,
+		`UPDATE workflow_native_runs SET observation_id='`+observationID+`' WHERE work_id='work-gate'`,
+		`UPDATE external_observations SET work_id='work-other' WHERE observation_id='`+observationID+`'`)
+	assertState("wrong work", string(VerificationUnverified))
+	execInFold(t, s, `UPDATE external_observations SET work_id='work-gate', subject_kind='environment' WHERE observation_id='`+observationID+`'`)
+	assertState("wrong subject kind", string(VerificationUnverified))
+	execInFold(t, s, `UPDATE external_observations SET subject_kind='native_run', verification_state='diverged_unexpected' WHERE observation_id='`+observationID+`'`)
+	assertState("diverged observation", string(VerificationDivergedUnexpected))
 }
 
 func readNativeRuns(t *testing.T, s *Store, workID string) []NativeRunReport {

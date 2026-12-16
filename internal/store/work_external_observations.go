@@ -102,13 +102,5 @@ func foldExternalObservationVerified(ctx context.Context, tx *sql.Tx, event Even
 		string(state), string(p.VerificationMethod), p.VerifiedAt, p.VerifyingAuthorityRef, string(p.Result), string(omissions), event.Seq, p.ObservationID, event.SubjectID); err != nil {
 		return wrapFailure(KindUnavailable, "fold_event", "cannot fold external observation verification", true, "retry once the database is writable", err)
 	}
-	// Verification participation: a native-run record embeds the
-	// shared component, so verifying its observation also answers the question
-	// every native-run read carries — verified, unverified, diverged, or
-	// unverifiable. Rows whose observation this is not stay untouched.
-	if _, err := tx.ExecContext(ctx, `UPDATE workflow_native_runs SET verification_state=? WHERE work_id=? AND observation_id=?`,
-		string(state), event.SubjectID, p.ObservationID); err != nil {
-		return wrapFailure(KindUnavailable, "fold_event", "cannot propagate verification to native runs", true, "retry once the database is writable", err)
-	}
 	return nil
 }

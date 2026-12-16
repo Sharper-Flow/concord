@@ -108,17 +108,7 @@ func TestOverlapBlocksRemovesWorkFromReady(t *testing.T) {
 	setWorkLifecycleForTesting(t, s, "ready-blocked", "needed")
 	readyIDs := func() map[string]bool {
 		t.Helper()
-		ready, err := s.QueryQ3(ctx, Q3Request{Product: "product", Project: "project", WorkIDs: []string{"ready-blocker", "ready-blocked"}, Detail: "full"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		ids := map[string]bool{}
-		for _, item := range ready.Items {
-			if item.Ready {
-				ids[item.ID] = true
-			}
-		}
-		return ids
+		return overlapReadyIDs(t, s, "ready-blocker", "ready-blocked")
 	}
 	if ids := readyIDs(); ids["ready-blocked"] || !ids["ready-blocker"] {
 		t.Fatalf("ready IDs = %v, want ready-blocked gated out and ready-blocker ready", ids)
@@ -141,55 +131,26 @@ func TestOverlapBlocksRemovesWorkFromReady(t *testing.T) {
 // TestOverlapReResolutionReleasesBlockedWork proves replacing blocks with depends_on releases the blocked item.
 func TestOverlapReResolutionReleasesBlockedWork(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	s, actor := seedOverlapProjection(t, "re-blocker", "re-blocked", false)
 	setWorkLifecycleForTesting(t, s, "re-blocker", "needed")
 	setWorkLifecycleForTesting(t, s, "re-blocked", "needed")
 
 	resolve := func(eventID, kind string) {
 		t.Helper()
-		var fromVersion, toVersion int64
-		db := s.DatabaseForTesting()
-		if err := db.QueryRow(`SELECT version FROM work_items WHERE id=?`, "re-blocker").Scan(&fromVersion); err != nil {
-			t.Fatal(err)
-		}
-		if err := db.QueryRow(`SELECT version FROM work_items WHERE id=?`, "re-blocked").Scan(&toVersion); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.Transact(ctx, func(tx *Transaction) error {
-			_, err := ResolveWorkflowDomainOverlapTx(ctx, tx, WorkflowDomainOverlapResolutionRequest{
-				EventID: eventID, FromWorkID: "re-blocker", ToWorkID: "re-blocked",
-				FromExpectedVersion: fromVersion, ToExpectedVersion: toVersion,
-				FromContractVersion: 1, ToContractVersion: 1,
-				ResolutionKind: kind, Reason: "operator sequenced the pair", Actor: actor,
-			})
-			return err
-		}); err != nil {
+		if err := resolveDomainOverlap(t, s, eventID, "re-blocker", "re-blocked",
+			readWorkVersion(t, s, "re-blocker"), readWorkVersion(t, s, "re-blocked"),
+			kind, "operator sequenced the pair", actor); err != nil {
 			t.Fatalf("%s resolution rejected: %v", kind, err)
 		}
 	}
-	readyIDs := func() map[string]bool {
-		t.Helper()
-		ready, err := s.QueryQ3(ctx, Q3Request{Product: "product", Project: "project", WorkIDs: []string{"re-blocker", "re-blocked"}, Detail: "full"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		ids := map[string]bool{}
-		for _, item := range ready.Items {
-			if item.Ready {
-				ids[item.ID] = true
-			}
-		}
-		return ids
-	}
 
 	resolve("re-blocks", "blocks")
-	if ids := readyIDs(); ids["re-blocked"] || !ids["re-blocker"] {
+	if ids := overlapReadyIDs(t, s, "re-blocker", "re-blocked"); ids["re-blocked"] || !ids["re-blocker"] {
 		t.Fatalf("ready IDs = %v, want re-blocked gated and re-blocker ready", ids)
 	}
 	resolve("re-depends", "depends_on")
-	if ids := readyIDs(); !ids["re-blocked"] {
-		t.Fatalf("ready IDs after re-resolution = %v, want re-blocked released", ids)
+	if ids := overlapReadyIDs(t, s, "re-blocker", "re-blocked"); !ids["re-blocked"] || !ids["re-blocker"] {
+		t.Fatalf("ready IDs after re-resolution = %v, want re-blocked released while re-blocker stays needed and ready", ids)
 	}
 	var blocks int
 	if err := s.DatabaseForTesting().QueryRow(`SELECT count(*) FROM relations WHERE kind='blocks' AND ((work_id_from=? AND work_id_to=?) OR (work_id_from=? AND work_id_to=?))`, "re-blocker", "re-blocked", "re-blocked", "re-blocker").Scan(&blocks); err != nil {
@@ -198,6 +159,22 @@ func TestOverlapReResolutionReleasesBlockedWork(t *testing.T) {
 	if blocks != 0 {
 		t.Fatalf("blocks relations for pair = %d, want none", blocks)
 	}
+}
+
+// overlapReadyIDs returns the IDs among workIDs that the ready query reports ready.
+func overlapReadyIDs(t *testing.T, s *Store, workIDs ...string) map[string]bool {
+	t.Helper()
+	ready, err := s.QueryQ3(context.Background(), Q3Request{Product: "product", Project: "project", WorkIDs: workIDs, Detail: "full"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, item := range ready.Items {
+		if item.Ready {
+			ids[item.ID] = true
+		}
+	}
+	return ids
 }
 
 func TestDependsOnDoesNotBlockReadyWork(t *testing.T) {

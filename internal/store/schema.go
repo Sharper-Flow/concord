@@ -75,6 +75,12 @@ CREATE TRIGGER workflow_diagnosis_records_guard_update BEFORE UPDATE ON workflow
 CREATE TRIGGER workflow_diagnosis_records_guard_delete BEFORE DELETE ON workflow_diagnosis_records BEGIN SELECT RAISE(ABORT, 'workflow_diagnosis_records is write-seam-only') WHERE NOT EXISTS (SELECT 1 FROM write_guard WHERE active=1); END;
 `,
 	},
+	{
+		Version: 203, Name: "retire_workflow_native_run_verification_state",
+		SQL: `
+ALTER TABLE workflow_native_runs DROP COLUMN verification_state;
+`,
+	},
 }
 
 // schemaManifestDDL creates the manifest itself. It is applied before any

@@ -26,16 +26,15 @@ func TestVerificationStateChecksMatchTypedVocabulary(t *testing.T) {
 		string(VerificationUnverifiable),
 	}
 	sort.Strings(want)
-	for _, table := range []string{"external_observations", "workflow_native_runs"} {
-		var ddl string
-		if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&ddl); err != nil {
-			t.Fatalf("read %s DDL: %v", table, err)
-		}
-		got := verificationStateCheckValues(t, ddl)
-		sort.Strings(got)
-		if gotString, wantString := joinStrings(got), joinStrings(want); gotString != wantString {
-			t.Errorf("%s verification_state CHECK values = %q, want %q", table, gotString, wantString)
-		}
+	table := "external_observations"
+	var ddl string
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&ddl); err != nil {
+		t.Fatalf("read %s DDL: %v", table, err)
+	}
+	got := verificationStateCheckValues(t, ddl)
+	sort.Strings(got)
+	if gotString, wantString := joinStrings(got), joinStrings(want); gotString != wantString {
+		t.Errorf("%s verification_state CHECK values = %q, want %q", table, gotString, wantString)
 	}
 }
 
@@ -164,13 +163,6 @@ func TestNativeRunVerificationParticipationAndEvidenceGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	reports = readNativeRuns(t, s, workID)
-	var copiedState string
-	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT verification_state FROM workflow_native_runs WHERE work_id=? AND phase='cleanup'`, workID).Scan(&copiedState); err != nil {
-		t.Fatal(err)
-	}
-	if copiedState != string(VerificationUnverified) {
-		t.Fatalf("late cleanup copied state = %q, want unverified", copiedState)
-	}
 	if len(reports) != 3 || reports[0].Phase != "cleanup" || reports[0].ObservationID != observationID {
 		t.Fatalf("later phase did not share the observation: %+v", reports)
 	}
@@ -283,8 +275,6 @@ func TestNativeRunVerificationRequiresMatchingObservation(t *testing.T) {
 			t.Fatalf("%s: reports = %+v, want state %s", name, reports, want)
 		}
 	}
-	execInFold(t, s, `UPDATE workflow_native_runs SET verification_state='verified' WHERE work_id='work-gate'`)
-	assertState("stale phase state", string(VerificationUnverified))
 	execInFold(t, s, `UPDATE external_observations SET verification_state='verified' WHERE observation_id='`+observationID+`'`)
 	assertState("matching observation", string(VerificationVerified))
 	execInFold(t, s, `UPDATE workflow_native_runs SET observation_id=NULL WHERE work_id='work-gate'`)

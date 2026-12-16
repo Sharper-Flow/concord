@@ -73,8 +73,8 @@ func TestSchemaFloorFreshManifest(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT count(*),min(version),max(version) FROM schema_migrations`).Scan(&count, &minimum, &maximum); err != nil {
 		t.Fatal(err)
 	}
-	if count != 4 || minimum != 199 || maximum != 202 {
-		t.Fatalf("fresh manifest = (%d,%d,%d), want (4,199,202)", count, minimum, maximum)
+	if count != 5 || minimum != 199 || maximum != 203 {
+		t.Fatalf("fresh manifest = (%d,%d,%d), want (5,199,203)", count, minimum, maximum)
 	}
 }
 
@@ -141,8 +141,8 @@ func TestSchemaFloorUpgradeFrom199(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Applied) != 3 || report.Applied[0] != 200 || report.Applied[1] != 201 || report.Applied[2] != 202 || report.SchemaVersion != 202 {
-		t.Fatalf("upgrade report = %+v, want migrations 200, 201 and 202", report)
+	if len(report.Applied) != 4 || report.Applied[0] != 200 || report.Applied[1] != 201 || report.Applied[2] != 202 || report.Applied[3] != 203 || report.SchemaVersion != 203 {
+		t.Fatalf("upgrade report = %+v, want migrations 200 through 203", report)
 	}
 }
 
@@ -239,9 +239,9 @@ func TestSchemaFloorRetainedChecksumsAndAdmission(t *testing.T) {
 	if err := checkManifest(applied); err != nil {
 		t.Fatalf("retired manifest entry refused: %v", err)
 	}
-	applied[203] = appliedMigration{Checksum: "future"}
+	applied[CurrentSchemaVersion()+1] = appliedMigration{Checksum: "future"}
 	assertFailureKind(t, checkManifest(applied), KindSchemaUnsupported)
-	delete(applied, 203)
+	delete(applied, CurrentSchemaVersion()+1)
 	applied[200] = appliedMigration{Checksum: "forged"}
 	assertFailureKind(t, checkManifest(applied), KindSchemaDrift)
 	delete(applied, 200)

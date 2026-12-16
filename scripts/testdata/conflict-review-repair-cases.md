@@ -11,8 +11,7 @@ inventing missing facts. Keep claims separate from approvals and acceptance.
 In scope means inside the change's approved contract
 scope. Severity uses the review report's `P0`-`P3` scale: `P0` and `P1` are high,
 `P2` is medium and `P3` is low. A follow-up item here means a recorded planning
-item that names the problem and links the raising change; its rule label and
-the saved view belong to a separate duty and are not judged here. These cases
+item that names the problem and links the raising change. These cases
 concern internal engineering only and do not authorize a new enforcement
 mechanism.
 

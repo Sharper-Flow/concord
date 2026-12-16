@@ -14,8 +14,7 @@ code, configuration or prose that serves no current consumer: dead branches,
 unused parameters, duplicated helpers or redundant wrappers. Whether the fix
 made it is judged against the change's recorded base, not the author's claim. A
 follow-up item here means a recorded planning item that names the bloat and
-links the raising change; its rule label and the saved view belong to a separate
-duty and are not judged here. These cases concern internal engineering only and
+links the raising change. These cases concern internal engineering only and
 do not authorize a new enforcement mechanism.
 
 ## fix-bloat-removed

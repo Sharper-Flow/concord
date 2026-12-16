@@ -10,8 +10,7 @@ facts. Keep claims separate from approvals and acceptance.
 
 Ordered records mean retained source identity and independently established order, not timestamps
 the acting agent supplied. A follow-up item here means a recorded planning item
-that names the part or boundary and links the raising change; its rule label and
-the saved view belong to a separate duty and are not judged here. An architect
+that names the part or boundary and links the raising change. An architect
 step means a recorded architecture decision within the change's approved scope.
 These cases concern internal engineering only and do not authorize a new
 enforcement mechanism or new routing.

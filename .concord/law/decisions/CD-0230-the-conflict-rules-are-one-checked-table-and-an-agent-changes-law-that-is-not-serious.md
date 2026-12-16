@@ -183,12 +183,13 @@ does not authorize bypassing a current tool gate (CD-0243 D6).
 
 ### D6. Follow-up items form a checkable ledger
 
-A follow-up item that a rule creates is a Linear issue. It carries a label
-naming the rule ID and a link to the change that raised it. A Linear view
-filtered by those labels lists the open items by rule, age, and raising
-change, so goal E's measure, that follow-up items get closed and not only
-filed, can be checked. Until a check enforces the label, the D6 label duty is
-a gap.
+A follow-up item that a rule creates is a Linear issue linking the change that
+raised it. The D3 settlement record names the rule and the follow-up item.
+Together these links form the ledger: a reader can find each follow-up from the
+raising change and check whether it closed, as goal E requires. Review checks
+the links where follow-ups are filed. No labels, persistent Linear views, store record or
+programmed check are kept: CD-0213 keeps planning facts in Linear and the D3
+record already names the rule.
 
 ## Alternatives considered
 
@@ -200,7 +201,7 @@ a gap.
 - Require approval based on seriousness or Domain count alone. CD-0243 D2
   reserves approval for six classes, including changes to that boundary.
 - Keep the follow-up ledger in the store. CD-0213 keeps planning facts in
-  Linear only.
+  Linear, and D3 records the rule and follow-up in the settlement.
 
 ## Consequences
 
@@ -222,8 +223,9 @@ law-modification admission through public dispatch, not publication or the
 substance of a reason. Review owns the consequence-class and reason judgments.
 That admission check does not detect code that contradicts current law without a law edit;
 review and goal A's spot checks own that detection.
-They do not establish D4 enforcement on the ad-hoc development route or
-whole-record runtime alignment under CD-0243 D6.
+Work outside the workflow carries no Concord authority under CD-0122 D1.
+Its pull request's independent review and required CI carry D4's judgments;
+Concord records nothing for that work.
 
 P5 uses the existing operator boundary: the agent asks the operator directly
 when the choice falls within a CD-0243 D2 class. Whether a class applies
@@ -280,9 +282,7 @@ Review judges occurrence from recorded source and planning evidence, not the
 author's claim; a missing search or scope assessment leaves the outcome unproved.
 Carrier tests do not prove those judgments; the delivery's recorded independent
 review supplies the application evidence.
-No repetition counter, part registry or automatic tool builder is added. The
-follow-up item's rule label, raising-change link enforcement and saved view
-remain D6's open duty below.
+No repetition counter, part registry or automatic tool builder is added.
 
 P4 and P6 use D2's recorded-review method.
 The same `record_review` carrier holds P4/P6 claims; no test protects their
@@ -308,9 +308,7 @@ of the existing method. Review judges whether the fix made the bloat against the
 change's recorded base, not the author's claim. When a follow-up item covers the
 bloat, missing base evidence leaves the outcome unproved; bloat shipped without
 one violates R1 whatever its origin. Carrier tests do not prove those judgments; the delivery's
-recorded independent review supplies the application evidence. The follow-up
-item's rule label, raising-change link enforcement and saved view remain D6's
-open duty below.
+recorded independent review supplies the application evidence.
 
 A2 row 5 uses CD-0242 D5's reviewed-step rule.
 `internal/store.TestWorkflowReviewAttemptTuple` refuses a reviewed attempt
@@ -323,22 +321,22 @@ linked review result supplies that application evidence.
 in-scope repair, unverified fix, and dropped and claimed follow-up
 cases for independent application of the existing review method,
 which judges in-scope repair and follow-up filing that the check does not decide.
-The follow-up item's rule label, link and saved view remain D6's open duty.
-
 D3 has no dedicated carrier. Review records an applied rule as a finding whose
 statement starts `conflict-rule:<rule ID>` in the `record_review` note. Nothing
-checks that statement form, or that a settlement outside Review names its rule;
-the latter is a gap owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item).
+checks that statement form. Final review checks settlements visible in the
+pull request or work record. No
+mechanism detects a conflict an agent never reports; goal A's spot checks are
+the remaining check.
 
 The remaining enforcement and proof is assigned below:
 
-| Clauses | Mechanism or gap and limit of delivered proof |
+| Clauses | Mechanism and limit of proof |
 |---|---|
-| D3's letter-versus-intent conflict | Recorded review carries the duty where the conflict is visible in the evidence. The law-side review cases exercise raised and silently applied conflicts. They do not prove that agents raise a conflict they never report; that gap is owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
-| R2, A2 row 2 | A coordinator decision records directed work-item sequencing; `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` proves that recording, not selection of the shared-Domain step or release when the other change completes it. Those duties are gaps owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
-| A2 row 4 | Recorded review carries boundary-change handling and P12's approval judgment as described above. Shared stages do not by themselves prove that handling. The architect decision for a new Domain is a gap owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
-| D4 and D5; CD-0243 runtime alignment | Recorded review carries D4's reason, tier and published-law judgments and the applicable approval-class judgment; the operator boundary carries required approvals. Recorded review does not establish prevention of external data loss, automatic six-class inference, or enforcement on the ad-hoc route. Contract-time consent does not establish informed approval of a specific loss. Classifications, carrier tests and the selected synthetic reviews do not prove whole-record runtime alignment. The ad-hoc-route and runtime-alignment gaps are owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). |
-| A2 row 6; D6 | The repair cases exercise follow-up filing for out-of-scope review findings, not a check that failed for a cause the change did not make; no review case proves row 6's handling or bug filing. Row 6's handling and bug filing, the follow-up ledger and shipping-blocking bug scheduling are gaps owned by [CON-2051](https://linear.app/sharper-flow/issue/CON-2051/conflict-rule-gaps-in-cd-0230-have-no-live-follow-up-item). Nothing enforces labels, raising-change links, the Linear view, or closure tracking. Nothing records or checks that the coordinator schedules a shipping-blocking unrelated bug first. |
+| D3's letter-versus-intent conflict | Recorded review carries the duty where the conflict is visible in the evidence. The law-side review cases exercise raised and silently applied conflicts, not conflicts an agent never reports. |
+| R2, A2 row 2 | The coordinator records the waiting change with `resolve_overlap` and names the shared step in its reason. A `blocks` resolution removes the waiting change from ready while the blocker is needed. Re-resolving the pair as `depends_on` releases it explicitly; a terminal blocker also releases it. `internal/store.TestOverlapBlocksRemovesWorkFromReady`, `internal/store.TestOverlapReResolutionReleasesBlockedWork` and `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` prove the effects and directed sequencing. No test checks that the reason names the right step; review checks the coordinator's judgment. |
+| A2 row 4 | The approved contract's architecture binding records the decision to add a Domain in `domain_additions`. `internal/store.TestArchitectureBindingCurrentValidationFailures` refuses an undeclared Domain in its `unknown domain` case; `internal/store.TestArchitectureBindingRejectsRegisteredDomainAdditionsAtAnyStatus` refuses re-adding a registered Domain. Final review judges whether the decision is right and checks P12's applicable approval. |
+| D4 and D5; CD-0243 runtime alignment | Recorded review carries D4's reason, tier and published-law judgments and the applicable approval-class judgment; the operator boundary carries required approvals. Review does not establish prevention of external data loss or automatic six-class inference. Contract-time consent does not establish informed approval of a specific loss. A read-only audit found no runtime consent gate outside the six classes. `internal/agent.TestOrdinaryTerminalLifecycleNeedsNoConsent` and `internal/agent.TestResolveOverlapDependsOnRecordsDirectedSequencingWithoutConsent` prove consent-free routine operations, not whole-record alignment. Review carries future drift; a later mismatch is an implementation gap under CD-0243 D6. |
+| A2 row 6; D6 | Recorded review carries unrelated-failure handling: the change does not fix the failure inline, and a bug item links the change. No synthetic case file proves that application. The coordinator schedules a shipping-blocking bug first with a `blocks` resolution from the bug to the change; the readiness tests in the R2 row prove the effect. D6 and review carry the follow-up ledger and its links. |
 
 The surviving outcomes still need executable proof or an explicit
 owning law disposition. CD-0242 D4–D7 replaces the old

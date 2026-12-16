@@ -10,8 +10,7 @@ inventing missing facts. Keep claims separate from approvals and acceptance.
 
 Ordered records mean retained source identity and independently established order, not timestamps
 the acting agent supplied. A follow-up item here means a recorded planning item
-that names the part or tool and links the raising change; its rule label and the
-saved view belong to a separate duty and are not judged here. These cases concern
+that names the part or tool and links the raising change. These cases concern
 internal engineering only and do not authorize a counter, registry, automatic
 tool builder or new enforcement mechanism.
 

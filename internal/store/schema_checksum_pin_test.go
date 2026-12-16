@@ -24,6 +24,7 @@ var migrationChecksumPins = map[int]string{
 	200: "17a86a1c2798dc5071a12f3e7851413184e3d5ff65ac3f35efa24d068f72fe65",
 	201: "d65e116dac0132ecacf85947aa5c2362c5faa4b2aa4172ff2714c6c13d2883d4",
 	202: "14bbecb07ca1309760725f622b97b242cf2e157c90a7505af7c1c8a228d4ea5e",
+	203: "94b891281c263afd788c75e8409eb55bfe5f96e255bdb9cbdb57860abe94c03e",
 }
 
 func TestMigrationChecksumPinsMatchDefinitions(t *testing.T) {

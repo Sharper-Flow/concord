@@ -38,7 +38,7 @@ DELETE FROM write_guard`)
 	if !reflect.DeepEqual(laws, [][]any{{`["law:one","law:existing"]`}}) {
 		t.Fatalf("authoritative laws: %v", laws)
 	}
-	const survivingSchema = `SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND tbl_name NOT IN ('workflow_contract_law_modifications','runtime_state_writers','workflow_diagnosis_records') ORDER BY type,name`
+	const survivingSchema = `SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name != 'workflow_native_runs' AND tbl_name NOT IN ('workflow_contract_law_modifications','runtime_state_writers','workflow_diagnosis_records') ORDER BY type,name`
 	schema := retirementUpgradeRows(t, db, survivingSchema)
 	snapshot := filepath.Join(t.TempDir(), "predecessor.db")
 	manifest, err := BackupDatabase(ctx, path, snapshot)
@@ -126,7 +126,7 @@ DELETE FROM write_guard`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.RestoredDatabase.SchemaVersion != 202 {
+	if report.RestoredDatabase.SchemaVersion != 203 {
 		t.Fatalf("restored schema = %d", report.RestoredDatabase.SchemaVersion)
 	}
 	restoredDB, err := sql.Open(driverName, readOnlyDataSource(restored))

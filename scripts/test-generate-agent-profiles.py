@@ -22,6 +22,18 @@ spec.loader.exec_module(checks)
 CONCORD_READS = ("concord_work_trace", "concord_product_view", "concord_work_browse", "concord_domain")
 # A sentence only the primary conduct carries; no role source restates it.
 PRIMARY_CONDUCT_MARKER = "Ask one question at a time, and wait for the answer before asking the next."
+READ_BASELINE = [
+    {"action": "*", "resource": "*", "effect": "allow"},
+    {"action": "read", "resource": "*.env", "effect": "ask"},
+    {"action": "read", "resource": "*.env.*", "effect": "ask"},
+    {"action": "read", "resource": "*.env.example", "effect": "allow"},
+]
+
+
+def read_effect(text, path):
+    rules = READ_BASELINE + checks.v2_rules(checks.split_frontmatter(text))
+    return checks.evaluate([(rule["resource"], rule["effect"]) for rule in rules
+                            if checks.wildcard_match("read", rule["action"])], path)
 
 
 class ProfileTests(unittest.TestCase):
@@ -73,6 +85,19 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(checks.evaluate(rules, "concord-explore"), "allow")
         self.assertEqual(checks.evaluate(rules, "general"), "deny")
         self.assertEqual(checks.evaluate(list(reversed(rules)), "concord-explore"), "deny")
+
+    def test_every_profile_keeps_default_env_read_ask(self):
+        cases = {
+            "/work/project/.env": "ask",
+            "/work/project/.env.development": "ask",
+            "/work/project/.env.example": "allow",
+            "/work/project/README.md": "allow",
+        }
+        for profile in self.profiles["profiles"]:
+            text = generator.primary_projection(profile, "Role\n")
+            for path, expected in cases.items():
+                with self.subTest(profile=profile["id"], path=path):
+                    self.assertEqual(read_effect(text, path), expected)
 
     def test_all_generated_frontmatter_uses_v2_fields(self):
         projections = [generator.primary_projection(p, "Role\n") for p in self.profiles["profiles"]]
@@ -330,8 +355,9 @@ class ProfileTests(unittest.TestCase):
         for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "question", "todowrite", "ci_watch",
                      "opencode_mcp_connect", "opencode_mcp_disconnect", *checks.PLANNER_WRITERS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "deny", tool)
-        for tool in ("read", "glob", "grep", "execute", "webfetch", *CONCORD_READS):
+        for tool in ("glob", "grep", "execute", "webfetch", *CONCORD_READS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow", tool)
+        self.assertEqual(read_effect(text, "/work/project/README.md"), "allow")
         self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
         bash = checks.permission_rules(frontmatter, "bash")
         self.assertNotIn("*", [pattern for pattern, _ in bash])
@@ -369,9 +395,10 @@ class ProfileTests(unittest.TestCase):
         flat = [(rule["action"], rule["effect"]) for rule in checks.v2_rules(frontmatter) if rule["resource"] == "*"]
         for tool in ("question", *checks.PLANNER_WRITERS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "deny", tool)
-        for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "execute", "read", "webfetch", *CONCORD_READS,
+        for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "execute", "webfetch", *CONCORD_READS,
                      "playwright_browser_snapshot", "playwright_browser_take_screenshot"):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow", tool)
+        self.assertEqual(read_effect(text, "/work/project/README.md"), "allow")
         self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
         bash = checks.permission_rules(frontmatter, "bash")
         self.assertNotIn("*", [pattern for pattern, _ in bash])
@@ -399,8 +426,9 @@ class ProfileTests(unittest.TestCase):
         text = generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
         self.assertIn("mode: subagent\n", text)
         self.assertNotIn("\nmodel:", text)
-        for tool in ("edit", "write", "patch", "read", "skill", "execute"):
+        for tool in ("edit", "write", "patch", "skill", "execute"):
             self.assertEqual(profile["tools"][tool], "allow", tool)
+        self.assertEqual(read_effect(text, "/work/project/README.md"), "allow")
         self.assertEqual(profile["tools"]["question"], "deny")
         self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
         frontmatter = checks.split_frontmatter(text)
@@ -424,8 +452,9 @@ class ProfileTests(unittest.TestCase):
         self.assertNotIn("\nmodel:", text)
         for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "question", "ci_watch", "todowrite"):
             self.assertEqual(profile["tools"][tool], "deny", tool)
-        for tool in ("read", "glob", "grep", "skill", "execute"):
+        for tool in ("glob", "grep", "skill", "execute"):
             self.assertEqual(profile["tools"][tool], "allow", tool)
+        self.assertEqual(read_effect(text, "/work/project/README.md"), "allow")
         self.assertEqual(set(profile["denied_concord_tools"]), set(checks.PLANNER_WRITERS))
 
     def test_verifier_effective_permissions_preserve_host_denies_and_caller_owned_waits(self):
@@ -455,8 +484,9 @@ class ProfileTests(unittest.TestCase):
         text = generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
         self.assertIn("mode: subagent\n", text)
         self.assertNotIn("\nmodel:", text)
-        for tool in ("edit", "write", "patch", "read", "skill", "execute"):
+        for tool in ("edit", "write", "patch", "skill", "execute"):
             self.assertEqual(profile["tools"][tool], "allow")
+        self.assertEqual(read_effect(text, "/work/project/README.md"), "allow")
         self.assertEqual(profile["tools"]["question"], "deny")
         for tool in CONCORD_READS:
             self.assertNotIn(tool, profile["denied_concord_tools"])
@@ -526,6 +556,7 @@ class ProfileTests(unittest.TestCase):
                 return checks.evaluate(rules, value)
 
             driver, reviewer = resolve("Concord"), resolve("concord-review")
+            self.assertEqual(action(driver, "read", "/work/project/.env"), "ask")
             self.assertEqual(reviewer["mode"], "subagent")
             self.assertEqual(action(driver, "task", "concord-review"), "allow")
             for tool in checks.PLANNER_WRITERS:

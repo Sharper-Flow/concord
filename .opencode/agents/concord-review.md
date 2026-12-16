@@ -3,7 +3,6 @@ description: "Review a change or completed implementation step against repositor
 mode: subagent
 permissions:
   - {"action": "edit", "resource": "*", "effect": "allow"}
-  - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
   - {"action": "execute", "resource": "*", "effect": "allow"}

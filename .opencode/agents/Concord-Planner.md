@@ -2,7 +2,6 @@
 description: "Concord-Planner — optional research and backlog refinement; reads code and law, writes only under .planning/, and updates Linear within approved scope. Never edits other files, publishes, or advances managed work."
 mode: primary
 permissions:
-  - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
   - {"action": "question", "resource": "*", "effect": "allow"}

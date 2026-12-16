@@ -11,16 +11,8 @@
 # `*` also crosses directory boundaries, and matching is case-insensitive
 # against the repository-relative path.
 #
-# Admission: every gate command runs through `bin/oc-test preflight-gate`,
-# which enters the host admission route (oc-test-gate's smoke admission
-# lane) before running the gate. That lane is separate from the heavy lane
-# full-tier suites use, so full-tier work does not block a push's gates;
-# another smoke-class run — another push's gates or a bin/oc-test smoke
-# run — still shares it. Inside a synchronous tool call a gate waits up to
-# the host's default 30 s (OC_WORKLOAD_GATE_SYNC_WAIT_MS) for the lane
-# before admission is refused (exit 75) and the push fails closed, never
-# with a skipped gate. On a host without oc-test-gate the gate still runs
-# natively, with a warning: a normal push never loses a gate.
+# Admission: the selected gates share one smoke-lane admission. A missing
+# host admission tool warns and runs the battery natively; refusal blocks push.
 #
 # `no_auto_install: true` keeps `lefthook run pre-push` (what
 # `bin/oc-test preflight` executes) from touching the installed hooks.
@@ -31,9 +23,34 @@ assert_lefthook_installed: true
 no_auto_install: true
 
 pre-push:
-  # Serial, not parallel, within one push. Across pushes, the admission in
-  # preflight-gate serializes the gate work in the smoke lane; every
-  # agent worktree runs these whole-repository Go gates on push.
+  commands:
+    battery:
+      # Exactly the union of the gate globs below, so an unmatched push
+      # skips admission; scripts/test-oc-test.py enforces the equality.
+      glob:
+        - "*.go"
+        - go.mod
+        - go.sum
+        - .golangci.yml
+        - .github/workflows/ci.yml
+        - lefthook.yml
+        - "contracts/*"
+        - ".concord/*"
+        - "adapter/*.ts"
+        - "scripts/check-*.py"
+        - "scripts/generate-*.py"
+        - scripts/check-reachability.py
+        - scripts/check-primary-prompts.py
+        - scripts/check-complexity.py
+        - ".concord/docs/reachability-exceptions.v1.json"
+        - ".opencode/agents/*.md"
+        - "examples/opencode/agents/*.md"
+        - .concord/instructions/evidence.md
+      run: bin/oc-test preflight-gate -- {push_files}
+
+preflight-battery:
+  # Custom hooks need a file source for Lefthook to apply their globs.
+  files: git ls-files
   parallel: false
   commands:
     gofmt:
@@ -44,19 +61,19 @@ pre-push:
         - .golangci.yml
         - .github/workflows/ci.yml
         - lefthook.yml
-      run: bin/oc-test preflight-gate -- bash -c 'unformatted="$(gofmt -l .)" || exit 1; printf "%s\n" "$unformatted"; test -z "$unformatted"'
+      run: bash -c 'unformatted="$(gofmt -l .)" || exit 1; printf "%s\n" "$unformatted"; test -z "$unformatted"'
     go-vet:
       glob: *go_planes
-      run: bin/oc-test preflight-gate -- go vet ./...
+      run: go vet ./...
     go-build:
       glob: *go_planes
-      run: bin/oc-test preflight-gate -- go build ./...
+      run: go build ./...
     go-compile-tests:
       glob: *go_planes
-      run: "bin/oc-test preflight-gate -- go test -run '^$' -timeout=15m ./..."
+      run: "go test -run '^$' -timeout=15m ./..."
     go-lint:
       glob: *go_planes
-      run: bin/oc-test preflight-gate -- go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1 run --output.text.colors=false ./...
+      run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1 run --output.text.colors=false ./...
     check-json:
       glob:
         - "contracts/*"
@@ -68,7 +85,7 @@ pre-push:
         - lefthook.yml
       env:
         CONCORD_REQUIRE_BUN: "1"
-      run: bin/oc-test preflight-gate -- python3 scripts/check-json.py --adapter-tests-external --contract-tests-external
+      run: python3 scripts/check-json.py --adapter-tests-external --contract-tests-external
     check-reachability:
       glob:
         - "*.go"
@@ -78,7 +95,7 @@ pre-push:
         - lefthook.yml
         - scripts/check-reachability.py
         - ".concord/docs/reachability-exceptions.v1.json"
-      run: bin/oc-test preflight-gate -- python3 scripts/check-reachability.py
+      run: python3 scripts/check-reachability.py
     check-primary-prompts:
       glob:
         - ".opencode/agents/*.md"
@@ -86,7 +103,7 @@ pre-push:
         - .concord/instructions/evidence.md
         - scripts/check-primary-prompts.py
         - lefthook.yml
-      run: bin/oc-test preflight-gate -- python3 scripts/check-primary-prompts.py
+      run: python3 scripts/check-primary-prompts.py
     check-complexity:
       glob:
         - "*.go"
@@ -95,4 +112,4 @@ pre-push:
         - .github/workflows/ci.yml
         - lefthook.yml
         - scripts/check-complexity.py
-      run: bin/oc-test preflight-gate -- python3 scripts/check-complexity.py
+      run: python3 scripts/check-complexity.py

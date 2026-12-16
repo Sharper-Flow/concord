@@ -12,10 +12,7 @@
 #                  is one admission and the slot is released between shards.
 #   conformance    Gated ten-process correctness conformance harness.
 #   preflight      Lefthook pre-push gates (lefthook.yml), pinned to v2.1.14.
-#   preflight-gate One pre-push gate command under smoke admission; the gates
-#                  in lefthook.yml run through this tier, so a normal push
-#                  enters host admission without anyone invoking this wrapper
-#                  by hand.
+#   preflight-gate The pre-push battery under one smoke admission.
 #
 # Smoke leaves out the packages CI splits into shard jobs (internal/store,
 # internal/agent, and cmd/concord). Its Go step is CI's "Test every package
@@ -37,18 +34,16 @@
 # store-shard, and conformance use full admission; the pre-push gates use smoke admission
 # through the preflight-gate tier, because they vet, build, lint, and compile
 # every package, which is heavy on a shared host when several worktrees push
-# at once. Each gate is its own smoke-lane admission. That lane is separate
+# at once. The battery shares one smoke-lane admission. That lane is separate
 # from the heavy lane full-tier suites use, so full-tier work does not block
 # a push's gates; another smoke-class run — another push's gates or a
 # smoke-tier test run — still contends. Inside a synchronous tool call a
 # gate waits up to the host's default 30 s (`OC_WORKLOAD_GATE_SYNC_WAIT_MS`)
 # for the lane before admission is refused (exit 75) and the push fails
-# closed. The preflight tier passes no admission class of its own: its
-# gates admit themselves, because one wrapper around the whole battery would
-# hold one admission lane for the entire run, and the host refuses a gate
-# nested inside a run that already holds a lane. When `oc-test-gate` is
+# closed. The preflight tier invokes the same hook as a normal push, which
+# admits the battery once. When `oc-test-gate` is
 # missing, heavy tiers refuse;
-# preflight-gate instead runs its one gate natively with a warning, because
+# preflight-gate instead runs the battery natively with a warning, because
 # a normal push must not lose a gate on a host that has no admission route
 # to enter. The continuous-integration workflow does not use this wrapper; it
 # calls the same underlying commands natively so its behavior stays
@@ -81,17 +76,17 @@ original_argv=("$(pwd -P)/bin/oc-test" "$@")
 
 usage() {
   cat >&2 <<'USAGE'
-Usage: bin/oc-test smoke | targeted -- <command> [args...] | broad -- <command> [args...] | store-shard <i> <n> | preflight-gate -- <command> [args...] | plan <targeted|broad> -- <command> [args...] | read-go ARTIFACT_DIR [package=TestName ...] | conformance | preflight
+Usage: bin/oc-test smoke | targeted -- <command> [args...] | broad -- <command> [args...] | store-shard <i> <n> | preflight-gate -- [files...] | plan <targeted|broad> -- <command> [args...] | read-go ARTIFACT_DIR [package=TestName ...] | conformance | preflight
 
   smoke          Go packages CI tests without shards, adapter suite, and JSON/law validation under host admission control
   targeted       Go literal fragments/anchored names, adapter test files, or one Python check/test script with native arguments
   broad          arbitrary caller command under full host admission (including suites/shards)
   store-shard    one CI shard of the local store suite under full host admission; run each index i=1..n as its own invocation
-  preflight-gate one pre-push gate command under smoke admission; runs natively, with a warning, when oc-test-gate is missing
+  preflight-gate pre-push battery for selected files under smoke admission
   plan         print command/admission/selection JSON without discovery or execution
   read-go      compare named expectations with retained shared Go producer artifacts
   conformance  ten-process SQLite correctness harness under host admission control
-  preflight    Lefthook pre-push gates from lefthook.yml; the gates admit themselves
+  preflight    Lefthook pre-push gates from lefthook.yml; the battery admits once
 
 Every tier limits each written file to OC_TEST_MAX_FILE_MIB (default 1024) MiB.
 USAGE
@@ -224,6 +219,15 @@ run_tier() {
   exit "$rc"
 }
 
+select_lefthook() {
+  if command -v lefthook >/dev/null 2>&1; then
+    lefthook_runner=(lefthook)
+  else
+    printf 'bin/oc-test: lefthook binary not found on PATH; using the pinned module.\n' >&2
+    lefthook_runner=(go run github.com/evilmartians/lefthook/v2@v2.1.14)
+  fi
+}
+
 tier="${1:-}"
 [[ -n "$tier" ]] || usage
 shift || true
@@ -288,23 +292,23 @@ case "$tier" in
     # Never install or mutate git hooks from here: lefthook.yml sets
     # no_auto_install, and installing hooks is a one-time contributor step
     # documented in CONTRIBUTING.md.
-    # No admission here: every gate command in lefthook.yml admits itself
-    # through the preflight-gate tier, because one wrapper around the whole
-    # battery would hold one admission lane for the entire run, and the host
-    # refuses a gate nested inside a run that already holds a lane.
-    if command -v lefthook >/dev/null 2>&1; then
-      run_tier preflight none lefthook run pre-push
-    else
-      printf 'bin/oc-test: lefthook binary not found on PATH; using the pinned module.\n' >&2
-      run_tier preflight none go run github.com/evilmartians/lefthook/v2@v2.1.14 run pre-push
-    fi
+    # The pre-push hook admits the complete battery.
+    select_lefthook
+    run_tier preflight none "${lefthook_runner[@]}" run pre-push
     ;;
   preflight-gate)
-    [[ $# -gt 0 ]] || usage
-    # One pre-push gate command, admitted by the host gate. A missing host
-    # gate must not strip the gate from a normal push: run it natively.
+    [[ "$consumed_separator" -eq 1 ]] || usage
+    select_lefthook
     run_tier_missing=run
-    run_tier preflight-gate smoke "$@"
+    run_tier preflight-gate smoke bash -o pipefail -c '
+      count="$1"; shift
+      runner=("${@:1:count}"); shift "$count"
+      if (($#)); then
+        printf "%s\0" "$@" | "${runner[@]}" run preflight-battery --files-from-stdin
+      else
+        "${runner[@]}" run preflight-battery --force
+      fi
+    ' preflight-gate "${#lefthook_runner[@]}" "${lefthook_runner[@]}" "$@"
     ;;
   *)
     usage

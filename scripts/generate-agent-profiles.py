@@ -26,7 +26,7 @@ STEP_HELPER_TASKS = {
     "concord-design": {"concord-implement", "concord-design", "concord-verify"},
     "concord-research": {"concord-research", "concord-advisor"},
 }
-STASH_DENIALS = ("git stash *", "git * stash *", "*/git stash *", "*/git * stash *")
+STASH_DENIALS = ("git stash *", "*/git stash *")
 STEP_HELPER_READ_ROUTE = ("read", "glob", "grep")
 STEP_HELPER_BOUNDARY = f"""## Shared boundaries
 

@@ -89,7 +89,7 @@ func TestSchemaFloorBaselineForward(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range migrations {
-		if m.Version >= 199 && m.Version <= 202 {
+		if m.Version >= 199 {
 			if err := applyMigration(ctx, db, m); err != nil {
 				t.Fatalf("migration %d: %v", m.Version, err)
 			}

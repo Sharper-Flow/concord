@@ -821,7 +821,7 @@ func foldWorkflowActionCheckpointed(ctx context.Context, tx *sql.Tx, event Event
 		return newFailure(KindIllegalLifecycleTransition, "fold_event", "checkpoint does not match the latest workflow action start epoch", false, "checkpoint the current workflow action attempt")
 	}
 	if !workflowCheckpointWriterAdmitted(executionActor, p.ActorRef, found) {
-		return newFailure(KindUnauthorized, "fold_event", "checkpoint actor does not hold the workflow writing authority", false, "checkpoint through the workflow actor that holds the writing authority")
+		return workflowWriterRefusalTx(ctx, tx, p.StepID, executionActor)
 	}
 	checkpointID, err := workflowCheckpointAtEpochTx(ctx, tx, event.SubjectID, p.StepID, expectedEpoch)
 	if err != nil {
@@ -831,6 +831,26 @@ func foldWorkflowActionCheckpointed(ctx context.Context, tx *sql.Tx, event Event
 		return newFailure(KindIllegalLifecycleTransition, "fold_event", fmt.Sprintf("step %s epoch %d already has checkpoint %s", p.StepID, expectedEpoch, checkpointID), false, "reread the work item and choose from its next valid intents; this attempt's checkpoint is already recorded")
 	}
 	return persistWorkflowCheckpointTx(ctx, tx, event, p)
+}
+
+func workflowWriterRefusalTx(ctx context.Context, tx *sql.Tx, stepID, actorRef string) error {
+	if actorRef == "" {
+		return newFailure(KindUnauthorized, "fold_event",
+			fmt.Sprintf("step %s cannot be written: no workflow actor holds the writing authority", stepID), false,
+			fmt.Sprintf("call start_execution on step %s from this session to open an attempt under this session", stepID))
+	}
+	var session sql.NullString
+	err := tx.QueryRowContext(ctx, `SELECT session_ref FROM workflow_actors WHERE actor_ref=?`, actorRef).Scan(&session)
+	if err != nil && err != sql.ErrNoRows {
+		return workflowProjectionError(err, "cannot read the workflow writing authority holder")
+	}
+	holder := "workflow actor " + actorRef
+	if session.Valid && session.String != "" {
+		holder = "session " + session.String
+	}
+	return newFailure(KindUnauthorized, "fold_event",
+		fmt.Sprintf("step %s cannot be written: the work item's workflow writing authority is held by %s", stepID, holder), false,
+		fmt.Sprintf("call start_execution on step %s from this session to open the next attempt under this session; the holder then loses writing authority on this work item", stepID))
 }
 
 func workflowCheckpointAtEpochTx(ctx context.Context, tx *sql.Tx, workID, stepID string, epoch int64) (string, error) {
@@ -1175,7 +1195,7 @@ func foldWorkflowActionFailed(ctx context.Context, tx *sql.Tx, event Event) erro
 		return newFailure(KindIllegalLifecycleTransition, "fold_event", "action failure does not match the latest workflow action start epoch", false, "fail the current workflow action attempt")
 	}
 	if !workflowCheckpointWriterAdmitted(executionActor, p.ActorRef, true) {
-		return newFailure(KindUnauthorized, "fold_event", "action failure actor does not hold the workflow writing authority", false, "fail the workflow action through the workflow actor that holds the writing authority")
+		return workflowWriterRefusalTx(ctx, tx, p.StepID, executionActor)
 	}
 	if err := requireActor(ctx, tx, p.ActorRef); err != nil {
 		return err

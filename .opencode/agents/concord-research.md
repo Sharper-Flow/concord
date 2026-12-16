@@ -4,7 +4,6 @@ mode: subagent
 permissions:
   - {"action": "edit", "resource": "*", "effect": "deny"}
   - {"action": "morph_edit", "resource": "*", "effect": "deny"}
-  - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
   - {"action": "execute", "resource": "*", "effect": "allow"}

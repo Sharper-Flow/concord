@@ -3,7 +3,6 @@ description: "Concord — self-sufficient primary agent; owns design, engineerin
 mode: primary
 permissions:
   - {"action": "edit", "resource": "*", "effect": "allow"}
-  - {"action": "read", "resource": "*", "effect": "allow"}
   - {"action": "glob", "resource": "*", "effect": "allow"}
   - {"action": "grep", "resource": "*", "effect": "allow"}
   - {"action": "question", "resource": "*", "effect": "allow"}

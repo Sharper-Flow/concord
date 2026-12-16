@@ -31,34 +31,24 @@ func TestNativeRunVerificationColumnUpgrade(t *testing.T) {
 		}
 	}
 	execInFold(t, s, `UPDATE workflow_native_runs SET verification_state='diverged_unexpected' WHERE phase='start'`, `UPDATE workflow_native_runs SET observation_id=NULL WHERE phase='health'`, `UPDATE external_observations SET verification_state='verified'`)
-	const columns = `work_id,run_id,phase,status,event_id,reporting_authority_ref,actor_ref,native_subject_ref,subject_digest,evidence_ref,evidence_digest,asserted_at,recorded_at,capture_method,observed_universe,freshness_policy_ref,divergence_policy_ref,observation_id`
-	snapshot := func() [][]any {
-		t.Helper()
-		rows, err := db.Query(`SELECT ` + columns + ` FROM workflow_native_runs ORDER BY phase`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
-		var all [][]any
-		for rows.Next() {
-			values := make([]any, 18)
-			dest := make([]any, len(values))
-			for i := range values {
-				dest[i] = &values[i]
-			}
-			if err := rows.Scan(dest...); err != nil {
-				t.Fatal(err)
-			}
-			all = append(all, values)
-		}
-		if err := rows.Err(); err != nil {
-			t.Fatal(err)
-		}
-		return all
-	}
-	before := snapshot()
+	const rowsQuery = `SELECT work_id,run_id,phase,status,event_id,reporting_authority_ref,actor_ref,native_subject_ref,subject_digest,evidence_ref,evidence_digest,asserted_at,recorded_at,capture_method,observed_universe,freshness_policy_ref,divergence_policy_ref,observation_id FROM workflow_native_runs ORDER BY phase`
+	before := retirementUpgradeRows(t, db, rowsQuery)
 	if len(before) != 2 {
 		t.Fatalf("fixture rows = %d", len(before))
+	}
+	const tableSchema = `SELECT type,name,sql FROM sqlite_schema WHERE tbl_name='workflow_native_runs' ORDER BY type,name`
+	schemaBefore := retirementUpgradeRows(t, db, tableSchema)
+	const droppedColumn = ",\n    verification_state     TEXT NOT NULL DEFAULT 'unverified' CHECK(verification_state IN ('unverified','verified','diverged_expected','diverged_unexpected','unverifiable'))"
+	wantSchema := make([][]any, 0, len(schemaBefore))
+	for _, row := range schemaBefore {
+		if row[0] == "table" {
+			ddl, _ := row[2].(string)
+			if !strings.Contains(ddl, droppedColumn) {
+				t.Fatalf("predecessor table DDL lacks the dropped column definition: %s", ddl)
+			}
+			row = []any{row[0], row[1], strings.Replace(ddl, droppedColumn, "", 1)}
+		}
+		wantSchema = append(wantSchema, row)
 	}
 	report, err := Upgrade(ctx, path)
 	if err != nil {
@@ -74,14 +64,11 @@ func TestNativeRunVerificationColumnUpgrade(t *testing.T) {
 	if count != 0 {
 		t.Fatal("verification_state remains after upgrade")
 	}
-	if after := snapshot(); !reflect.DeepEqual(before, after) {
+	if after := retirementUpgradeRows(t, db, rowsQuery); !reflect.DeepEqual(before, after) {
 		t.Fatalf("rows changed: before=%v after=%v", before, after)
 	}
-	if err := db.QueryRow(`SELECT count(*) FROM sqlite_schema WHERE type='trigger' AND tbl_name='workflow_native_runs'`).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	if count != 5 {
-		t.Fatalf("native run trigger count = %d, want 5", count)
+	if got := retirementUpgradeRows(t, db, tableSchema); !reflect.DeepEqual(got, wantSchema) {
+		t.Fatalf("upgraded native run schema = %v, want %v", got, wantSchema)
 	}
 	reports := readNativeRuns(t, s, work)
 	if len(reports) != 2 || reports[0].Phase != "health" || reports[0].VerificationState != "unverified" || reports[1].Phase != "start" || reports[1].VerificationState != "verified" {

@@ -472,9 +472,7 @@ func workflowPlanActionOwnerTx(ctx context.Context, tx *sql.Tx, workID, actionID
 	if owner != "" {
 		return owner, nil
 	}
-	if workflowRecordAction(actionID) && plan != nil {
-		owner = workflowPlanDeclaringStep(plan, actionID)
-	}
+	owner, _ = workflowRetainedRecordOwner(plan, actionID, nil)
 	if owner == "" {
 		return step, newFailure(KindIllegalLifecycleTransition, "workflow_action", "action is not declared on a frontier step", false, workflowFrontierRemedy(plan))
 	}
@@ -482,10 +480,19 @@ func workflowPlanActionOwnerTx(ctx context.Context, tx *sql.Tx, workID, actionID
 	if err != nil {
 		return step, err
 	}
-	if !records[actionID] {
+	owner, retained := workflowRetainedRecordOwner(plan, actionID, records)
+	if !retained {
 		return step, newFailure(KindIllegalLifecycleTransition, "workflow_action", "action has no current record to replace", false, "record it on its frontier step first")
 	}
 	return owner, nil
+}
+
+func workflowRetainedRecordOwner(plan *WorkflowStepPlan, actionID string, records map[string]bool) (string, bool) {
+	if plan == nil || !workflowRecordAction(actionID) {
+		return "", false
+	}
+	owner := workflowPlanDeclaringStep(plan, actionID)
+	return owner, owner != "" && records[actionID]
 }
 
 func workflowPlanFrontierActionOwner(plan *WorkflowStepPlan, actionID string) string {

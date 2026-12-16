@@ -51,6 +51,8 @@ case "$1" in
 esac
 while [[ "$1" != -- ]]; do shift; done
 shift
+[[ "${{REFUSE_GATE:-}}" != 1 ]] || exit 75
+export FAKE_ADMITTED=1
 exec "$@"
 """
 
@@ -62,6 +64,8 @@ import resource
 import sys
 
 name = Path(sys.argv[0]).name
+files = (sys.stdin.buffer.read().decode().split("\\0")[:-1]
+         if name in ("lefthook", "go") and "--files-from-stdin" in sys.argv else None)
 if name == "python3" and len(sys.argv) > 1 and (
         sys.argv[1].endswith("/scripts/local-test-plan.py")
         or sys.argv[1].endswith("/scripts/go-test-shard.py")
@@ -77,6 +81,8 @@ with open(os.environ["COMMAND_RECORD"], "a") as record:
         "conformance_long": os.environ.get("CONCORD_CONFORMANCE_LONG"),
         "rerun_frame": {{k: v for k, v in os.environ.items() if k.startswith("OC_TEST_GATE_RERUN_ARG")}},
         "fsize": resource.getrlimit(resource.RLIMIT_FSIZE),
+        "files": files,
+        "admitted": os.environ.get("FAKE_ADMITTED"),
     }}) + "\\n")
 if os.environ.get("FAIL_COMMAND") == name:
     sys.exit(7)
@@ -379,7 +385,7 @@ class TierRoutingTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.gate_frame, {})
         self.assertEqual(result.gate_class, "smoke")
-        self.assertEqual(result.calls[0]["command"], "probe")
+        self.assertEqual(result.calls[0]["files"], ["probe"])
 
     def test_targeted_preserves_failure(self):
         result = self.run_wrapper("targeted", "--", "python3", "scripts/test-probe.py", failure="python3")
@@ -588,7 +594,7 @@ class TierRoutingTest(unittest.TestCase):
         for args in ((), ("unknown",), ("full",), ("smoke", "extra"),
                      ("conformance", "extra"), ("targeted",), ("targeted", "--"),
                      ("preflight", "extra"), ("preflight", "--"), ("broad",), ("plan",),
-                     ("preflight-gate",), ("preflight-gate", "--"),
+                     ("preflight-gate",),
                      ("store-shard",), ("store-shard", "1"), ("store-shard", "1", "7", "extra"),
                      ("store-shard", "--", "1", "7"), ("store-shard", "0", "7"),
                      ("store-shard", "8", "7"), ("store-shard", "1", "0"),
@@ -657,14 +663,22 @@ class TierRoutingTest(unittest.TestCase):
         self.assertIn("FAIL preflight (exit 7)", result.stderr)
         self.assertNotIn("PASS preflight", result.stdout)
 
+    def test_empty_battery_selection_forces_inner_hook(self):
+        result = self.run_wrapper("preflight-gate", "--")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.gate_class, "smoke")
+        self.assertEqual(result.calls[0]["args"], ["run", "preflight-battery", "--force"])
+
     def test_preflight_gate_admits_one_command_under_smoke_admission(self):
-        args = ["a file.go", "", "$(exit 99)", "--flag"]
-        result = self.run_wrapper("preflight-gate", "--", "probe", *args)
+        args = ["a file.go", "$(exit 99)", "--flag"]
+        result = self.run_wrapper("preflight-gate", "--", *args)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.gate_class, "smoke")
         self.assertEqual(len(result.calls), 1)
-        self.assertEqual(result.calls[0]["command"], "probe")
-        self.assertEqual(result.calls[0]["args"], args)
+        self.assertEqual(result.calls[0]["command"], "lefthook")
+        self.assertEqual(result.calls[0]["args"], ["run", "preflight-battery", "--files-from-stdin"])
+        self.assertEqual(result.calls[0]["files"], args)
+        self.assertEqual(result.calls[0]["admitted"], "1")
         self.assertEqual(result.calls[0]["cwd"], result.repo_root)
         self.assertEqual(result.calls[0]["selected_product"], "poison-product")
         self.assertIn("START preflight-gate", result.stdout)
@@ -672,7 +686,7 @@ class TierRoutingTest(unittest.TestCase):
         self.assertIn("PASS preflight-gate", result.stdout)
 
     def test_preflight_gate_failure_propagates(self):
-        result = self.run_wrapper("preflight-gate", "--", "probe", failure="probe")
+        result = self.run_wrapper("preflight-gate", "--", "probe", failure="lefthook")
         self.assertEqual(result.returncode, 7, result.stderr)
         self.assertIn("FAIL preflight-gate (exit 7)", result.stderr)
         self.assertNotIn("PASS preflight-gate", result.stdout)
@@ -683,7 +697,9 @@ class TierRoutingTest(unittest.TestCase):
         result = self.run_wrapper("preflight-gate", "--", "probe", with_gate=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.gate_class, "")
-        self.assertEqual([call["command"] for call in result.calls], ["probe"])
+        self.assertEqual([call["command"] for call in result.calls], ["lefthook"])
+        self.assertEqual(result.calls[0]["files"], ["probe"])
+        self.assertIsNone(result.calls[0]["admitted"])
         self.assertIn("oc-test-gate not found", result.stderr)
         self.assertIn("not admission-controlled", result.stderr)
         # Nothing was admitted, so the run waits for no lane.
@@ -691,12 +707,28 @@ class TierRoutingTest(unittest.TestCase):
 
     def test_preflight_gate_without_gate_still_blocks_the_push_on_failure(self):
         result = self.run_wrapper("preflight-gate", "--", "probe", with_gate=False,
-                                  failure="probe")
+                                  failure="lefthook")
         self.assertEqual(result.returncode, 7, result.stderr)
         self.assertEqual(result.gate_class, "")
-        self.assertEqual([call["command"] for call in result.calls], ["probe"])
+        self.assertEqual([call["command"] for call in result.calls], ["lefthook"])
         self.assertIn("FAIL preflight-gate (exit 7)", result.stderr)
         self.assertNotIn("PASS preflight-gate", result.stdout)
+
+    def test_preflight_gate_refusal_never_runs_battery(self):
+        result = self.run_wrapper("preflight-gate", "--", "a.go", env_extra={"REFUSE_GATE": "1"})
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertEqual(result.calls, [])
+
+    def test_preflight_gate_without_lefthook_runs_pinned_module(self):
+        result = self.run_wrapper("preflight-gate", "--", "a.go",
+                                  commands=("go", "bun", "python3", "probe"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.gate_class, "smoke")
+        self.assertEqual(result.calls[0]["args"], [
+            "run", "github.com/evilmartians/lefthook/v2@v2.1.14",
+            "run", "preflight-battery", "--files-from-stdin"])
+        self.assertEqual(result.calls[0]["files"], ["a.go"])
+        self.assertEqual(result.calls[0]["admitted"], "1")
 
 
 class StoreShardTierTest(unittest.TestCase):
@@ -769,15 +801,123 @@ class StoreShardTierTest(unittest.TestCase):
 
 
 class LefthookPreflightAdmissionTest(unittest.TestCase):
-    """A normal push enters host admission: every pre-push gate in
-    lefthook.yml runs through the preflight-gate tier, and the battery keeps
-    its within-push serialization."""
+    """The pre-push hook admits one serial battery."""
+
+    def test_pre_push_admits_one_battery(self):
+        config = yaml.safe_load((REPOSITORY / "lefthook.yml").read_text())
+        commands = config["pre-push"]["commands"]
+        self.assertEqual(len(commands), 1, "pre-push must admit one battery, not each gate")
+
+    def test_real_lefthook_admits_one_battery(self):
+        lefthook = shutil.which("lefthook")
+        if not lefthook:
+            self.skipTest("lefthook is not installed")
+        version = subprocess.run([lefthook, "version"], capture_output=True, text=True, check=True).stdout
+        if "2.1.14" not in version:
+            self.skipTest("lefthook 2.1.14 is not installed")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "bin").mkdir()
+            shutil.copyfile(REPOSITORY / "lefthook.yml", root / "lefthook.yml")
+            shutil.copyfile(REPOSITORY / "bin/oc-test", root / "bin/oc-test")
+            (root / "bin/oc-test").chmod(0o755)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
+            def git(*args, data=None):
+                return subprocess.run(["git", *args], cwd=root, input=data, capture_output=True,
+                                      check=True, env=dict(os.environ, GIT_AUTHOR_NAME="Fixture",
+                                      GIT_AUTHOR_EMAIL="fixture@example.invalid",
+                                      GIT_COMMITTER_NAME="Fixture",
+                                      GIT_COMMITTER_EMAIL="fixture@example.invalid")).stdout.strip()
+            blob = git("hash-object", "-w", "--stdin", data=(root / "lefthook.yml").read_bytes())
+            tree = git("mktree", data=b"100644 blob " + blob + b"\tlefthook.yml\n")
+            commit = git("commit-tree", tree.decode(), data=b"fixture\n")
+            git("symbolic-ref", "HEAD", "refs/heads/main")
+            git("update-ref", "refs/heads/main", commit.decode())
+            git("update-ref", "refs/remotes/origin/main", commit.decode())
+            git("config", "remote.origin.url", "https://example.invalid/fixture")
+            git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+            git("config", "branch.main.remote", "origin")
+            git("config", "branch.main.merge", "refs/heads/main")
+            git("config", "push.default", "upstream")
+            git("read-tree", tree.decode())
+            self.assertEqual(git("diff", "--name-only", "HEAD", "@{push}"), b"")
+            gate = root / "bin/oc-test-gate"
+            gate.write_text('#!/bin/bash\nprintf "%s\\n" "$1" >>"$ADMISSIONS"\n'
+                            '[[ "${REFUSE:-}" != 1 ]] || exit 75\n'
+                            'printf "%s\\0" "$@" >"$GATE_ARGS"\n'
+                            'export FAKE_ADMITTED=1\nshift 2\nexec "$@"\n')
+            gate.chmod(0o755)
+            (root / "bin/lefthook").symlink_to(lefthook)
+            for name in ("go", "gofmt", "python3"):
+                stub = root / "bin" / name
+                stub.write_text('#!/bin/bash\nprintf "%s\\n" "${0##*/} $*" >>"$CALLS"\n'
+                                '[[ "${REQUIRE_ADMISSION:-}" != 1 || "${FAKE_ADMITTED:-}" == 1 ]] || exit 42\n'
+                                '[[ "${FAIL_NATIVE:-}" != "${0##*/}" ]]\n')
+                stub.chmod(0o755)
+            env = dict(os.environ, PATH=f"{root / 'bin'}:/usr/bin:/bin",
+                       ADMISSIONS=str(root / "admissions"), CALLS=str(root / "calls"),
+                       GATE_ARGS=str(root / "gate-args"), REQUIRE_ADMISSION="1")
+            cases = [
+                (["--files-from-stdin"], b"lefthook.yml\0", 9),
+                (["--files-from-stdin"], b"src/a.go\0notes.txt\0", 7),
+                (["--files-from-stdin"], b"scripts/check-json.py\0notes.txt\0", 1),
+                (["--files-from-stdin"], b"notes.txt\0", 0),
+                (["--files-from-stdin"], b"odd ' $(touch INJECTED).go\0", 7),
+                (["--files-from-stdin"], b"line\nbreak.go\0", 7),
+                (["--file", "scripts/check-json.py"], None, 1),
+                (["--force"], None, 9),
+                (["--all-files"], None, 9),
+            ]
+            for args, files, expected in cases:
+                with self.subTest(args=args, files=files):
+                    for record in ("admissions", "calls"):
+                        (root / record).unlink(missing_ok=True)
+                    result = subprocess.run([lefthook, "run", "pre-push", *args],
+                                            cwd=root, env=env, input=files,
+                                            capture_output=True, check=False)
+                    self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
+                    admissions = (root / "admissions")
+                    calls = (root / "calls")
+                    self.assertEqual(admissions.read_text().splitlines() if admissions.exists() else [],
+                                     ["smoke"])
+                    self.assertEqual(len(calls.read_text().splitlines()) if calls.exists() else 0, expected)
+                    if args == ["--force"]:
+                        self.assertEqual((root / "gate-args").read_bytes().split(b"\0")[-4:],
+                                         [b"preflight-gate", b"1", b"lefthook", b""])
+                    if files == b"lefthook.yml\0":
+                        self.assertCountEqual(calls.read_text().splitlines(), [
+                            "gofmt -l .",
+                            "go vet ./...",
+                            "go build ./...",
+                            "go test -run ^$ -timeout=15m ./...",
+                            "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1 run --output.text.colors=false ./...",
+                            "python3 scripts/check-json.py --adapter-tests-external --contract-tests-external",
+                            "python3 scripts/check-reachability.py",
+                            "python3 scripts/check-primary-prompts.py",
+                            "python3 scripts/check-complexity.py",
+                        ])
+                    self.assertFalse((root / "INJECTED").exists())
+            for extra in ({"REFUSE": "1"}, {"FAIL_NATIVE": "go"}):
+                with self.subTest(failure=extra):
+                    (root / "calls").unlink(missing_ok=True)
+                    result = subprocess.run([lefthook, "run", "pre-push", "--files-from-stdin"],
+                                            cwd=root, env=dict(env, **extra), input=b"lefthook.yml\0",
+                                            capture_output=True, check=False)
+                    self.assertNotEqual(result.returncode, 0)
+                    if "REFUSE" in extra:
+                        self.assertFalse((root / "calls").exists())
+            gate.unlink()
+            result = subprocess.run([lefthook, "run", "pre-push", "--files-from-stdin"],
+                                    cwd=root, env=dict(env, REQUIRE_ADMISSION="0"), input=b"lefthook.yml\0",
+                                    capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
+            self.assertIn(b"oc-test-gate not found", result.stdout + result.stderr)
 
     def test_primary_prompt_gate_runs_checker_for_its_inputs(self):
         config = yaml.safe_load((REPOSITORY / "lefthook.yml").read_text())
-        gate = config["pre-push"]["commands"]["check-primary-prompts"]
+        gate = config["preflight-battery"]["commands"]["check-primary-prompts"]
         self.assertEqual(gate["run"],
-                         "bin/oc-test preflight-gate -- python3 scripts/check-primary-prompts.py")
+                         "python3 scripts/check-primary-prompts.py")
         self.assertEqual(set(gate["glob"]), {
             ".opencode/agents/*.md",
             "examples/opencode/agents/*.md",
@@ -788,18 +928,16 @@ class LefthookPreflightAdmissionTest(unittest.TestCase):
 
     def test_every_pre_push_gate_runs_through_admission(self):
         config = yaml.safe_load((REPOSITORY / "lefthook.yml").read_text())
-        commands = config["pre-push"]["commands"]
-        self.assertTrue(commands, "lefthook.yml lost its pre-push gates")
+        self.assertEqual(config["pre-push"]["commands"]["battery"]["run"],
+                         "bin/oc-test preflight-gate -- {push_files}")
+        commands = config["preflight-battery"]["commands"]
+        self.assertEqual(len(commands), 9)
         for name, spec in commands.items():
             run = spec["run"]
             with self.subTest(gate=name):
-                self.assertTrue(
-                    run.startswith("bin/oc-test preflight-gate -- "),
-                    f"gate {name} bypasses admission: {run!r}")
-                self.assertTrue(
-                    run.removeprefix("bin/oc-test preflight-gate -- ").strip(),
-                    f"gate {name} wraps an empty command")
-        self.assertFalse(config["pre-push"].get("parallel", True),
+                self.assertTrue(run.strip(), f"gate {name} is empty")
+                self.assertNotIn("bin/oc-test", run)
+        self.assertFalse(config["preflight-battery"].get("parallel", True),
                          "within-push gate serialization was lost")
 
 

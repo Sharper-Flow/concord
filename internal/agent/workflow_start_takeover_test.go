@@ -62,6 +62,47 @@ func actorRefOf(grant Authority) string {
 	return store.DeriveWorkflowActorRef(grant.PrincipalRef, grant.ClientRef, grant.AgentRef, grant.SessionRef)
 }
 
+func TestStartExecutionTakeoverFromResumedSession(t *testing.T) {
+	t.Parallel()
+	f := newTakeoverFixture(t)
+	ctx := context.Background()
+	grant, err := f.service.Authorize(ctx, Invocation{
+		ClientRef: f.ownerGrant.ClientRef, PrincipalRef: f.ownerGrant.PrincipalRef,
+		SessionRef: "resumed-session", AgentRef: f.ownerGrant.AgentRef,
+		Directory: "/repo", Worktree: "/repo-wt", ManifestDigest: agentcontract.ManifestDigest,
+		RequiredCapability: "work_transition", ProductID: "product-1", ProjectID: "project-1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resumed := mutationEnvelope(grant, f.owner.ScopeVersion)
+	resumed.RequestID = "resumed-request"
+	if first := f.action(t, f.owner, "start_execution", "owner-start-resume"); first.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("owner start: %+v", first.Error)
+	}
+	refused := f.action(t, resumed, "checkpoint_execution", "resumed-refused")
+	if refused.Error == nil || refused.Error.Kind != "unauthorized" || refused.Error.EffectState != agentcontract.EffectNone {
+		t.Fatalf("resumed checkpoint = %+v, want unauthorized with no effect", refused.Error)
+	}
+	recovery, _ := refused.Error.Details["recovery_detail"].(string)
+	if !strings.Contains(refused.Error.Message, f.ownerGrant.SessionRef) || !strings.Contains(refused.Error.Message, "implement") ||
+		!strings.Contains(recovery, "start_execution") || !strings.Contains(recovery, "implement") {
+		t.Fatalf("refusal message %q recovery %q does not identify holder, step and recovery", refused.Error.Message, recovery)
+	}
+	if start := f.action(t, resumed, "start_execution", "resumed-start"); start.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("resumed start: %+v", start.Error)
+	}
+	if epoch, actor := latestExecutionStart(t, f.s); epoch != 2 || actor != actorRefOf(grant) {
+		t.Fatalf("resumed start epoch %d actor %s, want epoch 2 held by resumed session", epoch, actor)
+	}
+	if checkpoint := f.action(t, resumed, "checkpoint_execution", "resumed-checkpoint"); checkpoint.Outcome != agentcontract.OutcomeOK {
+		t.Fatalf("resumed checkpoint: %+v", checkpoint.Error)
+	}
+	if stale := f.action(t, f.owner, "checkpoint_execution", "owner-stale-resume"); stale.Error == nil || stale.Error.Kind != "unauthorized" {
+		t.Fatalf("old holder checkpoint = %+v, want unauthorized", stale.Error)
+	}
+}
+
 func TestStartExecutionTakeoverKeepsEpochWriterAuthority(t *testing.T) {
 	t.Parallel()
 	f := newTakeoverFixture(t)

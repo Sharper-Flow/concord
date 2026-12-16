@@ -79,7 +79,7 @@ func assertWorkPinReplacementAdmission(t *testing.T, s *Store, workID string, pi
 			}
 			continue
 		}
-		if intent.ActionID == "insert_step" || intent.ActionID == "pick_type" || intent.ActionID == "complete" || (!workflowRecordAction(intent.ActionID) && slices.ContainsFunc(WorkflowStepPlanFrontier(*plan), func(step WorkflowPlanStep) bool {
+		if intent.ActionID == "insert_step" || intent.ActionID == "pick_type" || (intent.ActionID == "complete" && WorkflowStepPlanComplete(*plan)) || (!workflowRecordAction(intent.ActionID) && slices.ContainsFunc(WorkflowStepPlanFrontier(*plan), func(step WorkflowPlanStep) bool {
 			return workflowPlanAllowsAction(plan, step.ID, intent.ActionID)
 		})) {
 			continue

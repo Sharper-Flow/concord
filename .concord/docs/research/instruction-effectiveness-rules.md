@@ -41,37 +41,40 @@ for each group and each branch, freeze fixtures and budget sessions separately.
 
 ### Enforcement references
 
-- `E1`: [profile generator](../../../scripts/generate-agent-profiles.py#L16-L28)
+Except `E2`, these links open the cited code at the source commit, so their
+line ranges stay fixed. Later revisions may move or remove the named symbols.
+
+- `E1`: [profile generator `STASH_DENIALS` and `STEP_HELPER_BOUNDARY`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/generate-agent-profiles.py#L16-L28)
   emits stash command-pattern denials and describes helper refusal boundaries;
-  [projection](../../../scripts/generate-agent-profiles.py#L290-L304) appends
-  denials. Pattern restrictions are not a sandbox.
+  [projection `primary_projection`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/generate-agent-profiles.py#L290-L304)
+  appends denials. Pattern restrictions are not a sandbox.
 - `E2`: the `concord-implement` profile in the
   [profile manifest](../../../contracts/agent-primary-profiles.v1.json) denies
   named workflow-writing tools (`denied_concord_tools`) and command patterns
   (`bash`) to the implement helper. That is not proof that all mutation routes
   are impossible.
-- `E3`: [repository guidance checker](../../../scripts/check-agents-md.py#L130-L165)
+- `E3`: [repository guidance checker `check_budget`, `check_paths` and `check_ci_commands`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/check-agents-md.py#L130-L165)
   checks a line budget, certain backticked paths and exact CI command copies.
-  The [checker description](../../../scripts/check-agents-md.py#L20-L46) reports
+  The [checker module docstring](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/check-agents-md.py#L20-L46) reports
   four stale CI-command copies as its historical failure class; it does not
   establish instruction-following behavior.
-- `E4`: [profile generator](../../../scripts/generate-agent-profiles.py#L337-L353)
-  checks generated projection equality; [skill checks](../../../scripts/check-agent-contracts.py#L623-L719)
+- `E4`: [profile generator `main --check`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/generate-agent-profiles.py#L337-L353)
+  checks generated projection equality; [skill checks `_check_shipped_skills`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/check-agent-contracts.py#L623-L719)
   inspect admitted inventory, frontmatter and references. Neither proves an
   agent selects a skill or refrains from hand-editing.
-- `E5`: [primary prompt check](../../../scripts/check-primary-prompts.py#L152-L168)
-  and [its marker checks](../../../scripts/check-primary-prompts.py#L379-L389)
+- `E5`: [primary prompt check marker tuples](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/check-primary-prompts.py#L152-L168)
+  and [their checks in `check_primary_prompts`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/check-primary-prompts.py#L379-L389)
   check selected phrases. Phrase presence is not behavioral enforcement.
-- `E6`: [public content check](../../../scripts/check-public-content.py#L13-L30)
+- `E6`: [public content check `PATTERNS`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/check-public-content.py#L13-L30)
   matches selected private-content and credential patterns; it cannot recognize
-  all private information. [Pre-push configuration](../../../lefthook.yml#L1-L23)
+  all private information. [Pre-push configuration header](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/lefthook.yml#L1-L23)
   describes conditional gates, not a mechanism that makes bypass impossible.
-- `E7`: [transaction-scope check](../../../internal/store/txscope_test.go#L40-L83)
+- `E7`: [transaction-scope check `TestTxScope`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/internal/store/txscope_test.go#L40-L83)
   scans selected production Go files for specified AST patterns; its
-  [discovery scope](../../../internal/store/txscope_test.go#L185-L200) and
-  [function scan](../../../internal/store/txscope_test.go#L283-L320) limit the
+  [discovery scope in `scanTxScope`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/internal/store/txscope_test.go#L185-L200) and
+  [function scan `scanTxScopeFunction`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/internal/store/txscope_test.go#L283-L320) limit the
   claim. It is not a proof of every possible transaction call path.
-- `E8`: [visual-approval contract tests](../../../scripts/test-agent-contracts.py#L737-L761)
+- `E8`: [visual-approval contract tests `LinearVisualApprovalContractTests`](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/scripts/test-agent-contracts.py#L737-L761)
   assert the asking clauses and two skill pointers by phrase. They do not show
   that an agent embeds screenshots or links a preview.
 

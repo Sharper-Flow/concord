@@ -13,9 +13,7 @@ permissions:
   - {"action": "shell", "resource": "sudo *", "effect": "deny"}
   - {"action": "shell", "resource": "rm -rf / *", "effect": "deny"}
   - {"action": "shell", "resource": "git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "git * stash *", "effect": "deny"}
   - {"action": "shell", "resource": "*/git stash *", "effect": "deny"}
-  - {"action": "shell", "resource": "*/git * stash *", "effect": "deny"}
   - {"action": "subagent", "resource": "*", "effect": "allow"}
 ---
 

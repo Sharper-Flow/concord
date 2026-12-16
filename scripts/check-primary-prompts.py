@@ -97,6 +97,7 @@ PLANNER_EDIT_PROBES = (
 PLANNER_BASH_PROBES = (
     ("git status", "allow"),
     ("git log --oneline -5", "allow"),
+    ("git log --grep stash", "allow"),
     ("gh pr view 12", "allow"),
     ("gh pr checks 12", "allow"),
     ("gh release list", "allow"),

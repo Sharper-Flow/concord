@@ -155,6 +155,36 @@ class ProfileTests(unittest.TestCase):
             last_shell = next(rule for rule in reversed(rules) if checks.wildcard_match("shell", rule["action"]))
             self.assertEqual((last_shell["resource"], last_shell["effect"]) == ("*", "deny"), not utility["allowed_commands"], utility["id"])
 
+    def test_stash_denials_do_not_override_other_git_commands(self):
+        projections = [
+            (profile["id"], generator.primary_projection(profile, "Role\n"))
+            for profile in self.profiles["profiles"] if "bash" in profile
+        ]
+        projections += [
+            (utility["id"], generator.utility_projection(utility))
+            for utility in self.manifest["utilities"] if utility["allowed_commands"]
+        ]
+        mentions = (
+            "git log --grep stash", "git -C repo log --grep stash",
+            'git commit -m "fix stash now"', 'git -C repo commit -m "fix stash now"',
+        )
+        for name, text in projections:
+            rules = [{"action": "*", "resource": "*", "effect": "allow"},
+                     *checks.v2_rules(checks.split_frontmatter(text))]
+            def effect(command):
+                return next((rule["effect"] for rule in reversed(rules)
+                             if checks.wildcard_match("shell", rule["action"])
+                             and checks.wildcard_match(command, rule["resource"])), "ask")
+            with self.subTest(profile=name):
+                for command in ("git stash", "git stash push -m x", "git stash list", "/usr/bin/git stash pop"):
+                    self.assertEqual(effect(command), "deny", command)
+                for command in mentions:
+                    for pattern in generator.STASH_DENIALS:
+                        self.assertFalse(checks.wildcard_match(command, pattern), (command, pattern))
+                if any(rule["action"] == "shell" and rule["resource"] == "git log *"
+                       and rule["effect"] == "allow" for rule in rules):
+                    self.assertEqual(effect("git log --grep stash"), "allow")
+
     def test_utilities_keep_execute(self):
         for utility in self.manifest["utilities"]:
             with self.subTest(utility=utility["id"]):

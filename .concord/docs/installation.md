@@ -429,8 +429,15 @@ before using adapter tools.
 ## Version and migration policy
 
 One Concord semantic version covers the core, adapter, contracts, workflows,
-and shipped skills. Conventional commits determine the next release. A release
-is immutable: install or upgrade to a published version rather than changing
-files inside its version directory. Installation runs the candidate's explicit
-upgrade before activation; migration preserves the database authority and recovery
-contract.
+and shipped skills. Squash-merged conventional titles determine the next
+version: breaking changes require a major release, `feat` a minor release,
+and `fix` a patch. The highest required version change since the last release
+wins. Other types do not require a release by themselves.
+The [release script](../../scripts/release.py) also requires at least a patch
+when files it tracks as shipped change. For example, a `docs:` change to a
+shipped skill triggers a patch; editing this guide alone does not.
+
+A release is immutable: install or upgrade to a published version rather than
+changing files inside its version directory. Installation runs the candidate's
+explicit upgrade before activation; migration preserves the database authority
+and recovery contract.

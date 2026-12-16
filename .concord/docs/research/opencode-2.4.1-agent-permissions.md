@@ -41,16 +41,24 @@ Thus later layers matter, but a saved approval does not override a configured
 deny.
 
 [`Wildcard.match`](https://github.com/anomalyco/opencode/blob/v2.4.1/packages/core/src/util/wildcard.ts#L3-L14)
-turns `*` into `.*`, including spaces, and makes a trailing ` *` optional.
+turns `*` into `.*`, which also matches spaces, and makes a trailing ` *`
+optional.
 Consequently `git log *` matches bare `git log`, and `git * stash *`
 compiles to `git .* stash( .*)?` within an anchored expression.
 
 When the shell scanner cannot analyze a command,
 [`ShellPermissions`](https://github.com/anomalyco/opencode/blob/v2.4.1/packages/core/src/shell/permissions.ts#L19-L39)
 returns `UnverifiableError` if any rule denying the shell action exists.
-The [shell tool](https://github.com/anomalyco/opencode/blob/v2.4.1/packages/core/src/tool/plugin/shell.ts#L337-L354)
+The [shell tool](https://github.com/anomalyco/opencode/blob/v2.4.1/packages/core/src/tool/plugin/shell.ts#L340-L354)
 supplies the agent and session rules before executing the command. The audit
-nevertheless found that the scanner analyzed 16 ordinary dynamic forms.
+tried 16 ordinary dynamic command forms, and the scanner analyzed each, so
+those forms do not reach this refusal.
+
+When the scanner succeeds, each scanned command becomes its own
+[shell permission resource](https://github.com/anomalyco/opencode/blob/v2.4.1/packages/core/src/shell/permissions.ts#L50-L57),
+taken from the
+[scanner's per-command text](https://github.com/anomalyco/opencode/blob/v2.4.1/packages/core/src/shell/parse.ts#L186-L259).
+A command after `&&` or `;` is therefore matched on its own.
 
 ### Audit results and current main
 
@@ -75,9 +83,11 @@ Mode availability. Neither grant was missing.
   global shell rules.
 
 The current [Concord profile](../../../.opencode/agents/Concord.md) retains
-`sudo *` and `rm -rf / *` denies. The audit treated their bare-form matching
-as intended hygiene, not a security sandbox; wrappers and alternate spellings
-are not comprehensively blocked.
+`sudo *` and `rm -rf / *` denies. They refuse a scanned command only when its
+text is `sudo` or `rm -rf /`, optionally followed by a space and arguments.
+They do not refuse `env sudo ...`, `/usr/bin/sudo ...`, `rm -fr /`,
+`rm -rf /*` or `rm -rf /home`. The audit treated this as intended hygiene,
+not a security sandbox.
 
 ## Limitations
 

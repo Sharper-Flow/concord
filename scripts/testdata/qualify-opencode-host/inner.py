@@ -349,10 +349,12 @@ def main(scenario):
                       "settings": {"baseURL": f"http://{server.server_address[0]}:{server.server_port}/v1"},
                       "models": {"model": {"name": "Qualification"}}}},
     }))
+    db_dir = home / ".local/state/concord-qualification"
+    db_dir.mkdir(parents=True, exist_ok=True)
     env = {"HOME": str(home), "PATH": "/tmp/oc/node_modules/.bin:/usr/bin:/bin", "LANG": "C.UTF-8",
            "OPENCODE_DISABLE_MODELS_FETCH": "true", "OPENCODE_DB": "/tmp/work/qualification.db", "XDG_CONFIG_HOME": str(home / ".config"),
            "XDG_DATA_HOME": str(home / ".local/share"), "XDG_STATE_HOME": str(home / ".local/state"),
-           "XDG_CACHE_HOME": str(home / ".cache"), "CONCORD_DB_PATH": str(home / ".local/share/concord/qualification.db"), "QUALIFICATION_SHIM_DIR": str(shim_dir)}
+           "XDG_CACHE_HOME": str(home / ".cache"), "CONCORD_DB_PATH": str(db_dir / "qualification.db"), "QUALIFICATION_SHIM_DIR": str(shim_dir)}
     daemon = None
     standalone = None
     try:
@@ -591,6 +593,4 @@ def main(scenario):
 
 
 if __name__ == "__main__":
-    for scenario in sys.argv[1:] or ["envelope"]:
-        if not main(scenario):
-            break
+    raise SystemExit(0 if all(main(scenario) for scenario in sys.argv[1:] or ["envelope"]) else 1)

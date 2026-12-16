@@ -228,6 +228,59 @@ def qualify_session_prepare(project, cli, captures):
             "stdout": test.stdout, "stderr": test.stderr}
 
 
+def run_inner_stage(project, cli, scenario, key):
+    """Run one inner scenario in its own sandbox and return only its own result.
+
+    The stage owes exactly one JSON line keyed by `key` and a zero exit. Any other
+    output, a nonzero exit or a timeout fails the result while keeping whatever
+    detail the stage printed.
+    """
+    try:
+        stage = subprocess.run(sandbox_base(project, cli) + ["--ro-bind", str(ROOT), "/tmp/repo",
+            "/usr/bin/python3", "/tmp/repo/scripts/testdata/qualify-opencode-host/inner.py", scenario],
+            capture_output=True, text=True, timeout=170, env={})
+    except subprocess.TimeoutExpired:
+        return {"status": "fail", "reason": "stage timed out after 170 seconds"}
+    result, unexpected = None, []
+    for line in stage.stdout.splitlines():
+        try:
+            value = json.loads(line)
+        except json.JSONDecodeError:
+            value = None
+        if result is None and isinstance(value, dict) and set(value) == {key} and isinstance(value[key], dict):
+            result = value[key]
+        else:
+            unexpected.append(line)
+    if result is not None and not stage.returncode and not unexpected:
+        return result
+    result = dict(result) if result is not None else {"reason": "stage printed no result"}
+    result["status"] = "fail"
+    result["stage"] = {"exit": stage.returncode, "stderr": stage.stderr, "unexpected_stdout": unexpected}
+    return result
+
+
+def run_inner_scenarios(project, cli, scenarios, report):
+    obligations = report["obligations"]
+    for name, scenario in scenarios:
+        key = scenario if scenario in ("abort", "oversize") else (
+            "permissions_effective" if name == "permissions" else name)
+        result = run_inner_stage(project, cli, scenario, key)
+        if name == "permissions":
+            permissions = obligations["permissions"]
+            permissions["effective"] = result
+            permissions["status"] = ("pass" if permissions["registry"]["status"] ==
+                                     result["status"] == "pass" else "fail")
+        elif name == "abort_oversize":
+            current = obligations["abort_oversize"]
+            parts = {part: current.get(part, {"status": "not_run"}) for part in ("abort", "oversize")}
+            parts[key] = result
+            obligations["abort_oversize"] = {
+                "status": "pass" if parts["abort"]["status"] == parts["oversize"]["status"] == "pass" else "fail",
+                "core": "shim", **parts}
+        else:
+            obligations[name] = result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--opencode-dir", type=Path)
@@ -283,35 +336,7 @@ def main():
             if inner_scenarios:
                 subprocess.run(["go", "build", "-o", str(project / "concord"), "./cmd/concord"],
                                cwd=ROOT, check=True, capture_output=True, text=True, timeout=110)
-                stage = subprocess.run(sandbox_base(project, cli) + ["--ro-bind", str(ROOT), "/tmp/repo",
-                    "/usr/bin/python3", "/tmp/repo/scripts/testdata/qualify-opencode-host/inner.py",
-                    *[scenario for _, scenario in inner_scenarios]],
-                     capture_output=True, text=True, timeout=170, env={})
-                inner_results = {}
-                for line in stage.stdout.splitlines():
-                    values = json.loads(line)
-                    inner_results.update(values)
-                    for name, _ in inner_scenarios:
-                        if name in values:
-                            report["obligations"][name] = values[name]
-                    if "permissions_effective" in values:
-                        result = report["obligations"]["permissions"]
-                        result["effective"] = values["permissions_effective"]
-                        if result["registry"]["status"] == result["effective"]["status"] == "pass":
-                            result["status"] = "pass"
-                if "abort_oversize" in selected:
-                    abort = inner_results.get("abort", {"status": "not_run"})
-                    oversize = inner_results.get("oversize", {"status": "not_run"})
-                    if abort["status"] != "not_run" or oversize["status"] != "not_run":
-                        report["obligations"]["abort_oversize"] = {
-                            "status": "pass" if abort["status"] == oversize["status"] == "pass" else "fail",
-                            "core": "shim", "abort": abort, "oversize": oversize}
-                if stage.returncode:
-                    for name, _ in inner_scenarios:
-                        if report["obligations"][name]["status"] == "not_run":
-                            report["obligations"][name] = {"status": "fail", "stderr": stage.stderr}
-                    if "permissions" in selected and report["obligations"]["permissions"]["effective"]["status"] == "not_run":
-                        report["obligations"]["permissions"]["effective"] = {"status": "fail", "stderr": stage.stderr}
+                run_inner_scenarios(project, cli, inner_scenarios, report)
     except EnvironmentRefusal as exc:
         report["environment_refusal"] = str(exc)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:

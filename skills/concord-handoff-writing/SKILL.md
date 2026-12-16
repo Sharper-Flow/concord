@@ -37,8 +37,9 @@ After:
 
 ## Bound the work
 
-State task identity and who reports what to whom. Use the scope and stop conditions in the assignment
-to tailor the handoff to the next agent's purpose.
+State the task identity, objective, scope, stop conditions and return point:
+who reports what to whom. Say what the next agent will be used for and tailor
+the handoff to that purpose.
 
 Host locators such as session identifiers and worktree paths belong in
 the spawning message, not the description.

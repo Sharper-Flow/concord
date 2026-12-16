@@ -59,7 +59,7 @@ Commands read one strict JSON object from stdin:
   concord product knowledge-home-designate < JSON stdin
     required: product_id, project_id, locator_id, expected_version
     optional: reason
-    accepted values: locator_id: a canonical_path locator of the member Project
+    accepted values: locator_id: a canonical_path locator of the member Project, which must have repository mode on
   concord product-knowledge-home-clear < JSON stdin
   concord product knowledge-home-clear < JSON stdin
     required: product_id, expected_version

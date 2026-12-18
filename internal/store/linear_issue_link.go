@@ -27,6 +27,9 @@ type LinearIssueLink struct {
 var linearIssueKeyPattern = regexp.MustCompile(`^[A-Z][A-Z0-9]*-[1-9][0-9]*$`)
 
 func canonicalLinearAddress(raw, key string) (string, bool) {
+	if !strings.HasPrefix(raw, "https://linear.app/") {
+		return "", false
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host != "linear.app" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || strings.Contains(raw, "#") {
 		return "", false
@@ -47,19 +50,6 @@ func canonicalLinearAddress(raw, key string) (string, bool) {
 		}
 	}
 	return parts[1] + "/issue/" + parts[3], true
-}
-
-// LinearIssueLinkVersionTx returns the persisted link revision in the caller's transaction.
-func LinearIssueLinkVersionTx(ctx context.Context, transaction *Transaction, workID string) (int64, error) {
-	tx, err := transactionSQL(transaction, "linear_link_record")
-	if err != nil {
-		return 0, err
-	}
-	var version int64
-	if err := tx.QueryRowContext(ctx, `SELECT version FROM linear_issue_links WHERE work_id=?`, workID).Scan(&version); err != nil {
-		return 0, wrapFailure(KindUnavailable, "linear_link_record", "cannot read the Linear issue link revision", true, "retry once the database is readable", err)
-	}
-	return version, nil
 }
 
 func readLinearLinkCore(ctx context.Context, q queryer, workID string) (LinearIssueLink, bool, error) {
@@ -94,46 +84,51 @@ func validateLinearIssueLink(link LinearIssueLink) error {
 }
 
 // RecordLinearIssueLinkTx records one work item's Linear issue identity inside
-// the caller's transaction. Recording the identity the work item already holds
-// is a no-op. A different identity for the same work item refuses.
+// the caller's transaction and returns the persisted link revision. Recording
+// the identity the work item already holds is a no-op. The same key and UUID
+// at the same canonical issue address refresh the URL's title slug and advance
+// the revision; any other identity for the same work item refuses.
 // One live work item per Linear issue: a key or issue UUID another LIVE work
 // item's link holds refuses, while a terminal item's recorded identity never
 // blocks a fresh capture.
-func RecordLinearIssueLinkTx(ctx context.Context, transaction *Transaction, link LinearIssueLink) (LinearIssueLink, error) {
+func RecordLinearIssueLinkTx(ctx context.Context, transaction *Transaction, link LinearIssueLink) (int64, error) {
 	const op = "linear_link_record"
 	if err := validateLinearIssueLink(link); err != nil {
-		return LinearIssueLink{}, err
+		return 0, err
 	}
 	tx, err := transactionSQL(transaction, op)
 	if err != nil {
-		return LinearIssueLink{}, err
+		return 0, err
 	}
 	var lifecycle string
 	if err := tx.QueryRowContext(ctx, `SELECT lifecycle FROM work_items WHERE id=?`, link.WorkID).Scan(&lifecycle); err == sql.ErrNoRows {
-		return LinearIssueLink{}, newFailure(KindUnknownScope, op, "work item does not exist", false, "supply an existing work item")
+		return 0, newFailure(KindUnknownScope, op, "work item does not exist", false, "supply an existing work item")
 	} else if err != nil {
-		return LinearIssueLink{}, wrapFailure(KindUnavailable, op, "cannot read work item", true, "retry once the database is readable", err)
+		return 0, wrapFailure(KindUnavailable, op, "cannot read work item", true, "retry once the database is readable", err)
 	}
 	if err := refuseRemovedWorkTx(ctx, tx, link.WorkID, op); err != nil {
-		return LinearIssueLink{}, err
+		return 0, err
 	}
-	current, found, err := readLinearLinkCore(ctx, tx, link.WorkID)
-	if err != nil {
-		return LinearIssueLink{}, err
+	current := LinearIssueLink{WorkID: link.WorkID}
+	var revision int64
+	err = tx.QueryRowContext(ctx, `SELECT remote_issue_uuid, human_key, url, version FROM linear_issue_links WHERE work_id=?`, link.WorkID).Scan(&current.RemoteIssueUUID, &current.HumanKey, &current.URL, &revision)
+	found := err == nil
+	if err != nil && err != sql.ErrNoRows {
+		return 0, wrapFailure(KindUnavailable, op, "cannot read the Linear issue identity", true, "retry once the database is readable", err)
 	}
 	if found {
 		if current == link {
-			return current, nil
+			return revision, nil
 		}
 		oldAddress, oldOK := canonicalLinearAddress(current.URL, current.HumanKey)
 		newAddress, newOK := canonicalLinearAddress(link.URL, link.HumanKey)
 		if current.HumanKey != link.HumanKey || current.RemoteIssueUUID != link.RemoteIssueUUID || !oldOK || !newOK || oldAddress != newAddress {
-			return LinearIssueLink{}, newFailure(KindInvalidOperation, op, "the work item already records a different Linear issue identity", false, "if the recorded identity is wrong, cancel the work item with a reason, then capture the correct issue identity afresh")
+			return 0, newFailure(KindInvalidOperation, op, "the work item already records a different Linear issue identity", false, "if the recorded identity is wrong, cancel the work item with a reason, then capture the correct issue identity afresh")
 		}
 	}
 	if !isTerminalLifecycle(lifecycle) {
 		if err := requireAvailableLinearIssue(ctx, tx, link); err != nil {
-			return LinearIssueLink{}, err
+			return 0, err
 		}
 	}
 	scope := transaction.write
@@ -141,22 +136,22 @@ func RecordLinearIssueLinkTx(ctx context.Context, transaction *Transaction, link
 		scope = newWriteScope(tx)
 	}
 	if err := scope.enter(ctx); err != nil {
-		return LinearIssueLink{}, err
+		return 0, err
 	}
 	now := transaction.now().Format(time.RFC3339Nano)
 	if found {
-		_, err = tx.ExecContext(ctx, `UPDATE linear_issue_links SET url=?, updated_at=?, version=version+1 WHERE work_id=?`, link.URL, now, link.WorkID)
+		err = tx.QueryRowContext(ctx, `UPDATE linear_issue_links SET url=?, updated_at=?, version=version+1 WHERE work_id=? RETURNING version`, link.URL, now, link.WorkID).Scan(&revision)
 	} else {
-		_, err = tx.ExecContext(ctx, `INSERT INTO linear_issue_links(work_id, remote_issue_uuid, human_key, url, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-			link.WorkID, link.RemoteIssueUUID, link.HumanKey, link.URL, now, now)
+		err = tx.QueryRowContext(ctx, `INSERT INTO linear_issue_links(work_id, remote_issue_uuid, human_key, url, created_at, updated_at) VALUES (?,?,?,?,?,?) RETURNING version`,
+			link.WorkID, link.RemoteIssueUUID, link.HumanKey, link.URL, now, now).Scan(&revision)
 	}
 	if err != nil {
-		return LinearIssueLink{}, wrapFailure(KindUnavailable, op, "cannot record the Linear issue identity", true, "retry once the database is writable", err)
+		return 0, wrapFailure(KindUnavailable, op, "cannot record the Linear issue identity", true, "retry once the database is writable", err)
 	}
 	if err := scope.close(ctx); err != nil {
-		return LinearIssueLink{}, err
+		return 0, err
 	}
-	return link, nil
+	return revision, nil
 }
 
 func requireAvailableLinearIssue(ctx context.Context, q queryer, link LinearIssueLink) error {

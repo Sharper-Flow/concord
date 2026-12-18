@@ -177,6 +177,7 @@ func TestLinearLinkRefreshRefusesDifferentAddress(t *testing.T) {
 		{"fragment", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new#part"},
 		{"port", "https://linear.app/example/issue/CON-8120/old", "https://linear.app:443/example/issue/CON-8120/new"},
 		{"other host", "https://linear.app/example/issue/CON-8120/old", "https://other.example/example/issue/CON-8120/new"},
+		{"uppercase scheme", "https://linear.app/example/issue/CON-8120/old", "HTTPS://linear.app/example/issue/CON-8120/new"},
 		{"encoded slash", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new%2Fextra"},
 		{"non-linear stored address", "https://other.example/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new"},
 	} {

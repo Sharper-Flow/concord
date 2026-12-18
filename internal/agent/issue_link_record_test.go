@@ -42,9 +42,9 @@ func issueLinkRecordFixture(t *testing.T, workIDs ...string) (*store.Store, *Ser
 	return s, service, env
 }
 
-// issue_link_record records the Linear issue identity the agent read from the
-// Linear MCP server. Concord makes no Linear call, queues nothing, and the
-// stored row is exactly the reported key, UUID, and URL (CD-0213 D3, D7).
+// A retitled issue keeps its key, UUID and canonical address; recording its new
+// title slug advances only the link revision, and an original-key replay
+// returns the retained result without rolling back a newer slug (CD-0213 D3).
 func TestDispatchIssueLinkRecordRefreshesTitleSlug(t *testing.T) {
 	ctx := context.Background()
 	s, service, env := issueLinkRecordFixture(t, "link-refresh-work")
@@ -105,6 +105,9 @@ func TestDispatchIssueLinkRecordRefreshesTitleSlug(t *testing.T) {
 	}
 }
 
+// issue_link_record records the Linear issue identity the agent read from the
+// Linear MCP server. Concord makes no Linear call, queues nothing, and the
+// stored row is exactly the reported key, UUID, and URL (CD-0213 D3, D7).
 func TestDispatchIssueLinkRecordStoresReportedIdentity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -189,9 +192,10 @@ func TestDispatchIssueLinkRecordRefusesSecondAndForeignIdentity(t *testing.T) {
 			t.Fatalf("foreign issue must name the readable holder: %+v", response.Error)
 		}
 	}
-	var key string
-	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT human_key FROM linear_issue_links WHERE work_id=?`, "link-held-work").Scan(&key); err != nil || key != "EX-1" {
-		t.Fatalf("held link key = %q err=%v", key, err)
+	var key, url string
+	var version int
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT human_key, url, version FROM linear_issue_links WHERE work_id=?`, "link-held-work").Scan(&key, &url, &version); err != nil || key != "EX-1" || url != "https://linear.app/example/issue/EX-1" || version != 1 {
+		t.Fatalf("held link key=%q url=%q version=%d err=%v", key, url, version, err)
 	}
 	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT human_key FROM linear_issue_links WHERE work_id=?`, "link-probe-work").Scan(&key); err != sql.ErrNoRows {
 		t.Fatalf("probe work recorded a refused identity: key=%q err=%v", key, err)

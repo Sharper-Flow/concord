@@ -197,14 +197,14 @@ func workflowEvidenceBindingKinds(actionID string, evidenceKinds []string, field
 }
 
 func workflowConfirmPremiseEvents(ctx context.Context, tx *sql.Tx, planType WorkflowStepPlanType, request WorkflowActionExecutionRequest, actor string, fields map[string]json.RawMessage, eventID string, expected int64) ([]Event, error) {
-	contractVersion, err := workflowConfirmationAdmissionTx(ctx, tx, planType, request.WorkID, actor, fields)
+	contractVersion, err := workflowConfirmationAdmissionTx(ctx, tx, planType, request.WorkID, actor, fields, &request.Actor)
 	if err != nil {
 		return nil, err
 	}
 	return []Event{workflowTypedEvent(eventID, WorkflowPremiseConfirmed, request.WorkID, actor, request.Now, expected, map[string]any{"contract_version": contractVersion, "confirming_actor_ref": actor, "confirmation_authority": "coordinator"})}, nil
 }
 
-func workflowConfirmationAdmissionTx(ctx context.Context, tx *sql.Tx, planType WorkflowStepPlanType, workID, actor string, fields map[string]json.RawMessage) (int64, error) {
+func workflowConfirmationAdmissionTx(ctx context.Context, tx *sql.Tx, planType WorkflowStepPlanType, workID, actor string, fields map[string]json.RawMessage, authenticated *WorkflowActor) (int64, error) {
 	contractVersion := workflowContractVersionField(fields, 0)
 	activeVersion, err := activeWorkflowContractVersion(ctx, tx, workID, "workflow_action")
 	if err != nil {
@@ -219,15 +219,23 @@ func workflowConfirmationAdmissionTx(ctx context.Context, tx *sql.Tx, planType W
 	if contractVersion != activeVersion {
 		return 0, newFailure(KindInvalidPayload, "workflow_action", fmt.Sprintf("premise confirmation names contract version %d, which supersession invalidated; the active version is %d", contractVersion, activeVersion), false, "confirm the active contract version")
 	}
-	if err := validateWorkflowCoordinatorConfirmationTx(ctx, tx, planType, workID, actor); err != nil {
+	if err := validateWorkflowCoordinatorConfirmationTx(ctx, tx, planType, workID, actor, authenticated); err != nil {
 		return 0, err
 	}
 	return contractVersion, nil
 }
 
-func validateWorkflowCoordinatorConfirmationTx(ctx context.Context, tx *sql.Tx, _ WorkflowStepPlanType, _, actor string) error {
+func validateWorkflowCoordinatorConfirmationTx(ctx context.Context, tx *sql.Tx, _ WorkflowStepPlanType, _, actor string, authenticated *WorkflowActor) error {
 	var invokerClass string
-	if tx.QueryRowContext(ctx, `SELECT actor_class FROM workflow_actors WHERE actor_ref=?`, actor).Scan(&invokerClass) != nil || invokerClass != "agent" {
+	err := tx.QueryRowContext(ctx, `SELECT actor_class FROM workflow_actors WHERE actor_ref=?`, actor).Scan(&invokerClass)
+	if err == sql.ErrNoRows && authenticated != nil {
+		ref, refErr := WorkflowActorRef(*authenticated)
+		if refErr == nil && ref == actor {
+			invokerClass = string(authenticated.ActorClass)
+			err = nil
+		}
+	}
+	if err != nil || invokerClass != "agent" {
 		return newFailure(KindInvalidOperation, "workflow_action", "an engineering premise confirmation records the authenticated coordinator actor", false, "confirm under an agent-class coordinator identity")
 	}
 	return nil

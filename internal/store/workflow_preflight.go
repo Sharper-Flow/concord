@@ -632,7 +632,7 @@ func workflowActionPreflightCoreTx(ctx context.Context, tx *sql.Tx, request Work
 		if err != nil {
 			return action, err
 		}
-		if _, err := workflowConfirmationAdmissionTx(ctx, tx, plan.Type, request.WorkID, actor, fields); err != nil {
+		if _, err := workflowConfirmationAdmissionTx(ctx, tx, plan.Type, request.WorkID, actor, fields, &request.Actor); err != nil {
 			return action, err
 		}
 	}

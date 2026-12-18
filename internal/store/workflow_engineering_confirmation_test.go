@@ -67,6 +67,73 @@ func runEngineeringConfirmation(t *testing.T, s *Store, workID, invokerRef strin
 	}, invokerRef, fields, "confirm-"+workID, version)
 }
 
+func TestWorkflowPremiseConfirmationFirstWrite(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		class ActorClass
+	}{
+		{name: "coordinator", class: ActorAgent},
+		{name: "operator", class: ActorOperator},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			workID := "premise-first-write-" + tc.name
+			f := rAcceptance(t, workID, nil, false)
+			actor := f.owner
+			actor.SessionRef = "session/" + workID + "-fresh"
+			actor.ActorClass = tc.class
+			ref := ownerRefForTest(t, actor)
+			version := readWorkVersion(t, f.store, workID)
+			var active int64
+			if err := f.store.db.QueryRow(`SELECT contract_version FROM workflow_contracts WHERE work_id=? ORDER BY contract_version DESC LIMIT 1`, workID).Scan(&active); err != nil {
+				t.Fatal(err)
+			}
+			var count int
+			if err := f.store.db.QueryRow(`SELECT count(*) FROM workflow_actors WHERE actor_ref=?`, ref).Scan(&count); err != nil || count != 0 {
+				t.Fatalf("fresh actor count = %d, error %v", count, err)
+			}
+			_, preflightErr := WorkflowActionDefinitionFor(t.Context(), f.store, WorkflowActionPreflightRequest{
+				WorkID: workID, ExpectedVersion: version, ActionID: "confirm_premise", Payload: json.RawMessage(`{}`), Actor: actor,
+			})
+			if tc.class == ActorOperator {
+				var failure *Failure
+				if preflightErr == nil || !failureAs(preflightErr, &failure) || failure.Kind != KindInvalidOperation {
+					t.Fatalf("operator preflight returned %v, want invalid operation", preflightErr)
+				}
+			} else if preflightErr != nil {
+				t.Fatalf("fresh coordinator preflight refused: %v", preflightErr)
+			}
+			err := runVerdictActionAs(t, f.store, workID, "confirm_premise", json.RawMessage(`{}`), version, actor)
+			if tc.class == ActorOperator {
+				var failure *Failure
+				if err == nil || !failureAs(err, &failure) || failure.Kind != KindInvalidOperation {
+					t.Fatalf("operator confirmation returned %v, want invalid operation", err)
+				}
+				if got := readWorkVersion(t, f.store, workID); got != version {
+					t.Fatalf("work version = %d, want %d", got, version)
+				}
+				if err := f.store.db.QueryRow(`SELECT count(*) FROM workflow_actors WHERE actor_ref=?`, ref).Scan(&count); err != nil || count != 0 {
+					t.Fatalf("refused actor count = %d, error %v", count, err)
+				}
+				if err := f.store.db.QueryRow(`SELECT count(*) FROM workflow_premise_confirmations WHERE work_id=?`, workID).Scan(&count); err != nil || count != 0 {
+					t.Fatalf("refused confirmation count = %d, error %v", count, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("fresh coordinator confirmation refused: %v", err)
+			}
+			var confirmedBy string
+			var confirmedVersion int64
+			if err := f.store.db.QueryRow(`SELECT confirmed_by,contract_version FROM workflow_premise_confirmations WHERE work_id=?`, workID).Scan(&confirmedBy, &confirmedVersion); err != nil {
+				t.Fatal(err)
+			}
+			if confirmedBy != ref || confirmedVersion != active {
+				t.Fatalf("confirmation = %s/%d, want %s/%d", confirmedBy, confirmedVersion, ref, active)
+			}
+		})
+	}
+}
+
 func TestEngineeringConfirmation(t *testing.T) {
 	t.Parallel()
 

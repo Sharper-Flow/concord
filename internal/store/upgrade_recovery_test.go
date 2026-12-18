@@ -37,8 +37,8 @@ func TestUpgradeResumesAfterTheCollisionIsRepaired(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upgrade after repair: %v", err)
 	}
-	if len(report.Applied) != 4 || report.Applied[0] != 200 || report.Applied[1] != 201 || report.Applied[2] != 202 || report.Applied[3] != 203 || report.SchemaVersion != 203 {
-		t.Fatalf("upgrade report = %+v, want 200 through 203", report)
+	if len(report.Applied) != 5 || report.Applied[0] != 200 || report.Applied[1] != 201 || report.Applied[2] != 202 || report.Applied[3] != 203 || report.Applied[4] != 204 || report.SchemaVersion != 204 {
+		t.Fatalf("upgrade report = %+v, want 200 through 204", report)
 	}
 	pending, err := PendingMigrations(ctx, path)
 	if err != nil || pending {

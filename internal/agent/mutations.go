@@ -723,12 +723,12 @@ func (r runtime) planIssueLinkRecord(_ context.Context, base agentcontract.Envel
 	}
 	plan.scope["work_ids"] = []string{in.WorkID}
 	plan.effect = func(ctx context.Context, tx *store.Transaction, grant Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
-		link, err := store.RecordLinearIssueLinkTx(ctx, tx, store.LinearIssueLink{WorkID: in.WorkID, RemoteIssueUUID: in.RemoteIssueUUID, HumanKey: in.HumanKey, URL: in.URL})
+		revision, err := store.RecordLinearIssueLinkTx(ctx, tx, store.LinearIssueLink{WorkID: in.WorkID, RemoteIssueUUID: in.RemoteIssueUUID, HumanKey: in.HumanKey, URL: in.URL})
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		changed := []agentcontract.ChangedRef{{EntityKind: "linear_issue_link", ID: link.WorkID, Version: "1"}}
-		return mutationPayload(changed), []string{link.WorkID}, changed, nil
+		changed := []agentcontract.ChangedRef{{EntityKind: "linear_issue_link", ID: in.WorkID, Version: strconv.FormatInt(revision, 10)}}
+		return mutationPayload(changed), []string{in.WorkID}, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false
 }

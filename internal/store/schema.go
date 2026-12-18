@@ -81,6 +81,12 @@ CREATE TRIGGER workflow_diagnosis_records_guard_delete BEFORE DELETE ON workflow
 ALTER TABLE workflow_native_runs DROP COLUMN verification_state;
 `,
 	},
+	{
+		Version: 204, Name: "linear_issue_link_version",
+		SQL: `
+ALTER TABLE linear_issue_links ADD COLUMN version INTEGER NOT NULL DEFAULT 1 CHECK(typeof(version)='integer' AND version > 0);
+`,
+	},
 }
 
 // schemaManifestDDL creates the manifest itself. It is applied before any

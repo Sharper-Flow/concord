@@ -458,6 +458,7 @@ func TestBackupRestorePreservesLivingEvidence(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("RecordLinearIssueLink error = %v", err)
 	}
+	execInFold(t, s, `UPDATE linear_issue_links SET version=3 WHERE work_id='`+workID+`'`)
 
 	// The workflow contract uses the committed Domain registry in the
 	// already-designated knowledge home.
@@ -515,7 +516,7 @@ func TestBackupRestorePreservesLivingEvidence(t *testing.T) {
 		{"workflow_evidence_bindings", `SELECT work_id,binding_seq,binding_id,actor,payload FROM workflow_evidence_bindings ORDER BY work_id,binding_seq`},
 		{"workflow_instances", `SELECT work_id,workflow_type,step_plan,prelude_state,instance_state,completed_at,completion_payload,completion_occurred_at FROM workflow_instances ORDER BY work_id`},
 		{"workflow_contracts", `SELECT work_id,contract_version,spec_mandate,law_boundary_version FROM workflow_contracts ORDER BY work_id,contract_version`},
-		{"linear_issue_links", `SELECT work_id,remote_issue_uuid,human_key,url,created_at,updated_at FROM linear_issue_links ORDER BY work_id`},
+		{"linear_issue_links", `SELECT work_id,remote_issue_uuid,human_key,url,created_at,updated_at,version FROM linear_issue_links ORDER BY work_id`},
 		{"knowledge_homes", `SELECT product_id,project_id,locator_id FROM product_knowledge_homes ORDER BY product_id`},
 	}
 	want := map[string][]string{}
@@ -557,6 +558,9 @@ func TestBackupRestorePreservesLivingEvidence(t *testing.T) {
 	}
 	if len(want["linear_issue_links"]) != 1 || !strings.HasPrefix(want["linear_issue_links"][0], workID+"\x1fuuid-evidence-1\x1fCON-9001\x1fhttps://linear.app/example/issue/CON-9001\x1f") {
 		t.Fatalf("linear identities = %v, want the recorded CON-9001 identity", want["linear_issue_links"])
+	}
+	if !strings.HasSuffix(want["linear_issue_links"][0], "\x1f3") {
+		t.Fatalf("linear identity version = %v, want 3", want["linear_issue_links"])
 	}
 	compareFingerprints := func(stage string, db *sql.DB) {
 		t.Helper()

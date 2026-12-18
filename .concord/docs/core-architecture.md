@@ -23,7 +23,8 @@ Topology is **library-in-process — no daemon** (CD-0002 §2b).
 
 Linear owns planning through the Linear MCP server. Concord keeps managed
 execution contracts, sessions, worktrees, stage outcomes, evidence, and delivery
-receipts. A work unit can retain one reported issue identity (key, UUID, URL).
+receipts. A work unit can retain one reported issue identity (key and UUID)
+and its reported issue URL.
 The binary holds no Linear credential and makes no Linear API call. See
 [`CD-0213`](../law/decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md) and
 [`../law/specs/managed-development-authority.md`](../law/specs/managed-development-authority.md).

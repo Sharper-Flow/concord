@@ -242,7 +242,8 @@ func WorkflowContractTeachingRules(actions []WorkflowActionDefinition) WorkflowC
 		SpecMandateRule:        workflowSpecMandateTeaching,
 		ArchitectureDomainRule: workflowArchitectureDomainTeaching,
 		ActionRules: map[string]string{
-			"complete_step": workflowStepReviewTeaching,
+			"complete_step": workflowStepReviewTeaching + " " + workflowReviewAttributionTeaching,
+			"record_review": workflowReviewAttributionTeaching,
 			"bind_evidence": workflowBindEvidenceTeaching,
 			"record_report": workflowEvidenceBindingTeaching,
 			"complete":      workflowCompletionTeaching,

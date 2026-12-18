@@ -85,7 +85,7 @@ those choices in OpenCode; Concord does not select models automatically.
 | `concord-lookup` | Any step (read-only) | Researches external documentation and sources |
 | `concord-advisor` | Any step (read-only) | Provides independent second opinions on bounded decisions |
 
-The host's native Task tool owns delegation; Concord neither launches subagents
+The host's native Task tool (`subagent` on OpenCode 2.x) owns delegation; Concord neither launches subagents
 nor wraps their prompts or results. Specialized workflows and engineering
 methods load on demand from the maintained [skills index](skills/README.md).
 

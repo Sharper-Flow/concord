@@ -45,6 +45,66 @@ func issueLinkRecordFixture(t *testing.T, workIDs ...string) (*store.Store, *Ser
 // issue_link_record records the Linear issue identity the agent read from the
 // Linear MCP server. Concord makes no Linear call, queues nothing, and the
 // stored row is exactly the reported key, UUID, and URL (CD-0213 D3, D7).
+func TestDispatchIssueLinkRecordRefreshesTitleSlug(t *testing.T) {
+	ctx := context.Background()
+	s, service, env := issueLinkRecordFixture(t, "link-refresh-work")
+	record := func(id, slug string, version string) agentcontract.Envelope {
+		t.Helper()
+		input, err := json.Marshal(map[string]string{
+			"work_id": "link-refresh-work", "human_key": "EX-3",
+			"remote_issue_uuid": "cccccccc-0000-0000-0000-000000000003",
+			"url":               "https://linear.app/example/issue/EX-3/" + slug, "idempotency_key": id,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		env.RequestID = id
+		response, err := Dispatch(ctx, s, service, InvokeRequest{Tool: "concord_work_define", Operation: "issue_link_record", Input: input}, env)
+		if err != nil || response.Outcome != agentcontract.OutcomeOK {
+			t.Fatalf("record %s: response error=%+v err=%v", slug, response.Error, err)
+		}
+		if response.ChangedRefs == nil || len(*response.ChangedRefs) != 1 || (*response.ChangedRefs)[0].Version != version {
+			t.Fatalf("record %s: changed refs=%+v, want version %s", slug, response.ChangedRefs, version)
+		}
+		return response
+	}
+	record("initial", "original-title", "1")
+	first := record("refresh", "new-title", "2")
+	record("second", "latest-title", "3")
+	record("noop", "latest-title", "3")
+	var changesBefore, changesAfter int64
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT total_changes()`).Scan(&changesBefore); err != nil {
+		t.Fatal(err)
+	}
+	replay := record("refresh", "new-title", "2")
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT total_changes()`).Scan(&changesAfter); err != nil || changesAfter != changesBefore {
+		t.Fatalf("replay wrote changes: before=%d after=%d err=%v", changesBefore, changesAfter, err)
+	}
+	if string(first.Result) != string(replay.Result) {
+		t.Fatalf("replay result=%s, want %s", replay.Result, first.Result)
+	}
+	var url string
+	var version, workVersion int
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT l.url, l.version, w.version FROM linear_issue_links l JOIN work_items w ON w.id=l.work_id WHERE l.work_id=?`, "link-refresh-work").Scan(&url, &version, &workVersion); err != nil || url != "https://linear.app/example/issue/EX-3/latest-title" || version != 3 || workVersion != 1 {
+		t.Fatalf("stored URL=%q link version=%d work version=%d err=%v", url, version, workVersion, err)
+	}
+	record("fresh-old", "original-title", "4")
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT url FROM linear_issue_links WHERE work_id=?`, "link-refresh-work").Scan(&url); err != nil || url != "https://linear.app/example/issue/EX-3/original-title" {
+		t.Fatalf("stored URL=%q err=%v", url, err)
+	}
+	unauthorized := env
+	unauthorized.PrincipalRef = "other-principal"
+	unauthorized.RequestID = "unauthorized-refresh"
+	request := InvokeRequest{Tool: "concord_work_define", Operation: "issue_link_record", Input: json.RawMessage(`{"work_id":"link-refresh-work","human_key":"EX-3","remote_issue_uuid":"cccccccc-0000-0000-0000-000000000003","url":"https://linear.app/example/issue/EX-3/unauthorized-title","idempotency_key":"unauthorized-refresh"}`)}
+	refused, err := Dispatch(ctx, s, service, request, unauthorized)
+	if err != nil || refused.Error == nil || refused.Error.Kind != "unauthorized" {
+		t.Fatalf("unauthorized refresh=%+v err=%v", refused.Error, err)
+	}
+	if err := s.DatabaseForTesting().QueryRowContext(ctx, `SELECT url, version FROM linear_issue_links WHERE work_id=?`, "link-refresh-work").Scan(&url, &version); err != nil || url != "https://linear.app/example/issue/EX-3/original-title" || version != 4 {
+		t.Fatalf("unauthorized refresh wrote url=%q version=%d err=%v", url, version, err)
+	}
+}
+
 func TestDispatchIssueLinkRecordStoresReportedIdentity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -100,6 +160,7 @@ func TestDispatchIssueLinkRecordRefusesSecondAndForeignIdentity(t *testing.T) {
 		name, input, want string
 	}{
 		{"second identity", `{"work_id":"link-held-work","human_key":"EX-3","remote_issue_uuid":"cccccccc-0000-0000-0000-000000000003","url":"https://linear.app/example/issue/EX-3","idempotency_key":"link-second-1"}`, "already records a different Linear issue identity"},
+		{"different uuid", `{"work_id":"link-held-work","human_key":"EX-1","remote_issue_uuid":"cccccccc-0000-0000-0000-000000000003","url":"https://linear.app/example/issue/EX-1/new-title","idempotency_key":"link-second-uuid"}`, "already records a different Linear issue identity"},
 		{"foreign issue", `{"work_id":"link-probe-work","human_key":"EX-1","remote_issue_uuid":"aaaaaaaa-0000-0000-0000-000000000001","url":"https://linear.app/example/issue/EX-1","idempotency_key":"link-foreign-1"}`, "already holds that Linear issue UUID"},
 		{"malformed key", `{"work_id":"link-probe-work","human_key":"not a key","remote_issue_uuid":"eeeeeeee-0000-0000-0000-000000000005","url":"https://linear.app/example/issue/EX-5","idempotency_key":"link-malformed-1"}`, "pattern at $.human_key"},
 	}

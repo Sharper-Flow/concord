@@ -727,7 +727,11 @@ func (r runtime) planIssueLinkRecord(_ context.Context, base agentcontract.Envel
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		changed := []agentcontract.ChangedRef{{EntityKind: "linear_issue_link", ID: link.WorkID, Version: "1"}}
+		version, err := store.LinearIssueLinkVersionTx(ctx, tx, link.WorkID)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		changed := []agentcontract.ChangedRef{{EntityKind: "linear_issue_link", ID: link.WorkID, Version: strconv.FormatInt(version, 10)}}
 		return mutationPayload(changed), []string{link.WorkID}, changed, nil
 	}
 	return agentcontract.Envelope{}, nil, false

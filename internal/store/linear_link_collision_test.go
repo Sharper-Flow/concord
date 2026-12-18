@@ -165,3 +165,85 @@ func TestLinearLinkTerminalAttachmentDoesNotClaimLiveIssue(t *testing.T) {
 	}
 	recordLink(t, s, "link-past", "CON-8111", "uuid-attach")
 }
+
+func TestLinearLinkRefreshRefusesDifferentAddress(t *testing.T) {
+	for _, tc := range []struct {
+		name, stored, requested string
+	}{
+		{"workspace", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/other/issue/CON-8120/new"},
+		{"path key", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8121/new"},
+		{"extra segments", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new/extra"},
+		{"query", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new?x=1"},
+		{"fragment", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new#part"},
+		{"port", "https://linear.app/example/issue/CON-8120/old", "https://linear.app:443/example/issue/CON-8120/new"},
+		{"other host", "https://linear.app/example/issue/CON-8120/old", "https://other.example/example/issue/CON-8120/new"},
+		{"encoded slash", "https://linear.app/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new%2Fextra"},
+		{"non-linear stored address", "https://other.example/example/issue/CON-8120/old", "https://linear.app/example/issue/CON-8120/new"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTemp(t)
+			seedLinkWork(t, s, "link-refresh")
+			link := LinearIssueLink{WorkID: "link-refresh", RemoteIssueUUID: "uuid-refresh", HumanKey: "CON-8120", URL: tc.stored}
+			if err := s.Transact(context.Background(), func(tx *Transaction) error {
+				_, err := RecordLinearIssueLinkTx(context.Background(), tx, link)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			var beforeURL, beforeUpdated string
+			var beforeVersion int64
+			if err := s.db.QueryRow(`SELECT url, updated_at, version FROM linear_issue_links WHERE work_id=?`, link.WorkID).Scan(&beforeURL, &beforeUpdated, &beforeVersion); err != nil {
+				t.Fatal(err)
+			}
+			workVersion := readWorkVersion(t, s, link.WorkID)
+			link.URL = tc.requested
+			err := s.Transact(context.Background(), func(tx *Transaction) error {
+				_, err := RecordLinearIssueLinkTx(context.Background(), tx, link)
+				return err
+			})
+			if !hasFailureKind(err, KindInvalidOperation) {
+				t.Fatalf("refresh error = %v, want invalid_operation", err)
+			}
+			var afterURL, afterUpdated string
+			var afterVersion int64
+			if err := s.db.QueryRow(`SELECT url, updated_at, version FROM linear_issue_links WHERE work_id=?`, link.WorkID).Scan(&afterURL, &afterUpdated, &afterVersion); err != nil {
+				t.Fatal(err)
+			}
+			if afterURL != beforeURL || afterUpdated != beforeUpdated || afterVersion != beforeVersion || readWorkVersion(t, s, link.WorkID) != workVersion {
+				t.Fatalf("refused refresh changed row or version: url %q -> %q, updated %q -> %q, link version %d -> %d, work version %d -> %d", beforeURL, afterURL, beforeUpdated, afterUpdated, beforeVersion, afterVersion, workVersion, readWorkVersion(t, s, link.WorkID))
+			}
+		})
+	}
+}
+
+func TestLinearLinkTerminalRefreshDoesNotClaimLiveIssue(t *testing.T) {
+	s := openTemp(t)
+	seedLinkWork(t, s, "link-past-refresh")
+	recordLink(t, s, "link-past-refresh", "CON-8122", "uuid-terminal-refresh")
+	v := readWorkVersion(t, s, "link-past-refresh")
+	if err := applyWorkEvent(t, s, workTransitionEvent("close-past-refresh", "link-past-refresh", "needed", "cancelled", v, v+1), workVersion("link-past-refresh", v)); err != nil {
+		t.Fatal(err)
+	}
+	seedLinkWork(t, s, "link-live-refresh")
+	recordLink(t, s, "link-live-refresh", "CON-8122", "uuid-terminal-refresh")
+	link := LinearIssueLink{WorkID: "link-past-refresh", RemoteIssueUUID: "uuid-terminal-refresh", HumanKey: "CON-8122", URL: "https://linear.app/example/issue/CON-8122/new-slug"}
+	if err := s.Transact(context.Background(), func(tx *Transaction) error {
+		_, err := RecordLinearIssueLinkTx(context.Background(), tx, link)
+		return err
+	}); err != nil {
+		t.Fatalf("terminal refresh with live holder: %v", err)
+	}
+	var got string
+	if err := s.db.QueryRow(`SELECT url FROM linear_issue_links WHERE work_id=?`, link.WorkID).Scan(&got); err != nil || got != link.URL {
+		t.Fatalf("terminal refresh URL = %q, err = %v", got, err)
+	}
+	seedLinkWork(t, s, "link-third-refresh")
+	err := s.Transact(context.Background(), func(tx *Transaction) error {
+		_, err := RecordLinearIssueLinkTx(context.Background(), tx, LinearIssueLink{WorkID: "link-third-refresh", RemoteIssueUUID: link.RemoteIssueUUID, HumanKey: link.HumanKey, URL: link.URL})
+		return err
+	})
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Kind != KindInvalidRelation || failure.HoldingWorkID != "link-live-refresh" {
+		t.Fatalf("live collision after terminal refresh = %v, want live holder", err)
+	}
+}

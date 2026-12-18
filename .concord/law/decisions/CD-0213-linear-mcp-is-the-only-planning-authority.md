@@ -61,12 +61,16 @@ verdicts, and completion stay Concord authority.
 
 ### D3. One Linear issue identity per managed work unit
 
-Each managed work unit carries at most one Linear issue identity: the issue
-key, the issue UUID, and the issue URL. The agent creates or finds the issue
-through the Linear MCP server and then records the identity on the work unit.
-Concord stores the identity as reported. It makes no Linear call to create,
-confirm, or update the issue. One issue identity belongs to one work unit, and
-a second claim on the same identity refuses.
+Each managed work unit carries at most one Linear issue identity, formed by
+the issue key and issue UUID together. The issue URL is a locator, not part of
+the identity. The agent creates or finds the issue through the Linear MCP
+server and records the reported key, UUID and URL on the work unit. Concord
+makes no Linear call to create, confirm, or update the issue.
+
+Only an authenticated `issue_link_record` may refresh the URL's trailing slug,
+and only at the same canonical address with the key and UUID unchanged.
+The live collision rule refuses a second claim on either the key or UUID
+([CD-0146](CD-0146-capture-refuses-a-colliding-external-ref.md)).
 
 ### D4. Concord mirrors no planning change
 
@@ -135,6 +139,8 @@ impact or overlap dependencies.
 - D3: `internal/agent.TestDispatchIssueLinkRecordStoresReportedIdentity`
   checks the reported key, UUID and URL are stored through public dispatch,
   and checks replay and an idempotency conflict.
+- D3: `internal/agent.TestDispatchIssueLinkRecordRefreshesTitleSlug` checks
+  the authenticated issue link record refresh of a title slug.
 - D8: `internal/store.TestUpgradePreservesRetainedWork` checks one surviving
   work row across migration.
 - D8: `cmd/concord.TestUpgradePreservesLivingEvidence` checks a verified

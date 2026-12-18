@@ -73,8 +73,8 @@ func TestSchemaFloorFreshManifest(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT count(*),min(version),max(version) FROM schema_migrations`).Scan(&count, &minimum, &maximum); err != nil {
 		t.Fatal(err)
 	}
-	if count != 5 || minimum != 199 || maximum != 203 {
-		t.Fatalf("fresh manifest = (%d,%d,%d), want (5,199,203)", count, minimum, maximum)
+	if count != 6 || minimum != 199 || maximum != 204 {
+		t.Fatalf("fresh manifest = (%d,%d,%d), want (6,199,204)", count, minimum, maximum)
 	}
 }
 
@@ -141,8 +141,8 @@ func TestSchemaFloorUpgradeFrom199(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Applied) != 4 || report.Applied[0] != 200 || report.Applied[1] != 201 || report.Applied[2] != 202 || report.Applied[3] != 203 || report.SchemaVersion != 203 {
-		t.Fatalf("upgrade report = %+v, want migrations 200 through 203", report)
+	if len(report.Applied) != 5 || report.Applied[0] != 200 || report.Applied[1] != 201 || report.Applied[2] != 202 || report.Applied[3] != 203 || report.Applied[4] != 204 || report.SchemaVersion != 204 {
+		t.Fatalf("upgrade report = %+v, want migrations 200 through 204", report)
 	}
 }
 

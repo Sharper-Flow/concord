@@ -51,7 +51,11 @@ func TestIssueIdentitySchemaUpgradeVersion(t *testing.T) {
 	if _, err := db.Exec(`INSERT INTO write_guard(active) VALUES(1)`); err != nil {
 		t.Fatal(err)
 	}
-	defer db.Exec(`DELETE FROM write_guard`)
+	defer func() {
+		if _, err := db.Exec(`DELETE FROM write_guard`); err != nil {
+			t.Errorf("clean up write guard: %v", err)
+		}
+	}()
 	for _, invalid := range []any{0, -1, 1.5, "invalid", nil} {
 		if _, err := db.Exec(`UPDATE linear_issue_links SET version=? WHERE work_id='work-1'`, invalid); err == nil {
 			t.Errorf("accepted invalid version %v", invalid)

@@ -162,7 +162,8 @@ authorization.
 
 ## Native Tasks and coordinator outcomes
 
-OpenCode owns Task execution, child sessions, progress, cancellation, permissions,
+OpenCode 2.x exposes native Task as the `subagent` tool. OpenCode owns its
+execution, child sessions, progress, cancellation, permissions,
 and model selection. The adapter does not intercept Task arguments, authorize
 subagents, package prompts, or read their results into Concord evidence.
 

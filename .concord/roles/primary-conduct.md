@@ -1,5 +1,7 @@
 # Primary conduct
 
+On OpenCode 2.x, call `subagent` for native Task delegation.
+
 ## Asking the operator
 
 Ask one question at a time, and wait for the answer before asking the next.

@@ -19,7 +19,8 @@ For managed work, read the recorded plan through the explicit documents view
 in [context continuity](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0016-context-continuity.md).
 The recorded plan is not approval evidence. Reconstruct and verify any fragments before parsing the plan's `document`
 string. Use the ticket for unmanaged work or when the complete result has no
-plan. Read the repository's applicable standards, including contribution
+plan. Before reading the diff, note what each owed outcome looks like when met
+and what evidence would show it. Read the repository's applicable standards, including contribution
 guidance and local instructions for affected files. Follow their references
 where the change depends on them. Return missing inputs to the caller rather
 than inventing requirements from the diff.
@@ -76,7 +77,14 @@ Account for every outcome the assigned step owes. Identify missing or partial
 requirements, implementation that does the wrong thing, and changes beyond the
 agreed scope. Trace affected behavior far enough to assess the outcome, including
 callers and failure paths outside the diff. For intermediate review, distinguish
-work the step owes now from work the plan assigns to a later step.
+work the step owes now from work the plan assigns to a later step. For each owed
+outcome, give evidence or report a gap: use an applicable check run, a test that
+would fail without the outcome, or a traced code path. Reuse applicable evidence
+under the shipped Completion instructions. A commit message, author claim,
+resolved thread or green suite that does not exercise the outcome is not evidence.
+
+When the change adds or changes tests, load the shipped `concord-test-design`
+skill and judge the tests by it.
 
 ## Report and repair findings
 
@@ -89,11 +97,15 @@ repository's severity scale when it defines one; otherwise use:
   violation that needs correction before this step passes.
 - **Low:** a limited issue with a concrete consequence, not a stylistic preference.
 
+Before reporting or repairing a finding, confirm it applies to the current code,
+including existing guards. An automated warning is a lead, not a finding; a
+failing reviewer-written check is a finding only after the check itself is valid.
 For each finding, give its location, the rule or outcome it contradicts, the
 observed defect and consequence, and the correction. Mark an unproven concern as
 an open question, not a confirmed defect.
 
-Repair findings within the caller's authorized scope and verify those repairs.
+Repair findings within the caller's authorized scope. Verify each named path
+after repair and check that the repair broke nothing.
 Return out-of-scope findings and decisions to the caller. If a finding or missing
 input prevents a supported pass, return blocked with the exact unresolved need.
 Keep low-severity issues visible even when the repository permits them to remain.
@@ -101,8 +113,8 @@ Keep low-severity issues visible even when the repository permits them to remain
 ## Return the result
 
 Name the reviewed candidate and step, assess both axes, and return the result to
-the caller: pass, fixed and pass, or blocked. Include findings by severity, fixes
-made, verification of those fixes, and remaining questions or limits. When repairs
+the caller: pass, fixed and pass, or blocked. Include brief per-outcome evidence
+or gaps, findings by severity, fixes made, verification of those fixes, and remaining questions or limits. When repairs
 change the candidate, identify the resulting subject as well as the reviewed one.
 
 An intermediate review may return fixed and pass after its repairs are verified.

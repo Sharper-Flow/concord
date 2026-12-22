@@ -65,8 +65,8 @@ safe workflow recording or execution of your own managed item.
   Product's existing design system, hold an accessibility floor with WCAG
   criteria, preview with an exact version before implementation, and verify in
   a browser with screenshots.
-- [Test design](concord-test-design/SKILL.md): choose what a change's tests must
-  prove and at which seam.
+- [Test design](concord-test-design/SKILL.md): choose and review tests, map
+  requirements to evidence, and choose what tests prove and at which seam.
 - [Improve codebase architecture](concord-improve-codebase-architecture/SKILL.md):
   find and rank shallow modules and structural friction across a codebase.
 - [Work shaping](concord-work-shaping/SKILL.md): triage a request and decompose
@@ -77,12 +77,23 @@ safe workflow recording or execution of your own managed item.
 - [Retrospective](concord-retrospective/SKILL.md): move a recurring correction
   to the instruction, check, or document that can hold it; publish a Product lesson.
 - [Review](concord-review/SKILL.md): review a step or change against repository
-  standards and the ticket's end state or plan, including a final clean review.
+  standards and the ticket's end state or plan, with evidence for each outcome
+  and a final clean review.
 
 A method is guidance, not a gate. It adds no workflow step, approval, packet
 field, capability, or check, and it authorizes no source or live-state change.
 
 ## Provenance
+
+The following studies are cited, never copied. They motivate these methods and
+do not measure Concord:
+
+- [Tracking requirements through verification](https://arxiv.org/abs/2612.26833):
+  test design, review, instruction writing and retrospective.
+- [Assertion strength and coverage](https://arxiv.org/abs/2612.22284): test design.
+- [Repairs for inapplicable warnings](https://arxiv.org/abs/2612.25697): review.
+- [Stale skill state](https://arxiv.org/abs/2611.22525): instruction writing and
+  retrospective.
 
 These skills adapt methods from
 [Matt Pocock's skills](https://github.com/mattpocock/skills/commit/5beb35b040e3de97e54fa9e386d7e42d15c295c2):

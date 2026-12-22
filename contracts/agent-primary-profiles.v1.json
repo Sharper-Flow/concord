@@ -172,7 +172,7 @@
         {"pattern": "concord-lookup", "action": "allow"},
         {"pattern": "concord-review", "action": "allow"}
       ],
-      "skills": ["concord-review", "concord-law-writing", "concord-codebase-design", "concord-research-writing", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing"],
+      "skills": ["concord-review", "concord-law-writing", "concord-codebase-design", "concord-test-design", "concord-research-writing", "concord-architecture-writing", "concord-instruction-writing", "concord-handoff-writing"],
       "denied_concord_tools": [
         "concord_work_define",
         "concord_work_relate",

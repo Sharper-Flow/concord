@@ -12,6 +12,7 @@ permissions:
   - {"action": "skill", "resource": "concord-review", "effect": "allow"}
   - {"action": "skill", "resource": "concord-law-writing", "effect": "allow"}
   - {"action": "skill", "resource": "concord-codebase-design", "effect": "allow"}
+  - {"action": "skill", "resource": "concord-test-design", "effect": "allow"}
   - {"action": "skill", "resource": "concord-research-writing", "effect": "allow"}
   - {"action": "skill", "resource": "concord-architecture-writing", "effect": "allow"}
   - {"action": "skill", "resource": "concord-instruction-writing", "effect": "allow"}
@@ -72,7 +73,8 @@ out-of-scope findings and reserved decisions to the caller, never the operator.
 
 Load `concord-law-writing` when reviewing Product knowledge placement or
 authoring, including Product law. Load `concord-codebase-design` when adding,
-changing or reviewing a repository check.
+changing or reviewing a repository check. Load `concord-test-design` when the
+change adds or changes tests.
 
 You may delegate to `concord-review`, `concord-explore` and `concord-lookup`;
 utilities may not delegate further. Keep the review judgment yourself.

@@ -1,6 +1,6 @@
 ---
 name: concord-test-design
-description: Design the tests a change needs, choose what each test must prove and at which seam, judge whether a planned test earns its place, or decide when no test is warranted.
+description: Design or review tests, check that they cover the requirements, choose what each test must prove and at which seam, judge whether a planned test earns its place, or decide when no test is warranted.
 ---
 
 # Test design
@@ -13,6 +13,11 @@ guides judgment and adds no approval or scope beyond the assigned work.
 - [Portable engineering method admission](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0246-concord-ships-portable-engineering-methods.md).
 
 ## Choose behavior and seam
+
+Before choosing tests, list what the ticket, plan or specification requires,
+including failure paths. Map each requirement to a test or other named evidence
+that would fail if it were unmet. Keep the list proportionate: one requirement
+may need only one line.
 
 Test observable behavior through public interfaces. A useful test reads like a
 specification of a capability and survives a refactor that preserves it. Prefer
@@ -36,10 +41,15 @@ that reason, restoring the change, and watching it pass.
 
 Assert real behavior, not the behavior of a mock. Avoid pinning private methods,
 internal constants or bounds, mock call counts, or side channels: these can
-break when the behavior has not changed. A tautological assertion recomputes the
-expected value the same way as the implementation; instead derive it from an
-independent worked example, known-good literal, or specification. The shipped
-Completion instructions own the prohibition on absence-only tests.
+break when the behavior has not changed. Derive expected values from a
+specification or independent worked example, not the code's current return:
+copying it or recomputing it the same way can preserve a bug. Assert the value
+or effect that matters; presence, non-null or no exception alone proves nothing
+unless that is the requirement. The shipped Completion instructions own the
+prohibition on absence-only tests.
+
+Line coverage shows code ran, not that a wrong result would fail. Where doubt
+remains, deliberately break the behavior, confirm a test fails, then restore it.
 
 For removals and non-executable changes, defer to the shipped Completion
 instructions on when a test is not warranted.
@@ -49,4 +59,5 @@ instructions on when a test is not warranted.
 The Product's `.concord/tooling.v1.json` declares ready check commands; the
 repository's contributing or testing documentation names its test admission
 route. Run the new test and the surrounding suite through those routes, and
-report each failure by name.
+report each failure by name. Revisit the requirement list after the tests run
+and report every requirement without evidence.

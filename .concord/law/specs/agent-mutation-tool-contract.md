@@ -44,7 +44,7 @@
 TS1's mutation jobs need a bounded mutation surface. The binding inputs are
 the accepted PM3 through PM6 and compaction-retention-policy domain operations, TS1 jobs and scenarios, TS2
 budget and granularity, the TS3 read surface, and the capability-placement
-native-authority rule. This record fixes the three
+native-authority rule. This record fixes the
 always-visible mutation tools, their operation tables, the batch boundary,
 and the inline-versus-durable execution rule. CD-0222 requires typed
 architecture binding for Product-changing work; CD-0213 removes planning writes; CD-0042 makes the
@@ -60,7 +60,7 @@ identity. This contract does not authorize partial Domain writes or any planning
 Operator decisions follow CD-0243 D2 in conversation: an agent asks the operator only when one of its six approval classes applies. Authority-expanding Product or client-policy changes grant access and require security approval. Explicit cross-Product mutations require `cross_scope`, otherwise `unauthorized`. All surviving authentication, capability, version, authorization, evidence, native proof, atomicity, and durable-operation checks remain required.
 
 
-The binding contract is sections 1 through 4: the three-tool decision with the
+The binding contract is sections 1 through 4: the mutation-tool decision with the
 native-authority rule, each tool's operation table with core effects, the
 batch boundary of one domain intent per call, and the inline-versus-durable
 execution rule. Sections 5 through 7
@@ -68,16 +68,20 @@ record scenario mapping including the native-run evidence law, rejected
 shapes, and falsifiers, and carry no obligation.
 ## 1. Decision
 
-Concord exposes **three always-visible mutation tools**:
+Concord exposes these always-visible mutation tools. The
+[generated manifest](../../../contracts/agent-tool-surface.v1.json) owns the tool count
+and the operation set; a difference from this record is a fault in this record.
 
-1. `concord_work_define` — capture one work item or replace its mutable intent;
+1. `concord_work_define` — capture one work item, replace its mutable intent, or
+   record its Linear issue link;
 2. `concord_work_transition` — perform one accepted lifecycle or workflow action
-   with required evidence;
+   with required evidence, remove one item, or record or consume one Project
+   handoff;
 3. `concord_work_relate` — change work membership or typed work relations while
     preserving graph invariants.
 
-Together with TS3's three reads, these are **six always-visible tools**, below
-TS2's cap of nine. This count follows the accepted boundaries; it is not a target
+Together with TS3's read tools, these stay within the cap that
+[TS2 §1](agent-tool-surface-budget.md#1-decision) sets. The count follows the accepted boundaries; it is not a target
 that permits collapsing future authority or consequence boundaries.
 
 External native authorities—GitHub, CI, databases, cloud providers, service
@@ -97,6 +101,7 @@ or terminal-note changes.
 |---|---|---|
 | `capture` | title, kind hint, Project IDs with the primary first, Linear human key, remote issue UUID, and URL; optional short note (`task`) | Create one `work_item`, its membership set, and Linear link in one SQLite transaction. |
 | `revise_intent` | work ID, expected version, title, kind hint, reason, optional task and complete `contract` | Replace title and kind; replace the note when task is supplied, otherwise preserve it. When supplied, append the next retained contract version atomically. An omitted `contract` leaves contract content unchanged. |
+| `issue_link_record` | work ID, Linear human key, remote issue UUID and URL | Record the Linear issue identity that the caller read from Linear on one work item. Concord makes no Linear call ([CD-0213](../decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md)). |
 
 The mutable intent block is closed: title, task, and kind hint. Identity, lifecycle,
 memberships, relations, evidence, versions, authority, and historical locator cannot
@@ -121,6 +126,9 @@ picked, then its plan frontier.
 |---|---|---|
 | `lifecycle` | work ID, expected version, target `needed|in_progress|completed|cancelled|reopen`, reason; verification evidence for completion, optional evidence for cancellation | Validate PM4 transition and workflow obligations; write the current rows atomically, retaining supplied evidence. |
 | `workflow_action` | work ID, expected version, stable action ID admitted for the work item (intake prelude before the type pick, then the plan frontier), required fields/evidence | Execute the workflow-defined domain action atomically or reject it; action ID is authoritative data, not a caller-invented command. |
+| `remove` | operation ID, work ID, expected version, reason `shelved\|cancelled`, actor, complete handoff, and the caller's five confirmations that execution is relinquished, writes and effects are reconciled, dependencies are resolved and artifacts are verified; Linear destination when one applies | Remove the work item and its execution rows atomically and keep a durable removal receipt with the handoff ([CD-0142](../decisions/CD-0142-operator-directed-execution-removal.md)). |
+| `project_handoff_record` | work ID, receiving Project, bounded job and next action; optional changes, verification, artifact references and blockers | Verify the named artifacts in the session's worktree, then record one handoff addressed to the receiving Project ([CD-0182 D5](../decisions/CD-0182-session-opener.md#d5-the-project-selected-session-carries-a-bounded-addressed-handoff)). |
+| `project_handoff_consume` | work ID and handoff ID | Bind the recorded handoff to the receiving Project under the current contract; refuse a missing, wrong-target or stale handoff. |
 
 Completed or cancelled work may be reopened to `needed` with a reason, subject
 to the one-live-Linear-issue rule in CD-0146. Contract changes use
@@ -163,8 +171,8 @@ ordinary `link` operation. The workflow `link_successor` action writes
 
 ## 3. Batch boundary
 
-V1 mutation tools accept one work item, one lifecycle/workflow action or one
-relation per call.
+V1 mutation tools accept one work item, and one lifecycle/workflow action,
+removal, handoff or relation, per call.
 
 The only collection-valued mutation is `set_memberships`, which supplies the
 complete resulting membership set for **one** work item and commits as one invariant.

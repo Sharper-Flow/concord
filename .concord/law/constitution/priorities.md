@@ -125,8 +125,8 @@ workflows, and evidence serve that law. Agents enact and change law under R3.
 
 - Durable Product knowledge is navigated through **Product → Domain**, with
   current law, active work, evidence, and decisions together.
-- Every current law record has one canonical Domain home; superseded law remains
-  historical but leaves the default current view.
+- Every current law record has one canonical Domain home; Git history keeps
+  a deleted law record, and the current view omits it.
 - A clean Git merge, passing tests, or heuristic similarity score cannot prove
   Product concordance.
 - Semantic analysis may suggest duplicate or conflicting law; it never owns
@@ -350,6 +350,6 @@ Not a full sweep. In each case this file's rule wins, and the conflicting text i
 
 | # | Current text | Conflicting decision |
 |---|---|---|
-| 3 | CD-0006 D5: "Human approval is always required to enact law changes or governed scope cuts." CD-0222 D4: "modified/added law is operator-mandated". | Agents change law with a recorded reason; approval follows R3 and P12's six-class test. |
+| 3 | None left. CD-0006 D5, CD-0159 D4 and CD-0222 D4 follow CD-0243 D2. The row stays because CD-0243 D6 names it. | Agents change law with a recorded reason; approval follows R3 and P12's six-class test. |
 | 4 | CD-0222 D6: "only the operator may approve compatibility, merger, supersession, or a sequence that changes Product scope." | The coordinator sequences the overlapping step (R2). |
 | 10 | Prose instruction files under `.concord/instructions/` given to every agent session. | Programmed tools wherever a tool can do the job (goal D, P7). |

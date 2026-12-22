@@ -11,6 +11,12 @@ and the route for Concord's own development are law in [`../law/constitution/pri
 [CD-0243](../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md) defines the roles and the
 operator's approval boundary.
 
+## North star
+> anyone, person or agent, can pick up a change cold and know what must be true, who decided it, what is still open and what proves it, at the lowest cost per accepted change.
+
+The operator approved this wording on 2026-12-22
+([record](https://linear.app/sharper-flow/document/concord-agentic-atlas-lifecycle-refactor-evidence-and-decisions-for-ff5e15994cde)).
+
 ## Purpose
 - Scope: "a single machine solution using Opencode to coordinate agent led code development of software
   products."

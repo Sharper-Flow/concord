@@ -3,9 +3,7 @@
   "id": "CD-0092",
   "title": "Main-checkout capability scope",
   "authority": {
-    "tier": "legislated",
-    "legislated_by": "work-8d7bd788b2890355460bb5b7",
-    "contract_version": 1
+    "tier": "derived"
   },
   "home_domain_id": "agent-call-boundary",
   "applies_to_domain_ids": []
@@ -49,19 +47,22 @@ allowed from a registered Project's default checkout.
 
 ### D2. `work_define` is Product-state-only
 
-`concord_work_define` operations (`capture` and `revise_intent`) write work
-items and memberships in the
+`concord_work_define` operations (`capture`, `revise_intent` and
+`issue_link_record`) write work items, memberships and Linear issue links in the
 store. None writes a checkout path. The capability is therefore allowed from
 the default checkout.
 
-All other mutating capabilities — including `work_transition` and dispatch — remain
-refused there with the existing typed refusal.
+The other mutating capabilities, `work_transition` and `work_relate`, remain
+refused there with the existing typed refusal. Two `work_transition` operations
+are exceptions: `lifecycle` and, for one conditional case, `remove`
+([CD-0094 D1 and D5](CD-0094-operation-scoped-main-checkout-authority.md#d1-main-checkout-authority-is-operation-scoped)).
 
 ### D3. The boundary is declared once
 
 A single declaration in `internal/agent` names the main-checkout capability
 allowlist. A test proves each side: `work_define` grants from the main
-checkout, and each refused capability keeps its typed refusal.
+checkout, and each refused capability keeps its typed refusal outside CD-0094's
+operation exceptions.
 
 ### D4. CD-0072 D2 and CD-0008 D1 are amended at this boundary
 

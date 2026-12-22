@@ -116,7 +116,7 @@ An unprocessed document stays not law: a file is law only when it sits under
 `.concord/law/` on the default branch
 ([law-folder-authority](../constitution/law-folder-authority.md)).
 
-The Domain reads `list`, `detail`, and `overlaps` remain.
+The Domain reads `list` and `detail` remain.
 Existing `domain_observations` rows stay readable on `detail` under the
 bounded open window, an observation satisfies nothing, and promotion out of
 an observation uses ordinary work capture and, when provenance is recorded,

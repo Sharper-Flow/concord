@@ -45,27 +45,33 @@
 
 TS1's jobs need a bounded read surface. The binding inputs are the accepted
 product-memory-query queries and query corpus, TS1 jobs and scenarios, and TS2 budget
-and granularity rules. This record fixes the three always-visible read tools
+and granularity rules. This record fixes the always-visible read tools
 and their closed discriminated operation unions. CD-0222 retires component
 identity and CD-0042 replaces component filters with Domain on the
 pre-go-live primary path.
 ## Contract
 
-The binding contract is sections 1 through 3: the three-tool decision, each
+The binding contract is sections 1 through 3: the read-tool decision, each
 tool's operation table with typed payloads, and the shared read-input
 constraints including bounds, cursors, degraded enumeration opt-in, and the
-read-only guarantee. Section 4 records why three tools; sections 5 through 7
+read-only guarantee. Section 4 records why the read tools are separate; sections 5 through 7
 record scenario mapping, rejected additions, and falsifiers, and carry no
 obligation.
 ## 1. Decision
 
-Concord exposes **three always-visible read tools**:
+Concord exposes these always-visible read tools. The
+[generated manifest](../../../contracts/agent-tool-surface.v1.json) owns the tool count
+and the operation set; a difference from this record is a fault in this record.
 
 1. `concord_product_view` — resolve Product context or obtain its bounded work
    snapshot;
 2. `concord_work_browse` — inspect current/actionable work sets, readiness,
    blockage, and cross-Project scope;
-3. `concord_work_trace` — explain one work item's recorded changes and relation graph.
+3. `concord_work_trace` — explain one work item's recorded changes and relation
+   graph, resume its workflow, read back a retained mutation result, or check
+   whether a session may retire from it;
+4. `concord_domain` — list a Product's Domains or read one Domain's current law
+   and relations.
 
 Each tool accepts a **closed discriminated operation union**. Operations cannot be
 invented by string, forwarded to a CLI command, expressed as SQL/JSONPath, or
@@ -73,7 +79,7 @@ expanded through arbitrary filter maps. The [agent result envelope](agent-result
 wraps each operation-specific payload in the shared result/error envelope.
 
 This maps product-memory-query's Product orientation, actionable-work, and provenance queries
-into three caller-recognizable domains. The callable query IDs remain
+into caller-recognizable domains. The callable query IDs remain
 contract identifiers and test cases, not tool identities.
 
 ## 2. Tool contracts
@@ -124,10 +130,25 @@ related to other work—not when it wants a current work list.
 | `history` | Q7 | `work_id`; direction; optional record kinds; cursor/limit | `work_event_page`: recorded mutations within the store's finite retained categories, with versions, actor, reason, and evidence references ([CD-0242 D2](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)) |
 | `relations` | Q8 | `work_id`; closed relation kinds; direction; depth 1–3; cursor/limit | `work_relation_graph`: bounded canonical nodes/edges and inverses |
 | `resume` | — | `work_id`; optional `view`; cursor/limit | the step summary by default, the stored step plan with attempts (`view=attempts`), or the retained plan, Clarify, diagnosis and removal-scope documents (`view=documents`), with resume fragments ([CD-0016](../decisions/CD-0016-context-continuity.md)) |
+| `mutation_result` | — | source tool and operation, idempotency key and result digest; cursor/limit | `json_fragment_page`: fragments of the original result retained under this caller's idempotency identity. A fragment grants no pin or intent authority until the caller rebuilds the whole document and verifies its length and digest ([agent result envelope](agent-result-envelope.md)) |
+| `project_retirement` | — | `work_id`; the Project, session and worktree come from the authenticated call context | `project_retirement_result`: ready or pending, with its blockers. The read derives the answer and writes nothing ([CD-0182 D5](../decisions/CD-0182-session-opener.md#d5-the-project-selected-session-carries-a-bounded-addressed-handoff)) |
 
 History and relation traversal share singular work scope, explanatory intent,
 bounded graph/sequence behavior, and provenance-oriented recovery. They remain
 discriminated payloads; callers never infer a recorded mutation from an edge or vice versa.
+
+### 2.4 `concord_domain`
+
+**Use when:** an agent needs a Product's architecture and the law each Domain owns,
+not its current work.
+
+| Operation | product-memory-query | Required/optional inputs | Typed payload |
+|---|---|---|---|
+| `list` | — | `product_id`; cursor/limit | `domain_list_result`: the registry identity and its current Domains |
+| `detail` | — | `product_id`; `domain_id` | `domain_detail_result`: one Domain with its current law, architecture relations and retained observations |
+
+Both operations read the Domain registry committed at the Product's knowledge home
+([CD-0222 D2](../decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md#d2-domain-is-the-canonical-product-internal-architectural-identity)).
 
 ## 3. Shared read-input constraints
 
@@ -155,16 +176,16 @@ discriminated payloads; callers never infer a recorded mutation from an edge or 
 - Degraded enumeration is opted in, never assumed (CD-0008 D3).
 - Ordinary reads never mutate, repair, reconcile, or trigger background work.
 
-## 4. Why three tools
+## 4. Why separate read tools
 
 | Candidate | Result |
 |---|---|
 | **Ten Q-tools** | Rejected: mechanically turns product-memory-query contract cases into tools and recreates list/show/search selection overlap. |
 | **One `concord_query` tool** | Rejected: Product orientation, actionable work, and provenance graphs have materially different intent/result/authority shapes. |
 | **Three tools with all work reads together** | Rejected: current-set browsing and singular-work provenance have different success oracles, payloads, and likely caller language; one six-operation work dispatcher crosses TS2's split rule. |
-| **Three domain tools selected above** | Passes product-memory-query/TS1 while preserving clear descriptions and leaving six tools under TS2's cap for TS4 mutation/operation boundaries. |
+| **Separate tools selected above** | Passes product-memory-query/TS1 while preserving clear descriptions and leaving room under TS2's cap for TS4 mutation/operation boundaries. |
 
-The remaining budget is a consequence, not a quota: TS4 may use fewer than six
+The remaining budget under [TS2 §1](agent-tool-surface-budget.md#1-decision) is a consequence, not a quota: TS4 may use fewer
 tools, but cannot collapse required mutation boundaries merely to fit.
 
 ## 5. Scenario mapping
@@ -174,6 +195,7 @@ tools, but cannot collapse required mutation boundaries merely to fit.
 | `concord_product_view` | Q1–Q2 | AJ1 ambient/ambiguous orientation |
 | `concord_work_browse` | Q3 | AJ1 cross-Project/ready |
 | `concord_work_trace` | Q7–Q8 | AJ2 blocker explanation; AJ4 evidence/history; AJ5 relation outcomes |
+| `concord_domain` | — | none; no TS1 scenario names it |
 
 TS3 passes only if one strict schema per tool expresses every operation above,
 every mapped product-memory-query/TS1 scenario reaches the correct payload without arbitrary

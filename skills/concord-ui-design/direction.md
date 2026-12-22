@@ -36,10 +36,12 @@ subject always wins. Shipped examples do not prove a general trend.
   word, small tracked capitals above headings, hairline borders and numbered
   sections. Recognise these generated looks when they appear without a reason.
 - **Catalogue, weak evidence:** [LLM UI Smells](https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb)
-  (public domain) is a checklist whose [claimed author](https://news.ycombinator.com/item?id=50785416)
-  calls it “nearly 100% ai generated” from their notes. It describes earlier violet gradients, glowing blobs, identical
-  rounded cards and fake status badges. Each of these and the patterns above
-  is legitimate when the subject calls for it.
+  (public domain) is a checklist whose
+  [claimed author](https://news.ycombinator.com/item?id=50785416) calls it
+  “nearly 100% ai generated” from their notes. It describes earlier violet
+  gradients, glowing blobs, identical rounded cards and fake status badges.
+  Each of these and the patterns above is legitimate when the subject calls
+  for it.
 
 ## Forum views
 

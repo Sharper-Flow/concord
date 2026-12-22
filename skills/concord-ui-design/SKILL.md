@@ -8,9 +8,10 @@ description: Design or verify a visual UI or UX change, wireframe, mock or previ
 Choose the job before drawing:
 
 - **Apply** (default): follow the Product's approved design direction, if it
-  has one; otherwise follow its existing system. Do not restyle beyond the
-  assignment. Name each deliberate deviation and its reason. If the system
-  itself is the problem, report it; do not fix it by drift.
+  has one; otherwise follow its existing system. Where the assignment pins a
+  choice, follow it exactly. Do not restyle beyond the assignment. Name each
+  deliberate deviation and its reason. If the system itself is the problem,
+  report it; do not fix it by drift.
 - **Evolve** only when asked to move the look or design system forward. Set
   audience, job, tone and what must stay recognisable before drawing. Read
   [direction.md](direction.md). Gather current references of real shipped
@@ -59,7 +60,8 @@ next step in the interface's voice.
 WCAG 2.2 AA is the pass/fail floor. Check all success criteria the change
 touches, at least text contrast (1.4.3), controls and graphics contrast
 (1.4.11), text spacing (1.4.12), visible focus (2.4.7), focus not obscured
-(2.4.11), target size (2.5.8) and animation from interactions (2.3.3).
+(2.4.11) and target size (2.5.8). Also check animation from interactions
+(2.3.3), which is level AAA, and report it separately from the AA floor.
 For text spacing, apply all four user overrides together without changing
 anything else, each relative to the font size: line height at least 1.5
 times, spacing after paragraphs at least 2 times, letter spacing at least
@@ -75,15 +77,14 @@ operable with visible focus; never remove focus without a replacement. Announce
 meaningful asynchronous updates in a polite live region. Respect reduced
 motion with a calmer variant or no non-essential motion.
 
-Check these early-adoption items from the WCAG 3 Working Draft of 10
-September 2026 where the change touches them. Report the results separately
-from WCAG 2.2 results. They are not a pass/fail floor: report unmet draft
-items, not as WCAG 2.2 failures. Never claim WCAG 3 conformance:
+Never claim WCAG 3 conformance. Where the change touches them, check these
+early-adoption items from its Working Draft of 10 September 2026. Report them
+separately from WCAG 2.2 results; an unmet item is not a WCAG 2.2 failure:
 
-- Honour user font size, colour scheme, magnification and motion settings.
+- Honour user font size, icon size, colour scheme, magnification and motion
+  settings.
 - Keep non-essential motion to five seconds or less.
-- Explain why a visible control is disabled and how to enable it. Keep a form's
-  submit control enabled until its request starts.
+- Explain why a visible control is disabled and how to enable it.
 - Keep error messages until resolved or dismissed.
 - Explain benefits, risks and consequences of legal, financial, privacy and
   security choices.
@@ -97,13 +98,15 @@ Adapt these to the Product's stack and conventions:
 
 - Actions are buttons and navigation is links; a clickable element that is
   neither is a defect.
-- Forms use appropriate input types, allow paste, show errors inline beside
-  their field and move focus to the first error.
+- Forms use appropriate input types, allow paste, keep the submit control
+  enabled until the request starts, show errors inline beside their field and
+  move focus to the first error.
 - Motion animates transform and opacity, names transitioned properties rather
   than transitioning everything, stays interruptible and offers a pause for
   autoplaying motion.
-- Containers wrap or truncate long content; images have dimensions to avoid
-  layout shift; numeric columns use tabular figures.
+- Text keeps a readable line length; containers wrap or truncate long content;
+  images have dimensions to avoid layout shift; numeric columns use tabular
+  figures.
 - The URL reflects meaningful UI state for linking and recovery. Confirm
   destructive actions first or offer undo.
 - Touch targets are large enough; every gesture has tap and keyboard equivalents.
@@ -131,25 +134,27 @@ code, stable attachment or snapshot for a non-code artifact. Unversioned
 material cannot be reviewed or approved.
 
 UI/UX approval belongs to the operator. The agent holding the conversation
-presents inspectable material and its exact version and records the answer in
-the work record; a delegated helper returns both to its caller and does not ask
-the operator. Follow the primary profile's screenshot and preview rule.
-Minor corrections with no new design or interaction need no fresh approval.
-A ticket attachment, preview request, passing check, approved plan or agent
-preference is not approval. Approval must cover the exact version presented.
+presents inspectable material and its exact version, asks, and records the
+answer in the work record; a delegated helper returns both to its caller and
+does not ask the operator. Follow the primary profile's conduct, including its
+screenshot and preview rule. Minor corrections with no new design or
+interaction need no fresh approval. A ticket attachment, preview request,
+passing check, approved plan or agent preference is not approval. Approval must
+cover the exact version presented.
 
 For evolve work, before presenting, the caller obtains a critique from a fresh
 context that did not build the screens. It names faults as screen, element and
-what is visibly wrong; it gives no score and no approval.
+what is visibly wrong; it gives no score and no approval. Fix those faults or
+present them with the directions.
 
 ## Verify the render
 
 Use browser tooling exposed by the host; do not assume or install a provider.
 Before acting, open the affected view, wait for it to settle, capture a
-screenshot and interact through real controls. Capture affected states,
-including empty and error states. Open every captured screenshot and write one
-specific observation about it before editing again or reporting. An unopened
-screenshot is not evidence.
+screenshot and interact through real controls. Capture affected states and
+widths, including empty and error states and the text-spacing override. Open
+every captured screenshot and write one specific observation about it before
+editing again or reporting. An unopened screenshot is not evidence.
 
 Check desktop and narrow widths, horizontal overflow, clipped text, keyboard
 path and visible focus, enlarged text and the text-spacing override, reduced
@@ -158,9 +163,10 @@ overrides, check for clipped or overlapping text, truncation without a control
 or link to reveal it, and controls that no longer fit or operate. Run an
 automated accessibility scan when the host or Product exposes one; it finds
 only some problems. Fix faults, look again, and stop when no visible fault
-justifies another edit; do not loop for its own sake.
+justifies another edit.
 
 Report each check and its result, each screenshot observation, criteria checked,
-console errors, exact preview version and approval status. Report anything not
-run, unavailable browser tooling and inaccessible previews as gaps, not passes.
+deliberate deviations, console errors, exact preview version and approval
+status. Report anything not run, unavailable browser tooling and inaccessible
+previews as gaps, not passes.
 Do not report the visual work done without viewing and checking its render.

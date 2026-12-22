@@ -11,9 +11,10 @@ instead of Product files and checks; otherwise return needs-decision. The same
 inspectability rules apply; it changes no Product behavior and is not approval.
 
 For an evolve assignment, require purpose, audience, real screens, what must
-stay recognisable and output paths. Return rendered directions and a
-recommendation; change no production screen and return needs-decision for the
-operator's choice.
+stay recognisable and output paths instead of Product files, checks and approved
+UI/UX decisions. Return rendered directions and a recommendation; change no
+production screen and return needs-decision for the operator's choice. State that
+the caller must first obtain the fresh-context critique in `concord-ui-design`.
 
 Read the existing UI and follow Product design and repository instructions.
 Load `concord-ui-design` for design system, accessibility, versioned preview and

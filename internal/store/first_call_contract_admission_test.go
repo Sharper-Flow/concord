@@ -612,6 +612,12 @@ func TestFirstCallApproveContractAdmitsFromPublishedVariant(t *testing.T) {
 	mutantErr = firstCallApproveContract(t, s, workID, version, "first-call-approve-subset", actor, subsetMutant)
 	firstCallRequireRefusal(t, mutantErr, "law_modifies must be a subset of spec_mandate")
 
+	invalidKind := legalBinding()
+	invalidKind["verification_obligations"] = []map[string]any{{"law_id": "spec:one", "obligation_id": "unknown-kind"}}
+	invalidKindInput := firstCallActionInput(t, defs, workID, version, map[string]any{
+		"legislative_subjects": []string{}, "spec_mandate": []string{"spec:one", "law:new"}, "architecture_binding": invalidKind,
+	})
+	firstCallRequireRefusal(t, firstCallApproveContract(t, s, workID, version, "first-call-approve", actor, invalidKindInput), "enum mismatch")
 	if err := firstCallApproveContract(t, s, workID, version, "first-call-approve", actor, input); err != nil {
 		t.Fatalf("first-call approve_contract refused after the mutants were refused without effect: %v", err)
 	}
@@ -755,6 +761,9 @@ func TestFirstCallContractUpdateAdmitsFromPublishedInput(t *testing.T) {
 	invalidBound := updateInput(nil)
 	invalidBound["contract"].(map[string]any)["law_modifies"] = []string{strings.Repeat("é", 129)}
 	firstCallRequireRefusal(t, applyUpdate(invalidBound), "invalid field: law_modifies")
+	invalidKind := updateInput(nil)
+	invalidKind["contract"].(map[string]any)["architecture_binding"].(map[string]any)["verification_obligations"] = []map[string]any{{"law_id": "spec:one", "obligation_id": "unknown-kind"}}
+	firstCallRequireRefusal(t, applyUpdate(invalidKind), "enum mismatch")
 	valid := updateInput(func(fields map[string]any) {
 		fields["spec_mandate"] = []string{"spec:one", "law:successor", longID}
 		fields["law_modifies"] = []string{longID}

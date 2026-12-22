@@ -4,10 +4,41 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sharper-flow/concord/internal/payloadschema"
 )
+
+// A folded approval reaches the obligation check without dispatch preflight,
+// so its refusal must carry the diagnostic the live approve_contract and
+// revise_intent schema preflight gives for the same binding.
+func TestArchitectureBindingObligationSchemaDiagnostic(t *testing.T) {
+	t.Parallel()
+	obligations := []WorkflowVerificationObligation{{LawID: "spec:one", ObligationID: "unknown-kind"}}
+	binding := mustJSONRaw(t, WorkflowArchitectureBinding{HomeDomainID: "root", AffectedDomainIDs: []string{"root"}, DomainAdditions: []string{}, DomainModifies: []string{}, DomainRelationModifies: []WorkflowDomainRelationModification{}, LawAdditions: []WorkflowLawAddition{}, VerificationObligations: obligations})
+	err := validateArchitectureBindingObligationsTx(nil, obligations, nil)
+	var folded *Failure
+	if !failureAs(err, &folded) || folded.Kind != KindInvalidPayload || folded.Op != "workflow_architecture_binding" || folded.Detail == "" {
+		t.Fatalf("folded obligation refusal = %v, want typed invalid payload", err)
+	}
+	declarations := map[string][]WorkflowPayloadField{
+		"approve_contract": builtinActionPolicies["approve_contract"].Payload.Fields,
+		"revise_intent":    BuiltinWorkflowContractUpdateFields(),
+	}
+	for route, fields := range declarations {
+		index := slices.IndexFunc(fields, func(field WorkflowPayloadField) bool { return field.Name == "architecture_binding" })
+		if index < 0 {
+			t.Fatalf("%s declares no architecture_binding field", route)
+		}
+		var live *Failure
+		if err := validateWorkflowPayloadSchema(payloadschema.Document(), fields[index], binding); !failureAs(err, &live) || !strings.HasSuffix(live.Detail, ": "+folded.Detail) {
+			t.Fatalf("%s preflight refusal = %v, want the folded diagnostic %q", route, err, folded.Detail)
+		}
+	}
+}
 
 func TestWorkflowArchitectureBindingStrictShape(t *testing.T) {
 	t.Parallel()

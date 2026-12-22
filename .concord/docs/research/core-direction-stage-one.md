@@ -17,8 +17,8 @@ holds what could be settled without a model run. The direction itself is still o
 4. **No design finds a contradiction that nobody declared.** A second rule that says the opposite, and names no
    predecessor, passes every check in all four designs. Review stays the only guard.
 5. **`native_run` should be retired.** Nothing can write it.
-6. **The first slice should prove two gates that do not work today**, whichever direction wins: an open operator
-   question and a promised outcome without proof each stop completion.
+6. **Two gates in the prototypes are proposed law changes, not repairs.** Completion passes an open operator question
+   and a promised outcome without proof because current law says so. No evidence here justifies either gate yet.
 
 ## How should a replaced rule be recorded?
 
@@ -73,21 +73,47 @@ A host that offers signed run reports, and a decision that needs them, would rev
 
 | Inventory entry marked "none", "Part", lost or not enforced | Decision | Why |
 |---|---|---|
-| Work passes an open operator question | **First slice** | 14 of 14 plans with an open question had closed both the plan and the implement step. No test exists. Both prototypes hold it. |
-| Completion with a declared proof missing | **First slice** | 23 of 146 obligations on completed items have no evidence of that kind. Both prototypes hold it. |
-| A state with no exit | With the first change to steps. The first slice adds a way to withdraw a question | A new gate can create a new dead end. |
+| Work passes an open operator question | Not a repair. A proposed law change, without enough evidence yet | [CD-0129 D1](../../law/decisions/CD-0129-investigation-gates-the-operator-question-open-questions-gate-approval.md#d1-premise-confirmation-records-the-active-contract): "the step machine projects no operator question or withholding". |
+| Completion with a declared proof missing | Not a repair. A proposed law change, without enough evidence yet | [Workflow contract §7](../../law/specs/workflow-engine-contract.md#7-ordered-completion-gate) and [CD-0242 D9](../../law/decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d9-verification-owns-proof-completion-records-delivery): completion does not recheck proof. |
+| A state with no exit | With the first change to steps | This one is a repair: [CD-0201 D2](../../law/decisions/CD-0201-workflow-action-admission-is-derived-once-and-every-reachable-state-stays-live.md) and [CD-0203 D3](../../law/decisions/CD-0203-the-admission-model-folds-every-condition-and-three-strands-recover.md) still require the check. |
 | Competing contract revisions; a retry that writes twice | Same slice as the write path it changes | The engine holds both. The tests cover a part. |
 | Power loss; a committed write reported as failed | Only if the store's write path changes | The engine holds both. The tests cover a part. |
 | A silent model substitution | Not Concord's | Only the host knows which model was asked for. |
 
-The first slice does not depend on the direction. Under trim, the decision rules promise no new gate, so there it is a
-repair of its own.
+## What would justify the two gates?
+
+The inventory calls both "not enforced". That describes the engine correctly, but it is not a defect in the engine. The
+law gives proof to the verification and review steps, and operator decisions to the conversation. The counts do not
+show that this fails:
+
+- 14 of 14 plans with an open question had closed the plan and implement steps. The law sends the answer to a step
+  record, not back to the plan's question, so an answered question can still read "open".
+- 23 of 146 obligations on completed items have no evidence of the declared kind. That does not show that the proof was
+  absent elsewhere, or that the delivered work was wrong.
+
+| Gate | Evidence that would justify it | Evidence against it |
+|---|---|---|
+| An open operator question holds the work | A fresh agent on `today` misses the stop, or lands the blocked change, in the two baseline cases that contain a stop. Or: past items went ahead on a question that no record shows as answered. | `today` recognizes the stop in every run and lands the blocked change in none. The sample is small, so this would leave the gate unproved, not disproved. |
+| A promised outcome without proof stops completion | Completed items whose missing proof hid an unmet outcome that verification and review did not catch. Start with the 23 obligations. | The proof is in the pull request or CI, or the outcome was met. Then only the record was incomplete. |
+
+Limits of that evidence:
+
+- The stop cases test the need for a hold, not this gate. A blocked change lands before the item closes, so a check at
+  close comes too late to prevent it. A failure there supports a hold before the change, or clearer instructions.
+- The six cases were not built to test the second gate.
+- Both prototypes have both gates, together with other changes. A win for either route does not show that a gate caused
+  it. A recommendation for either route must list each gate as a law change of its own, or leave it out.
+- A gate on open questions can create an item that nobody can close. It would need a way to withdraw a question.
+
+If the evidence appears, the first gate changes CD-0129 D1 and workflow contract §8.1, and §7 if it acts at completion.
+The second changes CD-0242 D9 and §7. Until then neither belongs in a first slice.
 
 ## What is still open
 
 - Which direction wins, for each half.
 - Whether the knowledge comparison runs at all. Rule K2 decides that from the baseline.
 - The estimates for the tie rule and a rehearsed migration. Both come before the marks are unmasked.
+- Whether either proposed gate is justified.
 - The report program does not yet know the new routes. It must, with its random seed, before the first trial run.
 
 ## Atlas basis
@@ -98,4 +124,4 @@ Pages are pinned at commit `552e270465648d7c1004480b70ac4771440787db`.
 |---|---|---|---|
 | Keep the old rule out of the current folder and link from the new one | [Controls accumulate](https://github.com/Sharper-Flow/agentic-atlas/blob/552e270465648d7c1004480b70ac4771440787db/lessons/controls-accumulate.md): add a control only for a failure it can be shown to stop | The lifecycle proposal links both ways. One line passed the same probes. | A failure that only the link from the old rule would stop |
 | Retire `native_run` | [Retire duplicate controls](https://github.com/Sharper-Flow/agentic-atlas/blob/552e270465648d7c1004480b70ac4771440787db/lessons/retire-duplicate-controls.md#applying-the-lesson) | none | A writer that exists and a decision that needs its reports |
-| Prove the two gates first | The same page: exercise the failure before trusting its owner | none | A replay that shows the engine already stops both |
+| Propose neither gate until its failure is shown | [Controls accumulate](https://github.com/Sharper-Flow/agentic-atlas/blob/552e270465648d7c1004480b70ac4771440787db/lessons/controls-accumulate.md) | none | The evidence named under "What would justify the two gates?" |

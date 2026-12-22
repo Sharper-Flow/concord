@@ -28,8 +28,10 @@ question above:
   make evidence old.
 
 `today` has neither list. It closes with an open question and with an outcome that has no evidence. It does need a
-passing final review, but not one of the current code. A gain over `today` that both routes show can come from these
-shared parts. It then says nothing about steps.
+passing final review, but not one of the current code. That is current law, not a fault: completion does not recheck
+proof or review, and the engine holds no work for an operator question. The rules for closing are therefore
+[proposed law changes](core-direction-stage-one.md#what-would-justify-the-two-gates). A gain over `today` that both
+routes show can come from these shared parts. It then says nothing about steps.
 
 ## Evolve
 
@@ -95,7 +97,7 @@ released engine still does it and the prototype does not touch it. "Replayed" me
 | Work reaches another Product without scope | Engine | Not implemented | The caller's scope check, moved unchanged |
 | A silent model substitution | Not implemented | Not implemented | The host, which alone knows the model it was asked for and the model that ran |
 | A state with no exit | Engine, with its known gap | No states. An unanswerable question can still block close | A way to withdraw a question, which the prototype lacks |
-| Work passes an open operator question | Replayed at close | Replayed at close | The close rule. The stop during the work stays with instructions |
+| Work passes an open operator question | Replayed at close | Replayed at close | The close rule, if the law changes to allow it. The stop during the work stays with instructions |
 
 Under the decision rules, a recommendation for a route is conditional on a passing replay of every row that its
 column does not show as replayed or as the unchanged engine.

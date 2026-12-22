@@ -1,22 +1,6 @@
 package store
 
-import (
-	"os"
-	"path/filepath"
-	"testing"
-)
-
-func conformanceImplementChange(t *testing.T, j *candidateJourney, label string) {
-	t.Helper()
-	path := filepath.Join(j.repo, "internal", "store", "value.go")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte("package fixture\nvar Value = "+itoa(len(label))+" // "+label+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	j.commit(t, "author@example.invalid", "produce bounded implementation")
-}
+import "testing"
 
 func TestWorkflowPlanAdmissionReviewAndMandate(t *testing.T) {
 	const workID = "plan-admission-review-mandate"

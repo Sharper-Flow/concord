@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
-	"time"
 )
 
 const testManifestDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
@@ -18,15 +17,6 @@ func mustActorRef(t *testing.T, actor WorkflowActor) string {
 		t.Fatal(err)
 	}
 	return ref
-}
-
-// Synthetic projection fixtures bind their synthetic home to a real committed
-// law folder, so a pre-transaction verification reads a real snapshot from it.
-// Source proof is established separately by the caller before opening its
-// workflow transaction.
-func bindWorkflowFixtureKnowledgeSource(t *testing.T, home KnowledgeHome) {
-	t.Helper()
-	writeFixtureLawSource(t, home, "spec:one")
 }
 
 type testWorkflowFacts struct {
@@ -160,8 +150,6 @@ func shiftWorkflowTestEventVersions(event Event, shift int64) Event {
 	event.Payload, _ = json.Marshal(payload)
 	return event
 }
-
-func ptrTime(value time.Time) *time.Time { return &value }
 
 // CompleteWorkflow drives the ordered completion gate directly, outside the
 // workflow action boundary that shipped completion runs through. It owns one

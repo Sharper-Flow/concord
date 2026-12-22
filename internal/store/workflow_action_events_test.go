@@ -8,10 +8,6 @@ import (
 	"time"
 )
 
-func issue31WorkflowAction(t *testing.T, s *Store, workID string, version int64, actionID, operationID string, actor WorkflowActor) int64 {
-	return issue31WorkflowActionWithPayload(t, s, workID, version, actionID, operationID, actor, json.RawMessage(`{}`))
-}
-
 func issue31WorkflowActionWithPayload(t *testing.T, s *Store, workID string, version int64, actionID, operationID string, actor WorkflowActor, payload json.RawMessage) int64 {
 	t.Helper()
 	if actionID == "approve_contract" {
@@ -227,35 +223,6 @@ func TestWorkflowContractApprovalPinsLawBoundaryForLegacySurface(t *testing.T) {
 	if version == 0 {
 		t.Fatal("approval route did not produce a resulting version")
 	}
-}
-
-func issue31ActorSetup(t *testing.T, workID string) (*Store, WorkflowActor, int64) {
-	t.Helper()
-	s := openTemp(t)
-	seedWork(t, s, workID)
-	executor := WorkflowActor{PrincipalRef: "principal:issue31", ClientRef: "client:issue31", AgentRef: "agent:executor", SessionRef: "session:executor", ActorClass: ActorAgent}
-	evaluator := WorkflowActor{PrincipalRef: "principal:issue31", ClientRef: "client:issue31", AgentRef: "agent:evaluator", SessionRef: "session:evaluator", ActorClass: ActorOperator}
-	tx, err := s.DatabaseForTesting().BeginTx(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := initializeWorkflowRawTx(context.Background(), tx, WorkflowInitializationRequest{WorkID: workID, Actor: executor, Now: time.Date(2026, 8, 9, 0, 0, 0, 0, time.UTC)}); err != nil {
-		tx.Rollback()
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
-	version := readWorkVersion(t, s, workID)
-	evaluatorRef, err := WorkflowActorRef(evaluator)
-	if err != nil {
-		t.Fatal(err)
-	}
-	actorPayload := map[string]any{"work_id": workID, "expected_version": version, "resulting_version": version + 1, "actor_ref": evaluatorRef, "principal_ref": evaluator.PrincipalRef, "client_ref": evaluator.ClientRef, "agent_ref": evaluator.AgentRef, "session_ref": evaluator.SessionRef, "actor_class": string(evaluator.ActorClass)}
-	if err := applyWorkflowTestOperation(context.Background(), s, Operation{Events: []Event{workflowEventWithActor(workID+":evaluator", WorkflowActorRecorded, workID, evaluatorRef, actorPayload)}, ExpectedVersions: map[SubjectRef]int64{VersionRef(SubjectWorkItem, workID): version}}); err != nil {
-		t.Fatal(err)
-	}
-	return s, executor, version + 1
 }
 
 func TestWorkflowAuthenticatedActorBindingRejectsSpoofedPremise(t *testing.T) {

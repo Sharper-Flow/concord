@@ -356,33 +356,6 @@ func countWorkflowActionCompleted(t *testing.T, s *Store, workID string) int {
 	return count
 }
 
-func applyStartForTest(t *testing.T, s *Store, workID string, owner WorkflowActor, expectedVersion int64, operationID string) WorkflowActionExecutionResult {
-	t.Helper()
-	return applyWorkflowActionForTest(t, s, workID, owner, expectedVersion, "start_execution", "s", operationID, time.Unix(4, 0).UTC())
-}
-
-func applyWorkflowActionForTest(t *testing.T, s *Store, workID string, owner WorkflowActor, expectedVersion int64, actionID, digestChar, operationID string, now time.Time) WorkflowActionExecutionResult {
-	t.Helper()
-	ctx := context.Background()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := applyWorkflowActionRawTx(ctx, tx, newWriteScope(tx), WorkflowActionExecutionRequest{
-		WorkID: workID, ExpectedVersion: expectedVersion, ActionID: actionID, Payload: mustJSONValue(map[string]any{}), Actor: owner,
-		AcceptedInputsDigest: "sha256:" + strings.Repeat(digestChar, 64), IdempotencyIdentity: operationID, OperationID: operationID,
-		PrincipalRef: owner.PrincipalRef, Tool: "concord_work_transition", IdempotencyKey: operationID, RequestID: "request:" + operationID, ContractDigest: testManifestDigest, Now: now,
-	})
-	if err != nil {
-		tx.Rollback()
-		t.Fatalf("%s: %v", actionID, err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
-	return result
-}
-
 func workflowActionCompletedFixture(eventID, workID, actor string, expected int64, stepID, actionID string) Event {
 	return workflowEventWithActor(eventID, WorkflowActionCompleted, workID, actor, map[string]any{
 		"work_id": workID, "expected_version": expected, "resulting_version": expected + 1,

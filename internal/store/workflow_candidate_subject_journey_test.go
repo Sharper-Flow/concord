@@ -10,32 +10,8 @@ import (
 )
 
 type candidateJourney struct {
-	fixture        workContextFixture
-	s              *Store
-	workID         string
-	repo           string
-	acceptor       WorkflowActor
-	reviewReceipts []string
-}
-
-func (j *candidateJourney) commit(t *testing.T, author, message string) string {
-	t.Helper()
-	gitRunStore(t, j.repo, "-c", "user.email="+author, "-c", "user.name="+author, "add", ".")
-	gitRunStore(t, j.repo, "-c", "user.email="+author, "-c", "user.name="+author, "commit", "-m", message)
-	return j.head(t)
-}
-
-func (j *candidateJourney) head(t *testing.T) string {
-	t.Helper()
-	return runTestGit(t, j.repo, "rev-parse", "HEAD")
-}
-
-func (j *candidateJourney) action(t *testing.T, action string, payload any, actor WorkflowActor) error {
-	t.Helper()
-	if action == "record_review" || action == "confirm_premise" || action == "complete" {
-		return j.terminalAction(t, action, mustJSONValue(payload), actor)
-	}
-	return runVerdictActionAs(t, j.s, j.workID, action, mustJSONValue(payload), 0, actor)
+	s      *Store
+	workID string
 }
 
 func (j *candidateJourney) terminalAction(t *testing.T, action string, payload json.RawMessage, actor WorkflowActor) error {
@@ -60,9 +36,4 @@ func (j *candidateJourney) terminalActionContext(t *testing.T, ctx context.Conte
 		})
 		return err
 	})
-}
-
-func (j *candidateJourney) effects(t *testing.T) string {
-	t.Helper()
-	return outsideRepairDatabaseSnapshot(t, j.s)
 }

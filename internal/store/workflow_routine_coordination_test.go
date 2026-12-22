@@ -2,9 +2,7 @@ package store
 
 import (
 	"encoding/json"
-	"errors"
 	"testing"
-	"time"
 )
 
 func routineResolve(t *testing.T, s *Store, from, to, kind, actor, eventID string) error {
@@ -16,48 +14,9 @@ func routineResolve(t *testing.T, s *Store, from, to, kind, actor, eventID strin
 	})
 }
 
-func routineOverlapBoundaryEvent(id, actor string, fromExpected, toExpected int64, kind string, payloadVersion int) Event {
-	fields := map[string]any{"work_id": "content-left", "expected_version": fromExpected, "resulting_version": fromExpected + 1, "to_work_id": "content-right", "to_expected_version": toExpected, "to_resulting_version": toExpected + 1, "from_contract_version": int64(1), "to_contract_version": int64(1), "resolution_kind": kind, "reason": "routine coordination settlement"}
-	raw, err := json.Marshal(fields)
-	if err != nil {
-		panic(err)
-	}
-	return Event{EventID: id, Kind: WorkflowOverlapResolved, SubjectType: SubjectWorkItem, SubjectID: "content-left", Actor: actor, OccurredAt: time.Unix(41, 0).UTC(), PayloadVersion: payloadVersion, Payload: raw}
-}
-
-func routineFailure(t *testing.T, err error) *Failure {
-	t.Helper()
-	if err == nil {
-		t.Fatal("coordination operation was admitted, want a typed refusal")
-	}
-	failure := &Failure{}
-	if !errors.As(err, &failure) {
-		t.Fatalf("error=%v, want *Failure", err)
-	}
-	return failure
-}
-
 func routinePairVersions(t *testing.T, s *Store) (int64, int64) {
 	t.Helper()
 	return readWorkVersion(t, s, "content-left"), readWorkVersion(t, s, "content-right")
-}
-
-func routineOverlapEventCount(t *testing.T, s *Store) int {
-	t.Helper()
-	var count int
-	if err := s.db.QueryRow(`SELECT count(*) FROM effect_receipts WHERE kind=? AND (subject_id='content-left' OR subject_id='content-right')`, WorkflowOverlapResolved).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	return count
-}
-
-func routineApprovalActorRows(t *testing.T, s *Store) int {
-	t.Helper()
-	var count int
-	if err := s.db.QueryRow(`SELECT count(*) FROM workflow_actors WHERE agent_ref LIKE 'approval:%'`).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	return count
 }
 
 func overlapContentFixture(t *testing.T) (*Store, WorkflowArchitectureBinding, string) {

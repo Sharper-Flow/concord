@@ -3,12 +3,9 @@ package agent
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/sharper-flow/concord/internal/gittest"
 	"github.com/sharper-flow/concord/internal/store"
 )
 
@@ -49,34 +46,4 @@ func agentBindVerificationReport(t *testing.T, f *spineFixture, commit, runRef s
 		"producer_id": f.env.PrincipalRef, "producer_run_ref": runRef, "producer_watermark": watermark,
 	}))
 	return ref
-}
-
-// fixtureRepoWithOrigin creates one real git repository whose origin HEAD is
-// set, the shape the tooling resolution reads the default ref from.
-func fixtureRepoWithOrigin(t *testing.T) string {
-	t.Helper()
-	repo := t.TempDir()
-	run := func(args ...string) {
-		t.Helper()
-		cmd, err := gittest.Command(repo, args...)
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v: %v: %s", args, err, out)
-		}
-	}
-	run("init", "-q")
-	run("config", "user.name", "Fixture")
-	run("config", "user.email", "fixture@example.invalid")
-	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("fixture\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	run("add", ".")
-	run("commit", "--quiet", "-m", "fixture")
-	run("remote", "add", "origin", "https://example.invalid/fixture.git")
-	run("update-ref", "refs/remotes/origin/main", "HEAD")
-	run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-	return repo
 }

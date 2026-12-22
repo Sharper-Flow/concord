@@ -1,38 +1,10 @@
 package agent
 
 import (
-	"context"
-	"encoding/json"
 	"testing"
 
-	"github.com/sharper-flow/concord/internal/agentcontract"
 	"github.com/sharper-flow/concord/internal/store"
 )
-
-func authorityInvoke(t *testing.T, s *store.Store, service *Service, grant Authority, tool, operation string, input map[string]any) agentcontract.Envelope {
-	t.Helper()
-	scopeVersion, _, err := s.ScopeVersion(context.Background(), "project-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := json.Marshal(input)
-	response, err := Dispatch(context.Background(), s, service, InvokeRequest{Tool: tool, Operation: operation, Input: raw}, mutationEnvelope(grant, scopeVersion))
-	if err != nil {
-		t.Fatalf("dispatch err=%v", err)
-	}
-	return response
-}
-
-func completeWork(t *testing.T, s *store.Store, workID string) {
-	t.Helper()
-	payload := `{"from":"needed","to":"completed","reason":"fixture terminal","evidence_refs":["fixture"],"expected_version":3,"resulting_version":4}`
-	err := store.ApplyOperation(context.Background(), s, store.Operation{Events: []store.Event{
-		{EventID: workID + "-authority-complete", Kind: "work.transitioned", SubjectType: store.SubjectWorkItem, SubjectID: workID, Actor: "operator", OccurredAt: fixedTime(), PayloadVersion: 1, Payload: json.RawMessage(payload)},
-	}, ExpectedVersions: map[store.SubjectRef]int64{store.VersionRef(store.SubjectWorkItem, workID): 3}})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
 
 func seedInitializedWorkflow(t *testing.T, s *store.Store, workID string) {
 	t.Helper()

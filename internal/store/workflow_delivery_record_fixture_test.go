@@ -2,20 +2,12 @@ package store
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
 
 const deliveryCorrectionWrongPath = "file:internal/store/impl.go"
 
 func jsonInt(value int64) string { raw, _ := json.Marshal(value); return string(raw) }
-
-func completedDeliveryFixture(t *testing.T, workID string) (*Store, string, int64, int, int64) {
-	t.Helper()
-	s := completedDeliveryFixtureWithAssertions(t, workID, 1)
-	id, seq, version := deliveryAssertionEvent(t, s, workID, 0)
-	return s, id, readWorkVersion(t, s, workID), version, seq
-}
 
 func completedDeliveryFixtureWithAssertions(t *testing.T, workID string, assertions int) *Store {
 	t.Helper()
@@ -46,13 +38,7 @@ func completedDeliveryFixtureWithAssertions(t *testing.T, workID string, asserti
 	}
 }
 
-func workflowCompletedFixtureEvent(id, workID, actor, verdictRef string, expected int64) Event {
-	event := workflowEventWithActor(id, WorkflowCompleted, workID, actor, map[string]any{"work_id": workID, "expected_version": expected, "resulting_version": expected + 1, "terminal_state": "completed", "final_verdict_kind": "ok", "verdict_actor_ref": verdictRef, "premise_confirmed": false, "evidence_count": 0, "changed_refs_digest": "sha256:" + strings.Repeat("a", 64), "impact_verdict": "non-breaking"})
-	event.PayloadVersion = 2
-	return event
-}
-
-func deliveryAssertionEvent(t *testing.T, s *Store, workID string, offsetFromLatest int) (string, int64, int) {
+func deliveryAssertionEvent(t *testing.T, s *Store, workID string, offsetFromLatest int) (string, int64) {
 	t.Helper()
 	var id string
 	var seq int64
@@ -60,5 +46,5 @@ func deliveryAssertionEvent(t *testing.T, s *Store, workID string, offsetFromLat
 	if err := s.db.QueryRow(`SELECT event_id,effect_seq,payload_version FROM effect_receipts WHERE subject_type='work_item' AND subject_id=? AND kind=? AND delivery_assertion=1 ORDER BY effect_seq DESC LIMIT 1 OFFSET ?`, workID, WorkflowActionCompleted, offsetFromLatest).Scan(&id, &seq, &version); err != nil {
 		t.Fatal(err)
 	}
-	return id, seq, version
+	return id, seq
 }

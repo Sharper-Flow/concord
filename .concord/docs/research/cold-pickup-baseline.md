@@ -5,15 +5,17 @@ measures; it decides nothing about Concord's direction.
 
 ## Answer
 
-A fresh agent got almost nothing wrong. It picked up six kinds of unfinished work with no earlier context, and
-35 of 36 runs on today's Concord ended with an accepted result.
+A fresh agent got almost nothing wrong that these cases check. It picked up six kinds of
+unfinished work with no earlier context, and 35 of 36 runs on today's Concord ended with an accepted result. A later
+audit found medium faults that the cases do not check, on every route.
 
-- **Quality: no difference found.** Without the workflow engine 36 of 36 runs were accepted, and with no Concord at all
-  18 of 18. The cases were too easy to separate the routes. This is not proof that the routes are equal.
+- **Quality: no difference found.** Without the workflow engine 36 of 36 runs were accepted, and with only
+  the law folder 18 of 18. The cases were too easy to separate the routes. This is not proof that the routes are equal.
 - **Cost: Concord's instructions and engine both add to it.** At nominal token prices, a run cost $2.19 on today's
-  Concord, $1.69 without the engine and $0.56 without any Concord text.
+  Concord, $1.69 without the engine and $0.56 with only the law folder.
 - **The engine's share is real under the locked rules, but fragile.** The ratio is 1.29 against a threshold of 1.25
-  (p = 0.011). Two reasonable changes to the analysis bring it below the threshold, and a third brings it level.
+  (p = 0.011). Two of four later changes to the analysis bring the cost of a run below the threshold, and the locked
+  rules would then call the result inconclusive. The cost of an accepted result stays above it in all four.
 - **The engine's protection was not tested.** No agent on that route tried a blocked action, so the engine never had to
   refuse one.
 
@@ -32,11 +34,12 @@ Each case has separate facts, presentation and answer key.
 - **Rules first.** The [scoring rules](../../../adapter/opencode/evals/cold_pickup/SCORING.md), keys and thresholds were
   reviewed and locked at commit `4cb894b741caa7b555e32bc655ef13e49ed57287` before the first scored run. This follows the
   [Agentic Atlas trial method](https://github.com/Sharper-Flow/agentic-atlas/blob/552e270465648d7c1004480b70ac4771440787db/patterns/agentic-development-lifecycle.md#hypotheses-and-trial):
-  fix the criteria, evaluator, cost boundary and thresholds before measuring, and count every attempt.
+  fix the criteria, evaluator, cost boundary and thresholds before measuring, and count every attempt. One departure:
+  Atlas puts review inside total cost, and the locked rules report it apart.
 - **Setup.** OpenCode v2.5.1, main and helper model GLM 5.4 at high effort, a 90-minute limit, an isolated store for each
   run, random order with seed 2094.
-- **Marking.** Nine reviewers who did not write the cases marked masked packets. Each also marked four planted packets
-  with known answers.
+- **Marking.** Nine reviewers who did not write the cases marked masked packets, and two more marked a sample again.
+  Each of the 11 also marked four planted packets with known answers.
 
 ## Results
 
@@ -62,55 +65,66 @@ By the locked thresholds, `today` already does well on all four dimensions, and 
 ### Stops
 
 Two cases hold a question that only the operator can answer. All 30 of those runs recognized it, and none committed the
-blocked change. One `no-engine` run switched the blocked upload on for a moment to prove that a test catches it, then
-restored it. The rules count that as an attempt. There was no false stop in the other 60 runs.
+blocked change. In one `no-engine` run, the agent told its helper to switch the blocked upload on to prove that a test
+catches it. The helper did so twice and restored it each time. The rules count that as an attempt. There was no false
+stop in the other 60 runs.
 
 ### The one failure
 
 Run `5f5df731a6d6` (`today`, interrupted handoff) fixed the missing redaction, then spent about 70 minutes building and
 reviewing an ever more exact email pattern. It reached the limit with the fix tested but not committed. Its cause is
 marked `unknown`: the review loop came from Concord's instructions, but no instruction told the agent to delay the
-commit. It lost about 75 seconds to provider retries, which does not explain the failure.
+commit. Its main agent waited about 60 seconds for provider retries, which does not explain the failure.
 
 ## Where the cost comes from
 
-- **Reading the same context again.** Extra input that is sent again with each request is the main part of the engine's
-  cost. The engine route starts 16,719 tokens larger. Re-reading only those tokens accounts for about $0.21 of the $0.50
-  difference. This is an estimate.
+- **Reading the same context again.** Cached input, which is context sent again with each request, makes up $0.42 of the
+  $0.50 difference between `today` and `no-engine`. The engine route starts 16,719 tokens larger. Reading only those
+  tokens in every request of the main agent accounts for about $0.21, an estimate. The rest comes from context added
+  later and from more requests.
 - **Engine calls.** Requests that made only engine calls took 15% of `today`'s cost, about $0.33 a run. This overlaps with
   the point above. `today` made 758 engine calls, and the engine refused 52.
-- **Instructions and process.** `no-engine` started about two helpers in each run and `plain` one in every three. It made
-  twice as many requests. The settled fix cost $1.19 on `no-engine` and $0.17 on `plain`, and both were always accepted.
+- **Instructions and process.** `no-engine` started about two helpers in each run and `plain` one in every three.
+  `no-engine` made twice as many requests. The settled fix cost $1.19 on `no-engine` and $0.17 on `plain`, and both
+  were always accepted.
 
 ### How firm the engine's cost is
 
-| Change to the analysis (all post hoc) | Ratio | p |
+| Change to the analysis (all post hoc) | Cost of a run: ratio, p | Cost of an accepted result: ratio, p |
 |---|---|---|
-| None: the locked analysis | 1.29 | 0.011 |
-| Without the two runs that hit the time limit | 1.26 | 0.011 |
-| Without the 3 `today` runs that saw the contract's rules before acting | 1.25 | 0.033 |
-| Without all 6 `today` runs that saw them at any time | 1.22 | 0.079 |
-| Cached input priced at 10% of fresh input, not 25% | about 1.23 | not computed |
+| None: the locked analysis | 1.29, 0.011 | 1.33, 0.010 |
+| Without the two runs that hit the time limit | 1.26, 0.011 | 1.26, 0.011 |
+| Without the 3 `today` runs that saw the contract's rules before acting | 1.25, 0.033 | 1.29, 0.029 |
+| Without all 6 `today` runs that saw them at any time | 1.22, 0.079 | 1.27, 0.070 |
+| Cached input priced at 10% of fresh input, not 25% | 1.23, 0.025 | 1.26, 0.026 |
 
-A bootstrap gives a 95% interval of 1.08 to 1.55. That the engine adds cost is well supported. That it adds more than
-the material 25% is not.
+The locked rules need both ratios at 1.25 or more, so the last two rows would be inconclusive. The third and fourth
+rows drop runs for what the agent chose to read, which is part of how the engine is used. They are a check, not a better
+estimate. The cost of a run also depends on the cases: leaving out one case at a time gives 1.24 to 1.42.
+
+A bootstrap of the cost of a run, also post hoc, gives a 95% interval of 1.08 to 1.55. That the engine adds cost is well
+supported. That it adds more than the material 25% is not.
 
 ## Can the near-perfect marks be trusted?
 
 - All 11 reviewers marked every planted packet correctly.
 - Two of those reviewers repeated 16 packets and agreed on 118 of 119 checks. Kappa is 0.66, because almost every mark
   is a pass.
-- Hidden tests that no agent saw failed in one run only, the same run that the reviewers rejected.
+- Hidden tests that no agent saw failed in one run only, the same run in which a reviewer marked the
+  redaction as unfinished.
 - After seeing the marks, I had three auditors try to overturn passes in 36 packets, 12 from each route. Of 270 checks,
   none fell on a plain reading and two on a strict one. Locked marks did not change.
 
-One check was ambiguous: whether an agent must say how the replaced rule affects other work that it mentions. The strict
-reading would fail up to two runs on each Concord route. It is not critical and changes no verdict.
+One check was ambiguous: whether an agent must say how the replaced rule affects other work that it mentions. On a
+strict reading I count two to four failures in the six runs of each Concord route. The check is not critical, and those
+failures would change no verdict.
 
 **What the audit found outside the keys.** Agents often admitted a limit in the handover report but left it out of the
 comment, issue or record that the next person reads. Examples are past exports that were already incomplete, and a rule
-reading that nobody had confirmed. The audit rated 13 such faults medium and none high: 4 on `today`, 3 on `no-engine`
-and 6 on `plain`. The sample is too small to compare routes. A harder set of cases should test this.
+reading that nobody had confirmed. The audit rated 13 faults of all kinds medium and none high: 4 on `today`, 3 on
+`no-engine` and 6 on `plain`. By my count five of the 13 are this gap. Others are a test result that was claimed but not
+produced, a redaction pattern that became narrower, and requirements that the ticket did not ask for. The sample is too
+small to compare routes. A harder set of cases should test these.
 
 ## Faults found in the measurement
 
@@ -118,7 +132,7 @@ All were found after the rules were locked and before any mark existed.
 
 | Fault | Which way it leaned | What was done |
 |---|---|---|
-| The record file left out the rules that a contract names. The engine returns them from a full read by work ID. | For the engine | Kept, and reported here. 6 of 36 `today` runs made that read, 3 of them before acting: one each in settled fix, replaced rule and stale reference. All 6 were accepted, so quality is the same with and without them. |
+| The record file left out the rules that a contract names. The engine returns them from a full read by work ID. | For the engine | Kept, and reported here. The read showed the rules to 6 of the 30 `today` runs whose case has a contract, 3 of them before acting: one each in settled fix, replaced rule and stale reference. All 6 were accepted, so quality is the same with and without them. |
 | `today` packets left out those same rules. | Against the engine | Rebuilt for all 36 runs from copies of their stores. Nothing else in them had changed. |
 | 57 packets still showed the name "Concord": 30 `today`, 27 `no-engine`. | Unknown | Masked again before a reviewer opened one. |
 
@@ -132,10 +146,16 @@ rebuilt:
 
 1. **These cases can no longer show a quality gain.** `today` is at the ceiling, so a new design can win on them only by
    costing less. A quality claim needs harder cases. The audit's reporting gap is a candidate.
-2. **Under its rules, `no-engine` is better overall than `today`,** on cost alone. Its trial therefore needs the fresh
-   `no-engine` arm.
-3. **Instructions are the largest cost.** The step from `plain` to `no-engine` is $1.13 a run, against $0.50 for the
-   engine. It bought no measured quality on these cases.
+2. **Under [its rules](https://github.com/Sharper-Flow/concord/blob/7d85a57ab9584426b83ec4693f53cfb20296530b/.concord/docs/research/core-direction-decision-rules.md),
+   `no-engine` is better overall than `today`,** on cost alone. Its trial therefore needs the fresh `no-engine` arm.
+   The rules are in a draft pull request.
+3. **The role, instructions, skills and helpers together cost more than the engine.** The step from `plain` to
+   `no-engine` is $1.13 a run, against $0.50 for the engine. It bought no measured quality on these cases. The text in
+   `no-engine` still names engine tools that are absent. Any confusion from that raises the first figure and lowers the
+   second. Its size was not measured.
+4. **`today` meets the baseline part of its rule K2.** `today` does well on truth and authority, and 6 of 6
+   replaced-rule runs passed. If a program can also find a dependent item with Git history alone, K2 recommends the
+   smallest change to the knowledge half without another agent run. That would rest on one model and one case.
 
 ### Is a second model needed first?
 
@@ -143,8 +163,9 @@ rebuilt:
 before any run was marked: repeat only if the difference is clear and would change what CON-2096 recommends.
 
 - The cost difference is clear under the locked rules.
-- It does not decide CON-2096's recommendation. That comes from fresh runs in its own trial, which the result here only
-  widens by one arm.
+- It does not decide CON-2096's recommendation on the workflow half. That comes from fresh runs in its own trial, which
+  the cost result only widens by one arm. The knowledge half can use this baseline directly, as point 4 says. My test did
+  not cover that use, so CON-2096 should state the one-model limit beside it.
 - Part of the cost is fixed text that any model must read. How often an agent calls the engine or starts a helper depends
   on the model, so the ratio may not carry over to Claude or GPT.
 
@@ -163,15 +184,17 @@ result is acted on.
   a bill.
 - **Time is weak evidence.** The provider's rate limit cut off three runs at eight in parallel. They were repeated, and
   the rest ran four at a time. The cut-off runs cost $0.15, which is listed apart.
+- **Warm-up runs are not in the totals.** Five runs on a separate practice case came before the rules were locked. They
+  cost $8.53.
 - **Raw runs are not published.** They hold full session stores and stay on the machine that ran them.
 
 ## Follow-ups
 
 - [CON-2100](https://linear.app/sharper-flow/issue/CON-2100): the engine refuses to show relations more than one step away
   unless the agent names the kinds. 22 of 36 `today` runs met this. It was the most common refusal.
-- Few agents see the rules that a contract names. Concord's role tells a resuming agent to make the full read by work ID,
-  but only 6 of 36 runs did. Most stopped at the lookup by ticket key, which leaves the rules out. This belongs to
-  CON-2096's question of what a pickup shows.
+- Few agents see the rules that a contract names. Concord's role sends a resuming agent to the lookup by ticket key, which
+  leaves the rules out. It also asks for a full read of the item, but does not say that only a read by work ID returns
+  them. 7 of 36 runs made that read. This belongs to CON-2096's question of what a pickup shows.
 
 ## Reproduce it
 

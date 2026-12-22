@@ -81,9 +81,10 @@ paths without reverting them.
 ## Completed CI
 
 Require repository and exact run ID or URL. Discover and use only read-only MCP
-tools for that run; do not fall back to a CLI if unavailable. Read status first;
-if incomplete, return status. Never watch, poll or wait: the driving session owns
-`ci_watch` and all waits. Read failed jobs and their actual log content; retain
+tools for that run. If none is available or a read is refused, return the access
+gap; never fall back to a CLI. Read status first; if incomplete, return status.
+Never watch, poll or wait: the driving session owns `ci_watch` and all waits.
+Read failed jobs and their actual log content; retain
 job URLs and failing assertions. Classify a flake only when the observed failure
 matches a linked record, not merely a familiar test name. Otherwise report
 evidence, or unknown cause if logs and records do not establish it. Never rerun

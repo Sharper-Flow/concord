@@ -112,7 +112,7 @@ current owner goes. The named Go tests passed at the pinned commit.
 
 ## Independent check
 
-Four checks shaped this version.
+Five checks shaped this version.
 
 1. **First sample: failed.** 5 of 43 classes were wrong (11.6%). Every row was checked again.
 2. **Second sample: 3 of 46 classes were wrong.** A new reviewer chose 46 rows (20 laws, 13 tables, 4 steps,
@@ -129,6 +129,12 @@ Four checks shaped this version.
 4. **Third sample, keep rows included: 2 serious faults in 18 rows.** A new reviewer chose 24 rows by position and
    finished 18. One class was wrong and one row would have lost stored data. 8 more had a wrong or missing fact, and
    8 were clean. All are corrected here. This sample was not blind: the reviewer had already read the inventory.
+5. **Random sample of the corrected inventory: no wrong class in 24 rows.** The rows were drawn by a seeded random draw,
+   not chosen: 16 marked `replace` or `remove` and 8 marked `keep`. 1 of the 16 would have lost a rule, 5 rows had a
+   wrong or missing fact, and 18 were clean. All 6 faults are corrected here. With only 16 rows, the true share of
+   `replace` and `remove` rows that lose something could be as high as about 30%.
+   To repeat the draw, use the data at commit `60b866200dd8a1f4528a7c9b2cc3669e2141a1c4`, sort each group by kind and
+   ID, and call Python's `random.Random` with that commit ID as the seed: `sample` 16, then `sample` 8.
 
 Two other attempts were thrown away: one reviewer opened the inventory too early, and one opened rows before it fixed
 a sample.
@@ -170,6 +176,7 @@ Atlas pages are pinned at commit `552e270465648d7c1004480b70ac4771440787db`.
 - Fix counts show that reviewers changed something. They do not show how serious each fault was.
 - A test proves its own case. The list of protections is what this work found, not proof that nothing else is at risk.
 - The third check read only `replace` and `remove` rows. A `keep` row has had less checking of its evidence.
+- The faults that the random sample found suggest that some rows outside it still hold similar faults.
 - Low-confidence rows are marked `"confidence": "low"`. Check them again before acting.
 
 ## Decisions for the caller

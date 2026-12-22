@@ -64,8 +64,8 @@ safe workflow recording or execution of your own managed item.
 - [UI design](concord-ui-design/SKILL.md): apply an approved design system or
   explore a new design direction, preview with an exact version, and verify
   the render and accessibility in a browser.
-- [Test design](concord-test-design/SKILL.md): choose what a change's tests must
-  prove and at which seam.
+- [Test design](concord-test-design/SKILL.md): choose and review tests, map
+  requirements to evidence, and choose what tests prove and at which seam.
 - [Improve codebase architecture](concord-improve-codebase-architecture/SKILL.md):
   find and rank shallow modules and structural friction across a codebase.
 - [Work shaping](concord-work-shaping/SKILL.md): triage a request and decompose
@@ -76,12 +76,30 @@ safe workflow recording or execution of your own managed item.
 - [Retrospective](concord-retrospective/SKILL.md): move a recurring correction
   to the instruction, check, or document that can hold it; publish a Product lesson.
 - [Review](concord-review/SKILL.md): review a step or change against repository
-  standards and the ticket's end state or plan, including a final clean review.
+  standards and the ticket's end state or plan, with evidence for each outcome
+  and a final clean review.
 
 A method is guidance, not a gate. It adds no workflow step, approval, packet
 field, capability, or check, and it authorizes no source or live-state change.
 
 ## Provenance
+
+The following studies are cited, never copied. They motivate these methods and
+do not measure Concord:
+
+- [Tracking requirements through verification](https://arxiv.org/abs/2612.26833):
+  test design, review, instruction writing and retrospective.
+- [Assertion strength and coverage](https://arxiv.org/abs/2612.22284): test design.
+- [Tests derived from current code keep its bugs](https://arxiv.org/abs/2412.14137):
+  test design.
+- [Repairs for inapplicable warnings](https://arxiv.org/abs/2612.25697): review.
+- [Independent verification from the specification](https://arxiv.org/abs/2610.28667):
+  review.
+- [Workflow constraints](https://arxiv.org/abs/2608.24569) and
+  [boundary rules](https://arxiv.org/abs/2608.29028) weakened in handoffs:
+  handoff writing.
+- [Stale skill state](https://arxiv.org/abs/2611.22525): instruction writing and
+  retrospective.
 
 These skills adapt methods from
 [Matt Pocock's skills](https://github.com/mattpocock/skills/commit/5beb35b040e3de97e54fa9e386d7e42d15c295c2):

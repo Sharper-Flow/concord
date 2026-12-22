@@ -148,17 +148,17 @@ same closed D5 cohort described in D5.
 ### D4. A conflict a `derived` record declares is revised inside the contract
 
 A conflict whose declaring record is `legislated` keeps the legislative moment
-that CD-0006 and `.concord/docs/specs-as-laws.md` define. The operator chooses to clarify
-intent, to evolve the law, or to accept a scope reduction.
+that CD-0006 and `.concord/docs/specs-as-laws.md` define. The choice is to clarify
+intent, to evolve the law, or to accept a scope reduction, and it needs operator
+approval only as CD-0243 D2 sets it.
 
 A conflict whose declaring record is `derived` is revised inside the work
 contract and recorded there as a revision line, because only the declaring
 record can withdraw the conflict. It costs no separate approval turn.
 
-Human approval remains required to enact a law change, and
-the approval of the contract that carries the revision supplies it. The operator
-keeps sight of every revision, because each one appears in the contract they
-approve.
+Enacting the revision needs operator approval only as
+[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision)
+sets it. The contract records every revision, so the operator can see each one.
 
 A scope cut stays governed by the request, not by the tier. CD-0006 and CD-0012
 continue to forbid a silent scope cut and a substituted outcome, whatever tier
@@ -219,8 +219,8 @@ this correction. Promotion still requires D2. The D5 cohort stays closed.
 
 ## Consequences
 
-- Revising a build transcript stops costing an operator turn. Revising a real
-  commitment still costs one.
+- Revising a law record costs an operator turn only when CD-0243 D2 requires
+  approval.
 - An agent cannot promote its own law. Outside the closed D5 cohort,
   only a named operator-approved contract that meets D2 sets `legislated`.
 - CD-0006 forbids a silent scope cut.

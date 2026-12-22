@@ -94,7 +94,7 @@ The table assigns all forty pre-existing law records homed to `agent-surface`. A
 
 The five children are architectural and browse boundaries. They do not create one tool set per child, one adapter per child, or one manifest per child.
 
-The current generated manifest remains one static agent surface. The eight domain tools and later coordinator-only additions remain governed by TS1–TS6, agent-result-envelope, TS8–TS9 and CD-0042.
+The current generated manifest remains one static agent surface. The domain tools and later coordinator-only additions remain governed by TS1–TS6, agent-result-envelope, TS8–TS9 and CD-0042.
 
 Cross-child work names the parent and affected children in its architecture binding. A leaf-specific change names only the child whose law or assumptions it can affect.
 

@@ -35,8 +35,7 @@ Their wording decides whether the method reaches the agent.
 Front-load the task and name each distinct trigger branch once. For instruction
 writing, profiles, shared instructions, skills and definition manifests are
 different branches; several synonyms for editing are not. Use the exact loadable
-skill name. When a needed method is missed, sharpen its pointer before copying
-the whole method into always-loaded text.
+skill name.
 
 ## Order the material
 
@@ -62,6 +61,15 @@ them at a real handoff boundary. Another heading in the same context does not
 hide the later work. Split only when the cut improves execution or invocation,
 not because a document crosses a word count.
 
+## Diagnose a missed result
+
+Before strengthening an instruction that is not working, find what failed. If
+the reader never loaded it, sharpen its pointer before copying the whole method
+into always-loaded text. If the reader loaded it but did not follow it, repair
+its clarity or feasibility. If the reader followed it but the method missed a
+task requirement, repair the method; stricter wording cannot supply missing
+coverage.
+
 ## Prune and verify
 
 - Delete a sentence that changes no decision or behavior; trimming every word
@@ -74,9 +82,21 @@ not because a document crosses a word count.
 - Compare old and new actors, scope, triggers, outcomes, exceptions, evidence,
   timing and authority. Keep intended behavior changes distinct from editorial
   pruning, and route them through the owner's existing approval boundary.
+- Separate environment facts, such as paths, commands, versions and interfaces,
+  from guidance that compensates for a model weakness. Recheck the facts when
+  the environment changes and the guidance when the model changes. Repair or
+  remove what no longer holds. Prefer showing how to find a changeable fact to
+  writing it down.
 
 Run the owning structural and generated-parity checks. Review admitted and
 refused cases for meaning; a word count or valid file shape cannot prove it.
 For a routing change, test a fresh reader with a representative task that does
 not name the skill. Observe whether it loads the method before editing, and
 record the prompt, load order and any missed branch in the existing work record.
+
+For a change meant to improve results, compare the same representative tasks in
+fresh contexts with the old and new text, or with and without a new skill. Judge
+task outcomes with a check independent of the text. Compare regressions as well
+as improvements and cost; following an instruction alone is not a better result.
+Keep comparison proportionate and within the assigned budget; editorial changes
+need none. When no comparison ran, say the effect is unmeasured.

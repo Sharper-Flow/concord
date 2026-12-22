@@ -107,10 +107,10 @@ operator approval is also `derived`, whatever its prior tier.
 
 Decision/spec metadata may declare `law_relations` entries with `kind` and
 `target_id`. The [closed kinds](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0015-typed-law-relations.md)
-are `supersedes`, `refines`, `subordinate_to`, and `conflicts_with`; targets stay
-within the same law folder. A conflict grants no precedence or amendment.
-Name decision/spec law IDs as targets. Add no self-edges, duplicate edges or
-directed cycles.
+are `refines`, `subordinate_to`, and `conflicts_with`; targets stay within the
+same law folder. Declare no `supersedes` relation: a law read refuses it. A
+conflict grants no precedence or amendment. Name decision/spec law IDs as
+targets. Add no self-edges, duplicate edges or directed cycles.
 Kind and acceptance come from the folder; path and digest come from committed
 bytes, not authored metadata. Preserve specification criterion bindings where
 the retained consumer requires them.

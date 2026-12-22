@@ -24,6 +24,9 @@ guidance and local instructions for affected files. Follow their references
 where the change depends on them. Return missing inputs to the caller rather
 than inventing requirements from the diff.
 
+Before reading the diff, note what each owed outcome looks like when met and what
+evidence would show it.
+
 For the final review of an architectural change, or of a change that altered
 a documented boundary, flow, or state authority, load the shipped
 `concord-architecture-writing` skill. Account for every lasting plan output
@@ -78,6 +81,16 @@ agreed scope. Trace affected behavior far enough to assess the outcome, includin
 callers and failure paths outside the diff. For intermediate review, distinguish
 work the step owes now from work the plan assigns to a later step.
 
+For each owed outcome, give evidence or report a gap. Evidence is an applicable
+check run, a test that would fail without the outcome, or a traced code path. For
+law, guidance or other text, it is the exact passage, read for meaning against
+the outcome and the text it replaces. Reuse applicable evidence under the shipped
+Completion instructions. A commit message, an author's claim or a resolved thread
+is not evidence; neither is a green suite that does not exercise the outcome.
+
+When the change adds or changes tests, load the shipped `concord-test-design`
+skill and judge the tests by it.
+
 ## Report and repair findings
 
 Report actionable findings in severity order, retaining their axis. Use the
@@ -89,11 +102,17 @@ repository's severity scale when it defines one; otherwise use:
   violation that needs correction before this step passes.
 - **Low:** a limited issue with a concrete consequence, not a stylistic preference.
 
+Before reporting or repairing a finding, confirm it applies to the current code,
+including existing guards. An automated warning is a lead, not a finding. When a
+check you wrote fails, confirm the check is valid before treating the failure as
+a finding.
+
 For each finding, give its location, the rule or outcome it contradicts, the
 observed defect and consequence, and the correction. Mark an unproven concern as
 an open question, not a confirmed defect.
 
-Repair findings within the caller's authorized scope and verify those repairs.
+Repair findings within the caller's authorized scope and verify those repairs:
+check every path the finding names, and check that the repair broke nothing else.
 Return out-of-scope findings and decisions to the caller. If a finding or missing
 input prevents a supported pass, return blocked with the exact unresolved need.
 Keep low-severity issues visible even when the repository permits them to remain.
@@ -101,9 +120,10 @@ Keep low-severity issues visible even when the repository permits them to remain
 ## Return the result
 
 Name the reviewed candidate and step, assess both axes, and return the result to
-the caller: pass, fixed and pass, or blocked. Include findings by severity, fixes
-made, verification of those fixes, and remaining questions or limits. When repairs
-change the candidate, identify the resulting subject as well as the reviewed one.
+the caller: pass, fixed and pass, or blocked. Include brief evidence or the gap
+for each outcome, findings by severity, fixes made, verification of those fixes,
+and remaining questions or limits. When repairs change the candidate, identify
+the resulting subject as well as the reviewed one.
 
 An intermediate review may return fixed and pass after its repairs are verified.
 A final review passes only when it needs no fixes. If it fixed anything, return

@@ -1,7 +1,7 @@
 ---
 {
   "id": "CD-0060",
-  "title": "The Domain registry enacts seven child Domains",
+  "title": "The Domain registry declares child Domains that own law",
   "authority": {
     "tier": "derived"
   },
@@ -9,7 +9,7 @@
   "applies_to_domain_ids": []
 }
 ---
-# CD-0060: The Domain registry enacts seven child Domains
+# CD-0060: The Domain registry declares child Domains that own law
 
 - **Status:** Accepted
 - **Date:** 2026-08-22
@@ -45,21 +45,11 @@ Domains that owned nothing.
 
 ## Decision
 
-### D1. Seven child Domains are enacted
+### D1. The registry declares the child Domains
 
-The registry declares seven child Domains under `product-root:concord`:
-
-```text
-durable-authority        SQLite authority, current rows, snapshots, migrations
-workflow-engine          workflow contracts, actions, reviewed steps, terminal law
-agent-surface            typed tool surface, lanes, transport, result envelope
-product-memory           Git knowledge home, law records, retention
-work-coordination        work-item semantics, relations, claims, observations
-operator-surface         CLI verbs, operator diagnostics, installation
-repository-verification  the authority a repository check may hold
-```
-
-The durable-authority scope names current rows and snapshots ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
+[`domain-registry.json`](../../docs/knowledge/domain-registry.json) declares the
+child Domains under `product-root:concord`, with the purpose and parent of each.
+It is the only list; this record does not repeat it.
 
 `work-coordination` owns the work item as an entity. It owns what a work item
 means and how work items refer to one another. It does not own how work
@@ -69,7 +59,7 @@ architectural owner.
 
 ### D2. The root Domain keeps only Product-wide constitutional law
 
-Eight records home to `product-root:concord`. Each binds every child Domain and
+A record homes to `product-root:concord` only when it binds every child Domain and
 cannot sit in one of them. CD-0222, the record that now defines the Domain
 model, is among them, because a record that defines the Domain model cannot be
 owned by a partition it creates.
@@ -77,7 +67,7 @@ owned by a partition it creates.
 ### D3. Straddling law declares one home and bounded applicability
 
 Law that reaches several Domains declares one `home_domain_id` and lists the
-others in `applies_to_domain_ids`. Twenty-one records do this. Per
+others in `applies_to_domain_ids`. Per
 [CD-0222 D3](CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md),
 applicability creates no second owner.
 
@@ -110,10 +100,9 @@ ground.
 ## Consequences
 
 - `.concord/docs/knowledge/domain-registry.json` is the only carrier of Domain
-  entries and holds the root and the seven children this record enacts.
+  entries and holds the root and every child Domain.
 - Every current law record declares `home_domain_id`. No current law is unhomed,
   which satisfies CD-0222 D9.2.
-- Twenty-one records gain `applies_to_domain_ids`.
 - Domain-scoped reads over law now return partitioned results. Before this
   record every such read returned the whole corpus.
 - Adding a Domain later stays cheap. Adding one before its law exists does not

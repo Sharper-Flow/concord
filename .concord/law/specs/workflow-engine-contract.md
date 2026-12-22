@@ -438,7 +438,7 @@ Each instance carries its own step plan ([section 2](#2-workflow-type-templates-
 | `workflow_checkpoints` | `work_id TEXT`, `checkpoint_id TEXT`, `step_id TEXT`, `step_kind TEXT`, `attempt_epoch INTEGER`, `accepted_inputs_digest TEXT`, `result_evidence_refs TEXT`, `resume_cursor TEXT`, `idempotency_identity TEXT`, `actor_ref TEXT`, `request_id TEXT`, `recorded_at TEXT` | PK `(work_id,checkpoint_id)`; UNIQUE `(work_id,step_id,attempt_epoch)` and `(work_id,idempotency_identity)`; FK work/actor; closed step-kind check |
 | `workflow_impact_edges` | `work_id TEXT`, `edge_id TEXT`, `edge_kind TEXT`, `edge_class TEXT`, `target_work_id TEXT`, `target_kind TEXT`, `severity TEXT`, `recorded_at TEXT` | PK `(work_id,edge_id)`; FK source/target work; closed edge/class/severity checks; hard `depends_on` and `forward_link` cycle check in transaction |
 | `workflow_decision_records` | `work_id TEXT`, `question TEXT`, `options_considered TEXT`, `decision TEXT`, `rationale TEXT`, `consequences TEXT`, `inputs TEXT`, `poc_findings TEXT`, `supersedes TEXT NULL`, `superseded_by TEXT NULL`, `recorded_at TEXT` | PK `(work_id,question)`; FK work; checks decision enum and required nonempty fields. Retained rows written before the step-plan cutover remain readable as recorded decisions through item-scoped Q3 full detail; the cutover's six-part plan record carries new in-flight decisions, so no current action writes new rows |
-| `workflow_premise_confirmations` | `work_id TEXT`, `contract_version INTEGER`, `confirmed_by TEXT`, `confirmed_at TEXT` | PK `(work_id,contract_version)`; composite FK contract; FK actor; actor class must be `operator` |
+| `workflow_premise_confirmations` | `work_id TEXT`, `contract_version INTEGER`, `confirmed_by TEXT`, `confirmed_at TEXT` | PK `(work_id,contract_version)`; composite FK contract; FK actor. The core requires an agent-class coordinator ([section 8](#8-actor-tuple)); no table constraint checks the class |
 
 `consequence_class` is not defaulted: it is an explicit
 closed field recorded with contract approval. `target_kind` is closed to
@@ -487,7 +487,7 @@ Workflow state is current rows written by each mutation in one transaction, and 
 | actor recorded | insert once; a different tuple for an existing `actor_ref` is refused |
 | action started/checkpointed/completed/failed | update instance state/checkpoint timestamps and insert/update checkpoint rows; a repeated idempotency key returns the stored result without a second effect |
 | evidence bound | write to the existing evidence authority; it is not copied into a workflow-only authority |
-| premise confirmed | insert operator confirmation |
+| premise confirmed | insert the authenticated coordinator's confirmation |
 | successor linked | write the existing `forward_link` relation; workflow state remains independent |
 | completed | retain terminal current-state identity, reported delivery links and the workflow documents (plan, removal-scope, Clarify and diagnosis) and dispose workflow step records atomically after the completion transaction's prior clauses pass; no publication, closure hash or deferred cleanup |
 | work item terminal (`work.transitioned` to `completed` or `cancelled`) | close a live instance in the same transaction: `cancelled` and completed-by-lifecycle both record `cancelled` because the completion gate never ran; an instance already terminal keeps its record |
@@ -611,7 +611,7 @@ in-transaction recursive cycle check.
 `concord_work_transition.workflow_action` is the only advancement surface. The
 dispatcher performs this order:
 
-1. Check `WorkflowActionAvailable`; refuse structurally until the item's
+1. Check that the action is available; refuse structurally until the item's
    workflow instance holds a readable state: before a type is picked only the
    intake prelude actions are available; after the pick, the plan's derived
    frontier admits its actions ([section 2](#2-workflow-type-templates-and-step-plans)).

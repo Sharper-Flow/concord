@@ -38,7 +38,7 @@ governs D1, D4, and D5: law mandates and enactment require approval only under i
 
 ## Context
 
-Concord already treats accepted specifications as human-enacted law. Workflow
+Concord already treats accepted specifications as law. Workflow
 contracts name governing law IDs, and a spec mandate limits authorized amendments.
 Those controls protect work
 that names the right law.
@@ -182,19 +182,19 @@ The active law graph obeys these pruning invariants:
 
 1. every current law record is reachable through exactly one Product and one
    home Domain;
-2. every `applies_to` and law-to-law relation resolves to a current or explicitly
-   superseded canonical identity;
-3. superseded law remains historical but is absent from the default current-law
+2. every `applies_to` and law-to-law relation resolves to a current canonical
+   identity;
+3. a deleted law record stays in Git history and is absent from the current-law
    view;
 4. unknown, dangling, duplicate, self, and forbidden-cycle relations fail the
    committed law read;
-5. a breaking replacement uses a new law ID and CD-0036 supersession; a
-   compatible amendment keeps its ID; and
+5. a breaking replacement deletes the old record and uses a new law ID under
+   CD-0036 D2; a compatible amendment keeps its ID; and
 6. semantic similarity may suggest consolidation for operator review, but no
    heuristic may delete, merge, supersede, or block law.
 
 Pruning means one canonical current statement per enacted obligation, explicit
-supersession, bounded current views, and no free-floating law. It does not mean
+replacement, bounded current views, and no free-floating law. It does not mean
 an agent guesses that two differently worded obligations are equivalent.
 
 ### D4. Relation validity depends on endpoint kinds and direction
@@ -211,7 +211,7 @@ family has its own owner, endpoint constraints, metadata, and graph rules.
 | Domain | `replaces` | Domain | Git-authored; same Product; stateful `declared -> building -> coexisting -> cutover -> retired` relation |
 | Law | `home` | Domain | Exactly one owner, authored in the law file's metadata |
 | Law | `applies_to` | Domain | Zero or more explicit applicability targets |
-| Law | `supersedes`, `refines`, `subordinate_to`, `conflicts_with` | Law | CD-0015/CD-0036 rules remain authoritative |
+| Law | `refines`, `subordinate_to`, `conflicts_with` | Law | CD-0015/CD-0036 rules remain authoritative |
 | Work | `home_in` | Domain | Exactly one for Product-changing work |
 | Work | `impacts`, `modifies`, `adds` | Domain | Closed contract fields; all modified and added Domains are impacted |
 | Work | `governed_by`, `modifies`, `adds`, `verifies` | Law | Law-ID contract fields; modified/added law follows the approved mandate |

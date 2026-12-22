@@ -64,14 +64,9 @@ Goal F asks that the rules become "a mechanism inside Concord, not prose", so
 the operator's spot checks can show that agents follow them.
 
 Today the rules exist only as text in `priorities.md` and in coordinator
-instructions. No record shows which rule settled a conflict. Accepted records
-still require operator approval for every law change: CD-0006 D5 ("Human
-approval is always required to enact law changes or governed scope cuts"),
-CD-0159 D4 ("Human approval remains required to enact a law change"),
-CD-0222 D1 ("it carries an operator-approved mandate"), and CD-0218 D1
-("Product-law changes require the existing operator-approved Git law route"). CD-0006 D10, CD-0013 D9, and CD-0222 D4 and D5 bound each law change
-by an operator-approved spec mandate. Rule R3 says instead: "change the law or
-if serious than consult the user", and P12 defines serious.
+instructions. No record shows which rule settled a conflict. Requiring operator
+approval for every law change contradicts rule R3: "change the law or
+if serious than consult the user". P12 defines serious.
 
 ## Decision
 

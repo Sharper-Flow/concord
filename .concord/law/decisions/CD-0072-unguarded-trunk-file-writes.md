@@ -51,7 +51,12 @@ Concord's placement rubric does not offer.
 ### D2. What remains in force
 
 - Grant-level refusal: a mutating grant bound to the main checkout is
-  refused before any Concord operation runs (`internal/agent/authority.go`).
+  refused before any Concord operation runs (`internal/agent/authority.go`),
+  except for the capability that
+  [CD-0092 D2](CD-0092-main-checkout-capability-scope.md) allows and the
+  operations that
+  [CD-0094 D1 and D5](CD-0094-operation-scoped-main-checkout-authority.md)
+  allow.
 - Host tools own worktree isolation and removal (CD-0088 D1).
 
 These are weaker than a combined guarantee and are not

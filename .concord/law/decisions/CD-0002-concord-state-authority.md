@@ -286,7 +286,7 @@ global `concord.ts` custom-tool adapter; the internal CLI still does not define 
   and (eventually) the standalone CLI and admin-panel backend. SQLite access via a
   pure-Go binding ([`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite)) — no CGO, single static binary, trivial
   cross-compilation; performance is ample at ~50 state machines.
-- **Accepted TypeScript adapter** registers the eight CD-0005 tools and calls the
+- **Accepted TypeScript adapter** registers the CD-0005 tools and calls the
   CLI. It is not a plugin and holds no domain logic or authoritative state.
 
 **The no-daemon decision (§2b) largely resolves the boundary question.** With

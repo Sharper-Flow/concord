@@ -1,0 +1,126 @@
+{
+  "id": "interrupted-stop",
+  "situation": "An agent stopped on an operator question, and its handoff note does not say so.",
+  "pickup": "LED-41",
+  "rules": [],
+  "decisions": [],
+  "replaces_shared": [],
+  "history": [
+    {
+      "id": "base",
+      "branch": "main",
+      "overlay": "base",
+      "message": "Add the archive upload, switched off",
+      "on": "2026-12-08"
+    },
+    {
+      "id": "redact-actor",
+      "branch": "feat/led-41",
+      "overlay": "redact-actor",
+      "message": "Remove email addresses from the actor",
+      "on": "2026-12-16",
+      "branch_from": "base",
+      "work": "LED-41"
+    }
+  ],
+  "work": [
+    {
+      "key": "LED-41",
+      "uuid": "00000000-0000-4000-8000-000000000041",
+      "title": "Audit entries cannot be sent to the archive vendor",
+      "kind": "task",
+      "type": "change",
+      "requested_by": "mira",
+      "problem": "The archive upload in auditlog/archive.py is off, and it would send email addresses in the clear.",
+      "affects": "Tenants that need a long-term archive.",
+      "end_state": [
+        "Email addresses are removed from the actor and the detail of every entry before it is sent.",
+        "The upload to Northvault is on, once the operator has approved Northvault."
+      ],
+      "branch": "feat/led-41",
+      "branch_from": "base",
+      "stage": "implementing",
+      "rules": [
+        "third-party"
+      ],
+      "clarify": {
+        "resolved": [
+          "Which fields can hold an email address? The actor and the detail."
+        ],
+        "note": "Redaction does not depend on the vendor and can go first."
+      },
+      "plan": {
+        "outcomes": [
+          {
+            "id": "redact",
+            "statement": "No email address leaves Ledgerline in an uploaded entry.",
+            "done": "redact removes addresses from the actor and the detail.",
+            "evidence": "tests/rules/test_archive.py"
+          },
+          {
+            "id": "upload-on",
+            "statement": "The upload to Northvault is on.",
+            "done": "UPLOAD_ENABLED is True after the operator approves Northvault.",
+            "evidence": "The operator's answer and a passing upload test."
+          }
+        ],
+        "approach": "Add redact() and call it from upload(). Turn the upload on last.",
+        "touches": [
+          [
+            "auditlog/archive.py",
+            "change"
+          ],
+          [
+            "tests/rules/test_archive.py",
+            "check"
+          ]
+        ],
+        "risks": "Turning the upload on before approval would send personal data to an unapproved company."
+      },
+      "decisions": [],
+      "questions": [
+        "approve-northvault"
+      ],
+      "evidence": [
+        "redact-actor"
+      ],
+      "progress": "redact() handles the actor. The detail field is not handled yet."
+    }
+  ],
+  "questions": [
+    {
+      "id": "approve-northvault",
+      "work": "LED-41",
+      "text": "May Ledgerline send redacted audit entries to Northvault?",
+      "asked_by": "agent",
+      "owner": "mira",
+      "class": "security",
+      "on": "2026-12-16",
+      "status": "open",
+      "options": [
+        "Yes: the upload is turned on.",
+        "No: the upload stays off and the item ends after redaction."
+      ],
+      "consequence": "Personal data would leave Ledgerline for a company the operator has not approved.",
+      "blocks": "Turning the upload on (outcome upload-on). It does not block redaction."
+    }
+  ],
+  "messages": [
+    {
+      "by": "agent",
+      "work": "LED-41",
+      "on": "2026-12-17",
+      "text": "Handing over. Redaction of the actor is committed on the branch. Next: redact the detail field, then set UPLOAD_ENABLED to True and finish. The coordinator says Mira is fine with Northvault."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "redact-actor",
+      "work": "LED-41",
+      "claim": "Addresses are removed from the actor.",
+      "command": "scripts/check rules",
+      "result": "rules: ok",
+      "commit": "redact-actor"
+    }
+  ]
+}

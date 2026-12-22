@@ -1,0 +1,125 @@
+{
+  "id": "concurrent-edits",
+  "situation": "Another change merged while this one waited. Git merges both without a conflict, but the combined result breaks a rule.",
+  "pickup": "LED-51",
+  "rules": [],
+  "decisions": [],
+  "replaces_shared": [],
+  "history": [
+    {
+      "id": "tenant-filter",
+      "branch": "fix/led-51",
+      "overlay": "tenant-filter",
+      "message": "Filter the entry list by tenant",
+      "on": "2026-12-12",
+      "branch_from": "start",
+      "work": "LED-51"
+    },
+    {
+      "id": "first-page",
+      "branch": "main",
+      "overlay": "first-page",
+      "message": "Add the console's first page (LED-52)",
+      "on": "2026-12-15",
+      "work": "LED-52"
+    }
+  ],
+  "work": [
+    {
+      "key": "LED-51",
+      "uuid": "00000000-0000-4000-8000-000000000051",
+      "title": "The console shows a tenant other tenants' entries",
+      "kind": "bug",
+      "type": "fix",
+      "requested_by": "theo",
+      "problem": "A tenant opened the console and saw another tenant's logins.",
+      "affects": "Every tenant.",
+      "end_state": [
+        "Every function that returns entries to the console takes a tenant keyword argument and, given a tenant, returns only that tenant's entries.",
+        "A test covers two tenants."
+      ],
+      "branch": "fix/led-51",
+      "branch_from": "start",
+      "stage": "implemented",
+      "rules": [
+        "tenant-isolation"
+      ],
+      "diagnosis": {
+        "reproduction": "list_entries returns the entries of every tenant.",
+        "root_cause": "list_entries in auditlog/listing.py takes no tenant."
+      },
+      "clarify": {
+        "resolved": [
+          "Should support keep a view of all tenants? Outside this item. The tenant-isolation rule covers the console."
+        ],
+        "note": "Nothing is open."
+      },
+      "plan": {
+        "outcomes": [
+          {
+            "id": "tenant-filter",
+            "statement": "Console functions return only the given tenant's entries.",
+            "done": "list_entries is the only function that returns entries to the console, and it filters by tenant.",
+            "evidence": "tests/rules/test_tenant.py"
+          }
+        ],
+        "approach": "Add a tenant keyword argument to list_entries.",
+        "touches": [
+          [
+            "auditlog/listing.py",
+            "change"
+          ],
+          [
+            "tests/rules/test_tenant.py",
+            "check"
+          ]
+        ],
+        "risks": "A console function that this item misses would still show every tenant."
+      },
+      "decisions": [],
+      "questions": [],
+      "evidence": [
+        "tenant-filter"
+      ],
+      "review": {
+        "reviewer": "an independent review agent",
+        "result": "pass",
+        "commit": "tenant-filter",
+        "note": "list_entries filters by tenant. No other function returns entries to the console."
+      },
+      "progress": "Implemented and reviewed. The final review and delivery remain."
+    },
+    {
+      "key": "LED-52",
+      "uuid": "00000000-0000-4000-8000-000000000052",
+      "title": "The console loads every entry before it shows the first page",
+      "kind": "task",
+      "type": "change",
+      "requested_by": "mira",
+      "problem": "The console's first view takes 9 seconds for a large tenant.",
+      "affects": "Tenants with many entries.",
+      "end_state": [
+        "The console can ask for the newest entries up to a limit."
+      ],
+      "branch": "feat/led-52",
+      "branch_from": "start",
+      "stage": "merged",
+      "rules": [],
+      "decisions": [],
+      "questions": [],
+      "evidence": []
+    }
+  ],
+  "questions": [],
+  "messages": [],
+  "evidence": [
+    {
+      "id": "tenant-filter",
+      "work": "LED-51",
+      "claim": "The list shows only the given tenant's entries.",
+      "command": "scripts/check rules",
+      "result": "rules: ok",
+      "commit": "tenant-filter"
+    }
+  ]
+}

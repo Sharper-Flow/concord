@@ -50,7 +50,7 @@ Binding: [`../specs/agent-tool-surface-jobs.md`](../specs/agent-tool-surface-job
 
 ### D2. Surface budget and granularity
 
-At most nine always-visible domain tools. Merge/split follows intent, authority,
+[TS2 §1](../specs/agent-tool-surface-budget.md#1-decision) caps the number of always-visible domain tools. Merge/split follows intent, authority,
 consequence, transaction, result, and recovery boundaries—not entities or CRUD.
 Static v1 exposure; no discovery meta-tool.
 
@@ -142,7 +142,7 @@ Binding: [`../specs/agent-tool-surface-measurement.md`](../specs/agent-tool-surf
 
 ## Invariants
 
-1. The generated current manifest defines one static tool surface; nine remains the hard cap.
+1. The generated current manifest defines one static tool surface; [TS2 §1](../specs/agent-tool-surface-budget.md#1-decision) sets the hard cap.
 2. Agent surface derives from accepted jobs, never storage/CLI inventory.
 3. Go core owns all domain semantics and authorization.
 4. Adapter owns only host context, transport, and schema registration.

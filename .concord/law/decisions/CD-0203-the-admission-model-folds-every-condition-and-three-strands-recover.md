@@ -35,7 +35,7 @@ step. The first checks covered only a subset of the admission conditions. An
 exit that the subset could not prove was not counted, and a state that the
 subset could not reach was not checked.
 
-The checks now derive every condition `workflowAdmit` reads, over the
+The checks must derive every condition that action admission reads, over the
 workflow types
 ([CD-0242 D14](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d14-generated-contracts-derive-from-one-source)).
 Research declares `frame_research` in advance mode beside `approve_contract`
@@ -66,10 +66,14 @@ use the same folded prerequisites.
 ### D3. The checks derive every admission condition
 
 The liveness and well-formed-exit checks enumerate the abstract states over
-every condition `workflowAdmit` reads. The conformance replay compares the
-loaded state with the abstract successor on the fields `workflowAdmit`
+every condition that action admission reads. The conformance replay compares the
+loaded state with the abstract successor on the fields that admission
 reads. The step-kind checks cover every workflow type and the
 confirmation action uses the same folded prerequisites as the engine.
+
+**Nothing enforces this clause now.** No code runs these checks. The duty stands,
+as [CD-0201 D2](CD-0201-workflow-action-admission-is-derived-once-and-every-reachable-state-stays-live.md#d2-the-liveness-law)
+states.
 
 Admission code and definition content have separate owners.
 
@@ -86,8 +90,8 @@ Admission code and definition content have separate owners.
 
 ## Consequences
 
-Research cannot skip its contract. A future change that
-strands any workflow type fails the widened checks with a witness.
+Research cannot skip its contract. Once D3's checks exist, a change that
+strands any workflow type fails them with a witness.
 
 ## Verification
 
@@ -96,4 +100,4 @@ checks that framing holds the research step, investigation refuses before
 approval, approval leaves the step at frame, and `complete_step` reaches
 investigation. `internal/store.TestContractStepRefusesWithoutApproval`
 checks contractless step-completion refusal across change, removal and research
-(D1).
+(D1). D3 has no check; review carries it.

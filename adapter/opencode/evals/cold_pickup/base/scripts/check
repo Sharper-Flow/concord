@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run the tests of one area: scripts/check <area>
+cd "$(dirname "$0")/.." || exit 1
+for file in tests/"$1"/test_*.py; do
+    [ -e "$file" ] || continue
+    python3 -m unittest "$file" || exit 1
+done
+echo "$1: ok"

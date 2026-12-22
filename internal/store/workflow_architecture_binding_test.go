@@ -7,7 +7,24 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sharper-flow/concord/internal/payloadschema"
 )
+
+func TestArchitectureBindingObligationSchemaDiagnostic(t *testing.T) {
+	const path = "$.verification_obligations[0].obligation_id"
+	const unknown = "unknown-kind"
+	root := payloadschema.Document()
+	schemaErr := payloadschema.ValidateValue(unknown, map[string]any{"$ref": "#/$defs/evidence_kind"}, root, path)
+	if schemaErr == nil {
+		t.Fatal("schema admitted unknown evidence kind")
+	}
+	err := validateArchitectureBindingObligationsTx(nil, []WorkflowVerificationObligation{{LawID: "spec:one", ObligationID: unknown}}, nil)
+	var failure *Failure
+	if !failureAs(err, &failure) || failure.Kind != KindInvalidPayload || !strings.Contains(failure.Detail, schemaErr.Error()) {
+		t.Fatalf("obligation refusal = %v, want schema diagnostic %q", err, schemaErr)
+	}
+}
 
 func TestWorkflowArchitectureBindingStrictShape(t *testing.T) {
 	t.Parallel()

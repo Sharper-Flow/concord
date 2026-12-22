@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/sharper-flow/concord/internal/payloadschema"
 )
 
 const (
@@ -544,12 +546,11 @@ func ownHomeLawAdditionIdentityID(homeProjectID, additionLawID string) string {
 // outside the closed evidence kind set, that name non-current
 // law, or whose law is outside the current-law mandate.
 func validateArchitectureBindingObligationsTx(snapshot *lawFolderSnapshot, obligations []WorkflowVerificationObligation, mandated []string) error {
-	for _, obligation := range obligations {
-		if !slices.Contains(workflowEvidenceKinds, EvidenceKind(obligation.ObligationID)) {
-			// The accepted kinds precede the caller's ID so a quoted ID that
-			// overruns the message cap truncates only itself.
-			message := fmt.Sprintf("verification obligation is not a declared evidence kind; accepted kinds: %s; refused obligation_id: %q", strings.Join(evidenceStrings(workflowEvidenceKinds), ", "), obligation.ObligationID)
-			return newFailure(KindInvalidPayload, "workflow_architecture_binding", message, false, "reference a closed evidence kind")
+	document := payloadschema.Document()
+	for index, obligation := range obligations {
+		path := fmt.Sprintf("$.verification_obligations[%d].obligation_id", index)
+		if err := payloadschema.ValidateValue(obligation.ObligationID, map[string]any{"$ref": "#/$defs/evidence_kind"}, document, path); err != nil {
+			return newFailure(KindInvalidPayload, "workflow_architecture_binding", err.Error(), false, "reference a closed evidence kind")
 		}
 		if _, ok := snapshot.Law(bareLawID(obligation.LawID)); !ok {
 			return newFailure(KindProjectionNotFound, "workflow_architecture_binding", "verification obligation names a non-current law", false, "reference a current mandated law")

@@ -159,6 +159,7 @@ ADMITTED_SKILLS = frozenset(SKILL_REFERENCES)  # CD-0245 D1, CD-0246 D3
 # Each skill adapting upstream MIT-licensed method text keeps its notice.
 SKILL_SUPPORT_FILES = {name: frozenset({"LICENSE"}) for name in ADMITTED_SKILLS}
 SKILL_SUPPORT_FILES["concord-adhoc-run"] |= {"steps.md"}
+SKILL_SUPPORT_FILES["concord-ui-design"] |= {"direction.md"}
 SKILL_REFERENCE = re.compile(r"https://github\.com/Sharper-Flow/concord/(?:tree|blob)/main/(\.concord/law/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.md)(?:#[a-z0-9-]+)?")
 
 HOST_PIN = ROOT / ".concord/docs/adapter-host-pin.v1.json"

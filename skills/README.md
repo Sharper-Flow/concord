@@ -61,10 +61,9 @@ safe workflow recording or execution of your own managed item.
   not yet proven.
 - [Codebase design](concord-codebase-design/SKILL.md): an interface, seam, or
   abstraction that must earn its place, or a repository check's authority.
-- [UI design](concord-ui-design/SKILL.md): visual UI or UX work — match the
-  Product's existing design system, hold an accessibility floor with WCAG
-  criteria, preview with an exact version before implementation, and verify in
-  a browser with screenshots.
+- [UI design](concord-ui-design/SKILL.md): apply an approved design system or
+  explore a new design direction, preview with an exact version, and verify
+  the render and accessibility in a browser.
 - [Test design](concord-test-design/SKILL.md): choose and review tests, map
   requirements to evidence, and choose what tests prove and at which seam.
 - [Improve codebase architecture](concord-improve-codebase-architecture/SKILL.md):
@@ -153,6 +152,10 @@ and
 — under the
 [W3C document licence](https://www.w3.org/copyright/document-license-2023/),
 which forbids derivatives.
+The skill also identifies early-adoption ideas separately from the
+[WCAG 3 Working Draft of 10 September 2026](https://www.w3.org/TR/2026/WD-wcag-3.0-20260910/);
+its direction evidence and source links live in
+[direction.md](concord-ui-design/direction.md).
 [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills/tree/1a2c79d)
 web-design-guidelines carries no licence file at its pinned ref and is cited
 as a related thin fetch-wrapper, never adapted.

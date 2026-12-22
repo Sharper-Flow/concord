@@ -127,8 +127,8 @@ CD-0036 separates compatible amendment from breaking replacement:
 - a replacement that requires existing consumers to reconsider their contract
   deletes the old record and uses a new law ID; no relation records it
   (CD-0036 D2); and
-- workflow contracts record the exact `(law_id, content_hash)` revisions used at
-  planning, while Git remains the sole law author.
+- workflow contracts name laws by ID and store no law freshness hashes
+  (CD-0036 D1), while Git remains the sole law author.
 
 This rule removes the overwrite-or-replace guess from workflow authority. The
 operator's Git delta declares the answer, and Concord enforces its consequence.
@@ -191,7 +191,7 @@ not claim those runtime outcomes are complete.
 |---|---|
 | [`specs-as-laws.md`](./specs-as-laws.md) §2 | The guiding principle: specs are laws; law-change authority follows CD-0230 D4. |
 | [`../law/decisions/CD-0012-bind-stated-goals-to-delivered-outcomes.md`](../law/decisions/CD-0012-bind-stated-goals-to-delivered-outcomes.md) | **Accepted CD-0012** — the counterpart direction. This document governs scope **contraction** under spec-law pressure; CD-0012 governs outcome **substitution and dilution** through explicit clarification, ordinary contract revision, or deferral. Contract updates do not waive law-conflict resolution or permit silent contraction. |
-| [`../law/decisions/CD-0036-breaking-law-cutovers.md`](../law/decisions/CD-0036-breaking-law-cutovers.md) | **Accepted CD-0036** — exact revision pins, compatible same-ID amendments, and digest-based staleness on law supersession (CD-0242 D7). |
+| [`../law/decisions/CD-0036-breaking-law-cutovers.md`](../law/decisions/CD-0036-breaking-law-cutovers.md) | **Accepted CD-0036** — contracts that name laws by ID, compatible same-ID amendments, and breaking replacement by deletion and a new law ID. |
 | [`../law/decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md`](../law/decisions/CD-0222-architecture-bound-product-law-with-package-boundary-code-ownership.md) | **Accepted CD-0222** — Domain-owned law, architecture-bound work contracts, Git reconciliation of concurrent changes, and retained SQLite execution authority. CD-0213 places business grouping in Linear. |
 
 ---

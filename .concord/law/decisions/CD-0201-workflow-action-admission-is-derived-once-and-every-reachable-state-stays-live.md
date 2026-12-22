@@ -112,8 +112,8 @@ replay that D2 requires. `internal/store.TestWorkflowProgressWalk` walks sample
 plans to completion and does not cover every reachable state. The duty stands:
 until the checks exist, review alone carries it.
 
-No runtime guard enforces the law. The law binds design and review through
-the checks alone. The model states which admission families it derives; an
+No runtime guard enforces the law. It binds design and review now, and through
+the checks once they exist. The model states which admission families it derives; an
 exit the model cannot prove is not counted, so the checks fail rather than
 assume.
 

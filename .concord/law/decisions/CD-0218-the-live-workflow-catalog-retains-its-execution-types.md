@@ -19,7 +19,7 @@
 - **Approval:** The operator approved this decision on 2026-10-09
   at 19:35 Eastern Daylight Time (EDT), relayed through the Snowball
   coordinator. Live migration and release activation require separate authority.
-- **Candidate supersession set:** CD-0007, CD-0012, CD-0013, CD-0039,
+- **Candidate replacement set:** CD-0007, CD-0012, CD-0013, CD-0039,
   CD-0077, CD-0198. The D5 owner must resolve its current successor
   identities before cutover.
 - **Related:** CD-0007, CD-0012, CD-0013, CD-0036, CD-0039, CD-0077,
@@ -58,7 +58,8 @@ compatibility alias maps a retired family ref to a type. A retired ref refuses
 before any capture or contract write.
 
 Research reports about architecture or analysis do not enact legislation.
-Product-law changes require the existing operator-approved Git law route.
+Product-law changes require the existing Git law route; their approval follows
+CD-0243 D2.
 Removing ops choreography adds no provider executor, health observer, rollback
 claim, timer service, or new authority for external effects.
 

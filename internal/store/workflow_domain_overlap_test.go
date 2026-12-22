@@ -303,6 +303,7 @@ func TestResolveOverlapRecordsRoutineRelations(t *testing.T) {
 	err := resolve(s, actor, "retired-compatible", "compatible_with", "retired-compatible-left", "retired-compatible-right")
 	assertFailureKind(t, err, KindInvalidPayload)
 }
+
 func TestResolveOverlapInvalidPayloadRecoveryHint(t *testing.T) {
 	t.Parallel()
 	s, actor := seedOverlapProjection(t, "invalid-hint-left", "invalid-hint-right", false)

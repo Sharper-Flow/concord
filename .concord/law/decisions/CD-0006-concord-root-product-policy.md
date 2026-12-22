@@ -7,7 +7,7 @@
   },
   "home_domain_id": "product-root:concord",
   "applies_to_domain_ids": [],
-  "product_wide_rationale": "Establishes the root Product identity, the one-installation-per-host rule, and the human-approval constitution. Every child Domain operates inside those constraints; none of them owns the constraint itself."
+  "product_wide_rationale": "Establishes the root Product identity, the one-installation-per-host rule, and the rule that specs are laws. Every child Domain operates inside those constraints; none of them owns the constraint itself."
 }
 ---
 # CD-0006: Concord Root Product Policy
@@ -148,8 +148,8 @@ authorized to modify. During execution:
 
 This prevents the failure mode where a change created to replace a spec
 blocks itself during execution because the agent treats its own approved purpose as
-a violation. The legislator (human) enacted the spec change during planning;
-execution is enacting that approval.
+a violation. Contract approval authorized the spec change during planning;
+execution carries out that approval.
 
 ## Resolved research (accepted 2026-08-06)
 
@@ -192,7 +192,7 @@ rewrites.
 
 - Workflow ownership and native execution ownership have separate boundaries.
 - Product rigor reflects declared responsibility rather than repository visibility.
-- Human legislative authority and operator interaction are explicit.
+- Operator authority and operator interaction are explicit.
 - One-installation-per-host scope avoids speculative team-server architecture.
 - Release evidence does not depend on post-release calls before release exists.
 

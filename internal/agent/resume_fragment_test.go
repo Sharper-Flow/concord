@@ -19,6 +19,50 @@ import (
 	"github.com/sharper-flow/concord/internal/store"
 )
 
+func TestResumeLinearIssueDispatch(t *testing.T) {
+	fx := seedReadPopulationFixture(t)
+	read := func(view string, want map[string]string) {
+		t.Helper()
+		input := map[string]any{"work_id": fx.workID}
+		if view != "" {
+			input["view"] = view
+		}
+		response := dispatchRead(t, fx.store, fx.service, InvokeRequest{Tool: "concord_work_trace", Operation: "resume", Input: retryJSON(input)}, fx.envelope(t))
+		if response.Outcome != agentcontract.OutcomeOK {
+			t.Fatalf("view %q refused: %+v", view, response.Error)
+		}
+		var result map[string]json.RawMessage
+		if err := json.Unmarshal(response.Result, &result); err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]string
+		if raw, ok := result["linear_issue"]; ok {
+			if err := json.Unmarshal(raw, &got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("view %q linear_issue = %v, want %v", view, got, want)
+		}
+	}
+	for _, view := range []string{"", "attempts", "documents"} {
+		read(view, nil)
+	}
+	db := fx.store.DatabaseForTesting()
+	if _, err := db.Exec(`INSERT INTO write_guard(active) VALUES(1); INSERT INTO linear_issue_links(work_id,remote_issue_uuid,human_key,url,created_at,updated_at) VALUES(?,'uuid-test','EX-3','https://linear.app/example/issue/EX-3/original','now','now'); DELETE FROM write_guard`, fx.workID); err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range []string{"", "attempts", "documents"} {
+		read(view, map[string]string{"key": "EX-3", "url": "https://linear.app/example/issue/EX-3/original"})
+	}
+	if _, err := db.Exec(`INSERT INTO write_guard(active) VALUES(1); UPDATE linear_issue_links SET url='https://linear.app/example/issue/EX-3/refreshed' WHERE work_id=?; UPDATE workflow_instances SET workflow_type=NULL,step_plan=NULL WHERE work_id=?; DELETE FROM write_guard`, fx.workID, fx.workID); err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range []string{"", "attempts", "documents"} {
+		read(view, map[string]string{"key": "EX-3", "url": "https://linear.app/example/issue/EX-3/refreshed"})
+	}
+}
+
 func TestResumeRemovalScopeDocumentsDispatch(t *testing.T) {
 	fx := seedReadPopulationFixture(t)
 	seedAgentPlanFrontier(t, fx.store, fx.workID, store.WorkflowStepPlanRemoval, "list")
@@ -575,6 +619,14 @@ func TestResumeResultSchemaClosedUnion(t *testing.T) {
 		{"documents", `{"work_id":"work-1","version":2,"documents":{"plan":{"recorded_work_version":1,"document":"{\"legacy\":true}"}}}`, true},
 		{"documents extra", `{"work_id":"work-1","version":2,"documents":{"plan":{"recorded_work_version":1,"document":"{}","unexpected":true}}}`, false},
 		{"documents object", `{"work_id":"work-1","version":2,"documents":{"plan":{"recorded_work_version":1,"document":{}}}}`, false},
+		{"linked", `{"work_id":"work-1","version":1,"state":"running","status":"Planning","linear_issue":{"key":"EX-3","url":"https://example.invalid/EX-3"}}`, true},
+		{"linked documents", `{"work_id":"work-1","version":1,"documents":{},"linear_issue":{"key":"EX-3","url":"https://example.invalid/EX-3"}}`, true},
+		{"missing url", `{"work_id":"work-1","version":1,"state":"running","status":"Planning","linear_issue":{"key":"EX-3"}}`, false},
+		{"missing key", `{"work_id":"work-1","version":1,"documents":{},"linear_issue":{"url":"https://example.invalid/EX-3"}}`, false},
+		{"invalid key", `{"work_id":"work-1","version":1,"state":"running","status":"Planning","linear_issue":{"key":"ex-3","url":"https://example.invalid/EX-3"}}`, false},
+		{"invalid url", `{"work_id":"work-1","version":1,"documents":{},"linear_issue":{"key":"EX-3","url":"http://example.invalid/EX-3"}}`, false},
+		{"uuid excluded", `{"work_id":"work-1","version":1,"documents":{},"linear_issue":{"key":"EX-3","url":"https://example.invalid/EX-3","uuid":"secret"}}`, false},
+		{"fragment link excluded", `{"encoding":"json-fragment","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","total_bytes":2,"offset":0,"data":"{}","fragment_bytes":2,"document_complete":true,"linear_issue":{"key":"EX-3","url":"https://example.invalid/EX-3"}}`, false},
 		{"fragment", `{"encoding":"json-fragment","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","total_bytes":2,"offset":0,"data":"{}","fragment_bytes":2,"document_complete":true}`, true},
 		{"mixed", `{"work_id":"work-1","version":1,"state":"running","status":"Planning","encoding":"json-fragment"}`, false},
 		{"extra", `{"work_id":"work-1","version":1,"state":"running","status":"Planning","unexpected":true}`, false},

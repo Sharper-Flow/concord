@@ -2010,6 +2010,7 @@
       "properties": {
         "work_id": {},
         "version": {},
+        "linear_issue": {},
         "documents": {},
         "state": {},
         "status": {},
@@ -2053,6 +2054,9 @@
           "type": "integer",
           "minimum": 1
         },
+        "linear_issue": {
+          "$ref": "#/$defs/resume_linear_issue"
+        },
         "documents": {
           "type": "object",
           "additionalProperties": false,
@@ -2070,6 +2074,25 @@
               "$ref": "#/$defs/resume_retained_document"
             }
           }
+        }
+      }
+    },
+    "resume_linear_issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "url"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]*-[1-9][0-9]*$",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "minLength": 9,
+          "maxLength": 2048
         }
       }
     },
@@ -2108,6 +2131,9 @@
         "version": {
           "type": "integer",
           "minimum": 1
+        },
+        "linear_issue": {
+          "$ref": "#/$defs/resume_linear_issue"
         },
         "state": {
           "enum": [

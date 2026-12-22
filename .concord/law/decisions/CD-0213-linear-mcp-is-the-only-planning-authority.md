@@ -141,6 +141,8 @@ impact or overlap dependencies.
   and checks replay and an idempotency conflict.
 - D3: `internal/agent.TestDispatchIssueLinkRecordRefreshesTitleSlug` checks
   the authenticated issue link record refresh of a title slug.
+- D7: `internal/agent.TestResumeLinearIssueDispatch` checks a linked resume
+  returns the recorded issue key and URL, and an unlinked resume omits both.
 - D8: `internal/store.TestUpgradePreservesRetainedWork` checks one surviving
   work row across migration.
 - D8: `cmd/concord.TestUpgradePreservesLivingEvidence` checks a verified

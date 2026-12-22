@@ -74,6 +74,21 @@ were none, and the results decide nothing. Both `evolve` runs had a review refus
 released tools state the engine's limits on text and references, and `evolve` did not. Its tool now states them, except
 those on the length of a list.
 
+### The runs
+
+The frozen commit is `d00d5552d`. The batch runs from an exported copy of it, with OpenCode v2.5.1 and Concord v77.0.6.
+
+| Attempt | Result |
+|---|---|
+| 1, 2026-12-22 | All 144 runs failed in setup within a minute, with 0 model requests. The author had made the copies read-only just before the launch, and each sandbox copies those files and then edits them. Nothing was learned about a route, so the attempt counts for nothing. |
+| 2, 2026-12-22 | Stopped at its first import, before any run existed. A checking script of the author had the name of a Python module and lay beside the launcher. |
+| 3, 2026-12-22 | The trial. |
+
+All three use the same commit, schedule and seed. From attempt 2 a launcher outside the frozen programs starts no new
+run after three setup failures in a row. Before attempt 2, one practice run for each of the four routes went through it
+and completed. In those, every message came from `glm-5.4` at `high`, and no plugin that could change the model was
+loaded. Each met the provider's rate limit 3 to 6 times at four in parallel, so the trial runs three in parallel.
+
 ## Burden, estimated before any mark
 
 Under the rules this decides only a tie (W4). The work to build either route decides nothing and is not a reason for or

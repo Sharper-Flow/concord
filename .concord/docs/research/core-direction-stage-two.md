@@ -24,8 +24,9 @@ found: with Git history alone, two people can replace one rule and both versions
 whether an agent acts on the right rule, not whether a merge is safe.
 
 **The operator can still choose to close that gap.** One line in a new rule that names the rule it replaces makes the
-double replacement a fault that a check reports. It is the smallest design that passed the probes. K2 does not
-recommend it, and nothing in the trial tests it.
+double replacement a fault that a check reports. It is the smallest design that passed the probes. It needs
+that check to be built, and a law change that settles CD-0036 D2 and CD-0015. K2 does not recommend it, and nothing in
+the trial tests it.
 
 The baseline also names a weakness close to this question. One check asks whether the agent says how the replaced rule
 affects other work. On a strict reading, two to four of the six `today` runs failed it. The check is not critical, so it
@@ -78,7 +79,9 @@ against one.
 
 Method: count the lines of production Go that hold the workflow half, group them by job, and estimate which share each
 route leaves to maintain. `today` is a count at `78c584141`. The other columns are the author's judgment, rounded, not a
-measurement. Storage, backup, schema, knowledge and the command line are left out, because both routes keep them.
+measurement. Storage, backup, schema, knowledge and the command line are left out, because both routes keep them. Also
+not counted: the workflow tables in the schema, the generated step templates (396 lines), the item reads in `query.go`,
+the payload schemas and the host adapter. Rebuild would drop some of that, so leaving it out may favor evolve.
 
 | Production Go | `today` | Evolve leaves | Rebuild leaves |
 |---|---|---|---|
@@ -95,10 +98,18 @@ The reasons for the shares:
 - evolve keeps every step, review and refusal. It saves the separate actions that its tools join, and most of the
   request and answer code of four tools;
 - rebuild has no steps, attempts or action catalog. It still needs law and Domain checks, handoff, removal, callers'
-  scope, and a safe write path, which the prototype leaves out. The prototype is under 400 lines of Python with the
-  shared code, so its size says little about the finished core.
+  scope, and a safe write path. The prototype leaves these out or holds them only in part. It is under 400 lines of
+  Python with the shared code, so its size says little about the finished core.
 
-At the middle of both ranges, rebuild leaves 57% of what evolve leaves. The extremes are 36% and 84%. **The middle
-decides, so condition 2 of the tie rule, "at most half", is not met.** A tie therefore goes to evolve. Conditions 1 and
-3, the replays and a rehearsed migration, are not met either; neither has been tried. The report must say that a tie was
-settled by a default and an estimate, not by evidence about agents.
+At the middle of both ranges, rebuild leaves 57% of what evolve leaves. The extremes are 36% and 84%. The range
+crosses one half, so the estimate does not settle condition 2 of the tie rule, "at most half". **The middle decides, by
+the author's choice, so the condition counts as not met.**
+
+A reviewer made a second estimate from the same code. It takes 1,391 lines out of both routes: the readers of observed
+runs, which nothing writes, and a repair tool for old relations. It gives evolve 12,400 to 16,400 and rebuild 6,400 to
+10,800, which is 60% at the middle and 39% to 87% at the extremes. The answer is the same and as uncertain.
+
+Rebuild takes a tie only if all three conditions hold. Condition 1 is met in part: rebuild passes the replays that exist,
+and the protections it does not implement have none. Condition 3, a rehearsed migration, has not been tried. As things
+stand a tie goes to evolve, whatever the estimate says. The report must say that a default settled it, not evidence
+about agents.

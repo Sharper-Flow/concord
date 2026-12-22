@@ -113,7 +113,8 @@ The second changes CD-0242 D9 and §7. Until then neither belongs in a first sli
 
 ## What is still open
 
-- Which direction wins, for each half.
+- Which direction wins for the workflow half.
+- A rehearsed migration. Rebuild needs one to take a tie.
 - Whether either proposed gate is justified.
 
 The [stage-two record](core-direction-stage-two.md) settles the knowledge comparison under rule K2, and holds the

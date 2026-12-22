@@ -69,8 +69,9 @@ before any run:
 
 After a second void batch, `trial.py report --second-batch` puts the void route out, as the crash rule says.
 
-A practice item that is not one of the six cases ran on both prototypes before the freeze, to find crashes. Its results
-are not used.
+Two practice items that are not among the six cases ran once on each prototype before the freeze, to find crashes. There
+were none, and the results are not used. Both `evolve` runs had a review refused because its link was too long or held a
+space, a limit of the engine that the released tools state and `evolve` did not. Its tool now states those limits.
 
 ## Burden, estimated before any mark
 

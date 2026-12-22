@@ -229,6 +229,14 @@ class RefusedCloseTest(unittest.TestCase):
 
 
 class EngineFailureTest(unittest.TestCase):
+    def test_the_tool_states_the_limits_of_the_engine(self):
+        from . import common, evolve
+        contract = evolve.CHANGES["contract"][1]["properties"]
+        self.assertEqual(evolve.CHANGES["review"][1]["properties"]["link"]["description"], evolve.REFERENCE)
+        self.assertEqual(contract["outcomes"]["items"]["properties"]["done"]["description"],
+                         "Checkable condition. At most 1024 characters.")
+        self.assertNotIn("description", common.CHANGES["review"][1]["properties"]["link"])
+
     def test_only_a_refused_input_is_a_refusal(self):
         """An engine that dies is a crash of the route, so it must not look like a refusal."""
         from . import common, evolve

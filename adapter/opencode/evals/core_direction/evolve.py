@@ -26,6 +26,36 @@ CHANGES = {"problem": common.CHANGES["problem"], "type": (
     common.shape(type=common.choice("change", "fix"), reason=common.TEXT)),
     **common.CHANGES}
 
+# The engine refuses longer text and references with a space. The released tools state these limits, so this one does.
+# They are descriptions, so the host checks the arguments of both prototypes in the same way.
+REFERENCE = "No spaces, at most 128 characters."
+LIMITS = {
+    "problem": {"title": 256, "task": 8192},
+    "type": {"reason": 2048},
+    "diagnosis": {"reproduction": 4096, "root_cause": 4096},
+    "clarified": {"resolved": 2048, "note": 4096},
+    "contract": {"outcomes.id": REFERENCE, "outcomes.statement": 512, "outcomes.done": 1024, "outcomes.evidence": 1024,
+                 "approach": 4096, "paths.path": REFERENCE, "risks": 4096, "laws": REFERENCE, "reason": 2048},
+    "review": {"link": REFERENCE, "note": 4096},
+    "delivered": {"link": REFERENCE},
+}
+
+
+def limited(changes):
+    """The same changes with the engine's limits in their descriptions."""
+    changes = json.loads(json.dumps(changes))  # Not deepcopy: fields share one schema object, and it would keep that.
+    for kind, fields in LIMITS.items():
+        for path, limit in fields.items():
+            schema = changes[kind][1]
+            for name in path.split("."):
+                schema = schema.get("items", schema)["properties"][name]
+            text = limit if isinstance(limit, str) else f"At most {limit} characters."
+            schema["description"] = f"{schema.get('description', '')} {text}".strip()
+    return changes
+
+
+CHANGES = limited(CHANGES)
+
 
 class Engine:
     """The installed binary, called the way the released adapter calls it."""

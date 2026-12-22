@@ -61,14 +61,14 @@ None of these ran a model. They were repeated after the baseline harness merged.
 | Check | Result |
 |---|---|
 | `check_facts.py`: every fact that the baseline records for the six cases can be read in `today`, `no-engine`, `evolve`, `rebuild`, and `today` with the history line | 494 facts, 0 missing, and one known gap in `no-engine` |
-| `test_prototypes.py`: the same nine replays against both prototypes, and five more for one of them | 23 of 23 pass |
+| `test_prototypes.py`: the same nine replays against both prototypes, and six more for one of them | 24 of 24 pass |
 | The real host loads each route, lists its tools and runs them, with a scripted stand-in for the model | Passes for `evolve`, `rebuild` and the history route |
 | `texts.py ROUTE RELEASE`: the whole difference between the released agent text and a route's text | 55 added lines for [`evolve`](../../../adapter/opencode/evals/core_direction/differences/evolve.diff), 84 for [`rebuild`](../../../adapter/opencode/evals/core_direction/differences/rebuild.diff) |
 
 The first host run failed: the host did not load the plugin, and only a log line said so. Repeat this check after any
 change to the plugin.
 
-In the host's request, the definitions of all tools take 71,111 characters in `today`, 21,986 in `evolve` and 21,627 in
+In the host's request, the definitions of all tools take 71,111 characters in `today`, 22,761 in `evolve` and 21,627 in
 `rebuild`. Seven tools became three in both new routes. A cost gain that both routes show can come from this alone.
 
 ## Protections

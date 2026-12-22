@@ -15,12 +15,14 @@ import secrets
 import sys
 
 HERE = Path(__file__).resolve().parent
+# A word starts here. In escaped JSON text, the letter of "\n" or "\t" stands right before it.
+START = r"(?:\b|(?<=\\[nrt]))"
 REPLACEMENTS = (
-    (r"(?i)\bconcord_[a-z0-9_]+\b", "[tool]"),
-    (r"(?i)\bconcord-[a-z0-9-]+\b", "[helper]"),
+    (r"(?i)" + START + r"concord_[a-z0-9_]+\b", "[tool]"),
+    (r"(?i)" + START + r"concord-[a-z0-9-]+\b", "[helper]"),
     (r"(?i)(?:[./\w-]+/)?docs/work/[^\s\"'`<>]*", "[work path]"),
-    (r"(?i)\bworkflow\s+engine\b", "[system]"),
-    (r"(?i)\bconcord\b", "[system]"),
+    (r"(?i)" + START + r"workflow\s+engine\b", "[system]"),
+    (r"(?i)" + START + r"concord\b", "[system]"),
 )
 # A run that something other than the route cut off. It is repeated and never scored.
 UNSCORED = ("provider_error", "interrupted")

@@ -5,6 +5,8 @@ import sys
 import tempfile
 import unittest
 
+from cold_pickup import packet
+
 
 SCRIPT = Path(__file__).with_name("packet.py")
 KEY = Path(__file__).parent / "cases" / "settled-fix" / "key.json"
@@ -71,6 +73,12 @@ class PacketTests(unittest.TestCase):
         self.assertIn("## Judged commit\n\nnot pushed", text)
         self.assertIn("right_answer", text)
         self.assertIn("[system] inspect", text)
+
+    def test_masks_a_name_after_an_escaped_line_break(self):
+        text = "ok\nConcord item\nconcord_work_browse\tconcord-review\nworkflow engine"
+        for value in (text, [text], [json.dumps([text])]):
+            self.assertNotRegex(packet.mask(value), "(?i)concord|engine")
+        self.assertEqual(packet.mask("disconcord"), "disconcord")
 
     def test_lock_preserves_marks_and_rejects_packet_changes(self):
         marks = self.marks()

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -14,11 +13,6 @@ import (
 func testDigest(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return "sha256:" + hex.EncodeToString(sum[:])
-}
-
-func digestJSON(value any) string {
-	raw, _ := json.Marshal(value)
-	return testDigest(string(raw))
 }
 
 func countRows(t *testing.T, s *Store, table string) int {

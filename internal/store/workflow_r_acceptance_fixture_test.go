@@ -2,10 +2,7 @@ package store
 
 import (
 	"encoding/json"
-	"fmt"
-	"strings"
 	"testing"
-	"time"
 )
 
 // rAcceptance seeds an engineering item at its confirmation step.
@@ -44,26 +41,4 @@ func rReviseContract(t *testing.T, s *Store, workID, actorRef string) {
 	if err := reviseContractRecord(t, s, workID, actor, successor, version); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// rComplete runs the ordinary public completion as the executing coordinator.
-func rComplete(t *testing.T, f acceptanceRecoveryFixture) error {
-	t.Helper()
-	ctx, err := f.store.PrepareWorkflowActionProof(t.Context(), "complete", f.workID, nil)
-	if err != nil {
-		return err
-	}
-	version := readWorkVersion(t, f.store, f.workID)
-	id := fmt.Sprintf("complete-%s-%d", f.workID, version)
-	request := WorkflowActionExecutionRequest{
-		WorkID: f.workID, ExpectedVersion: version, ActionID: "complete", Actor: f.owner,
-		Payload:              json.RawMessage(`{"impact_verdict":"non-breaking"}`),
-		AcceptedInputsDigest: "sha256:" + strings.Repeat("b", 64), IdempotencyIdentity: id, OperationID: id,
-		PrincipalRef: f.owner.PrincipalRef, Tool: "concord_work_transition", IdempotencyKey: id,
-		RequestID: "request:" + id, ContractDigest: testManifestDigest, Now: time.Unix(13, 0).UTC(),
-	}
-	return f.store.Transact(ctx, func(tx *Transaction) error {
-		_, err := ApplyWorkflowActionTx(ctx, tx, request)
-		return err
-	})
 }

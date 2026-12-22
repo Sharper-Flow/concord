@@ -62,11 +62,6 @@ func lawChangeFold(t *testing.T, s *Store, query string, args ...any) {
 	}
 }
 
-func seedLawChangeLaw(t *testing.T, s *Store, lawID string) {
-	t.Helper()
-	commitWorkflowFixtureLaw(t, lawChangeFixtureHome(t, s), lawID, lawChangeFixtureLaw(lawID, "derived", "agent-surface"))
-}
-
 func lawChangeTx(t *testing.T, s *Store) *sql.Tx {
 	t.Helper()
 	tx, err := s.DatabaseForTesting().BeginTx(context.Background(), nil)
@@ -141,9 +136,4 @@ func constructLawChangeContract(t *testing.T, s *Store, planType WorkflowStepPla
 	if err != nil {
 		t.Fatalf("contract recording: %v", err)
 	}
-}
-
-func removeLawChangeLaw(t *testing.T, s *Store) {
-	t.Helper()
-	removeWorkflowFixtureLaw(t, lawChangeFixtureHome(t, s), "law-remove")
 }

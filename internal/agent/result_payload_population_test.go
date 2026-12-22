@@ -121,14 +121,6 @@ func assertDomainReadsArePopulated(t *testing.T, detail store.DomainDetailResult
 	}
 }
 
-func repeatHex() string {
-	out := make([]byte, 64)
-	for i := range out {
-		out[i] = 'a'
-	}
-	return string(out)
-}
-
 // TestFullyPopulatedResultPayloadsValidate runs a maximally populated Go result
 // value through the same validator the envelope uses, so a Go field added
 // without its schema entry fails here rather than at an agent read.

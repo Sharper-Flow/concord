@@ -8,15 +8,6 @@ import (
 	"time"
 )
 
-func storedEventPayload(t *testing.T, s *Store, eventID string) []byte {
-	t.Helper()
-	var payload []byte
-	if err := s.DatabaseForTesting().QueryRow(`SELECT payload FROM domain_events WHERE event_id=?`, eventID).Scan(&payload); err != nil {
-		t.Fatal(err)
-	}
-	return payload
-}
-
 func legacyNativeRunWriterPayload(t *testing.T, runID string, mutate func(map[string]any)) []byte {
 	t.Helper()
 	const subjectRef = "/service/checkout"

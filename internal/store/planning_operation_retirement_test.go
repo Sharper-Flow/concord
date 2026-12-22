@@ -2,24 +2,8 @@ package store
 
 import (
 	"context"
-	"errors"
 	"testing"
 )
-
-// requireOverlapOwnerRefusal asserts the error is the typed refusal of the
-// overlap resolution owner itself, not a generic fold or transport failure.
-func requireOverlapOwnerRefusal(t *testing.T, err error, wantKind FailureKind, wantDetail string) *Failure {
-	t.Helper()
-	var failure *Failure
-	if !errors.As(err, &failure) {
-		t.Fatalf("error = %v, want a typed store failure", err)
-	}
-	if failure.Kind != wantKind || failure.Op != "workflow_domain_overlap" || failure.Detail != wantDetail {
-		t.Fatalf("refusal = (%s, %s, %q), want (%s, workflow_domain_overlap, %q)",
-			failure.Kind, failure.Op, failure.Detail, wantKind, wantDetail)
-	}
-	return failure
-}
 
 // seedOverlapGuardRelation places one pre-existing relation edge in the
 // projection so the overlap resolution fold evaluates its guards against a
@@ -46,32 +30,6 @@ func seedOverlapGuardRelation(t *testing.T, s *Store, from, to, kind string) {
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// assertOverlapResolutionRefusalWroteNothing proves the refused resolution
-// rolled back: the pre-seeded guard edge is the only relation, and no
-// resolution row or event landed.
-func assertOverlapResolutionRefusalWroteNothing(t *testing.T, s *Store, eventID string) {
-	t.Helper()
-	db := s.DatabaseForTesting()
-	var relations int
-	if err := db.QueryRow(`SELECT count(*) FROM relations`).Scan(&relations); err != nil {
-		t.Fatal(err)
-	}
-	if relations != 1 {
-		t.Fatalf("relations after the refused resolution = %d, want the 1 pre-seeded guard edge", relations)
-	}
-	var resolutions int
-	if err := db.QueryRow(`SELECT count(*) FROM workflow_overlap_resolutions`).Scan(&resolutions); err != nil {
-		t.Fatal(err)
-	}
-	var events int
-	if err := db.QueryRow(`SELECT count(*) FROM effect_receipts WHERE event_id=?`, eventID).Scan(&events); err != nil {
-		t.Fatal(err)
-	}
-	if resolutions != 0 || events != 0 {
-		t.Fatalf("refused resolution wrote resolutions=%d events=%d, want none", resolutions, events)
 	}
 }
 

@@ -1,29 +1,10 @@
 package store
 
 import (
-	"context"
-	"database/sql"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 )
-
-// openMigrated returns a database at the current schema version.
-func openMigrated(t *testing.T) *sql.DB {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "repair.db")
-	db, err := sql.Open("sqlite", SQLiteFileURI(path))
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-	db.SetMaxOpenConns(1)
-	if err := Migrate(context.Background(), db); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	return db
-}
 
 // One database that has not changed must produce one refusal, whichever order
 // the range happens to take. checkManifest reads a map, and Go randomizes map

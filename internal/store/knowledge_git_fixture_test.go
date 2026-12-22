@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // Shared committed-git-home test fixtures. Every test that reads law through
@@ -238,52 +237,6 @@ func seedQueryFixture(t *testing.T) *Store {
 	return s
 }
 
-// seedEventDerivedLocator seeds one Product, Project, and canonical-path
-// locator through the event route, the standalone-home fixture anchor.
-func seedEventDerivedLocator(t *testing.T, s *Store, projectID, locatorID, path string) {
-	t.Helper()
-	ctx := context.Background()
-	if _, err := s.CreateProductWithProject(ctx, ProductCreation{
-		ProductID: "anchor-product-" + projectID, DisplayName: "Anchor Product",
-		StageMaturity: "prototype", StageAudienceCommitment: "operator_only",
-		ProjectID: projectID, ProjectDisplayName: "Anchor Project", Role: "primary",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	normalized, err := NormalizeProjectLocator(LocatorCanonicalPath, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.AddProjectLocator(ctx, projectID, ProjectLocator{
-		ID: locatorID, ProjectID: projectID, Kind: LocatorCanonicalPath,
-		Value: path, NormalizedValue: normalized,
-	}, 1); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// seedKnowledgeWorkLifecycle seeds the shared terminal-cleanup fixture
-// lifecycle: prod-alpha/proj-web with one work item, optionally completed.
-func seedKnowledgeWorkLifecycle(t *testing.T, s *Store, id, title string, completed bool) {
-	t.Helper()
-	ctx := context.Background()
-	events := []Event{
-		{EventID: "create-prod-" + id, Kind: "product.created", SubjectType: SubjectProduct, SubjectID: "prod-alpha", Actor: "operator", OccurredAt: time.Now().UTC(), PayloadVersion: 1, Payload: []byte(`{"display_name":"Alpha","stage_maturity":"production","stage_audience_commitment":"operator_only"}`)},
-		{EventID: "create-proj-" + id, Kind: "project.created", SubjectType: SubjectProject, SubjectID: "proj-web", Actor: "operator", OccurredAt: time.Now().UTC(), PayloadVersion: eventKindRegistry["project.created"].CurrentVersion, Payload: []byte(`{"display_name":"Web"}`)},
-		{EventID: "product-project-" + id, Kind: "product_project.added", SubjectType: SubjectProduct, SubjectID: "prod-alpha", Actor: "operator", OccurredAt: time.Now().UTC(), PayloadVersion: 1, Payload: []byte(`{"product_id":"prod-alpha","project_id":"proj-web","role":"primary","reason":"fixture","expected_version":1,"resulting_version":2}`)},
-		{EventID: "create-work-" + id, Kind: "work.created", SubjectType: SubjectWorkItem, SubjectID: id, Actor: "operator", OccurredAt: time.Now().UTC(), PayloadVersion: workCreatedCurrentVersion(), Payload: []byte(`{"work_kind":"task","title":"` + title + `"}`)},
-		{EventID: "work-project-" + id, Kind: "work_project.added", SubjectType: SubjectWorkItem, SubjectID: id, Actor: "operator", OccurredAt: time.Now().UTC(), PayloadVersion: 1, Payload: []byte(`{"work_id":"` + id + `","project_id":"proj-web","role":"primary","reason":"fixture","expected_version":1,"resulting_version":2}`)},
-	}
-	if err := ApplyOperation(ctx, s, Operation{Events: events, ExpectedVersions: map[SubjectRef]int64{VersionRef(SubjectProduct, "prod-alpha"): 0, VersionRef(SubjectProject, "proj-web"): 0, VersionRef(SubjectWorkItem, id): 0}}); err != nil {
-		t.Fatal(err)
-	}
-	if completed {
-		if err := ApplyOperation(ctx, s, Operation{Events: []Event{{EventID: "complete-" + id, Kind: "work.transitioned", SubjectType: SubjectWorkItem, SubjectID: id, Actor: "operator", OccurredAt: time.Now().UTC(), PayloadVersion: 1, Payload: []byte(`{"from":"needed","to":"completed","reason":"fixture","expected_version":2,"resulting_version":3}`)}}, ExpectedVersions: map[SubjectRef]int64{VersionRef(SubjectWorkItem, id): 2}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 // seedArchivedWorkNote seeds the historical locator for the committed
 // canonicalWorkNoteForProject(workID, projectID) note at notePath and returns
 // the note's content hash.
@@ -303,24 +256,4 @@ func seedArchivedWorkNote(t *testing.T, s *Store, home KnowledgeHome, commitOID,
 		}
 	}
 	return hash
-}
-
-// seedKnowledgeWork seeds one work item in the shared prod-alpha/proj-web
-// fixture, completed when the identity is work-done.
-func seedKnowledgeWork(t *testing.T, s *Store, id, title string) {
-	t.Helper()
-	seedKnowledgeWorkLifecycle(t, s, id, title, id == "work-done")
-}
-
-// seedKnowledgeHomeProduct seeds one Product with one committed law-folder
-// home carrying the fixture law. The legacy path and title arguments are
-// accepted for call-site stability; folder law derives placement and title
-// from the committed file.
-func seedKnowledgeHomeProduct(t *testing.T, productID string, home KnowledgeHome, lawID, _, _ string) (*Store, KnowledgeHome) {
-	t.Helper()
-	home.RepoPath = initKnowledgeRepo(t)
-	writeFixtureLawSource(t, home, lawID)
-	s := openTemp(t)
-	authorizeKnowledgeProductHome(t, s, productID, home, home.HomeProjectID)
-	return s, home
 }

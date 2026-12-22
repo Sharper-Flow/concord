@@ -8,12 +8,9 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 )
-
-var crossProductRegistryHash = "sha256:" + strings.Repeat("b", 64)
 
 func crossProductBindingApprovalFixture(t *testing.T, workID string) (*Store, WorkflowActor) {
 	t.Helper()

@@ -4,35 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"testing"
-	"time"
 )
-
-func runIssue933OperatorAction(t *testing.T, s *Store, workID, action string, payload json.RawMessage, owner WorkflowActor) error {
-	t.Helper()
-	ctx, err := prepareTerminalTestContext(context.Background(), s, workID, action)
-	if err != nil {
-		return err
-	}
-	version := readWorkVersion(t, s, workID)
-	tx, err := s.DatabaseForTesting().BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	operationID := fmt.Sprintf("issue933-%s-%s-%d", action, workID, version)
-	_, err = applyWorkflowActionRawTx(ctx, tx, newWriteScope(tx), WorkflowActionExecutionRequest{
-		WorkID: workID, ExpectedVersion: version, ActionID: action, Payload: payload, Actor: owner,
-		AcceptedInputsDigest: "sha256:" + strings.Repeat("f", 64), IdempotencyIdentity: operationID, OperationID: operationID,
-		PrincipalRef: owner.PrincipalRef, Tool: "concord_work_transition", IdempotencyKey: operationID, RequestID: "request:" + operationID,
-		ContractDigest: testManifestDigest, Now: time.Unix(20, version).UTC(),
-	})
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
-}
 
 func contractCorrectionEffectSnapshot(t *testing.T, s *Store, workID string) string {
 	t.Helper()
@@ -92,15 +65,6 @@ func issue1013HasIntent(pin WorkPin, actionID string) bool {
 		}
 	}
 	return false
-}
-
-func latestStepStartEpoch(t *testing.T, s *Store, workID, stepID string) int64 {
-	t.Helper()
-	var epoch int64
-	if err := s.DatabaseForTesting().QueryRow(`SELECT COALESCE(MAX(attempt_epoch),0) FROM workflow_step_epochs WHERE work_id=? AND step_id=?`, workID, stepID).Scan(&epoch); err != nil {
-		t.Fatal(err)
-	}
-	return epoch
 }
 
 func seedDuplicateContractProjection(t *testing.T, s *Store, workID, ownerRef string) {

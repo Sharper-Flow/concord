@@ -303,7 +303,6 @@ func TestResolveOverlapRecordsRoutineRelations(t *testing.T) {
 	err := resolve(s, actor, "retired-compatible", "compatible_with", "retired-compatible-left", "retired-compatible-right")
 	assertFailureKind(t, err, KindInvalidPayload)
 }
-
 func TestResolveOverlapInvalidPayloadRecoveryHint(t *testing.T) {
 	t.Parallel()
 	s, actor := seedOverlapProjection(t, "invalid-hint-left", "invalid-hint-right", false)
@@ -356,26 +355,4 @@ func TestOrdinaryRelationsCannotWriteResolutionRelations(t *testing.T) {
 	assertFailureKind(t, err, KindRelationContractViolation)
 	err = applyWorkEvent(t, s, relationAddedEvent("ordinary-merged_into", "merged_into", "ordinary-left", "ordinary-right", 3, 4), workVersion("ordinary-right", 3))
 	assertFailureKind(t, err, KindInvalidPayload)
-}
-
-func overlapFixtureExec(t *testing.T, s *Store, query string, args ...any) {
-	t.Helper()
-	ctx := context.Background()
-	tx, err := s.DatabaseForTesting().BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := enterWrite(ctx, tx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		t.Fatal(err)
-	}
-	if err := leaveWrite(ctx, tx); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
 }

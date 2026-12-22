@@ -779,41 +779,6 @@ func loadAgentJobsCorpus(t *testing.T) jobCorpus {
 	return corpus
 }
 
-// scenarioDriver is a scenario's declared external-authority response. A driver
-// is resolved through a closed vocabulary and unknown kinds fail: a scenario
-// that carries a driver the runner does not understand must not run as though it
-// carried none, which would silently weaken the scenario.
-type scenarioDriver struct {
-	Kind     string
-	Response string
-}
-
-func resolveDriver(t *testing.T, sc jobScenario) scenarioDriver {
-	t.Helper()
-	if len(sc.Driver) == 0 {
-		return scenarioDriver{}
-	}
-	kind, _ := sc.Driver["kind"].(string)
-	response, _ := sc.Driver["response"].(string)
-	switch kind {
-	case "human_checkpoint":
-		// A pending checkpoint means the operator has not answered, so no
-		// core-issued approval exists for the operation under test.
-		if response != "pending" && response != "granted" {
-			t.Fatalf("driver human_checkpoint has unsupported response %q", response)
-		}
-	default:
-		t.Fatalf("scenario %q declares unsupported driver kind %q", sc.ID, kind)
-	}
-	return scenarioDriver{Kind: kind, Response: response}
-}
-
-// approvalWithheld reports whether the driver models an operator who has not yet
-// answered, meaning the call under test must carry no approval reference.
-func (d scenarioDriver) approvalWithheld() bool {
-	return d.Kind == "human_checkpoint" && d.Response == "pending"
-}
-
 func TestAgentJobsCorpus(t *testing.T) {
 	t.Parallel()
 	corpus := loadAgentJobsCorpus(t)

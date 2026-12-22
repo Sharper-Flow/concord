@@ -47,11 +47,6 @@ linters:
   exclusions:
     warn-unused: true
     rules:
-      # Test files still hold unreferenced helpers. Production packages retain
-      # complete unused coverage.
-      - path: _test\.go
-        linters:
-          - unused
       # Test fixtures use synthetic paths, commands, and permissions. Production
       # packages retain complete gosec coverage.
       - path: _test\.go

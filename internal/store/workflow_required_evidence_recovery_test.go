@@ -14,7 +14,6 @@ type acceptanceRecoveryFixture struct {
 	owner    WorkflowActor
 	operator WorkflowActor
 	repo     string
-	receipt  string
 }
 
 func newAcceptanceRecoveryFixture(_ context.Context, t *testing.T) acceptanceRecoveryFixture {

@@ -1,14 +1,10 @@
 package store
 
 import (
-	"context"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/sharper-flow/concord/internal/gittest"
 )
@@ -32,7 +28,7 @@ func initBootstrapStoreRepo(t *testing.T) string {
 	return repo
 }
 
-func runTestGit(t *testing.T, repo string, args ...string) string {
+func runTestGit(t *testing.T, repo string, args ...string) {
 	t.Helper()
 	command, err := newTestGitCommand(repo, args...)
 	if err != nil {
@@ -43,7 +39,6 @@ func runTestGit(t *testing.T, repo string, args ...string) string {
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
-	return strings.TrimSpace(string(out))
 }
 
 func newTestGitCommand(repo string, args ...string) (*exec.Cmd, error) {
@@ -61,27 +56,6 @@ func seedBootstrapStoreAuthority(t *testing.T, s *Store, repo string) {
 		t.Fatal(err)
 	}
 	if err := s.AddProjectLocator(t.Context(), "project-bootstrap", ProjectLocator{ID: "bootstrap-path", Kind: LocatorCanonicalPath, Value: repo}, 1); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func seedBootstrapProject(t *testing.T, s *Store, projectID, repo string) {
-	t.Helper()
-	if _, err := s.CreateProjectForProduct(t.Context(), ProjectCreation{ProjectID: projectID, DisplayName: projectID, ProductID: "product-bootstrap", Role: "secondary", Reason: "fixture", ExpectedProductVersion: 2}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.AddProjectLocator(t.Context(), projectID, ProjectLocator{ID: "bootstrap-path-" + projectID, Kind: LocatorCanonicalPath, Value: repo}, 1); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func replaceBootstrapMemberships(t *testing.T, s *Store, workID string, version int64, projectID string) {
-	t.Helper()
-	payload, err := json.Marshal(workMembershipsPayload{Memberships: []workMembershipPayload{{ProjectID: projectID, Role: "primary"}}, ExpectedVersion: version, ResultingVersion: version + 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := ApplyOperation(context.Background(), s, Operation{Events: []Event{{EventID: "bootstrap-memberships-" + projectID, Kind: "work.memberships_replaced", SubjectType: SubjectWorkItem, SubjectID: workID, Actor: "operator", OccurredAt: time.Unix(3, 0).UTC(), PayloadVersion: 1, Payload: payload}}, ExpectedVersions: map[SubjectRef]int64{VersionRef(SubjectWorkItem, workID): version}}); err != nil {
 		t.Fatal(err)
 	}
 }

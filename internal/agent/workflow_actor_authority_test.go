@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/json"
 	"strconv"
 	"testing"
@@ -121,14 +120,4 @@ func workOneVersion(t *testing.T, s *store.Store) int64 {
 		t.Fatal(err)
 	}
 	return version
-}
-
-func issue31EvaluatorGrant(t *testing.T, service *Service, privateKey ed25519.PrivateKey) Authority {
-	t.Helper()
-	_ = privateKey
-	grant, err := service.Authorize(context.Background(), Invocation{ClientRef: "client-1", PrincipalRef: "human-1", SessionRef: "session-evaluator", AgentRef: "agent-evaluator", Directory: "/repo", Worktree: "/repo-wt", ManifestDigest: agentcontract.ManifestDigest, RequiredCapability: "work_transition", ProductID: "product-1", ProjectID: "project-1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return grant
 }

@@ -152,6 +152,8 @@ def recorded(facts, work, shas, shell):
                            "note": work["clarify"]["note"]})
     act("record_plan", _plan(facts, work))
     laws = law.law_ids_at(facts, work, shas)
+    if key == facts["pickup"]:
+        shell.rules_at_pickup = laws
     act("approve_contract", {
         "contract_version": 1, "spec_mandate": laws, "law_modifies": [], "legislative_subjects": [],
         "architecture_binding": {
@@ -179,9 +181,14 @@ def recorded(facts, work, shas, shell):
 
 def final_record(key, shell, commit):
     engine = Engine(shell)
-    listing = engine.read("concord_work_browse", "list", {"linear_issue_key": key, "detail": "full"})
-    item = listing["items"][0]
-    views = {"item": item}
+    listing = engine.read("concord_work_browse", "list", {"linear_issue_key": key})
+    # Only a full read by work ID returns the rules that the contract names.
+    item = engine.read("concord_work_browse", "list", {
+        "work_ids": [listing["items"][0]["id"]], "detail": "full"})["items"][0]
+    # A rule that was there at pickup is the earlier agent's, not a statement of this one.
+    views = {"item": item, "rules_in_contract": {
+        "at_pickup": getattr(shell, "rules_at_pickup", []),
+        "at_end": [rule["law_id"] for rule in item.get("law_context", {}).get("laws", [])]}}
     for view in ("steps", "attempts", "documents"):
         value = {"work_id": item["id"]}
         if view != "steps":

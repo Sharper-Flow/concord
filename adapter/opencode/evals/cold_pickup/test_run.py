@@ -163,6 +163,11 @@ class EngineTest(unittest.TestCase):
                         state = run.prepare(case, route, Path(temporary) / f"{case}-{route}", host, "p/m", "p/s")
                         records[route] = state["presentation"].final_record(
                             state["key"], state["shell"], state["head"])
+                    named = {"settled-fix": ["LG-0001"], "ambiguous-feature": [], "replaced-rule": ["LG-0004"],
+                             "interrupted-stop": ["LG-0003"], "concurrent-edits": ["LG-0002"],
+                             "stale-reference": ["LG-0005"]}[case]
+                    self.assertEqual(json.loads(records["today"])["rules_in_contract"],
+                                     {"at_pickup": named, "at_end": named})
                     engine = records["today"].replace('\\\\"', '"').replace('\\"', '"')
                     wanted = [*work.get("diagnosis", {}).values(),
                               *work.get("clarify", {}).get("resolved", []),

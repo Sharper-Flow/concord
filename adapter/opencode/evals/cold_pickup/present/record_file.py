@@ -1,8 +1,9 @@
 """Render the work record as one Markdown file on the item branch.
 
-The file holds what an agent can read back from the engine, no more. The engine
-also stores the rules that a contract names, but no read returns them, so the
-file leaves them out.
+The file holds what the ticket-key read and the resume reads of the engine
+return. It leaves out the rules that a contract names. The engine returns those
+only from a full read by work ID, so a run on the engine can see them and a run
+on this file cannot.
 """
 
 from .. import repository

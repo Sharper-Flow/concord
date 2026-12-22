@@ -1,8 +1,9 @@
 """Evolve prototype: the shared tools in front of the released engine, which stays the store.
 
-The engine has no field for a question before the plan, for a decision, or for what a piece of
-evidence proves. An evolved core would add them. Here a small table beside the engine's database
-holds them. It is written only while the engine accepts a new version of the same item.
+The engine keeps a question or a decision only inside the plan, and has no field for the place of an
+answer or for what a piece of evidence proves. An evolved core would add them. Here a small table
+beside the engine's database holds them. It is written only while the engine accepts a new version
+of the same item.
 """
 
 import hashlib
@@ -18,9 +19,11 @@ try:
 except ImportError:
     import common
 
+# The engine never removes the steps of a type once picked, and this front has no change that completes
+# the steps of a research or removal item. To offer those types would offer an item that cannot close.
 CHANGES = {"problem": common.CHANGES["problem"], "type": (
-    "The kind of change. It fixes the steps. Needed before all others.",
-    common.shape(type=common.choice("change", "fix", "research", "removal"), reason=common.TEXT)),
+    "The kind of change. It fixes the steps. Needed before all others. Research and removal are not supported.",
+    common.shape(type=common.choice("change", "fix"), reason=common.TEXT)),
     **common.CHANGES}
 
 
@@ -165,7 +168,9 @@ class Front:
     def write(self, key, seen, changes):
         request = hashlib.sha256(json.dumps([key, seen, changes], sort_keys=True).encode()).hexdigest()[:24]
         item, extra, steps, record = self.load(key)
-        if request in extra.get("calls", []):
+        # Close stores its request before the engine completes the item, so only a closed item proves it whole.
+        whole = record.get("closed") or changes[-1]["kind"] != "close"
+        if request in extra.get("calls", []) and whole:
             return {"key": key, "version": int(item["version"]), "repeated": True}
         if item and int(item["version"]) != seen:
             kinds = sorted({entry["action_id"] for entry in item["history"]

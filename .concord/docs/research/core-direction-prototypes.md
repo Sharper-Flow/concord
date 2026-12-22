@@ -27,19 +27,22 @@ question above:
   current code, or without a passing review of the whole change. Later commits that change only Markdown files do not
   make evidence old.
 
-`today` has none of the list, and it does not enforce the last three rules for closing. A gain over `today` that both routes show can
-come from these shared parts. It then says nothing about steps.
+`today` has neither list. It closes with an open question and with an outcome that has no evidence. It does need a
+passing final review, but not one of the current code. A gain over `today` that both routes show can come from these
+shared parts. It then says nothing about steps.
 
 ## Evolve
 
 The released engine is the store. A front program turns the shared tools into the engine's own operations and joins the
 engine's reads into one. It keeps the item type, the steps, the contract approval, both reviews, the delivery assertion
 and the engine's refusals. It stands for a core in which these joins have moved inside. One tool call can stand for
-several engine operations.
+several engine operations: a first `contract` also approves the contract and completes the plan step, and `close` also
+confirms the premise and states a non-breaking impact. The agent is not asked for these separately.
 
-The engine has no field for a question after the plan, for a decision made during the work, or for the outcome that a
-piece of evidence proves. A small table beside the engine's database holds those. An evolved core would hold them
-itself. If one engine operation of a call is refused, the operations before it stay, and the refusal says so.
+The engine holds a question or a decision only as an entry in the plan. It has no field for the place where an operator
+answered, or for the outcome that a piece of evidence proves. A small table beside the engine's database holds those. An
+evolved core would hold them itself. If one engine operation of a call is refused, the operations before it stay, and
+the refusal says so.
 
 ## Rebuild
 
@@ -55,14 +58,14 @@ None of these ran a model. Repeat them with the programs in `adapter/opencode/ev
 | Check | Result |
 |---|---|
 | `check_facts.py`: every fact that the baseline records for the six cases can be read in `today`, `evolve`, `rebuild`, and `today` with the history line | 377 facts, 0 missing |
-| `test_prototypes.py`: the same nine replays against both prototypes, and three more for one of them | 21 of 21 pass |
+| `test_prototypes.py`: the same nine replays against both prototypes, and four more for one of them | 22 of 22 pass |
 | The real host loads each route, lists its tools and runs them, with a scripted stand-in for the model | Passes for `evolve`, `rebuild` and the history route |
 | `texts.py ROUTE RELEASE`: the whole difference between the released agent text and a route's text | 55 added lines for `evolve`, 84 for `rebuild` |
 
 The first host run failed: the host did not load the plugin, and only a log line said so. Repeat this check after any
 change to the plugin.
 
-In the host's request, the definitions of all tools take 71,111 characters in `today`, 21,969 in `evolve` and 21,627 in
+In the host's request, the definitions of all tools take 71,111 characters in `today`, 21,986 in `evolve` and 21,627 in
 `rebuild`. Seven tools became three in both new routes. A cost gain that both routes show can come from this alone.
 
 ## Protections
@@ -102,7 +105,11 @@ column does not show as replayed or as the unchanged engine.
 - Work across several Products or repositories, session handoff, overlap between items, removal of work, and backup.
 - Several agents that write at the same moment. The version check is tested in sequence only.
 - A law whose text changed under the same ID. `attention` sees only a law that is gone.
-- In `evolve`: inserted steps, cancelled or reopened items, and an intake that ends in anything but "proceed".
+- The Domains that a contract affects, and the laws that it changes. `evolve` always sends the root Domain and no law
+  change to the engine. `rebuild` has no field for either.
+- A contract whose outcome keeps its ID but changes its meaning. Older evidence and reviews still count for it.
+- In `evolve`: research and removal items, which it refuses; inserted steps; cancelled or reopened items; and an intake
+  that ends in anything but "proceed".
 - In `rebuild`: reopening or cancelling an item. In both new routes, today's notice after a switch of agent is absent.
 - The RTE and Planner profiles still name the released tools. No trial session uses them.
 - The cost of building either route for release. The code size of a prototype is not an estimate of it.

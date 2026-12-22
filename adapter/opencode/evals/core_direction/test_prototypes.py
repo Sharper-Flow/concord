@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 KEY = "LED-99"
@@ -97,6 +98,7 @@ class Protections:
         self.assertEqual(state["record"]["questions"][0]["answer"]["choice"], "Yes")
         self.assertEqual(state["record"]["evidence"][-1]["outcomes"], ["two"])
         self.accept({"kind": "close"})
+        self.assertTrue(self.accept({"kind": "close"}, seen=state["version"])["repeated"])
         self.refuse("closed", CLARIFIED)
 
     def test_two_sessions_revise_one_contract(self):
@@ -192,6 +194,34 @@ class RebuildTest(Protections, unittest.TestCase):
         self.begin()
         self.refuse("Not closed", {**CLARIFIED, "note": "Lost."}, {"kind": "close"})
         self.assertEqual(self.get()["record"]["clarified"]["note"], "Settled.")
+
+
+class RefusedCloseTest(unittest.TestCase):
+    def test_repeat_of_a_refused_close_is_not_a_success(self):
+        """The evolve front stores a close before the engine completes the item."""
+        from . import common, evolve
+
+        class Front(evolve.Front):
+            version = 5
+
+            def load(self, key):
+                row = self.db.execute("SELECT document FROM extra WHERE key=?", (key,)).fetchone()
+                return ({"id": "w", "version": self.version, "history": []}, json.loads(row[0]) if row else {}, [],
+                        {"problem": {}})
+
+            def revise(self, item, reason, **more):
+                self.version += 1
+
+            def act(self, action, fields=None, evidence=None):
+                if action == "complete":
+                    raise common.Refusal("The engine refused.")
+
+        with tempfile.TemporaryDirectory() as place, mock.patch.object(common, "assess", return_value=([], [])):
+            front = Front(None, place, Path(place) / "extra.db")
+            self.addCleanup(front.db.close)
+            for text in ("The engine refused", "Read it again"):
+                with self.assertRaisesRegex(common.Refusal, text):
+                    front.record("K", 5, [{"kind": "close"}])
 
 
 @unittest.skipUnless(os.environ.get("CORE_DIRECTION_PREPARED"), "needs the released engine and a prepared sandbox")

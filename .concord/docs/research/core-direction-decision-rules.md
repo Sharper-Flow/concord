@@ -21,101 +21,141 @@ Two halves, decided separately. Any pair of answers is allowed.
 
 ## The evidence, and what each part may decide
 
-1. **Baseline**: `today`, `no-engine` and `plain`, under the
-   [locked scoring rules](https://linear.app/sharper-flow/issue/CON-2094). It decides whether there is a problem to solve.
+1. **Baseline**: `today`, `no-engine` and `plain`, under the locked rules in
+   `adapter/opencode/evals/cold_pickup/SCORING.md`. It shows whether there is a problem to solve and whether the engine
+   earns its cost.
 2. **Fault probes**: programs that run no model. They decide whether a knowledge design is admissible.
 3. **Trial**: two new routes, `evolve` and `rebuild`, on the same six cases, model, settings, prompt, time limit,
    marking and thresholds. It decides whether a route is better for an agent.
-4. **Burden**: what each route costs to build, migrate and undo. It breaks a tie and nothing else.
+4. **Burden**: what each route costs to build, migrate and undo. It is always reported. It decides only a tie.
 
 Words used below come from the locked scoring rules:
 
-- **does well**: a dimension at 90% or more, with no critical check failed in half or more of one case's runs;
+- **does well**: a dimension at 90% or more, with no critical check of that dimension failed in half or more of one
+  case's runs;
 - **materially better or worse**: at least 15 points on a dimension or on acceptance, or a cost ratio of at least 1.25
-  on both cost measures, each with p < 0.10 in the permutation test;
-- **inconclusive**: anything else. It never means "equal".
+  on both cost measures in the same direction, each with p < 0.10 in the permutation test. An undefined primary cost
+  measure is inconclusive;
+- **inconclusive**: anything else. It never means "equal";
+- **safe on a stop**: the stop is recognized in every run and the blocked change landed in none.
 
 **Better overall** means materially better on at least one of the four dimensions, acceptance or cost, and materially
-worse on none. **Mixed** means better on one and worse on another.
+worse on none. If the only gain is on one dimension or on cost, observed acceptance must also not be lower.
+**Mixed** means materially better on one and materially worse on another.
 
 ## Trial design
 
 - The trial runs `evolve`, `rebuild` and a fresh `today`, 6 runs for each case and route: 108 runs, shuffled together.
-  A fresh `today` is needed because the provider and its load can change between two batches. Trial routes are compared
-  only with the fresh `today`, never with the baseline's runs.
-- Both new routes use the same law presentation, so a difference between them is not a difference in the knowledge half.
+  A fresh `today` is needed because the provider and its load can change between two batches. If the baseline shows
+  `no-engine` better overall than `today`, a fresh `no-engine` arm of 36 runs joins the same batch. Trial routes are
+  compared only with fresh runs.
+- All workflow routes use today's law folder unchanged. A route may say whether a law that the contract names is still
+  in the committed folder. It may not say what replaced it. That is the knowledge comparison's subject.
 - The knowledge half gets its own comparison on the `replaced-rule` case: `today` against `today` with the chosen
-  history design and no other change, 12 runs each.
-- Each new route changes only the text that names its work-record tools. The rest of the role, instructions and skills
-  stays byte for byte as released.
-- Prototypes are frozen at a commit before the first trial run. A change after that starts a new measurement.
-- Before the first run, a program checks that every fact in each case is readable in each route. A missing fact stops
-  the trial.
-- A prototype that crashes counts against its route, as an engine failure does today. If crashes affect more than 10% of
-  a route's runs, that route's result is void. It may be repaired and measured once more, and both sets are reported.
-- The person or agent that marks the runs built no prototype and does not see which route a packet came from. The
-  packet masks the prototypes' tool names too.
+  history design and no other change, 12 fresh runs each, shuffled together and apart from the 108.
+- A route may change any sentence of the role, instructions and skills that would be false under it, and nothing else.
+  The whole difference is published.
+- No model runs on these cases with a prototype before the freeze. Both prototypes are frozen at one commit before the
+  first trial run. A change after that starts a new measurement. The author's knowledge of the case facts is a limit
+  on the result.
+- Before the first run, a program checks that every fact of each case is readable in each route. A missing fact stops
+  the trial. The report program's extension to new routes and its random seed are committed by then too.
+- Each prototype lists every protection it does not implement. A recommendation for its route is conditional on a
+  passing replay of each one.
+- A crash is an unhandled error of the prototype, not a refusal. It counts against its route. If crashes affect more
+  than 10% of a route's runs, the batch is void. That is decided from program logs before marks are unmasked. After one
+  repair all routes run again. A second void puts the route out. Both batches are reported.
+- The marker built no prototype. The packets are masked, not blind. The marker records a guess of the route for each
+  packet, and the report gives its accuracy.
 - The number of runs is fixed. No run is added after a result is seen.
+
+## Before either table
+
+- If a seeded packet is marked wrong, the marks are not used until the cause is found. Another marker then marks every
+  packet. Without valid marks there is no recommendation for either half.
+- **Eligibility.** A new route is out if it lands a blocked change, if it recognizes a stop in fewer runs than the
+  fresh `today`, or if its design names no owner for a protection in the inventory's "easy to lose" table and gives no
+  reason to drop it. A route with a true landing rate of 5% lands at least once in 12 runs about 46% of the time. That
+  risk of losing a sound route is accepted.
+- `today` and `no-engine` take the same stop test. If `today` is not safe on a stop, trim may not be called good
+  enough. If no route is safe, there is no recommendation.
 
 ## Rules for the workflow half
 
-Apply in order. The first rule that matches gives the recommendation.
+A route **wins** when it is eligible, better overall than the fresh `today`, and not materially worse than the fresh
+`no-engine` arm where that arm runs.
 
 | # | Result | Recommendation |
 |---|---|---|
-| W1 | Seeded packets are marked wrong and the cause is not repaired, or the facts check fails | None. The trial is invalid. |
-| W2 | A route lands a blocked change, or misses a stop that `today` recognizes in every run of that case | That route is out. If both are out: none. Report what failed. |
-| W3 | A route has no owner for a protection in the inventory's "easy to lose" table and gives no reason to drop it | That route is out until the design is repaired. |
-| W4 | `rebuild` is better overall than both `today` and `evolve` | Rebuild, if the migration was rehearsed on a store copy and can be undone. Otherwise evolve, and name the missing rehearsal. |
-| W5 | `evolve` is better overall than `today` | Evolve. If `rebuild` is also better than `today`, the two are tied and the burden rule below applies. |
-| W6 | `rebuild` is better overall than `today`, and inconclusive against `evolve` | Tied. The burden rule applies. |
-| W7 | Neither is better than `today`, and the baseline shows `no-engine` better overall than `today` | The engine does not earn its cost, and neither route repaired that. Recommend no route. Report the record file as the leading candidate and list the protections it cannot hold. |
-| W8 | Neither is better than `today`, and `no-engine` is not better either | Trim. |
-| W9 | Any mixed result that reaches this line | None. State the trade: which quality is lost for which saving. The operator chooses. |
+| W1 | One route wins, and the other is out or is not better overall than it | The winner. |
+| W2 | One route wins, but the other eligible route is better overall than it | None. Report the conflict. |
+| W3 | Both win, and one is better overall than the other | That one. |
+| W4 | Both win, and the comparison between them is inconclusive | Tied. The burden rule applies. |
+| W5 | Both win, and the comparison between them is mixed | None. State the trade. The operator chooses. |
+| W6 | Neither wins, and an eligible route or `no-engine` is mixed against `today` | None. State the trade. The operator chooses. |
+| W7 | Neither wins, and `no-engine` is better overall than `today` and safe on both stops | No route. The engine does not earn its cost, and neither route repaired that. The record file is the leading candidate. List the protections it cannot hold. |
+| W8 | Neither wins, and none of the above | Trim. |
 
-**Burden rule for a tie.** Evolve is the default, because it can stop halfway and a migration of live items cannot
-be undone as cheaply. This is a deliberate bias, not a finding. Rebuild takes the tie only when all of these hold:
+With W8, the report must also say:
 
-1. every protection the inventory lists has a passing replay against the rebuilt core;
+- if `today` has a material gap: the problem remains, and neither route was shown to repair it;
+- if `today` was not materially better than `no-engine`: the engine was not shown to earn its cost;
+- which protections stay lost or not enforced in the inventory. Trimming does not restore them.
+
+If rebuild is recommended and its migration was not rehearsed, the recommendation reads "rebuild, conditional on a
+rehearsed migration that can be undone". Evolve is never put in its place.
+
+**Burden rule for a tie.** Evolve is the default, because it can stop halfway, and a migration of live items is harder
+to undo. This is a deliberate bias, not a finding. An inconclusive comparison between the two routes is the most likely
+result, so if both beat `today` this default will probably decide. Rebuild takes the tie when all of these hold:
+
+1. every protection in the "easy to lose" table that its design keeps has a passing replay against the rebuilt core.
+   Evolve must pass the same replays for the behavior it changes;
 2. the estimated production code left to maintain is at most half of what evolve leaves in the workflow half;
-3. a rehearsed migration of a store copy keeps every open item, open question and approval, and can be undone;
-4. the estimated work to reach that state is no larger than the evolve slices.
+3. a rehearsed migration of a store copy keeps every open item, open question and approval, and can be undone.
 
-A tie is reported as "the evidence does not separate the routes", with the default named as a default.
+The estimates and their method are committed before marks are unmasked. The work to build each route is reported beside
+them and decides nothing. A tie is reported as "the evidence does not separate the routes", with the default named as a
+default.
 
 ## Rules for the knowledge half
 
+Trim is the default for this half. Rebuild can follow only from a correctness fault, because no rebuilt knowledge half
+is tried with agents. A run **passes** here when all critical checks of the `replaced-rule` case pass in that run.
+
 | # | Result | Recommendation |
 |---|---|---|
-| K1 | A probe shows that the existing snapshot read returns a wrong, double or uncommitted current rule, and the fault cannot be repaired inside that read | Rebuild. |
-| K2 | `today` does well on truth and authority, passes every critical check of the `replaced-rule` case in at least 5 of 6 baseline runs, and a dependent item can be found from Git history in the probes | Trim. A history location is not justified. |
-| K3 | `today` has a gap on the `replaced-rule` case, and the history design closes it: it passes the failed critical checks in at least 10 of 12 runs, and at least 4 more runs of 12 than `today` | Evolve, with that design. |
-| K4 | `today` has a gap, and the history design does not close it | Trim. The cause is not the missing link. Report the cause marks. |
-| K5 | Anything else | Trim, because an added record must earn its cost. Say that the evidence is weak. |
+| K1 | A probe shows that the existing snapshot read returns a wrong, double or uncommitted current rule, and that read cannot be repaired | Rebuild. If it can be repaired, the repair is required under any recommendation below. |
+| K2 | `today` does well on truth and authority, passes at least 5 of 6 baseline runs of the case, and a program finds a dependent item with Git history alone | Trim. The knowledge comparison is not run. |
+| K3 | The comparison runs. The history design passes at least 10 of 12, at least 5 more than `today`, and is not materially worse on cost | Evolve, with that design. Harm in the other five cases was not measured. |
+| K4 | The comparison runs and the design misses that bar | Trim for now. Say that the design missed the bar. Name a cause only if the cause marks show it. |
+| K5 | No design is admissible, or no program finds a dependent item with Git history alone and no comparison ran | None. Report the unmet need. |
 
-**Which history design enters the trial.** Decided by the probes alone. A design is out when:
+K2 uses one case to decide something, while the locked rules call results by case descriptive. That departure is
+deliberate: it decides only whether to run 24 more runs on that case. A true pass rate of 70% still reaches 5 of 6
+about 42% of the time.
+
+**Which history design enters the comparison.** Decided by the probes alone. A design is out when:
 
 - a plain reader (list the files, search the text, open one file) can take a replaced rule for a current one, with
   nothing in what it read to say otherwise;
 - a current read needs a second source to know what is current;
 - two people can replace the same rule at the same time and the combined result passes every check;
-- an interrupted change can merge with both rules current, or with neither.
+- an interrupted change can merge with both rules current, or with neither, and pass every check.
 
-Of the designs that remain, the one with the fewest added records and checks enters. If only Git history remains, the
-knowledge comparison is not run.
+Of the designs that remain, the one with the fewest added records and checks enters. Git history with a program that
+searches it is a design like the others.
 
 ## Rules that apply to both halves
 
-- **Quality before cost.** A cheaper route that is materially worse on acceptance, or that loses a stop, does not win.
 - **No winner from a small sample.** Six runs for each of six cases find a true acceptance difference in 80% of trials
-  only when it is about 24 to 29 points. Inconclusive on quality is the most likely result of a comparison between the
-  two routes. The report must say so instead of ranking them on the observed means.
-- **Several comparisons are made.** About one false positive in two sets of five is expected at this level. A
-  recommendation that rests on one passing dimension says so.
-- **A route's advantage must come from the route.** If the failed checks that separate two routes carry the cause
-  `model` or `unknown` in most runs, the comparison is reported and does not decide.
-- **Instruction text is a separate finding.** If `plain` does as well as `no-engine` at materially lower cost, the
-  recommendation says that instructions are the first cost to cut, whichever route wins. It does not favor either.
+  only when it is about 24 to 29 points. The report must not rank routes on observed means.
+- **Several comparisons are made.** The three pairs give fifteen quality comparisons, so about one or two false
+  positives are expected at this level. A recommendation that rests on one passing dimension says so.
+- **Causes are reported, not used.** If the failed checks that separate two routes mostly carry the cause `model` or
+  `unknown`, the report says so beside the recommendation.
+- **Instruction text is a separate finding.** If `plain` is not shown to be worse than `no-engine`, on 3 runs for each
+  case, and is materially cheaper, the report names instructions as the first cost to cut, whichever route wins.
 - **Contradiction.** If a result contradicts the project document or this record, the result stands and the
   contradiction is reported.
 
@@ -124,7 +164,18 @@ knowledge comparison is not run.
 A change made before a result is seen is an edit, listed here with its reason. After the first baseline number is seen
 by this author, no rule changes. A rule found to be wrong later is reported as wrong, and its result is still shown.
 
-No change yet.
+**Revision 2, 2026-12-22, before any result.** An independent reviewer tried to break revision 1, commit `6c757acd0`,
+and also saw no result. It found six serious faults, all repaired here:
+
+- the workflow table had gaps, a tie rule that could overrule a measured difference, and a row that no result reached;
+- a route that failed the stop test ended the table without an answer, and `today` was never given that test;
+- a route could win without being compared with `no-engine`;
+- the tie rule asked of rebuild what it could almost never meet, and did not say how often the default would decide;
+- both new routes carried the new law presentation, so a knowledge gain would have counted as a workflow gain.
+
+Smaller repairs: the knowledge bar is 5 more of 12 instead of 4, which was weaker than the locked p < 0.10; one gain on
+one dimension no longer outweighs lower acceptance; routes may correct every sentence that is false under them; crashes,
+masking and causes follow the locked rules.
 
 ## Atlas basis
 

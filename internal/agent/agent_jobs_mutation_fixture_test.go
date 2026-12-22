@@ -116,12 +116,3 @@ func deriveWorkBlocked(t *testing.T, s *store.Store, workID string) bool {
 	}
 	return blocked
 }
-
-func injectUnknownMutationField(raw []byte, value string) ([]byte, error) {
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, err
-	}
-	m["unknown_field"] = value
-	return json.Marshal(m)
-}

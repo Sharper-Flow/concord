@@ -7,10 +7,6 @@ import (
 	"time"
 )
 
-func resolutionEvent(id, kind, workID, actor string, version int64, values map[string]any) Event {
-	return workflowTypedEvent(id, kind, workID, actor, time.Unix(9, 0).UTC(), version, values)
-}
-
 func TestWorkflowRetainedDecisionRecordRead(t *testing.T) {
 	ctx := t.Context()
 	s := openTemp(t)

@@ -123,12 +123,6 @@ func testContractRevisionDispatch(t *testing.T, stage string) {
 	}
 }
 
-func workflowDispatchWorktreeFixture(t *testing.T, _ *store.Store, env CallEnvelope) CallEnvelope {
-	t.Helper()
-	env.Worktree = t.TempDir()
-	return env
-}
-
 func seedContractCorrectionPeer(t *testing.T, s *store.Store) {
 	t.Helper()
 	events := []store.Event{

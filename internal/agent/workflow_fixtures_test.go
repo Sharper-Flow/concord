@@ -175,35 +175,11 @@ func workflowContractFieldsFixture() map[string]any {
 	}
 }
 
-func workflowContractActionInput(t *testing.T, s *store.Store, key string) json.RawMessage {
-	t.Helper()
-	fields := workflowContractFieldsFixture()
-	fields["architecture_binding"] = workflowArchitectureBindingForSeededRegistry(t, s)
-	return workflowContractActionInputWithFields(t, key, fields)
-}
-
 func workflowContractFieldsForSeededRegistry(t *testing.T, s *store.Store) map[string]any {
 	t.Helper()
 	fields := workflowContractFieldsFixture()
 	fields["architecture_binding"] = workflowArchitectureBindingForSeededRegistry(t, s)
 	return fields
-}
-
-func workflowContractActionInputWithFields(t *testing.T, key string, fields map[string]any) json.RawMessage {
-	t.Helper()
-	input := map[string]any{
-		"work_id": "work-1",
-		// Proposal and alignment each record their document and completion.
-		"expected_version": 8,
-		"action_id":        "approve_contract",
-		"fields":           fields,
-		"idempotency_key":  key,
-	}
-	raw, err := json.Marshal(input)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
 }
 
 // advanceCapturedWorkToContract records intake and a change plan before

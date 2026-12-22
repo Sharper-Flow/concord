@@ -1,8 +1,6 @@
 package store
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,19 +19,6 @@ var workflowFixtureLawPaths = map[string]string{
 	"spec:pre":  ".concord/law/specs/spec-pre-fixture.md",
 	"law:new":   ".concord/law/specs/law-new-fixture.md",
 	"spec:two":  ".concord/law/specs/spec-two-fixture.md",
-}
-
-// committedLawFileHash derives the whole-file digest of one file the fixture
-// home carries in its checkout, the same bytes the snapshot digests at the
-// resolved commit.
-func committedLawFileHash(t *testing.T, repo, relativePath string) string {
-	t.Helper()
-	content, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(relativePath)))
-	if err != nil {
-		t.Fatalf("read committed fixture law %s: %v", relativePath, err)
-	}
-	sum := sha256.Sum256(content)
-	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // workflowArchitectureFixtureRegistry is the committed Domain registry the
@@ -77,16 +62,6 @@ func commitWorkflowFixtureLaw(t *testing.T, home KnowledgeHome, lawID, content s
 	t.Helper()
 	writeKnowledgeFile(t, home.RepoPath, workflowFixtureDecisionsLawPath(lawID), content)
 	commitKnowledgeRepo(t, home.RepoPath, "commit fixture law "+lawID)
-}
-
-// removeWorkflowFixtureLaw retires one decisions-tier fixture law by deleting
-// its committed file, the ordinary pull-request route a law removal takes.
-func removeWorkflowFixtureLaw(t *testing.T, home KnowledgeHome, lawID string) {
-	t.Helper()
-	if err := os.Remove(filepath.Join(home.RepoPath, filepath.FromSlash(workflowFixtureDecisionsLawPath(lawID)))); err != nil {
-		t.Fatal(err)
-	}
-	commitKnowledgeRepo(t, home.RepoPath, "retire fixture law "+lawID)
 }
 
 // removeCommittedFixtureLaw retires the fixture law spec:one by deleting its

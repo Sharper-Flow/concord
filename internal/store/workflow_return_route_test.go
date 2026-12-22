@@ -85,12 +85,3 @@ func seedWorkflowReturnRouteFixtureWithPlan(t *testing.T, workID string, planTyp
 	}
 	return workflowReturnRouteFixture{store: s, owner: owner, operator: operator}
 }
-
-func countWorkflowCompletionEvents(t *testing.T, s *Store, id string) int {
-	t.Helper()
-	var count int
-	if err := s.db.QueryRow(`SELECT count(*) FROM effect_receipts WHERE subject_id=? AND kind=?`, id, WorkflowCompleted).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	return count
-}

@@ -41,11 +41,11 @@ type jobCorpus struct {
 }
 
 type jobScenario struct {
-	ID           string         `json:"id"`
-	JobID        string         `json:"job_id"`
-	Instruction  string         `json:"instruction"`
-	InitialState map[string]any `json:"initial_state"`
-	Driver       map[string]any `json:"driver,omitempty"`
+	ID           string          `json:"id"`
+	JobID        string          `json:"job_id"`
+	Instruction  string          `json:"instruction"`
+	InitialState map[string]any  `json:"initial_state"`
+	Driver       json.RawMessage `json:"driver,omitempty"`
 	Expected     struct {
 		Assertions []jobAssertion `json:"assertions"`
 		Invariants []string       `json:"invariants"`
@@ -770,48 +770,64 @@ func loadAgentJobsCorpus(t *testing.T) jobCorpus {
 	if err != nil {
 		t.Fatalf("load agent-jobs corpus: %v", err)
 	}
-	var corpus jobCorpus
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&corpus); err != nil {
+	corpus, err := decodeAgentJobsCorpus(raw)
+	if err != nil {
 		t.Fatalf("decode agent-jobs corpus: %v", err)
 	}
 	return corpus
 }
 
-// scenarioDriver is a scenario's declared external-authority response. A driver
-// is resolved through a closed vocabulary and unknown kinds fail: a scenario
-// that carries a driver the runner does not understand must not run as though it
-// carried none, which would silently weaken the scenario.
-type scenarioDriver struct {
-	Kind     string
-	Response string
-}
-
-func resolveDriver(t *testing.T, sc jobScenario) scenarioDriver {
-	t.Helper()
-	if len(sc.Driver) == 0 {
-		return scenarioDriver{}
+func decodeAgentJobsCorpus(raw []byte) (jobCorpus, error) {
+	var corpus jobCorpus
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&corpus); err != nil {
+		return jobCorpus{}, err
 	}
-	kind, _ := sc.Driver["kind"].(string)
-	response, _ := sc.Driver["response"].(string)
-	switch kind {
-	case "human_checkpoint":
-		// A pending checkpoint means the operator has not answered, so no
-		// core-issued approval exists for the operation under test.
-		if response != "pending" && response != "granted" {
-			t.Fatalf("driver human_checkpoint has unsupported response %q", response)
+	for _, sc := range corpus.Scenarios {
+		if sc.Driver != nil {
+			return jobCorpus{}, fmt.Errorf("scenario %q declares an unsupported driver", sc.ID)
 		}
-	default:
-		t.Fatalf("scenario %q declares unsupported driver kind %q", sc.ID, kind)
 	}
-	return scenarioDriver{Kind: kind, Response: response}
+	return corpus, nil
 }
 
-// approvalWithheld reports whether the driver models an operator who has not yet
-// answered, meaning the call under test must carry no approval reference.
-func (d scenarioDriver) approvalWithheld() bool {
-	return d.Kind == "human_checkpoint" && d.Response == "pending"
+func TestAgentJobsCorpusRejectsUnsupportedDriver(t *testing.T) {
+	raw, err := os.ReadFile(agentJobsCorpusPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input map[string]any
+	if err := json.Unmarshal(raw, &input); err != nil {
+		t.Fatal(err)
+	}
+	scenarios, ok := input["scenarios"].([]any)
+	if !ok {
+		t.Fatal("corpus scenarios are not an array")
+	}
+	const id = "AJ1-ambient-ready-work"
+	found := false
+	for _, item := range scenarios {
+		sc, ok := item.(map[string]any)
+		if !ok {
+			t.Fatal("corpus scenario is not an object")
+		}
+		if sc["id"] == id {
+			sc["driver"] = map[string]any{"kind": "ambiguity", "response": "ask_operator"}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("scenario %q not found", id)
+	}
+	raw, err = json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = decodeAgentJobsCorpus(raw)
+	if err == nil || !strings.Contains(err.Error(), id) || !strings.Contains(err.Error(), "unsupported driver") {
+		t.Fatalf("driver corpus error = %v, want scenario ID and unsupported driver diagnosis", err)
+	}
 }
 
 func TestAgentJobsCorpus(t *testing.T) {

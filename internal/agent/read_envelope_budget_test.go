@@ -263,12 +263,3 @@ func TestReadBudgetIncludesEnvelopeMetadata(t *testing.T) {
 		})
 	}
 }
-
-func hasNotice(notices []agentcontract.Notice, kind string) bool {
-	for _, notice := range notices {
-		if notice.Kind == kind {
-			return true
-		}
-	}
-	return false
-}

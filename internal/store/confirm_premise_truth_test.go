@@ -8,18 +8,6 @@ import (
 	"testing"
 )
 
-// seedActiveBreakFixContract gives a seeded break-fix instance an active
-// contract, whose confirmation folds the coordinator authority.
-func seedActiveBreakFixContract(t *testing.T, s *Store, workID string) {
-	t.Helper()
-	actorRef := DeriveWorkflowActorRef("principal/withheld", "client/withheld", "agent/withheld", "session/withheld")
-	if _, err := s.DatabaseForTesting().Exec(`INSERT INTO write_guard(active) VALUES(1);
-		INSERT INTO workflow_contracts(work_id,contract_version,consequence_class,approved_at,approved_by,spec_mandate,law_modifies,law_boundary_version) VALUES(?,1,'internal_sqlite','2026-08-01T00:00:00Z',?,'[]','[]',1);
-		DELETE FROM write_guard`, workID, actorRef); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // TestWorkPinEngineeringConfirmPremiseOmitsDigest holds the pin side of the
 // coordinator confirmation: the advertised intent requires no fields.
 func TestWorkPinEngineeringConfirmPremiseOmitsDigest(t *testing.T) {

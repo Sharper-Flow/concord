@@ -9,21 +9,10 @@ import (
 	"testing"
 )
 
-func advanceHistoricalPrefix(t *testing.T, _ *sql.DB, through int) {
-	t.Helper()
-	t.Fatalf("historical migration target %d is unsupported", through)
-}
-
 type historicalFactCorpus struct {
 	events  []Event
 	parents func(*testing.T, *Store, string)
 	write   func(context.Context, *sql.Tx, Event) error
-}
-
-func (c historicalFactCorpus) prefix(t *testing.T, n int) *Store {
-	t.Helper()
-	t.Fatalf("historical migration target %d is unsupported", n)
-	return nil
 }
 
 func (c historicalFactCorpus) current(t *testing.T) *Store {

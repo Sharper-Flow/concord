@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 )
@@ -42,66 +41,6 @@ func projectCreatedEvent(id, eventID string) Event {
 	return operationEvent(eventID, "project.created", SubjectProject, id, map[string]string{
 		"display_name": "Core",
 	})
-}
-
-func projectionSnapshot(t *testing.T, s *Store) string {
-	t.Helper()
-	ctx := context.Background()
-	var snapshot string
-	rows, err := s.DatabaseForTesting().QueryContext(ctx, `
-		SELECT 'product', id, display_name, stage_maturity, stage_audience_commitment,
-		       version, created_at, updated_at
-		FROM products
-		UNION ALL
-		SELECT 'project', id, display_name, '', '', version, created_at, updated_at
-		FROM projects
-		ORDER BY 1, 2`)
-	if err != nil {
-		t.Fatalf("snapshot projections: %v", err)
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var kind, id, displayName, maturity, audience, createdAt, updatedAt string
-		var version int64
-		if err := rows.Scan(&kind, &id, &displayName, &maturity, &audience, &version, &createdAt, &updatedAt); err != nil {
-			t.Fatalf("scan projection snapshot: %v", err)
-		}
-		snapshot += fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s|%s\n", kind, id, displayName, maturity, audience, version, createdAt, updatedAt)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate projection snapshot: %v", err)
-	}
-	rows.Close()
-	rows, err = s.DatabaseForTesting().QueryContext(ctx, `SELECT product_id, project_id, role FROM product_projects ORDER BY product_id, project_id`)
-	if err != nil {
-		t.Fatalf("snapshot Product memberships: %v", err)
-	}
-	for rows.Next() {
-		var productID, projectID, role string
-		if err := rows.Scan(&productID, &projectID, &role); err != nil {
-			t.Fatalf("scan Product membership snapshot: %v", err)
-		}
-		snapshot += fmt.Sprintf("product_project|%s|%s|%s\n", productID, projectID, role)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate Product membership snapshot: %v", err)
-	}
-	rows.Close()
-	rows, err = s.DatabaseForTesting().QueryContext(ctx, `SELECT work_id, project_id, role FROM work_projects ORDER BY work_id, project_id`)
-	if err != nil {
-		t.Fatalf("snapshot work memberships: %v", err)
-	}
-	for rows.Next() {
-		var workID, projectID, role string
-		if err := rows.Scan(&workID, &projectID, &role); err != nil {
-			t.Fatalf("scan work membership snapshot: %v", err)
-		}
-		snapshot += fmt.Sprintf("work_project|%s|%s|%s\n", workID, projectID, role)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate work membership snapshot: %v", err)
-	}
-	return snapshot
 }
 
 func TestProjectionTablesRejectIndependentWrites(t *testing.T) {
@@ -284,37 +223,6 @@ func TestExpectedVersionZeroAgainstPresentSubjectStaysAVersionConflict(t *testin
 	if len(failure.CurrentVersions) != 1 || failure.CurrentVersions[0].Version == 0 {
 		t.Fatalf("current versions = %+v, want one carrier with the present version", failure.CurrentVersions)
 	}
-}
-
-// insertRawEvent writes one synthetic event row the rebuild path must
-// classify, and returns its sequence.
-func insertRawEvent(t *testing.T, s *Store, e Event) int64 {
-	t.Helper()
-	result, err := s.DatabaseForTesting().ExecContext(context.Background(), `
-		INSERT INTO domain_events
-			(event_id, kind, subject_type, subject_id, actor, occurred_at, payload_version, payload)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.EventID, e.Kind, e.SubjectType, e.SubjectID, e.Actor, e.OccurredAt.UTC().Format(time.RFC3339Nano), e.PayloadVersion, string(e.Payload))
-	if err != nil {
-		t.Fatalf("insert synthetic event: %v", err)
-	}
-	seq, err := result.LastInsertId()
-	if err != nil {
-		t.Fatalf("synthetic event sequence: %v", err)
-	}
-	return seq
-}
-
-// stampedWorkEvent builds a work_item-subject event at an exact time, so a
-// test can place an event where RFC3339Nano's variable-width text order and
-// time order disagree.
-func stampedWorkEvent(t *testing.T, id, kind, subjectID string, payload map[string]any, at time.Time) Event {
-	t.Helper()
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return Event{EventID: id, Kind: kind, SubjectType: SubjectWorkItem, SubjectID: subjectID, Actor: "operator", OccurredAt: at, PayloadVersion: 1, Payload: encoded}
 }
 
 // TestNonVersionedWorkEventsLeaveUpdatedAtOnTheVersionedWrite proves

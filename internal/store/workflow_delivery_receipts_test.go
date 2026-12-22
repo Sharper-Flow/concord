@@ -21,7 +21,7 @@ func TestWorkflowDeliveryReceiptFlag(t *testing.T) {
 	if err := f.run(ctx, "complete", "complete", readWorkVersion(t, s, work), json.RawMessage(`{"impact_verdict":"non-breaking"}`), nil); err != nil {
 		t.Fatal(err)
 	}
-	target, _, _ := deliveryAssertionEvent(t, s, work, 0)
+	target, _ := deliveryAssertionEvent(t, s, work, 0)
 	var asserted bool
 	if err := s.db.QueryRow(`SELECT delivery_assertion FROM effect_receipts WHERE event_id=?`, target).Scan(&asserted); err != nil || !asserted {
 		t.Fatalf("live assertion receipt flag = %v,%v; want set by appendEvent", asserted, err)
@@ -58,7 +58,7 @@ func TestWorkflowCurrentDeliveryWithoutLog(t *testing.T) {
 	const work = "delivery-receipt-target"
 	s := completedDeliveryFixtureWithAssertions(t, work, 2)
 	defer s.Close()
-	target, targetSeq, _ := deliveryAssertionEvent(t, s, work, 0)
+	target, targetSeq := deliveryAssertionEvent(t, s, work, 0)
 	checks := map[string]func() (any, error){"current": func() (any, error) {
 		var eventID, artifact string
 		var seq int64

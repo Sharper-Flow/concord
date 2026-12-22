@@ -1,40 +1,12 @@
 package agent
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"database/sql"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"testing"
 
 	"github.com/sharper-flow/concord/internal/store"
 )
-
-// agentSeedReceipt supplies identity for a directly seeded current-row fixture.
-// The caller owns the row and commits both in the same migrated-store transaction.
-func agentSeedReceipt(t *testing.T, tx *sql.Tx, id, kind, work, actor string, version int, payload []byte) int64 {
-	t.Helper()
-	decoder := json.NewDecoder(bytes.NewReader(payload))
-	decoder.UseNumber()
-	var value any
-	if err := decoder.Decode(&value); err != nil {
-		t.Fatal(err)
-	}
-	canonical, err := json.Marshal(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var seq int64
-	if err := tx.QueryRow(`UPDATE store_sequences SET last=last+1 WHERE name='effect' RETURNING last`).Scan(&seq); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tx.Exec(`INSERT INTO effect_receipts(event_id,effect_seq,kind,subject_type,subject_id,actor,payload_version,payload_digest) VALUES(?,?,?,'work_item',?,?,?,?)`, id, seq, kind, work, actor, version, fmt.Sprintf("sha256:%x", sha256.Sum256(canonical))); err != nil {
-		t.Fatal(err)
-	}
-	return seq
-}
 
 // agentRowsSnapshot compares row contents as well as identity and cardinality.
 // Sorting the encoded rows makes the comparison independent of query order.

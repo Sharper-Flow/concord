@@ -3,7 +3,6 @@ package agent
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -37,58 +36,6 @@ func TestPublicPremiseConfirmationFreshSession(t *testing.T) {
 	}
 	if confirmedBy != ref || eventActor != ref || actorClass != string(store.ActorAgent) || contractVersion != active {
 		t.Fatalf("confirmation actor=%s event actor=%s class=%s contract=%d, want %s agent contract=%d", confirmedBy, eventActor, actorClass, contractVersion, ref, active)
-	}
-}
-
-// The coordinator records its own evidenced confirmation under its own identity.
-func assertPublicPremiseConsent(t *testing.T, s *store.Store, service *Service, env CallEnvelope, workID string) {
-	t.Helper()
-	input := map[string]any{
-		"work_id": workID, "expected_version": workVersion(t, s, workID), "action_id": "confirm_premise",
-		"idempotency_key": "research-premise-consent",
-	}
-	refuse := func(t *testing.T, actorEnv CallEnvelope, request map[string]any, kind string) {
-		t.Helper()
-		before := premiseConsentSnapshot(t, s)
-		response := invokeWorkflowIssue31(t, s, service, actorEnv, retryJSON(request))
-		if response.Outcome != agentcontract.OutcomeError || response.Error == nil || response.Error.Kind != kind || response.Error.EffectState != "none" {
-			t.Fatalf("premise refusal=%+v, want %s with no effect", response.Error, kind)
-		}
-		if after := premiseConsentSnapshot(t, s); !reflect.DeepEqual(before, after) {
-			t.Fatalf("refused premise changed authority: before=%+v after=%+v", before, after)
-		}
-	}
-	for _, vector := range []struct {
-		name, kind string
-		mutate     func(map[string]any)
-	}{
-		{"choice is not an input", "invalid_input", func(in map[string]any) { in["selected_choice"] = "confirm" }},
-		{"digest is not an input", "invalid_input", func(in map[string]any) { in["decision_context_digest"] = "sha256:" + strings.Repeat("f", 64) }},
-		{"payload cannot select operator", "invalid_input", func(in map[string]any) {
-			in["fields"] = map[string]any{"confirming_actor_ref": "actor:payload-selected"}
-		}},
-	} {
-		t.Run(vector.name, func(t *testing.T) {
-			request := make(map[string]any, len(input))
-			for key, value := range input {
-				request[key] = value
-			}
-			vector.mutate(request)
-			refuse(t, env, request, vector.kind)
-		})
-	}
-	spineOK(t, invokeWorkflowIssue31(t, s, service, env, retryJSON(input)))
-	var actorClass, confirmedBy, eventActor string
-	if err := s.DatabaseForTesting().QueryRow(`SELECT a.actor_class,pc.confirmed_by,e.actor FROM workflow_premise_confirmations pc JOIN workflow_actors a ON a.actor_ref=pc.confirmed_by JOIN effect_receipts e ON e.subject_id=pc.work_id AND e.kind=? WHERE pc.work_id=?`, store.WorkflowPremiseConfirmed, workID).Scan(&actorClass, &confirmedBy, &eventActor); err != nil {
-		t.Fatalf("read confirmed operator identity: %v", err)
-	}
-	if actorClass != string(store.ActorAgent) || confirmedBy != eventActor || confirmedBy != store.DeriveWorkflowActorRef(env.PrincipalRef, env.ClientRef, env.AgentRef, env.SessionRef) {
-		t.Fatalf("confirmation did not keep caller identity: class=%s confirming=%s event=%s", actorClass, confirmedBy, eventActor)
-	}
-	before := premiseConsentSnapshot(t, s)
-	replay := spineOK(t, invokeWorkflowIssue31(t, s, service, env, retryJSON(input)))
-	if replay.Outcome != agentcontract.OutcomeOK || !reflect.DeepEqual(before, premiseConsentSnapshot(t, s)) {
-		t.Fatal("premise replay changed workflow, operator identity or confirmation state")
 	}
 }
 

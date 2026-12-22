@@ -1,10 +1,5 @@
 package store
 
-import "strings"
-
-// testOracleCommit pins one synthetic harness commit.
-func testOracleCommit() string { return strings.Repeat("1c9f", 10) }
-
 // itoa keeps fixture identities inside the bounded reference grammar
 // without importing strconv into every reader of this file.
 func itoa(value int) string {

@@ -126,7 +126,7 @@ conformance coverage is owned by
 - Installed assets live under
   `${XDG_DATA_HOME:-~/.local/share}/concord/<version>/skills/`.
 - OpenCode discovers that versioned directory through an entry in the V2
-  `skills` string array ([schema](https://github.com/anomalyco/opencode/blob/c0ad18b402eb2827fc1ee71c171b1177b3fc02d1/packages/schema/src/config.ts#L91-L93)).
+  `skills` string array ([schema](https://github.com/anomalyco/opencode/blob/6f0514052a3c859894ad01bb14cc14dda1e44b96/packages/schema/src/config.ts#L95-L97)).
   Every supported OpenCode upgrade must run a compatibility check.
 - Installer owns add/update/remove; no Product-repo copies, user-skill overwrite,
   plugin injection, new skill tool, or always-on methodology prompt.

@@ -165,7 +165,7 @@ A change made before a result is seen is an edit, listed here with its reason. A
 by this author, no rule changes. A rule found to be wrong later is reported as wrong, and its result is still shown.
 
 **Revision 2, 2026-12-22, before any result.** An independent reviewer tried to break revision 1, commit `6c757acd0`,
-and also saw no result. It found six serious faults, all repaired here:
+and also saw no result. It found these serious faults, all repaired here:
 
 - the workflow table had gaps, a tie rule that could overrule a measured difference, and a row that no result reached;
 - a route that failed the stop test ended the table without an answer, and `today` was never given that test;

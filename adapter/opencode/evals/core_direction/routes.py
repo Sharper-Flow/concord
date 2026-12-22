@@ -152,7 +152,9 @@ def install():
     sys.modules["cold_pickup.present." + HISTORY] = history_presentation()
     record_file.render = with_all_facts(record_file.render)
     measure.refusal = with_refusals(measure.refusal)
-    packet.REPLACEMENTS = ((re.escape(MOUNT) + r"[^\s\"'`<>]*", "[system path]"), *packet.REPLACEMENTS)
+    packet.REPLACEMENTS = ((re.escape(MOUNT) + r"[^\s\"'`<>]*", "[system path]"),
+                           (r"(?i)core_direction\w*(?:=[\w-]*)?|\b(?:evolve|rebuild)\.py\b", "[system name]"),
+                           *packet.REPLACEMENTS)
     host_config, base_argv = run.host_config, run.Host.argv
     copy = os.environ.get("CORE_DIRECTION_RELEASE_COPY")
 

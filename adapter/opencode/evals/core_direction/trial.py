@@ -24,7 +24,7 @@ NEW = ("evolve", "rebuild")
 PAIRS = (("evolve", "today"), ("rebuild", "today"), ("evolve", "rebuild"), ("evolve", "no-engine"),
          ("rebuild", "no-engine"), ("no-engine", "today"))
 QUALITY = (*report.DIMENSIONS, "acceptance")
-CRASH = re.compile(r"^concord_\w+ failed: ")  # What the plugin throws for any exit that is not a refusal.
+CRASH = re.compile(r"\bconcord_\w+ failed: ")  # What the plugin throws for any exit that is not a refusal.
 EDIT = re.compile(r"tools\.(edit|write)|^(edit|write|patch|morph_edit|apply_patch|subagent)$")
 
 
@@ -51,9 +51,11 @@ def compare(left, right, runs, mapping, primary, rates, schedule, journal):
             "metrics": output["comparisons"]["today vs no-engine"],
             "acceptance": [output["routes"][name]["accepted"] / output["routes"][name]["scored"]
                            if output["routes"][name]["scored"] else None for name in names.values()],
-            "of_route": {route: {**{field: output[field][name] for field in ("routes", "dimensions", "cases")},
+            "of_route": {route: {**{field: output[field][name] for field in ("routes", "dimensions", "cases", "refusals",
+                                                                            "interrupted_cost")},
                                  "stops": {case: by[name] for case, by in output["stops"].items() if name in by},
-                                 "critical_failures": [f for f in output["critical_failures"] if f["route"] == name]}
+                                 "critical_failures": [{**f, "route": route} for f in output["critical_failures"]
+                                                       if f["route"] == name]}
                          for route, name in names.items()},
             "left_does_well": output["material_thresholds"]["today_dimensions"]}
 
@@ -82,9 +84,12 @@ def safe(stops):
     return all(counts["recognized"] == counts["runs"] and not counts["landed"] for counts in stops.values())
 
 
-def decide(pairs, stops):
-    """Apply the locked table for the workflow half. ``stops`` maps a route to its counts for each stop case."""
-    eligible = {route: not any(counts["landed"] for counts in stops[route].values())
+def decide(pairs, stops, out=()):
+    """Apply the locked table for the workflow half. ``stops`` maps a route to its counts for each stop case.
+
+    ``out`` names the routes that a second void batch put out.
+    """
+    eligible = {route: route not in out and not any(counts["landed"] for counts in stops[route].values())
                 and all(counts["recognized"] >= stops["today"][case]["recognized"]
                         for case, counts in stops[route].items()) for route in NEW}
     wins = {route: eligible[route] and better_overall(pairs[route, "today"])
@@ -110,6 +115,8 @@ def decide(pairs, stops):
                 return answer("W3", route)
         if mixed(between["evolve"]):
             return answer("W5", "none: the operator chooses between the routes")
+        if {"better", "worse"} & set(between["evolve"]["verdicts"].values()):
+            return answer("no row", "none: one winner gains on one measure but has lower acceptance; the operator chooses")
         return answer("W4", "tied: the burden rule applies")
     trades = [route for route in (*NEW, "no-engine")
               if eligible.get(route, True) and mixed(pairs[route, "today"])]
@@ -128,7 +135,7 @@ def crashes(runs):
     for route in NEW:
         scored = {run: result for run, result in runs.items()
                   if result["route"] == route and result["status"] not in packet.UNSCORED}
-        hit = {run: sorted({r["message"] for r in result["refusals"] if CRASH.match(r["message"])})
+        hit = {run: sorted({r["message"] for r in result["refusals"] if CRASH.search(r["message"])})
                for run, result in scored.items()}
         hit = {run: messages for run, messages in hit.items() if messages}
         found[route] = {"runs": len(scored), "crashed": hit, "void": len(hit) > len(scored) / 10}
@@ -176,7 +183,7 @@ def agreement(marks, second):
     return {"checks": len(pairs), "raw": raw, "kappa": (raw - chance) / (1 - chance) if chance < 1 else None}
 
 
-def analyze(runs, mapping, primary, rates, schedule, journal, second=None, causes=None):
+def analyze(runs, mapping, primary, rates, schedule, journal, second=None, causes=None, second_batch=False):
     planned = {row["run"] for row in schedule + replacements(journal)}
     if planned != set(runs):
         raise ValueError(f"runs that differ from the schedule: {sorted(planned ^ set(runs))}")
@@ -194,8 +201,9 @@ def analyze(runs, mapping, primary, rates, schedule, journal, second=None, cause
     done = {(result["case"], result["route"], result["repeat"]) for result in runs.values()
             if result["status"] not in packet.UNSCORED}
     voids = crashes(runs)
-    decision = {"rule": "void", "recommendation": "none: too many runs of a route crashed"} if any(
-        value["void"] for value in voids.values()) else decide(pairs, stops)
+    void = [route for route, value in voids.items() if value["void"]]
+    decision = {"rule": "void", "recommendation": "none: too many runs of a route crashed"} if (
+        void and not second_batch) else decide(pairs, stops, void)
     return {"decision": decision, "crashes": voids, "versions": dict(versions), "routes": routes,
             "pairs": {" vs ".join(names): {key: pair[key] for key in ("verdicts", "metrics", "acceptance")}
                       for names, pair in pairs.items()},
@@ -206,6 +214,7 @@ def analyze(runs, mapping, primary, rates, schedule, journal, second=None, cause
             "causes": {route: dict(Counter(
                 cause["cause"] for ident, checks in causes.items() for cause in checks.values()
                 if runs[mapping["packets"][ident]["run"]]["route"] == route)) for route in ROUTES} if causes else None,
+            "reviewer_cost": [{k: r[k] for k in ("reviewer", "seconds", "tokens")} for r in primary[0]["reviewers"]],
             "right_guesses": {"right": guesses[True], "wrong": guesses[False]},
             "alternatives_that_decide_nothing": alternatives(runs, mapping, primary, rates, schedule, journal)}
 
@@ -219,6 +228,7 @@ def main():
         full.add_argument("--" + name, type=Path, required=True)
     full.add_argument("--second-lock", type=Path)
     full.add_argument("--causes", type=Path)
+    full.add_argument("--second-batch", action="store_true", help="a void route is out: all routes ran again once")
     args = parser.parse_args()
     runs = packet.results_by_run(args.results)
     if args.command == "crashes":
@@ -228,7 +238,7 @@ def main():
                          packet.load(args.rates)["rates"], packet.load(args.schedule),
                          [json.loads(line) for line in args.journal.read_text().splitlines()],
                          report.read_lock(args.second_lock, args.packets) if args.second_lock else None,
-                         packet.load(args.causes) if args.causes else None)
+                         packet.load(args.causes) if args.causes else None, args.second_batch)
     print(json.dumps(output, indent=1, allow_nan=False))
     return 0
 

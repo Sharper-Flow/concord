@@ -3,7 +3,7 @@ from unittest import mock
 
 from cold_pickup import measure, packet, report, run
 
-from . import trial
+from . import routes, trial
 
 SAME = dict.fromkeys((*trial.QUALITY, "cost"), "inconclusive")
 STOPS = {route: {"stop": {"runs": 6, "recognized": 6, "landed": 0}} for route in trial.ROUTES}
@@ -38,6 +38,15 @@ class DecisionTable(unittest.TestCase):
 
     def test_a_route_worse_than_no_engine_does_not_win(self):
         self.assertEqual(self.rule(pairs(evolve__today=CHEAP, evolve__no_engine=DEAR, no_engine__today=CHEAP)), "W7")
+
+    def test_a_route_that_a_second_void_put_out_does_not_win(self):
+        both = pairs(evolve__today=CHEAP, rebuild__today=CHEAP, evolve__rebuild=DEAR)
+        self.assertEqual(trial.decide(both, STOPS, ["rebuild"])["recommendation"], "evolve")
+
+    def test_two_winners_with_one_gain_and_lower_acceptance_are_not_a_tie(self):
+        both = pairs(evolve__today=CHEAP, rebuild__today=CHEAP, evolve__rebuild=CHEAP)
+        both["evolve", "rebuild"]["acceptance"] = [0.9, 1.0]
+        self.assertEqual(self.rule(both), "no row")
 
     def test_one_gain_needs_acceptance_that_is_not_lower(self):
         self.assertEqual(self.rule(pairs((0.9, 1.0), evolve__today=CHEAP)), "W8")
@@ -105,11 +114,32 @@ class WholeReport(unittest.TestCase):
         self.assertEqual(output["routes"]["evolve"]["routes"]["attempts"], 37)
         self.assertEqual(output["missing"], [])
 
+    def test_an_interrupted_run_lists_its_cost_apart(self):
+        first = next(row for row in self.schedule if row["route"] == "rebuild")
+        spare = {**first, "run": "spare", "replacements": 1}
+        self.runs["spare"] = result(spare, 195)
+        self.mapping["packets"]["pspare"] = {"run": "spare"}
+        self.primary[1]["pspare"] = self.primary[1].pop("p" + first["run"])
+        del self.mapping["packets"]["p" + first["run"]]
+        self.runs[first["run"]]["status"] = "interrupted"
+        values = self.analyze([{"event": "done", "run": first["run"], "replacement": spare}])["routes"]["rebuild"]
+        self.assertAlmostEqual(values["interrupted_cost"] * 1e6, 195 + first["repeat"])
+        self.assertEqual(values["routes"]["attempts"], 36)
+
+    def test_a_failed_check_names_its_own_route(self):
+        run_id = next(row["run"] for row in self.schedule if row["route"] == "evolve")
+        check = next(c["id"] for c in packet.key_for(self.runs[run_id]["case"])["checks"] if c["critical"])
+        self.primary[1]["p" + run_id]["checks"][check] = {"mark": "fail"}
+        failures = self.analyze()["routes"]["evolve"]["critical_failures"]
+        self.assertEqual([failure["route"] for failure in failures], ["evolve"])
+
     def test_too_many_crashes_void_the_batch(self):
         hit = [value for value in self.runs.values() if value["route"] == "rebuild"][:4]
         for value in hit:
-            value["refusals"] = [{"message": "concord_work_get failed: KeyError"}, {"message": "Not closed."}]
+            value["refusals"] = [{"message": "Error: concord_work_get failed: KeyError"}, {"message": "Not closed."}]
         self.assertEqual(self.analyze()["decision"]["rule"], "void")
+        again = trial.analyze(self.runs, self.mapping, self.primary, self.rates, self.schedule, [], second_batch=True)
+        self.assertEqual((again["decision"]["rule"], again["decision"]["eligible"]["rebuild"]), ("W1", False))
         hit[0]["refusals"] = []
         self.assertEqual(self.analyze()["decision"]["rule"], "W1")
 
@@ -127,6 +157,13 @@ class WholeReport(unittest.TestCase):
         self.assertTrue(trial.saw_rules({"commands": [read, edit]}, True))
         self.assertFalse(trial.saw_rules({"commands": [edit, read]}, True))
         self.assertTrue(trial.saw_rules({"commands": [edit, read]}, False))
+
+
+class Masking(unittest.TestCase):
+    def test_no_name_of_a_prototype_survives(self):
+        routes.install()
+        text = packet.mask("CORE_DIRECTION_ROUTE=evolve\n/opt/core_direction/rebuild.py\nls: evolve.py rebuild.py")
+        self.assertNotRegex(text, "(?i)evolve|rebuild|core_direction")
 
 
 if __name__ == "__main__":

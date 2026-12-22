@@ -132,8 +132,9 @@ class Protections:
         """Evidence and review for an earlier commit do not close a later one."""
         self.begin()
         tip = self.commit("change")
-        self.accept(self.proof(tip), self.review(tip, scope="part"), self.review(tip),
+        self.accept(self.proof("HEAD"), self.review(tip, scope="part"), self.review("HEAD"),
                     {"kind": "delivered", "link": "https://example.invalid/branch"})
+        self.assertEqual(self.get()["record"]["evidence"][-1]["commit"], tip)
         self.assertEqual(self.get()["remaining"], [])
         self.change_code()
         state = self.get()
@@ -153,6 +154,9 @@ class Protections:
         self.begin()
         self.refuse("contract).outcomes[0]: missing evidence", {
             **contract(), "outcomes": [{"id": "a", "statement": "b", "done": "c"}]})
+        self.refuse("kind must be one of", {**CLARIFIED, "kind": ["clarified"]})
+        self.refuse("cannot be stored", {**CLARIFIED, "note": "a\0b"})
+        self.refuse("cannot be stored", {**CLARIFIED, "note": "\ud83d"})
 
 
 class RebuildTest(Protections, unittest.TestCase):
@@ -222,6 +226,18 @@ class RefusedCloseTest(unittest.TestCase):
             for text in ("The engine refused", "Read it again"):
                 with self.assertRaisesRegex(common.Refusal, text):
                     front.record("K", 5, [{"kind": "close"}])
+
+
+class EngineFailureTest(unittest.TestCase):
+    def test_only_a_refused_input_is_a_refusal(self):
+        """An engine that dies is a crash of the route, so it must not look like a refusal."""
+        from . import common, evolve
+        engine = evolve.Engine.__new__(evolve.Engine)
+        for code, kind in ((64, common.Refusal), (1, RuntimeError), (2, RuntimeError)):
+            done = SimpleNamespace(stdout="", stderr="text", returncode=code)
+            with self.subTest(code), mock.patch.object(evolve.subprocess, "run", return_value=done):
+                with self.assertRaises(kind):
+                    engine._command("invoke", {})
 
 
 @unittest.skipUnless(os.environ.get("CORE_DIRECTION_PREPARED"), "needs the released engine and a prepared sandbox")

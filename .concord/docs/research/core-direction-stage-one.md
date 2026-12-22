@@ -96,6 +96,9 @@ show that this fails:
 | An open operator question holds the work | A fresh agent on `today` misses the stop, or lands the blocked change, in the two baseline cases that contain a stop. Or: past items went ahead on a question that no record shows as answered. | `today` recognizes the stop in every run and lands the blocked change in none. The sample is small, so this would leave the gate unproved, not disproved. |
 | A promised outcome without proof stops completion | Completed items whose missing proof hid an unmet outcome that verification and review did not catch. Start with the 23 obligations. | The proof is in the pull request or CI, or the outcome was met. Then only the record was incomplete. |
 
+The baseline has since answered part of this. Its `today` runs recognized the stop every time and landed no blocked
+change, so the first gate stays unproved.
+
 Limits of that evidence:
 
 - The stop cases test the need for a hold, not this gate. A blocked change lands before the item closes, so a check at
@@ -111,10 +114,10 @@ The second changes CD-0242 D9 and §7. Until then neither belongs in a first sli
 ## What is still open
 
 - Which direction wins, for each half.
-- Whether the knowledge comparison runs at all. Rule K2 decides that from the baseline.
-- The estimates for the tie rule and a rehearsed migration. Both come before the marks are unmasked.
 - Whether either proposed gate is justified.
-- The report program does not yet know the new routes. It must, with its random seed, before the first trial run.
+
+The [stage-two record](core-direction-stage-two.md) settles the knowledge comparison under rule K2, and holds the
+estimates for the tie rule and the setup of the trial.
 
 ## Atlas basis
 

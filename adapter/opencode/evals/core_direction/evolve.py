@@ -40,7 +40,9 @@ class Engine:
         try:
             return json.loads(done.stdout)
         except ValueError:
-            raise common.Refusal(f"The engine gave no answer to {name}: {done.stderr.strip()[-500:]}") from None
+            text = f"The engine gave no answer to {name}: {done.stderr.strip()[-500:]}"
+            # 64 refuses the input, and project-resolve refuses an unknown directory. All else is a failure.
+            raise (common.Refusal if done.returncode == 64 or name == "project-resolve" else RuntimeError)(text) from None
 
     def _call(self, tool, operation, value):
         self.count += 1

@@ -100,6 +100,8 @@ def validate(schema, value, field):
             validate(schema["items"], item, f"{field}[{index}]")
     elif kind == "string" and (not isinstance(value, str) or not value.strip()):
         raise Refusal(f"{field} must be text that is not empty")
+    elif kind == "string" and any(c == "\0" or "\ud800" <= c <= "\udfff" for c in value):
+        raise Refusal(f"{field} holds a character that cannot be stored")
     elif kind == "integer" and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
         raise Refusal(f"{field} must be a whole number, 0 or more")
     elif kind == "boolean" and not isinstance(value, bool):
@@ -111,7 +113,7 @@ def validate(schema, value, field):
 def validate_changes(changes, known=CHANGES):
     for index, change in enumerate(changes):
         kind = change.get("kind") if isinstance(change, dict) else None
-        if kind not in known:
+        if not isinstance(kind, str) or kind not in known:
             raise Refusal(f"changes[{index}].kind must be one of: {', '.join(known)}")
         validate(known[kind][1], {k: v for k, v in change.items() if k != "kind"}, f"changes[{index}] ({kind})")
 
@@ -226,10 +228,13 @@ def assess(record, repo):
 
 
 def apply(record, change, repo):
-    """Apply one change to a record in memory, or refuse it."""
+    """Apply one change to a record in memory, or refuse it. A commit gets its full ID in ``change`` too."""
+    if "commit" in change:
+        found = git(repo, "rev-parse", "--verify", "--quiet", change["commit"] + "^{commit}", check=False)
+        if not found:
+            raise Refusal(f"This repository has no commit {change['commit']}.")
+        change["commit"] = found  # A name such as HEAD moves, so proof under it would never go out of date.
     kind, value = change["kind"], {k: v for k, v in change.items() if k != "kind"}
-    if "commit" in value and not git(repo, "rev-parse", "--verify", "--quiet", value["commit"] + "^{commit}", check=False):
-        raise Refusal(f"This repository has no commit {value['commit']}.")
     if kind == "problem":
         if record:
             raise Refusal("This issue already has a work record. Read it with concord_work_get.")

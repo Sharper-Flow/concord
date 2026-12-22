@@ -124,11 +124,9 @@ CD-0036 separates compatible amendment from breaking replacement:
 
 - a compatible amendment keeps the same stable law ID and changes its content
   hash;
-- a replacement that requires active consumers to stop uses a new law ID plus
-  the existing `supersedes` relation;
-- a breaking supersession marks stale exactly the contracts that consumed the
-  superseded revision until recovery, and each refusal names an admitted next
-  action (CD-0242 D7, D12); and
+- a replacement that requires existing consumers to reconsider their contract
+  deletes the old record and uses a new law ID; no relation records it
+  (CD-0036 D2); and
 - workflow contracts record the exact `(law_id, content_hash)` revisions used at
   planning, while Git remains the sole law author.
 
@@ -150,7 +148,7 @@ an ID. The later-merging item integrates main and reassesses changed dependencie
 under CD-0222 D6-D7. Semantic similarity cannot author a law decision.
 
 The current-law view stays pruned structurally: one canonical Domain home per law,
-explicit supersession, no dangling relations, and superseded law outside the
+explicit replacement, no dangling relations, and deleted law outside the
 default browse path. Semantic deduplication remains human-owned because no
 heuristic can prove two obligations equivalent.
 

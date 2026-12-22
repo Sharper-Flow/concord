@@ -52,7 +52,7 @@ follows them without restating them.
 - **Session entry:** the host owns operator session start and resume
   (CD-0078) and worktree lifecycle (CD-0088 D1). Concord derives session
   context; no Concord command starts a session or owns its worktree.
-- **Agent surface:** CD-0005's eight scenario-validated tools through the accepted
+- **Agent surface:** CD-0005's scenario-validated tools through the accepted
   `concord.ts` custom-tool adapter and short-lived Go CLI. No plugin/MCP v1 and no
   separate human-only GUI required for correctness.
 

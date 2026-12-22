@@ -82,7 +82,7 @@ combined work must satisfy both. Concord defines a global minimum policy.
 Product/Domain policy may strengthen that floor but never weaken it.
 Concrete obligation bands are accepted in §Resolved research R2.
 
-### D5. Specs are human-enacted laws
+### D5. Specs are laws
 
 Spec-law conflicts are detected at every scope-changing boundary. Planning owns
 clarification, spec evolution, and conscious governed scope reduction so execution
@@ -92,7 +92,9 @@ normally proceeds against settled law.
 - Unrelated conflicts remain separate.
 - One planning checkpoint presents conflicts sequentially, one decision at a time.
 - Agents detect, explain, and draft changes.
-- Human approval is always required to enact law changes or governed scope cuts.
+- Law changes and governed scope cuts need operator approval only as
+  [CD-0243 D2 and D3](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision)
+  set it.
 - A new execution-time conflict stops and returns to planning.
 
 ### D6. Context-rich navigation, not a control center

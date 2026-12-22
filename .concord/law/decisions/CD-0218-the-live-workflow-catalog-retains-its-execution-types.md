@@ -111,7 +111,7 @@ The cutover is one documented migration that inventories what survives, preserve
 
 ### D6. Unchanged obligations must survive publication
 
-The candidate supersession set names records, not clause-level runtime overrides.
+The candidate replacement set names records, not clause-level runtime overrides.
 Before publication, carry every unaffected obligation from those records into
 the accepted successor text or an approved coherent successor set. Retain the
 bootstrap/platform floor and independent Review,
@@ -121,8 +121,9 @@ Native Task remains host-owned; workflow result recording keeps scope and
 safety checks ([CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d6-native-task-belongs-to-the-host)).
 
 Do not publish this draft with only a prose exception to still-accepted rules.
-The publication owner must update superseded law files, successor relations,
-and consumer-cutover evidence together in the reviewed pull request.
+The publication owner must delete the replaced law files, publish the accepted
+successor text, and update consumer-cutover evidence together in the reviewed
+pull request.
 Other simplification scopes must use the same legislative identities rather
 than publish competing overrides.
 
@@ -168,8 +169,8 @@ than publish competing overrides.
 ## Consequences
 
 Live law publication, consumer disposition, and release activation require D5's authority.
-At that boundary, superseded law files, successor relations, and consumer-cutover
-evidence update together in the reviewed pull request, never before.
+At that boundary, the replaced law files, their successor text, and
+consumer-cutover evidence change together in the reviewed pull request, never before.
 
 CD-0007 governs bootstrap, platform, and authority duties.
 CD-0012 governs explicit end-state, non-vacuity, immutable approval, and

@@ -48,7 +48,7 @@ rows into a single determinate, subject-specific abstract admission state
 ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
 State comparisons compare record sets by value; the representation need not
 support Go's built-in comparability.
-A pure function `workflowAdmit` decides one
+A pure function decides one
 action's admission over that derived state and returns the decision and typed
 refusal. Preflight, the guard table, the work
 pin intents and mutation execution call the loader
@@ -57,6 +57,13 @@ and the pure function.
 The loader takes a queryer, not a store, so a caller inside a transaction
 never calls back into the pooled connection (the store connection
 invariant). Request payload checks stay in the guards.
+
+The code does not yet have this shape. Preflight and mutation execution share
+`workflowPlanActionAdmissionTx` in `internal/store/workflow_preflight.go`, which
+reads current rows while it decides. Work pins derive their intents in
+`internal/store/workpin.go` and share only part of that code.
+`internal/store.TestWorkPinIntentsMatchPlanFrontiers` compares the two on sample
+plans.
 
 The derived admission state covers every condition those sites read: the step and lifecycle, the instance state, the active
 contract count, the breaking impact
@@ -100,6 +107,11 @@ authoring state. Refusal checks keep that projection readable without selecting
 a contract or granting contract-dependent authority, and name verified restore.
 The liveness model does not invent a workflow move for that external recovery.
 
+**Nothing enforces this law now.** No code runs the two checks or the conformance
+replay that D2 requires. `internal/store.TestWorkflowProgressWalk` walks sample
+plans to completion and does not cover every reachable state. The duty stands:
+until the checks exist, review alone carries it.
+
 No runtime guard enforces the law. The law binds design and review through
 the checks alone. The model states which admission families it derives; an
 exit the model cannot prove is not counted, so the checks fail rather than
@@ -136,12 +148,11 @@ integration boundary
 ## Consequences
 
 Every admission site that derives one of these conditions answers identically
-for the same current state and host observations. A change that strands
-a reachable state fails the
-liveness checks with a witness before merge.
+for the same current state and host observations. Once D2's checks exist, a
+change that strands a reachable state fails them with a witness before merge.
 
-The checks count only exits the derived state proves, so a future strand
-surfaces as a failing check rather than a silent pass. Each later admission family
+The checks count only exits the derived state proves, so a strand surfaces as a
+failing check rather than a silent pass. Each later admission family
 grows the same derivation and the same pure function
 ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history)).
 
@@ -152,3 +163,5 @@ grows the same derivation and the same pure function
 - `internal/store.TestWorkflowPlanAdmissionReviewAndMandate` checks that one
   review action passes both preflight and dispatch and records its reviewer
   and result (D1).
+- D2 has no check. Review carries the liveness law until the checks D2 requires
+  exist.

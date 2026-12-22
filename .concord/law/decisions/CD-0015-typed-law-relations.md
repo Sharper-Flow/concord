@@ -37,20 +37,23 @@ are in-file metadata of the law files; SQLite holds no law projection and
 cannot author law, relation edges, or law events.
 
 Decision and spec records may optionally declare the
-closed relations `supersedes`, `refines`, `subordinate_to`, and
-`conflicts_with`, each with a target law ID. Relations are authored only by an
-operator-approved delta to the owning law files. No per-rule obligation field is
+closed relations `refines`, `subordinate_to`, and `conflicts_with`, each with a
+target law ID. No relation records replacement: a law read refuses `supersedes`,
+and [CD-0036 D2](CD-0036-breaking-law-cutovers.md#d2-amendment-and-replacement)
+governs how a law is replaced. Relations are authored only in a Git delta to the
+owning law files, and that delta needs operator approval only under
+[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision).
+No per-rule obligation field is
 introduced: RFC 2119 prose remains interpretive until a named enforcement path
 needs distinct behavior.
 
 `conflicts_with` is an unresolved declaration. It grants no precedence and is
 not an amendment. Law-metadata parsing validates decision/spec
-endpoints, closed kinds, no self or duplicate edges, acyclic directed graphs,
-and exact agreement between supersession edges and `successor` declarations.
+endpoints, closed kinds, no self or duplicate edges, and acyclic directed graphs.
 
 Workflow contracts reuse `spec_mandate` for referenced law IDs and add bounded
 `law_modifies`. The latter must be a subset of the mandate and explicitly
-enters the operator-approved amendment path. At contract approval/planning,
+enters the amendment path, whose approval follows CD-0243 D2. At contract approval/planning,
 all mandated IDs must be currently accepted in the resolved Git home and an
 explicit conflict blocks unless the endpoint whose record declares it is in
 `law_modifies`.

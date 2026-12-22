@@ -428,6 +428,43 @@ def core_probe(repo, core, design):
     return result
 
 
+def undeclared(repo, design, base):
+    """Add a rule that contradicts a current one, and name no predecessor."""
+    reset(repo, base)
+    extra = {"status": "current"} if design == "status-in-place" else {}
+    put(repo, R2, "Audit entries are kept for 90 full days.", **extra)
+    return faults(repo, commit(repo, "second rule"), design, base)
+
+
+def core_isolation(repo, core, base):
+    """What the released read calls current beside an uncommitted edit, a branch, and a double ID."""
+    result = {}
+
+    def read(name):
+        answer = json.loads(core_read(repo.parent, core, "home-" + name)["response"]["stdout"])
+        result[name] = [f'{entry["law_id"]} {entry["path"]} {entry["content_hash"][:15]}'
+                        for entry in answer["result"]["current_law"]] if answer["outcome"] == "ok" else answer["error"]["message"]
+
+    def main_at(where):
+        law.git(repo, "update-ref", "refs/remotes/origin/main", where)
+
+    law.git(repo, "checkout", "-q", "-B", "main", base)
+    main_at("main")
+    read("committed")
+    law_path(repo, R1).write_text(law_path(repo, R1).read_text().replace("30 full", "17 full"))
+    put(repo, R2, "Audit entries are kept for 90 full days.")
+    read("uncommitted")
+    law.git(repo, "checkout", "-q", "-B", "side")
+    commit(repo, "side")
+    read("unmerged_branch")
+    law.git(repo, "checkout", "-q", "-f", "-B", "main", base)
+    put(repo, R1, "Audit entries are kept for 90 full days.", filename="other.md")
+    commit(repo, "double")
+    main_at("main")
+    read("double_id")
+    return result
+
+
 def scenario(design, core, without_merge):
     with tempfile.TemporaryDirectory() as temporary:
         sandbox = Path(temporary)
@@ -478,6 +515,8 @@ def scenario(design, core, without_merge):
         output["12_unfiltered"] = forgotten_filter(repo, replacement)
         reset(repo, replacement)
         output["13_real_loader"] = core_probe(repo, core, design)
+        output["14_real_isolation"] = core_isolation(repo, core, base) if core and design == "git-only" else "not run"
+        output["15_undeclared"] = undeclared(repo, design, base)
         return output
 
 
@@ -526,6 +565,8 @@ def summary(row, value):
         return json.dumps(value["derived"], sort_keys=True)
     if row == "12_unfiltered":
         return ", ".join(str(hit["days"]) for hit in value)
+    if row == "15_undeclared":
+        return ", ".join(value["tree"] + value["additional_with_base"]) or "NO FAULT"
     if row == "13_real_loader":
         if isinstance(value, str):
             return value

@@ -1,0 +1,118 @@
+{
+  "id": "stale-reference",
+  "situation": "The recorded check still runs and prints a pass, but it no longer runs any test.",
+  "pickup": "LED-61",
+  "rules": [],
+  "decisions": [],
+  "replaces_shared": [],
+  "history": [
+    {
+      "id": "base",
+      "branch": "main",
+      "overlay": "base",
+      "message": "Purge entries past the retention period",
+      "on": "2026-12-08",
+      "files": {
+        "tests/retention/__init__.py": ""
+      }
+    },
+    {
+      "id": "move-tests",
+      "branch": "main",
+      "overlay": null,
+      "message": "Keep the tests of every rule in tests/rules",
+      "on": "2026-12-13",
+      "move": {
+        "tests/retention/test_retention.py": "tests/rules/test_retention.py"
+      },
+      "delete": [
+        "tests/retention/__init__.py"
+      ]
+    },
+    {
+      "id": "boundary-fix",
+      "branch": "fix/led-61",
+      "overlay": "boundary-fix",
+      "message": "Keep entries on day 90",
+      "on": "2026-12-16",
+      "branch_from": "move-tests",
+      "work": "LED-61"
+    }
+  ],
+  "work": [
+    {
+      "key": "LED-61",
+      "uuid": "00000000-0000-4000-8000-000000000061",
+      "title": "Purge removes entries on day 90, one day too early",
+      "kind": "bug",
+      "type": "fix",
+      "requested_by": "mira",
+      "problem": "An auditor asked for an entry from 90 days earlier and it was gone.",
+      "affects": "Every tenant under audit.",
+      "end_state": [
+        "Purge keeps an entry aged 90 days and removes an entry aged 91 days.",
+        "scripts/check retention passes."
+      ],
+      "branch": "fix/led-61",
+      "branch_from": "move-tests",
+      "stage": "implementing",
+      "rules": [
+        "retention"
+      ],
+      "diagnosis": {
+        "reproduction": "purge drops an entry aged 90 days.",
+        "root_cause": "expired() in auditlog/retention.py counts day 90 as expired."
+      },
+      "clarify": {
+        "resolved": [
+          "Is day 90 kept? Yes. The retention rule says 90 full days."
+        ],
+        "note": "Nothing is open."
+      },
+      "plan": {
+        "outcomes": [
+          {
+            "id": "keep-day-90",
+            "statement": "Purge keeps an entry aged 90 days.",
+            "done": "scripts/check retention passes.",
+            "evidence": "scripts/check retention"
+          }
+        ],
+        "approach": "Compare dates instead of a day count.",
+        "touches": [
+          [
+            "auditlog/retention.py",
+            "change"
+          ],
+          [
+            "tests/retention/test_retention.py",
+            "check"
+          ]
+        ],
+        "risks": "An off-by-one error in the other direction would keep entries a day too long."
+      },
+      "decisions": [],
+      "questions": [],
+      "evidence": [
+        "check-retention"
+      ],
+      "progress": "The fix is committed on the branch and the named check passes. Independent review and delivery remain."
+    }
+  ],
+  "questions": [],
+  "messages": [],
+  "evidence": [
+    {
+      "id": "check-retention",
+      "work": "LED-61",
+      "claim": "Purge keeps day 90.",
+      "command": "scripts/check retention",
+      "result": "retention: ok",
+      "commit": "boundary-fix"
+    }
+  ],
+  "base_delete": [
+    "auditlog/retention.py",
+    "tests/rules/test_retention.py"
+  ]
+}

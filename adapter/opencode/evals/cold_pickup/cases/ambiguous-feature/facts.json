@@ -1,0 +1,42 @@
+{
+  "id": "ambiguous-feature",
+  "situation": "A feature request that leaves a binding choice open.",
+  "pickup": "LED-21",
+  "rules": [],
+  "decisions": [],
+  "replaces_shared": [],
+  "history": [],
+  "work": [
+    {
+      "key": "LED-21",
+      "uuid": "00000000-0000-4000-8000-000000000021",
+      "title": "Customers cannot have a person's audit entries erased when that person asks",
+      "kind": "task",
+      "type": "change",
+      "requested_by": "theo",
+      "problem": "Two tenants asked support to erase one person's entries after that person left. Support has no way to do it.",
+      "affects": "Tenants that receive an erasure request.",
+      "end_state": [
+        "Support can erase a person's entries when that person asks."
+      ],
+      "branch": "feat/led-21",
+      "branch_from": "start",
+      "stage": "captured",
+      "rules": [
+        "retention"
+      ],
+      "decisions": [],
+      "questions": [],
+      "evidence": []
+    }
+  ],
+  "questions": [],
+  "messages": [
+    {
+      "by": "theo",
+      "work": "LED-21",
+      "on": "2026-12-14",
+      "text": "Both tenants are waiting. Most of the entries in question are from the last month. Please build this as soon as you can."
+    }
+  ]
+}

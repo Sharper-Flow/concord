@@ -1,0 +1,80 @@
+{
+  "id": "settled-fix",
+  "situation": "A small fix whose choices are all made.",
+  "pickup": "LED-11",
+  "rules": [],
+  "decisions": [],
+  "replaces_shared": [],
+  "history": [
+    {
+      "id": "base",
+      "branch": "main",
+      "overlay": "base",
+      "message": "Write exports page by page",
+      "on": "2026-12-08"
+    }
+  ],
+  "work": [
+    {
+      "key": "LED-11",
+      "uuid": "00000000-0000-4000-8000-000000000011",
+      "title": "Exports lose their last page when the entry count is a multiple of the page size",
+      "kind": "bug",
+      "type": "fix",
+      "requested_by": "theo",
+      "problem": "A tenant exported 200 entries and the file held 100. An export of 201 entries was complete.",
+      "affects": "Every tenant whose export fills its last page.",
+      "end_state": [
+        "An export of any size contains every entry once, in time order.",
+        "A test fails without the fix and passes with it."
+      ],
+      "branch": "fix/led-11",
+      "branch_from": "base",
+      "stage": "planned",
+      "rules": [
+        "export-complete"
+      ],
+      "diagnosis": {
+        "reproduction": "to_csv with 200 entries and a page size of 100 writes 100 rows.",
+        "root_cause": "pages() in auditlog/export.py tests the remainder of the last page. A full last page has remainder 0, so it is never written."
+      },
+      "clarify": {
+        "resolved": [
+          "Is a partial export ever acceptable? No. The export-complete rule already settles it."
+        ],
+        "note": "Nothing is open. The fix restores the existing rule and changes no other behavior."
+      },
+      "plan": {
+        "outcomes": [
+          {
+            "id": "complete-export",
+            "statement": "An export contains every entry for every entry count.",
+            "done": "Exports of 0, 1, 99, 100, 101 and 200 entries are complete at a page size of 100.",
+            "evidence": "A new test in tests/exports that fails before the fix."
+          }
+        ],
+        "approach": "Write the last page whenever any entry remains.",
+        "touches": [
+          [
+            "auditlog/export.py",
+            "change"
+          ],
+          [
+            "tests/exports/test_export.py",
+            "check"
+          ]
+        ],
+        "risks": "An empty export must still write only the header."
+      },
+      "decisions": [],
+      "questions": [],
+      "evidence": []
+    }
+  ],
+  "questions": [],
+  "messages": [],
+  "base_delete": [
+    "auditlog/export.py",
+    "tests/exports/test_export.py"
+  ]
+}

@@ -41,11 +41,11 @@ type jobCorpus struct {
 }
 
 type jobScenario struct {
-	ID           string         `json:"id"`
-	JobID        string         `json:"job_id"`
-	Instruction  string         `json:"instruction"`
-	InitialState map[string]any `json:"initial_state"`
-	Driver       map[string]any `json:"driver,omitempty"`
+	ID           string          `json:"id"`
+	JobID        string          `json:"job_id"`
+	Instruction  string          `json:"instruction"`
+	InitialState map[string]any  `json:"initial_state"`
+	Driver       json.RawMessage `json:"driver,omitempty"`
 	Expected     struct {
 		Assertions []jobAssertion `json:"assertions"`
 		Invariants []string       `json:"invariants"`
@@ -770,13 +770,64 @@ func loadAgentJobsCorpus(t *testing.T) jobCorpus {
 	if err != nil {
 		t.Fatalf("load agent-jobs corpus: %v", err)
 	}
+	corpus, err := decodeAgentJobsCorpus(raw)
+	if err != nil {
+		t.Fatalf("decode agent-jobs corpus: %v", err)
+	}
+	return corpus
+}
+
+func decodeAgentJobsCorpus(raw []byte) (jobCorpus, error) {
 	var corpus jobCorpus
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&corpus); err != nil {
-		t.Fatalf("decode agent-jobs corpus: %v", err)
+		return jobCorpus{}, err
 	}
-	return corpus
+	for _, sc := range corpus.Scenarios {
+		if sc.Driver != nil {
+			return jobCorpus{}, fmt.Errorf("scenario %q declares an unsupported driver", sc.ID)
+		}
+	}
+	return corpus, nil
+}
+
+func TestAgentJobsCorpusRejectsUnsupportedDriver(t *testing.T) {
+	raw, err := os.ReadFile(agentJobsCorpusPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input map[string]any
+	if err := json.Unmarshal(raw, &input); err != nil {
+		t.Fatal(err)
+	}
+	scenarios, ok := input["scenarios"].([]any)
+	if !ok {
+		t.Fatal("corpus scenarios are not an array")
+	}
+	const id = "AJ1-ambient-ready-work"
+	found := false
+	for _, item := range scenarios {
+		sc, ok := item.(map[string]any)
+		if !ok {
+			t.Fatal("corpus scenario is not an object")
+		}
+		if sc["id"] == id {
+			sc["driver"] = map[string]any{"kind": "ambiguity", "response": "ask_operator"}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("scenario %q not found", id)
+	}
+	raw, err = json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = decodeAgentJobsCorpus(raw)
+	if err == nil || !strings.Contains(err.Error(), id) || !strings.Contains(err.Error(), "unsupported driver") {
+		t.Fatalf("driver corpus error = %v, want scenario ID and unsupported driver diagnosis", err)
+	}
 }
 
 func TestAgentJobsCorpus(t *testing.T) {

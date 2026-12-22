@@ -57,6 +57,9 @@ func bootMatches(ref bootReference, doc []byte) bool {
 
 func TestSessionBootResumeReconstruction(t *testing.T) {
 	fx := seedReadPopulationFixture(t)
+	if _, err := fx.store.DatabaseForTesting().Exec(`INSERT INTO write_guard(active) VALUES(1); INSERT INTO linear_issue_links(work_id,remote_issue_uuid,human_key,url,created_at,updated_at) VALUES(?,'uuid-test','EX-3','https://linear.app/example/issue/EX-3/refreshed','now','now'); DELETE FROM write_guard`, fx.workID); err != nil {
+		t.Fatal(err)
+	}
 	plan, err := store.WorkflowStepPlanTemplate(store.WorkflowStepPlanChange)
 	if err != nil {
 		t.Fatal(err)
@@ -112,6 +115,9 @@ func TestSessionBootResumeReconstruction(t *testing.T) {
 	doc := read(ref)
 	if len(doc) <= sessionboot.MaxBootPacketBytes || !bootMatches(ref, doc) {
 		t.Fatal("resume reference does not match reconstructed bytes")
+	}
+	if !bytes.Contains(doc, []byte(`"linear_issue":{"key":"EX-3","url":"https://linear.app/example/issue/EX-3/refreshed"}`)) {
+		t.Fatalf("reconstructed resume omits recorded issue: %s", doc[:min(len(doc), 300)])
 	}
 	plan.Steps[0].Reason = strings.Repeat("改", 24000)
 	writePlan()

@@ -18,11 +18,25 @@ type WorkflowDocuments struct {
 	RemovalScope *WorkflowRetainedDocument `json:"removal_scope,omitempty"`
 }
 
+type WorkflowResumeLinearIssue struct {
+	Key string `json:"key"`
+	URL string `json:"url"`
+}
+
+func readResumeLinearIssueTx(ctx context.Context, tx *sql.Tx, workID string) (*WorkflowResumeLinearIssue, error) {
+	link, found, err := readLinearLinkCore(ctx, tx, workID)
+	if err != nil || !found {
+		return nil, err
+	}
+	return &WorkflowResumeLinearIssue{Key: link.HumanKey, URL: link.URL}, nil
+}
+
 type WorkflowDocumentsRead struct {
-	SourceVersionWatermark int64             `json:"-"`
-	WorkID                 string            `json:"work_id"`
-	Version                int64             `json:"version"`
-	Documents              WorkflowDocuments `json:"documents"`
+	SourceVersionWatermark int64                      `json:"-"`
+	WorkID                 string                     `json:"work_id"`
+	Version                int64                      `json:"version"`
+	LinearIssue            *WorkflowResumeLinearIssue `json:"linear_issue,omitempty"`
+	Documents              WorkflowDocuments          `json:"documents"`
 }
 
 func ReadWorkflowDocuments(ctx context.Context, s *Store, workID string) (WorkflowDocumentsRead, error) {
@@ -53,6 +67,10 @@ func ReadWorkflowDocuments(ctx context.Context, s *Store, workID string) (Workfl
 		return out, wrapFailure(KindUnavailable, "C19.Resume", "cannot read the work version", true, "retry once the database is readable", err)
 	}
 	out.WorkID = workID
+	out.LinearIssue, err = readResumeLinearIssueTx(ctx, tx, workID)
+	if err != nil {
+		return out, err
+	}
 	for _, item := range []struct {
 		query  string
 		target **WorkflowRetainedDocument
@@ -100,28 +118,30 @@ type WorkflowResumeStep struct {
 
 // WorkflowResumeRead reports step summaries and the derived frontier.
 type WorkflowResumeRead struct {
-	SourceVersionWatermark int64                `json:"-"`
-	WorkID                 string               `json:"work_id"`
-	Version                int64                `json:"version"`
-	State                  string               `json:"state"`
-	Status                 string               `json:"status"`
-	Type                   WorkflowStepPlanType `json:"type,omitempty"`
-	Steps                  []WorkflowResumeStep `json:"steps,omitempty"`
-	NextSteps              []string             `json:"next_steps,omitempty"`
-	OpeningSteps           []string             `json:"opening_steps,omitempty"`
+	SourceVersionWatermark int64                      `json:"-"`
+	WorkID                 string                     `json:"work_id"`
+	Version                int64                      `json:"version"`
+	State                  string                     `json:"state"`
+	Status                 string                     `json:"status"`
+	LinearIssue            *WorkflowResumeLinearIssue `json:"linear_issue,omitempty"`
+	Type                   WorkflowStepPlanType       `json:"type,omitempty"`
+	Steps                  []WorkflowResumeStep       `json:"steps,omitempty"`
+	NextSteps              []string                   `json:"next_steps,omitempty"`
+	OpeningSteps           []string                   `json:"opening_steps,omitempty"`
 }
 
 // WorkflowResumeAttemptsRead retains the stored steps and their attempts.
 type WorkflowResumeAttemptsRead struct {
-	SourceVersionWatermark int64                `json:"-"`
-	WorkID                 string               `json:"work_id"`
-	Version                int64                `json:"version"`
-	State                  string               `json:"state"`
-	Status                 string               `json:"status"`
-	Type                   WorkflowStepPlanType `json:"type,omitempty"`
-	Steps                  []WorkflowPlanStep   `json:"steps,omitempty"`
-	NextSteps              []string             `json:"next_steps,omitempty"`
-	OpeningSteps           []string             `json:"opening_steps,omitempty"`
+	SourceVersionWatermark int64                      `json:"-"`
+	WorkID                 string                     `json:"work_id"`
+	Version                int64                      `json:"version"`
+	State                  string                     `json:"state"`
+	Status                 string                     `json:"status"`
+	LinearIssue            *WorkflowResumeLinearIssue `json:"linear_issue,omitempty"`
+	Type                   WorkflowStepPlanType       `json:"type,omitempty"`
+	Steps                  []WorkflowPlanStep         `json:"steps,omitempty"`
+	NextSteps              []string                   `json:"next_steps,omitempty"`
+	OpeningSteps           []string                   `json:"opening_steps,omitempty"`
 }
 
 // ReadWorkflowResume answers the default resume view for one work item. The read
@@ -164,7 +184,8 @@ func summarizeWorkflowResume(full WorkflowResumeAttemptsRead) WorkflowResumeRead
 	out := WorkflowResumeRead{
 		SourceVersionWatermark: full.SourceVersionWatermark, WorkID: full.WorkID,
 		Version: full.Version, State: full.State, Status: full.Status, Type: full.Type,
-		NextSteps: full.NextSteps, OpeningSteps: full.OpeningSteps,
+		LinearIssue: full.LinearIssue,
+		NextSteps:   full.NextSteps, OpeningSteps: full.OpeningSteps,
 	}
 	if full.Steps != nil {
 		plan := WorkflowStepPlan{Type: full.Type, Steps: full.Steps}
@@ -207,6 +228,10 @@ func readWorkflowResumeAttemptsTx(ctx context.Context, tx *sql.Tx, workID string
 		return out, wrapFailure(KindUnavailable, "C19.Resume", "cannot read the workflow plan", true, "retry once the database is readable", err)
 	}
 	out.WorkID = workID
+	out.LinearIssue, err = readResumeLinearIssueTx(ctx, tx, workID)
+	if err != nil {
+		return out, err
+	}
 	terminal := workflowInstanceTerminal(out.State)
 	if !typ.Valid && !raw.Valid {
 		out.Status = workPinStatus(lifecycle, out.State, nil, "intake")

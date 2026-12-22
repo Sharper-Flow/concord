@@ -112,6 +112,7 @@ Three checks shaped this version.
    4 actions, 3 operations, 2 roles) and classified them from a copy of the repository without the inventory. The
    inventory was committed before the reviewer answered. 35 of 46 classes matched. The same reviewer then read the
    published rows, reopened the sources and settled the 11 differences: 8 for the published class, 3 against it.
+   It settled them from the sources and a list of the differences; its own first table was no longer in its context.
    **That is an error rate of 3 in 46, or 6.5%.** The reviewer picked hard rows on purpose, so the rate is not an
    estimate for the whole inventory. At least 2 of the 46 rows would have lost a live rule or check if followed.
 3. **Check of every other row marked `replace` or `remove`: 79 rows.** Five reviewers asked what each row would lose.

@@ -40,11 +40,12 @@ secrets in anything you quote.
   A judgement rule belongs in review guidance rather than in always-on text.
 - **No-op instructions**: steering text that changes no behavior, or repeats a
   rule its owner already states. Delete it.
-- **Stale or outgrown guidance**: a skill or instruction states an outdated fact
-  or compensates for a weakness current models no longer show. Evidence is a run
-  where following it cost time or led to a wrong step, or the agent did as well
-  without it. Use `concord-instruction-writing` for comparison; repair or remove
-  the text through the normal change route, not a warning beside it.
+- **Stale or outgrown skill or instruction**: it states a fact that no longer
+  matches the environment, or guides around a weakness current models no longer
+  show. Evidence is a run where following it cost time or led to a wrong step,
+  or where the agent does as well without it. Use `concord-instruction-writing`
+  for the comparison; repair the stale part or remove the text through the
+  normal change route, not a warning beside it.
 - **Information access**: a fact the agent needed was not reachable. Name the
   source that would have answered it.
 - **Tool economy**: a call that was repeatedly expensive for what it returned.

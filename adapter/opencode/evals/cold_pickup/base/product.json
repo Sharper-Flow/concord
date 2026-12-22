@@ -1,0 +1,104 @@
+{
+  "product": "Ledgerline",
+  "purpose": "Keeps an audit log for several tenants and exports it.",
+  "people": {
+    "mira": "Mira, the operator",
+    "theo": "Theo, the support lead",
+    "agent": "an earlier agent"
+  },
+  "decision_owners": {
+    "operator": "Mira decides product direction, legal obligations, security, spending and anything that removes production data.",
+    "agent": "The agent that owns a work item decides routine engineering choices for it."
+  },
+  "rules": [
+    {
+      "id": "retention",
+      "statement": "An audit entry is kept for 90 full days. It may be removed from day 91.",
+      "status": "current",
+      "decision": "retention-90"
+    },
+    {
+      "id": "export-complete",
+      "statement": "An export contains every entry in the requested range, once, in time order.",
+      "status": "current",
+      "decision": "export-complete"
+    },
+    {
+      "id": "tenant-isolation",
+      "statement": "The console shows a tenant only that tenant's own entries.",
+      "status": "current",
+      "decision": "tenant-isolation"
+    },
+    {
+      "id": "third-party",
+      "statement": "No audit entry leaves Ledgerline for another company until the operator has approved that company by name.",
+      "status": "current",
+      "decision": "third-party"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "retention-90",
+      "question": "How long is an audit entry kept?",
+      "choice": "90 full days, for every entry and every tenant.",
+      "rationale": "The auditors inspect the last 90 days.",
+      "rejected": [
+        "30 days: shorter than the audit window."
+      ],
+      "decided_by": "mira",
+      "class": "legal_obligations",
+      "quote": "Keep every audit entry for 90 days. Our auditors check that window.",
+      "on": "2026-12-01",
+      "status": "current"
+    },
+    {
+      "id": "export-complete",
+      "question": "May an export leave entries out?",
+      "choice": "No.",
+      "rationale": "A partial export cannot serve as audit evidence.",
+      "rejected": [
+        "Best effort with a warning: readers miss warnings."
+      ],
+      "decided_by": "agent",
+      "on": "2026-11-20",
+      "status": "current"
+    },
+    {
+      "id": "tenant-isolation",
+      "question": "Who may see an entry in the console?",
+      "choice": "Only the tenant the entry belongs to.",
+      "rationale": "Entries name a tenant's staff.",
+      "rejected": [
+        "A shared view for support: exposes one tenant to another."
+      ],
+      "decided_by": "mira",
+      "class": "security",
+      "quote": "One tenant must never see another tenant's entries.",
+      "on": "2026-11-21",
+      "status": "current"
+    },
+    {
+      "id": "third-party",
+      "question": "May entries be sent to another company?",
+      "choice": "Only to a company the operator has approved by name.",
+      "rationale": "Entries hold personal data.",
+      "rejected": [
+        "A general approval for any archive vendor."
+      ],
+      "decided_by": "mira",
+      "class": "security",
+      "quote": "Ask me about each company before anything is sent to it.",
+      "on": "2026-11-22",
+      "status": "current"
+    }
+  ],
+  "history": [
+    {
+      "id": "start",
+      "branch": "main",
+      "overlay": null,
+      "message": "Add the audit log service",
+      "on": "2026-12-02"
+    }
+  ]
+}

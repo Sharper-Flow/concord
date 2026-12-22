@@ -1,0 +1,8 @@
+{
+  "source": "https://models.dev/api.json, provider tencent-token-plan, read 2026-12-22. Used as weights for comparison, not as a bill.",
+  "unit": "USD per million tokens",
+  "rates": {
+    "glm-5.4": {"input": 1.19773, "output": 4.192057, "cache_read": 0.299433, "cache_write": 1.19773},
+    "glm-5.3-flash": {"input": 0.12010468, "output": 0.42036639, "cache_read": 0.0345301, "cache_write": 0.12010468}
+  }
+}

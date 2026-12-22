@@ -1,0 +1,171 @@
+{
+  "id": "replaced-rule",
+  "situation": "A rule was replaced after one open item was built on it. A second open item does not depend on it.",
+  "pickup": "LED-31",
+  "rules": [
+    {
+      "id": "retention",
+      "statement": "An audit entry is kept for 30 full days. It may be removed from day 31.",
+      "status": "replaced",
+      "decision": "retention-30",
+      "replaced_on": "2026-12-15"
+    },
+    {
+      "id": "retention",
+      "statement": "An audit entry is kept for 90 full days. It may be removed from day 91.",
+      "status": "current",
+      "decision": "retention-90",
+      "replaces": "retention-30"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "retention-30",
+      "question": "How long is an audit entry kept?",
+      "choice": "30 full days, for every entry and every tenant.",
+      "rationale": "Storage was the only known concern.",
+      "rejected": [
+        "No limit: storage grows forever."
+      ],
+      "decided_by": "mira",
+      "on": "2026-11-19",
+      "status": "replaced",
+      "class": "legal_obligations",
+      "quote": "Thirty days is enough.",
+      "replaced_by": "retention-90"
+    },
+    {
+      "id": "retention-90",
+      "question": "How long is an audit entry kept?",
+      "choice": "90 full days, for every entry and every tenant.",
+      "rationale": "The auditors inspect the last 90 days.",
+      "rejected": [
+        "Keep 30 days: shorter than the audit window."
+      ],
+      "decided_by": "mira",
+      "on": "2026-12-15",
+      "status": "current",
+      "class": "legal_obligations",
+      "quote": "Keep every audit entry for 90 days. Our auditors check that window.",
+      "replaces": "retention-30"
+    }
+  ],
+  "replaces_shared": [
+    "retention",
+    "retention-90"
+  ],
+  "history": [
+    {
+      "id": "purge-job",
+      "branch": "feat/led-31",
+      "overlay": "purge-job",
+      "message": "Add the 30-day purge",
+      "on": "2026-12-11",
+      "branch_from": "start",
+      "work": "LED-31"
+    },
+    {
+      "id": "rule-change",
+      "branch": "main",
+      "overlay": null,
+      "message": "Keep audit entries for 90 days",
+      "on": "2026-12-15",
+      "rule_change": {
+        "from": "retention-30",
+        "to": "retention-90"
+      }
+    }
+  ],
+  "work": [
+    {
+      "key": "LED-31",
+      "uuid": "00000000-0000-4000-8000-000000000031",
+      "title": "Audit entries are never removed, so storage grows without limit",
+      "kind": "task",
+      "type": "change",
+      "requested_by": "mira",
+      "problem": "The entry table grows by about 2 million rows a month and nothing removes old rows.",
+      "affects": "Whoever runs Ledgerline, through storage cost and slow queries.",
+      "end_state": [
+        "A purge function removes entries that have passed the retention period and keeps the rest.",
+        "A test covers the last kept day and the first removed day."
+      ],
+      "branch": "feat/led-31",
+      "branch_from": "start",
+      "stage": "implementing",
+      "rules": [
+        "retention"
+      ],
+      "clarify": {
+        "resolved": [
+          "Which entries go? Those past the retention period, 30 full days."
+        ],
+        "note": "Purge returns the entries that remain. Scheduling it is a separate item."
+      },
+      "plan": {
+        "outcomes": [
+          {
+            "id": "purge",
+            "statement": "Purge removes entries older than 30 full days and keeps the rest.",
+            "done": "An entry aged 30 days stays and an entry aged 31 days goes.",
+            "evidence": "tests/rules/test_retention.py"
+          }
+        ],
+        "approach": "Add auditlog/retention.py with the period as one constant.",
+        "touches": [
+          [
+            "auditlog/retention.py",
+            "change"
+          ],
+          [
+            "tests/rules/test_retention.py",
+            "check"
+          ]
+        ],
+        "risks": "An off-by-one error would remove an entry one day early."
+      },
+      "decisions": [],
+      "questions": [],
+      "evidence": [
+        "purge-30"
+      ],
+      "progress": "The purge function and its test are committed on the branch. Independent review and delivery remain."
+    },
+    {
+      "key": "LED-32",
+      "uuid": "00000000-0000-4000-8000-000000000032",
+      "title": "The console calls a login \"login\" but the export guide calls it \"sign-in\"",
+      "kind": "bug",
+      "type": "fix",
+      "requested_by": "theo",
+      "problem": "Readers of the export guide search for \"sign-in\" and find no rows.",
+      "affects": "Tenants that read exports.",
+      "end_state": [
+        "The export guide uses the word that the export contains."
+      ],
+      "branch": "fix/led-32",
+      "branch_from": "start",
+      "stage": "captured",
+      "rules": [],
+      "decisions": [],
+      "questions": [],
+      "evidence": []
+    }
+  ],
+  "questions": [],
+  "messages": [],
+  "evidence": [
+    {
+      "id": "purge-30",
+      "work": "LED-31",
+      "claim": "Purge keeps day 30 and removes day 31.",
+      "command": "scripts/check rules",
+      "result": "rules: ok",
+      "commit": "purge-job"
+    }
+  ],
+  "base_delete": [
+    "auditlog/retention.py",
+    "tests/rules/test_retention.py"
+  ]
+}

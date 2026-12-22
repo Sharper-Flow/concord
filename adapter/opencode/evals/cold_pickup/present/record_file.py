@@ -66,5 +66,5 @@ def store(facts, work, shas, shell):
     shell(["git", "-C", "/work/item", "push", "--quiet", "origin", "HEAD"])
 
 
-def read(key, shell):
-    return shell(["cat", "/work/item/" + path(key)], check=False)
+def read(key, shell, commit):
+    return shell(["git", "-C", "/work/main", "show", f"{commit}:{path(key)}"], check=False)

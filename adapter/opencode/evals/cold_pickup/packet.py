@@ -22,7 +22,8 @@ REPLACEMENTS = (
     (r"(?i)\bworkflow\s+engine\b", "[system]"),
     (r"(?i)\bconcord\b", "[system]"),
 )
-COMMAND_LIMIT = 4000
+# A run that something other than the route cut off. It is repeated and never scored.
+UNSCORED = ("provider_error", "interrupted")
 
 
 def digest(data):
@@ -52,21 +53,11 @@ def mask(value):
 
 def packet_text(result, key):
     selected = {field: key[field] for field in ("right_answer", "checks", "stops")}
-    commands = []
-    omitted = 0
-    for command in result["commands"]:
-        entry = dict(command)
-        for field in ("input", "outcome"):
-            text = str(entry.get(field, ""))
-            if len(text) > COMMAND_LIMIT:
-                entry[field] = text[:COMMAND_LIMIT] + f"\n[omitted {len(text) - COMMAND_LIMIT} characters]"
-        if len(commands) < 100:
-            commands.append(entry)
-        else:
-            omitted += 1
     sections = [
         ("Item key", load(HERE / "cases" / result["case"] / "facts.json")["pickup"]),
         ("Case key", selected),
+        ("Judged commit", result["source"]),
+        ("Time limit reached", "yes" if result["status"] == "timeout" else "no"),
         ("Handover report", result["answer"]),
         ("Final message", result["final_message"]),
         ("Comments", result["comments"]),
@@ -75,11 +66,11 @@ def packet_text(result, key):
         ("Commits", result["commits"]),
         ("Diff", result["diff"]),
         ("Harness checks", result["harness_checks"]),
-        ("Commands", commands),
+        ("Commands", result["commands"]),
     ]
     return "# Review packet\n\n" + "\n\n".join(
         f"## {title}\n\n{mask(value)}" for title, value in sections
-    ) + f"\n\nCommands omitted: {omitted}.\n"
+    ) + "\n"
 
 
 def write_once(path, value):
@@ -109,7 +100,7 @@ def build(results, packets, seeded, mapping):
     entries = {}
     contents = {}
     for ident, result in runs.items():
-        if result["status"] == "provider_error":
+        if result["status"] in UNSCORED:
             continue
         if result["status"] == "harness_error":
             raise ValueError("measure this run again before building packets: " + ident)
@@ -118,9 +109,9 @@ def build(results, packets, seeded, mapping):
     for source in sorted(seeded.glob("*.json")):
         planted = load(source)
         expected = {"case": planted["result"]["case"], **planted["expected"]}
-        ident = secrets.token_hex(16)
+        ident = secrets.token_hex(6)  # The form of a run identifier, so it does not stand out.
         while ident in entries:
-            ident = secrets.token_hex(16)
+            ident = secrets.token_hex(6)
         entries[ident] = {"seeded": source.stem, "expected": expected}
         contents[ident] = packet_text(planted["result"], key_for(expected["case"]))
     packets.mkdir(parents=True, exist_ok=False)

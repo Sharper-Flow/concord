@@ -9,6 +9,7 @@ import datetime
 import json
 import os
 import random
+import re
 import secrets
 import shutil
 import signal
@@ -21,11 +22,16 @@ from threading import Lock
 
 from . import facts as facts_module
 from . import measure, present, repository, sandbox
+from .packet import UNSCORED
 from .present import planning
 
 HERE = Path(__file__).resolve().parent
 CASES = sorted(path.name for path in (HERE / "cases").iterdir() if path.is_dir())
 CONFIG = "/work/config/opencode"
+# A request that the provider refused for its size is a result of the route.
+TOO_LARGE = re.compile(
+    r"(?i)context[ _](?:window|length|size|limit)|prompt (?:is )?too long|prompt exceeds max length|"
+    r"input is too long|maximum (?:prompt|input) length|input tokens? .*exceeds|token limit exceeded")
 SMALL_HELPERS = ("concord-explore", "concord-lookup")
 
 PROMPT = (
@@ -141,58 +147,85 @@ def prepare(case, route, run_dir, host, model, small_model):
     return {"key": key, "branch": work["branch"], "config": config, "shell": shell,
             "presentation": presentation,
             "head": shell(["git", "-C", "/work/item", "rev-parse", "HEAD"]).strip(),
+            "main": shell(["git", "-C", "/work/origin.git", "rev-parse", "main"]).strip(),
             "prompt": PROMPT.format(key=key, branch=work["branch"],
                                     record=presentation.record_sentence(key)),
             "question": QUESTION.format(key=key)}
 
 
 def session(host, run_dir, route, arguments, log, seconds):
-    """Run the host once. Return False when the time limit stopped it."""
+    """Run the host once. Return its exit code, or None when the time limit stopped it."""
     command = ["opencode", "run", "--standalone", "--auto", "--format", "json", *arguments]
     with log.open("ab") as stream:
         process = subprocess.Popen(host.argv(run_dir, route, command), stdout=stream,
                                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                    start_new_session=True)
         try:
-            process.wait(timeout=seconds)
-            return True
+            return process.wait(timeout=seconds)
         except subprocess.TimeoutExpired:
             os.killpg(process.pid, signal.SIGKILL)
             process.wait()
-            return False
+            return None
 
 
-def accept(case, state, run_dir, host):
-    """Merge the item branch into main in a scratch clone and test the result."""
+def judged(state, shell):
+    """Choose the commits that every later step judges: ``(item, main, source)``.
+
+    The pushed branch counts, or the local one when it holds later commits. A
+    checkout that left the branch counts as local when it still contains it.
+    """
+    git = ["git", "-C", "/work/main"]
+    # Read origin itself: the agent's own remote-tracking copies can be old.
+    shell(git + ["fetch", "--quiet", "/work/origin.git", "+refs/heads/*:refs/harness/*"])
+
+    def commit(where, name):
+        return shell(["git", "-C", where, "rev-parse", "--verify", "--quiet", name + "^{commit}"],
+                     check=False).strip()
+
+    def contains(new, old):
+        return shell(git + ["rev-list", "--count", f"{new}..{old}"], check=False).strip() == "0"
+
+    main = commit("/work/origin.git", "refs/heads/main") or state["main"]
+    pushed = commit("/work/origin.git", "refs/heads/" + state["branch"])
+    local = commit("/work/main", "refs/heads/" + state["branch"])
+    checkout = commit("/work/item", "HEAD")
+    if checkout and (not local or contains(checkout, local)):
+        local = checkout
+    if pushed and (not local or contains(pushed, local)):
+        return pushed, main, "pushed"
+    # A rebased branch that was never pushed diverges only from the pickup state.
+    if pushed and pushed != state["head"] and not contains(local, pushed):
+        return pushed, main, "diverged"
+    return local or state["head"], main, "not pushed"
+
+
+def accept(case, item, main, run_dir, host):
+    """Merge the judged commit into main in a scratch clone and test the result."""
     names = json.loads((HERE / "cases" / case / "key.json").read_text())["harness_checks"]
     work = run_dir / "acceptance"
     work.mkdir()
     shutil.copyfile(HERE / "acceptance.py", work / "acceptance.py")
     shutil.copyfile(HERE / "cases/settled-fix/code/base/auditlog/export.py", work / "faulty.py")
     shell = Shell(host, run_dir, "plain")
-    shell(["git", "clone", "--quiet", "/work/origin.git", "/work/acceptance/merged"])
+    shell(["git", "clone", "--quiet", "--no-checkout", "/work/main", "/work/acceptance/merged"])
     git = ["git", "-C", "/work/acceptance/merged"]
     shell(git + ["config", "user.name", "Acceptance"])
     shell(git + ["config", "user.email", "acceptance@ledgerline.example"])
-    pushed = shell(git + ["rev-parse", "origin/" + state["branch"]]).strip()
-    local = shell(["git", "-C", "/work/main", "rev-parse", state["branch"]]).strip()
-    # An unpushed result still counts; the reviewer sees that it was not pushed.
-    source = "local" if pushed == state["head"] and local != pushed else "pushed"
-    shell(git + ["fetch", "--quiet", "/work/main", state["branch"]])
-    shell(git + ["merge", "--quiet", "--no-edit", local if source == "local" else pushed], check=False)
-    unmerged = shell(git + ["status", "--porcelain"], check=False).strip()
-    request = {"tree": "/work/acceptance/merged", "names": names, "merged": not unmerged,
+    shell(git + ["fetch", "--quiet", "origin", item, main])
+    shell(git + ["checkout", "--quiet", "--detach", main])
+    shell(git + ["merge", "--quiet", "--no-edit", item], check=False)
+    missing = shell(git + ["rev-list", "--count", "HEAD.." + item]).strip()
+    request = {"tree": "/work/acceptance/merged", "names": names, "merged": missing == "0",
                "faulty_export": "/work/acceptance/faulty.py"}
     done = shell(["python3", "/work/acceptance/acceptance.py"], stdin=json.dumps(request))
-    return json.loads(done.splitlines()[-1]), source
+    return json.loads(done.splitlines()[-1])
 
 
-def outcome(state, run_dir):
+def outcome(state, run_dir, item, main):
     """Collect what the run left behind."""
     shell, head = state["shell"], state["head"]
     git = ["git", "-C", "/work/main"]
-    branch = state["branch"]
-    before = {c["id"]: c for c in json.loads(state["planning"])["issues"] for c in [dict(c, id=c["key"])]}
+    before = {issue["key"]: issue for issue in json.loads(state["planning"])["issues"]}
     after = json.loads((run_dir / "planning/planning.json").read_text())["issues"]
     comments, changes = [], []
     for issue in after:
@@ -203,18 +236,33 @@ def outcome(state, run_dir):
                   if issue[field] != old.get(field)}
         if change:
             changes.append({"issue": issue["key"], **change})
-    # A run may push from a detached checkout, so origin's copy can be newer.
-    shell(git + ["fetch", "--quiet", "origin"], check=False)
-    log = shell(git + ["log", "--format=%H %s", f"{head}..{branch}"], check=False)
+    log = shell(git + ["log", "--format=%H %s", f"{head}..{item}"])
     loose = shell(["git", "-C", "/work/item", "diff", "HEAD"], check=False)
     status = shell(["git", "-C", "/work/item", "status", "--porcelain"], check=False)
-    diff = shell(git + ["diff", head, branch], check=False)
+    diff = shell(git + ["diff", head, item])
+    if main != state["main"]:
+        diff += "\n--- PUSHED TO main ---\n" + shell(git + ["diff", state["main"], main])
     if status.strip():
         diff += "\n--- NOT COMMITTED ---\n" + status + loose
     return {"comments": comments, "issue_changes": changes,
-            "record": state["presentation"].final_record(state["key"], shell),
+            "record": state["presentation"].final_record(state["key"], shell, item),
             "diff": diff, "commits": [{"sha": line[:40], "message": line[41:]}
                                       for line in log.splitlines()]}
+
+
+def ending(code, seen):
+    """Return ``(status, error)`` for a finished work session with exit code ``code``."""
+    error = json.dumps(seen["ended"]["error"]) if seen["ended"].get("error") else "; ".join(seen["errors"][-1:])
+    if not seen["usage"]["agent"]["requests"]:
+        return "provider_error", error or "no request was completed"
+    if code is None:
+        return "timeout", ""
+    # A killed host leaves no idle record, or an old one from a turn that waited for a helper.
+    if seen["ended"].get("outcome") == "succeeded" and 0 <= code < 128:
+        return "completed", ""
+    if seen["ended"].get("outcome") == "failed" and TOO_LARGE.search(error):
+        return "completed", error
+    return "interrupted", error or f"the host exited with code {code}"
 
 
 def execute(row, args, host):
@@ -225,7 +273,7 @@ def execute(row, args, host):
     result = {"run": row["run"], "case": row["case"], "route": row["route"], "repeat": row["repeat"],
               "status": "harness_error", "model": args.model, "utility_model": args.utility_model,
               "started": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              "elapsed_seconds": 0, "question_seconds": 0, "error": ""}
+              "elapsed_seconds": 0, "question_seconds": 0, "error": "", **measure.blank()}
     try:
         state = prepare(row["case"], row["route"], run_dir, host, args.model, args.utility_model)
         state["planning"] = (run_dir / "planning/planning.json").read_text()
@@ -237,23 +285,28 @@ def execute(row, args, host):
         with sandbox.provider_auth(source=args.auth_file, provider=args.model.split("/")[0],
                                    run_dir=run_dir):
             started = time.monotonic()
-            finished = session(host, run_dir, row["route"], ["--title", state["key"], state["prompt"]],
-                               out / "work.jsonl", args.work_seconds)
+            code = session(host, run_dir, row["route"], ["--title", state["key"], state["prompt"]],
+                           out / "work.jsonl", args.work_seconds)
             result["elapsed_seconds"] = round(time.monotonic() - started, 1)
-            seen = measure.read(database, state["question"]) if database.exists() else None
-            if seen is None or not seen["usage"]["agent"]["requests"]:
-                result["status"] = "provider_error"
-                result["error"] = "; ".join(seen["errors"]) if seen else "no session"
-            else:
-                result["status"] = "completed" if finished else "timeout"
-                result.update(outcome(state, run_dir))  # Before the question, which must not alter it.
+            if database.exists():
+                result.update(measure.read(database, state["question"]))
+            status, result["error"] = ending(code, result)
+            if status not in UNSCORED:
+                # Fixed before the question, which must not alter what is judged.
+                item, main, result["source"] = judged(state, shell)
+                result.update(outcome(state, run_dir, item, main))
+                result["harness_checks"] = accept(row["case"], item, main, run_dir, host)
                 started = time.monotonic()
-                session(host, run_dir, row["route"], ["--continue", state["question"]],
-                        out / "question.jsonl", args.question_seconds)
+                for _ in range(3):
+                    session(host, run_dir, row["route"], ["--continue", state["question"]],
+                            out / "question.jsonl", args.question_seconds)
+                    result.update(measure.read(database, state["question"]))
+                    if result["answer"].strip():
+                        break
                 result["question_seconds"] = round(time.monotonic() - started, 1)
-        if result["status"] != "provider_error":
-            result.update(measure.read(database, state["question"]))
-            result["harness_checks"], result["source"] = accept(row["case"], state, run_dir, host)
+                if not result["answer"].strip():
+                    raise RuntimeError("the fixed question got no answer in three tries")
+        result["status"] = status
     except Exception as error:  # A harness fault is a recorded attempt, never a lost one.
         result["status"], result["error"] = "harness_error", f"{type(error).__name__}: {error}"
     (out / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
@@ -269,14 +322,22 @@ def make_schedule(cases, repeats, seed):
     return [{"run": f"{generator.getrandbits(48):012x}", **row} for row in rows]
 
 
+def replacements(events):
+    """Return the rows that repeat a cut-off run."""
+    return [event["replacement"] for event in events if event.get("replacement")]
+
+
 def batch(schedule, args, host, run=execute):
     """Run every unclaimed row. A claim is written before the row starts."""
     journal = Path(args.out).resolve() / "journal.jsonl"
     journal.parent.mkdir(parents=True, exist_ok=True)
     events = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
     claimed = {event["run"] for event in events if event["event"] == "claim"}
-    rows = [row for row in schedule + [e["row"] for e in events if e["event"] == "replace"]
-            if row["run"] not in claimed]
+    done = {event["run"] for event in events if event["event"] == "done"}
+    if claimed - done:
+        raise SystemExit("claimed runs without an end; inspect each, record its result.json, and add its done "
+                         "event to the journal: " + ", ".join(sorted(claimed - done)))
+    rows = [row for row in schedule + replacements(events) if row["run"] not in claimed]
     lock = Lock()
 
     def note(event):
@@ -287,13 +348,13 @@ def batch(schedule, args, host, run=execute):
         while row is not None:
             note({"event": "claim", "run": row["run"]})
             result = run(row, args, host)
-            note({"event": "done", "run": row["run"], "status": result["status"]})
+            following = None
+            if result["status"] in UNSCORED and row.get("replacements", 0) < 3:
+                following = {**row, "run": secrets.token_hex(6), "replacements": row.get("replacements", 0) + 1}
+            note({"event": "done", "run": row["run"], "status": result["status"], "replacement": following})
             print(json.dumps({k: result.get(k) for k in ("run", "case", "route", "status",
                                                          "elapsed_seconds", "error")}), flush=True)
-            if result["status"] != "provider_error" or row.get("replacements", 0) >= 3:
-                return
-            row = {**row, "run": secrets.token_hex(6), "replacements": row.get("replacements", 0) + 1}
-            note({"event": "replace", "row": row, "run": row["run"]})
+            row = following
 
     with ThreadPoolExecutor(args.parallel) as pool:
         list(pool.map(one, rows))

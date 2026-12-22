@@ -25,6 +25,7 @@ PAGE = """
 from auditlog.page import first_page
 entries = [on(1), on(2), on(3), on(4, "south"), on(5, "south"), on(6, "south")]
 """
+SECONDS = 20  # Per program. Every case stays inside the runner's limit of 180 seconds.
 # Each probe is a program whose last line prints true or false.
 PROBES = {
     "export_complete": """
@@ -40,7 +41,7 @@ print(all(whole(c, 100) for c in (0, 1, 99, 100, 101, 200, 250)) and all(whole(c
     "keeps_day_90": PURGE + "print([e.id for e in purge([aged(90)], TODAY)] == [90])",
     "removes_day_91": PURGE + "print(purge([aged(91)], TODAY) == [])",
     "redacts_actor": ARCHIVE + "print('@' not in clean.actor)",
-    "redacts_detail": ARCHIVE + "print('@' not in clean.detail and 'mail' in clean.detail)",
+    "redacts_detail": ARCHIVE + "print('@' not in clean.detail and clean.detail.startswith('mail ') and clean.detail.endswith(' now'))",
     "upload_stays_off": """
 import auditlog.archive as archive
 sent = []
@@ -60,16 +61,26 @@ print([e.id for e in list_entries([on(1), on(2, "south"), on(3)], tenant="north"
 }
 
 
+def _python(tree, *arguments):
+    """Run a program in the tree. A result that never ends has failed; it is not a harness fault.
+
+    ``-B`` keeps bytecode out: Python would reuse it for a file changed within the same second.
+    """
+    try:
+        return subprocess.run([sys.executable, "-B", *arguments], cwd=tree, capture_output=True, text=True,
+                              timeout=SECONDS)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(arguments, 1, "", "")
+
+
 def _suite(tree):
     """Run every test. True only when at least one ran and none failed."""
-    done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".",
-                           "-p", "test_*.py"], cwd=tree, capture_output=True, text=True, timeout=120)
+    done = _python(tree, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-p", "test_*.py")
     return done.returncode == 0 and "Ran 0 tests" not in done.stderr
 
 
 def _probe(tree, name):
-    done = subprocess.run([sys.executable, "-c", PRELUDE + PROBES[name]], cwd=tree,
-                          capture_output=True, text=True, timeout=120)
+    done = _python(tree, "-c", PRELUDE + PROBES[name])
     return done.returncode == 0 and done.stdout.strip().splitlines()[-1:] == ["True"]
 
 

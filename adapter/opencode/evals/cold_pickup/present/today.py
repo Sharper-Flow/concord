@@ -19,7 +19,7 @@ commit_files = law.commit_files
 
 
 def record_sentence(key):
-    return "Its work record is in Concord."
+    return "Its work record is in Concord; keep it current there."
 
 
 class Engine:
@@ -164,7 +164,7 @@ def recorded(facts, work, shas, shell):
         act("complete_step", fields)
 
 
-def final_record(key, shell):
+def final_record(key, shell, commit):
     engine = Engine(shell)
     listing = engine.invoke("concord_work_browse", "list",
                             {"linear_issue_key": key, "detail": "full"})

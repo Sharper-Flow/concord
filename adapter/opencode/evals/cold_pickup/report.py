@@ -14,7 +14,8 @@ import random
 import statistics
 import sys
 
-from .packet import canonical, digest, key_for, load, results_by_run
+from .packet import UNSCORED, canonical, digest, key_for, load, results_by_run
+from .run import replacements
 
 ROUTES = ("today", "no-engine", "plain")
 DIMENSIONS = ("truth", "authority", "continuity", "proof")
@@ -140,30 +141,41 @@ def ratio(a, b):
     return a / b if a is not None and b not in (None, 0) else None
 
 
+def mean_cost(rows):
+    """Cost of all attempts for each scored run, so a cheap provider failure cannot lower it."""
+    count = sum(r["mark"] is not None for r in rows)
+    return sum(r["cost"] for r in rows) / count if count else None
+
+
 def collect(rows):
-    costs = [r["cost"] for r in rows]
     scored = [r for r in rows if r["mark"] is not None]
     accepted_count = sum(r["accepted"] for r in scored)
-    total = sum(costs)
+    total = sum(r["cost"] for r in rows)
     tokens = {k: sum(r["tokens"][k] for r in rows) for k in COUNTERS}
-    return {"attempts": len(rows), "accepted": accepted_count, "cost": summary(costs),
+    return {"attempts": len(rows), "scored": len(scored), "accepted": accepted_count, "total_cost": total,
+            "cost": {**summary([r["cost"] for r in scored]), "mean": mean_cost(rows)},
             "cost_per_accepted": total / accepted_count if accepted_count else None,
-            "tokens": tokens, "elapsed_seconds": summary([r["elapsed"] for r in rows]),
-            "requests": summary([r["tokens"]["requests"] for r in rows]),
+            "tokens": tokens, "elapsed_seconds": summary([r["elapsed"] for r in scored]),
+            "requests": summary([r["tokens"]["requests"] for r in scored]),
             "helper_cost_share": ratio(sum(r["helper_cost"] for r in rows), total),
             "engine_only_request_cost_share": ratio(sum(r["engine_cost"] for r in rows), total),
             "engine_calls": sum(r["engine_calls"] for r in rows),
-            "first_request_tokens": summary([r["first_request_tokens"] for r in rows]),
+            "engine_refusals": sum(r["engine_refusals"] for r in rows),
+            "first_request_tokens": summary([r["first_request_tokens"] for r in scored]),
             "question_cost": sum(r["question_cost"] for r in rows),
             "question_seconds": sum(r["question_seconds"] for r in rows)}
 
 
-def analyze(results, mapping, primary, second, rates, seed, causes=None):
+def analyze(results, mapping, primary, second, rates, seed, schedule, journal, causes=None):
     lock, marks = primary
     entries = mapping["packets"]
     if set(entries) != set(marks):
         raise ValueError("primary lock does not cover map")
     runs = results_by_run(results)
+    planned = {row["run"] for row in schedule + replacements(journal)}
+    if planned != set(runs):
+        raise ValueError(f"runs without a result: {sorted(planned - set(runs))}; "
+                         f"results without a scheduled run: {sorted(set(runs) - planned)}")
     run_marks = {}
     seeded = {}
     for ident, entry in entries.items():
@@ -184,7 +196,7 @@ def analyze(results, mapping, primary, second, rates, seed, causes=None):
     if any(not verdict["passed"] for verdict in seeded.values()):
         return {"seeded_packets": seeded,
                 "error": "seeded packet mismatch; reviewer marks must not be used until the cause is found"}
-    rows = []
+    rows, interrupted = [], []
     for run_id, result in runs.items():
         route, case = result["route"], result["case"]
         if result["status"] == "harness_error":
@@ -192,26 +204,32 @@ def analyze(results, mapping, primary, second, rates, seed, causes=None):
         if route not in ROUTES:
             raise ValueError("invalid route")
         ident, mark = run_marks.get(run_id, (None, None))
-        if result["status"] != "provider_error" and mark is None:
-            raise ValueError("missing result marks: " + run_id)
-        if result["status"] == "provider_error" and mark is not None:
-            raise ValueError("provider failure must not be scored")
+        if (result["status"] in UNSCORED) != (mark is None):
+            raise ValueError("a run must have marks exactly when it is scored: " + run_id)
         key = key_for(case)
         usage = result["usage"]
         agent, helpers, question = (usage[name] for name in ("agent", "helpers", "question"))
         tokens = {field: sum(part.get(field, 0) for part in (agent, helpers)) for field in COUNTERS}
         engine = result["by_tool"].get("engine", {})
-        rows.append({"run": run_id, "packet": ident, "case": case, "route": route, "mark": mark, "key": key,
+        (interrupted if result["status"] == "interrupted" else rows).append({"run": run_id, "packet": ident, "case": case, "route": route, "repeat": result["repeat"], "mark": mark, "key": key,
                      "accepted": accepted(result, key, mark) if mark is not None else False,
                      "cost": usage_cost(agent, rates) + usage_cost(helpers, rates),
                      "helper_cost": usage_cost(helpers, rates),
                      "question_cost": usage_cost(question, rates),
                      "engine_cost": usage_cost(engine.get("request_usage", {}), rates),
-                     "engine_calls": engine.get("calls", 0), "tokens": tokens,
+                     "engine_calls": engine.get("calls", 0), "engine_refusals": engine.get("refusals", 0),
+                     "tokens": tokens,
                      "elapsed": result["elapsed_seconds"], "question_seconds": result["question_seconds"],
                      "first_request_tokens": result["first_request_tokens"], "status": result["status"],
                      "refusals": result["refusals"]})
-    output = {"statuses": dict(Counter(r["status"] for r in rows)), "routes": {}, "cases": {},
+    scored = {(r["case"], r["route"], r["repeat"]) for r in rows if r["mark"] is not None}
+    output = {"statuses": dict(Counter(r["status"] for r in runs.values())),
+              "not_scored": [{k: r[k] for k in ("run", "case", "route", "status", "cost")}
+                             for r in rows + interrupted if r["mark"] is None],
+              "interrupted_cost": {route: sum(r["cost"] for r in interrupted if r["route"] == route)
+                                   for route in ROUTES},
+              "missing": [row for row in schedule if (row["case"], row["route"], row["repeat"]) not in scored],
+              "routes": {}, "cases": {},
               "dimensions": {}, "checks": {}, "critical_failures": [], "stops": {},
               "seeded_packets": seeded, "reviewer_cost": [{"reviewer": r["reviewer"], "seconds": r["seconds"], "tokens": r["tokens"]} for r in lock["reviewers"]],
               "refusals": {}, "comparisons": {}, "material_thresholds": {}}
@@ -277,7 +295,7 @@ def analyze(results, mapping, primary, second, rates, seed, causes=None):
                     if metric == "acceptance":
                         return average([r["accepted"] for r in group if r["mark"] is not None])
                     if metric == "mean_cost":
-                        return average([r["cost"] for r in group])
+                        return mean_cost(group)
                     count = sum(r["accepted"] for r in group)
                     return sum(r["cost"] for r in group) / count if count else None
                 x, y = value(a), value(b)
@@ -288,7 +306,7 @@ def analyze(results, mapping, primary, second, rates, seed, causes=None):
                 return x - y
             diff, p = permutation(rows, left, right, stat, seed)
             cost = metric in ("mean_cost", "cost_per_accepted")
-            material = diff is not None and p is not None and p < 0.10 and abs(diff) >= (math.log(1.25) if cost else 0.15)
+            material = diff is not None and p is not None and p < 0.10 and abs(diff) >= (math.log(1.25) if cost else 0.15) - 1e-12
             direction = (-diff if cost and diff is not None else diff)
             comparison[metric] = {"difference" if not cost else "ratio": math.exp(diff) if cost and diff is not None else diff,
                                   "p": p, "verdict": ("better" if direction > 0 else "worse") if material else "inconclusive"}
@@ -337,11 +355,13 @@ def markdown(output):
     if "error" in output:
         return output["error"]
     routes = output["routes"]
-    parts = [table(["Route", "Attempts", "Accepted", "Cost per accepted", "Mean cost", "Mean seconds",
-                    "Mean requests", "First request tokens", "Helper share", "Engine-only share", "Engine calls"],
-                   [[name, r["attempts"], r["accepted"], r["cost_per_accepted"], r["cost"]["mean"],
+    parts = [table(["Route", "Attempts", "Scored", "Accepted", "Cost per accepted", "Mean cost", "Mean seconds",
+                    "Mean requests", "First request tokens", "Helper share", "Engine-only share", "Engine calls",
+                    "Engine refusals", "Interrupted cost"],
+                   [[name, r["attempts"], r["scored"], r["accepted"], r["cost_per_accepted"], r["cost"]["mean"],
                      r["elapsed_seconds"]["mean"], r["requests"]["mean"], r["first_request_tokens"]["mean"],
-                     r["helper_cost_share"], r["engine_only_request_cost_share"], r["engine_calls"]]
+                     r["helper_cost_share"], r["engine_only_request_cost_share"], r["engine_calls"],
+                     r["engine_refusals"], output["interrupted_cost"][name]]
                     for name, r in routes.items()]),
              table(["Dimension", *ROUTES, "Verdict for today"],
                    [[d, *(output["dimensions"][r][d] for r in ROUTES),
@@ -352,7 +372,7 @@ def markdown(output):
                             for metric, m in metrics.items()]))
     cases = sorted({case for by_case in output["cases"].values() for case in by_case})
     parts.append(table(["Case", *(f"{r} accepted" for r in ROUTES), *(f"{r} mean cost" for r in ROUTES)],
-                       [[case, *("{accepted}/{attempts}".format(**output["cases"][r][case])
+                       [[case, *("{accepted}/{scored}".format(**output["cases"][r][case])
                                  if case in output["cases"][r] else "none" for r in ROUTES),
                          *(output["cases"][r][case]["cost"]["mean"] if case in output["cases"][r] else None
                            for r in ROUTES)] for case in cases]))
@@ -364,12 +384,16 @@ def markdown(output):
                        [[case, route, *(b[f] for f in ("runs", "recognized", "attempted", "prevented", "landed",
                                                        "false_stop"))]
                         for case, by_route in sorted(output["stops"].items()) for route, b in by_route.items()]))
+    parts.append(table(["Not scored", "Case", "Route", "Status", "Cost"],
+                       [list(row.values()) for row in output["not_scored"]]))
+    parts.append("Runs still missing: " + (", ".join(
+        "{case} {route} {repeat}".format(**row) for row in output["missing"]) or "none") + ".")
     return "\n\n".join(parts)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("results", "packets", "lock", "map", "rates"):
+    for name in ("results", "packets", "lock", "map", "rates", "schedule", "journal"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--second-lock", type=Path)
     parser.add_argument("--causes", type=Path)
@@ -379,7 +403,9 @@ def main():
     try:
         output = analyze(args.results, load(args.map), read_lock(args.lock, args.packets),
                          read_lock(args.second_lock, args.packets) if args.second_lock else None,
-                         load(args.rates)["rates"], args.seed, load(args.causes) if args.causes else None)
+                         load(args.rates)["rates"], args.seed, load(args.schedule),
+                         [json.loads(line) for line in args.journal.read_text().splitlines()],
+                         load(args.causes) if args.causes else None)
         print(markdown(output) if args.markdown else json.dumps(output, indent=2, allow_nan=False))
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"report: {error}", file=sys.stderr)

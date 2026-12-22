@@ -1,10 +1,11 @@
 """Filesystem and credential isolation for a cold-pickup run."""
 
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 
 
 def sandbox_argv(*, bwrap, opencode_dir, run_dir, planning_server, route,
@@ -54,9 +55,25 @@ def sandbox_argv(*, bwrap, opencode_dir, run_dir, planning_server, route,
     return argv + ["--"] + list(command)
 
 
+def forget_credentials(database):
+    """Remove every credential, and its bytes, from a run's host database."""
+    if not database.exists():
+        return
+    if database.is_symlink() or database.parent.is_symlink() or database.parent.parent.is_symlink():
+        raise ValueError("the run's database points outside the run")
+    with closing(sqlite3.connect(database, timeout=30)) as connection:
+        connection.execute("DELETE FROM credential")
+        connection.commit()
+        connection.execute("VACUUM")
+        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+
 @contextmanager
 def provider_auth(*, source, provider, run_dir):
-    """Place one API-key credential in the run's OpenCode data home temporarily."""
+    """Place one API-key credential in the run's OpenCode data home temporarily.
+
+    The host copies the credential into its database, so both copies are removed.
+    """
     if not Path(source).is_absolute() or not Path(run_dir).is_absolute():
         raise ValueError("host paths must be absolute")
     try:
@@ -92,5 +109,6 @@ def provider_auth(*, source, provider, run_dir):
                 os.unlink("auth.json", dir_fd=directory)
             except FileNotFoundError:
                 pass
+            forget_credentials(target.with_name("opencode.db"))
     finally:
         os.close(directory)

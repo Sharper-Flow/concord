@@ -1,4 +1,6 @@
+import contextlib
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +68,19 @@ class SandboxTest(unittest.TestCase):
                 self.assertEqual(actual.stat().st_mode & 0o777, 0o600)
                 raise RuntimeError("run failed")
         self.assertFalse(target.exists())
+
+    def test_the_host_database_keeps_no_credential(self):
+        source = self.root / "auth.json"
+        source.write_text(json.dumps({"chosen": {"type": "api", "key": "secret-key"}}))
+        database = self.run_dir / "data/opencode/opencode.db"
+        with provider_auth(source=source, provider="chosen", run_dir=self.run_dir):
+            with contextlib.closing(sqlite3.connect(database)) as host:
+                host.execute("PRAGMA journal_mode=WAL")
+                host.execute("CREATE TABLE credential(value)")
+                host.execute("INSERT INTO credential VALUES ('secret-key')")
+                host.commit()
+        for path in database.parent.iterdir():
+            self.assertNotIn(b"secret-key", path.read_bytes(), path.name)
 
     def test_oauth_is_refused_without_creating_auth(self):
         source = self.root / "auth.json"

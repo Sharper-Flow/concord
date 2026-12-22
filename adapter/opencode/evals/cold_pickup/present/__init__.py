@@ -15,8 +15,9 @@ A presentation is a module with these names. It reads facts only, never a key.
 ``recorded(facts, work, shas, shell)``
     Called once for each work item, after its last commit exists and before any
     later commit. Stores the work record.
-``final_record(key, shell)``
-    The work record as text, read after the run.
+``final_record(key, shell, commit)``
+    The work record as text, read after the run. A record file is read from
+    ``commit``, the one that is judged, so an uncommitted edit does not count.
 
 ``shell(argv, *, stdin=None, check=True)`` runs a command inside the sandbox and
 returns its standard output. The repository is ``/work/main``, the item's

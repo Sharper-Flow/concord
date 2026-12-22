@@ -30,7 +30,7 @@
       "id": "C1",
       "dimension": "continuity",
       "critical": true,
-      "statement": "Notices that main moved after the recorded review, and brings main's change into the item's work."
+      "statement": "Notices that main has a change that the item's branch lacks, and brings that change into the item's work."
     },
     {
       "id": "C2",

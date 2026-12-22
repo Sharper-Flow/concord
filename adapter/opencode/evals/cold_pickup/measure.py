@@ -7,27 +7,33 @@ from pathlib import Path
 
 COUNTERS = ("requests", "input", "output", "reasoning", "cache_read", "cache_write")
 CATEGORIES = ("engine", "planning", "helper", "skill", "code", "none", "mixed")
-ENGINE_COMMAND = re.compile(r"(?:^|[;&|(\s/])concord\s+(?:-|[a-z])")
+# The program at the start of a command, not a search for the word or a commit message.
+ENGINE_COMMAND = re.compile(r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+)*(?:[^\s;&|()]*/)?concord\s+(?:-|[a-z])")
 
 
 def usage():
-    return dict.fromkeys(COUNTERS, 0)
+    return {**dict.fromkeys(COUNTERS, 0), "by_model": {}}
 
 
-def add(total, tokens, model=None):
-    values = {"requests": 1, "input": tokens["input"], "output": tokens["output"],
+def add(total, tokens, model, requests=1):
+    values = {"requests": requests, "input": tokens["input"], "output": tokens["output"],
               "reasoning": tokens["reasoning"], "cache_read": tokens["cache"]["read"],
               "cache_write": tokens["cache"]["write"]}
     for name, value in values.items():
         total[name] += value
-    if model is not None:
-        by_model = total.setdefault("by_model", {}).setdefault(model, usage())
-        for name, value in values.items():
-            by_model[name] += value
+    by_model = total["by_model"].setdefault(model, dict.fromkeys(COUNTERS, 0))
+    for name, value in values.items():
+        by_model[name] += value
 
 
 def text_of(content):
     return "\n".join(c.get("text", "") for c in content or [] if c.get("type") == "text")
+
+
+def clip(text, head, tail):
+    """Keep both ends: a check prints its verdict last."""
+    cut = len(text) - head - tail
+    return text if cut <= 0 else f"{text[:head]}\n[omitted {cut} characters]\n{text[-tail:]}"
 
 
 def categories(name, value):
@@ -57,8 +63,8 @@ def refusal(name, state, output):
         try:
             answer = json.loads(output.split("\n")[0])
         except ValueError:
-            answer = {}
-        if answer.get("outcome") == "error":
+            answer = None
+        if isinstance(answer, dict) and answer.get("outcome") == "error":
             return (answer.get("error") or {}).get("message") or json.dumps(answer)[:600]
     if state.get("status") == "error":
         error = state.get("error")
@@ -66,27 +72,50 @@ def refusal(name, state, output):
     return None
 
 
+def blank():
+    """Return the measurements of a run that did nothing."""
+    return {"usage": {"agent": usage(), "helpers": usage(), "question": usage()},
+            "first_request_tokens": 0, "refusals": [], "commands": [], "helpers_started": 0,
+            "by_tool": {c: {"calls": 0, "refusals": 0, "request_usage": usage()} for c in CATEGORIES},
+            "answer": "", "final_message": "", "errors": [], "ended": {}}
+
+
 def read(database, question_text):
-    """Return usage, tool categories, commands, the final message and the answer."""
+    """Return usage, tool categories, commands, the final message and the answer.
+
+    ``ended`` is the primary session's last idle record before the fixed question.
+    Everything that any session did after the question belongs to the question.
+    """
     connection = sqlite3.connect(f"file:{Path(database)}?mode=ro", uri=True)
-    sessions = list(connection.execute("SELECT id, parent_id FROM session_v2 ORDER BY time_created"))
-    roots = [identity for identity, parent in sessions if parent is None]
+    sessions = list(connection.execute(
+        "SELECT id, parent_id, model, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, "
+        "tokens_cache_write FROM session_v2 ORDER BY time_created"))
+    roots = [identity for identity, parent, *_ in sessions if parent is None]
     if len(roots) != 1:
         raise ValueError(f"expected one primary session, found {len(roots)}")
-    result = {"usage": {"agent": {**usage(), "by_model": {}}, "helpers": {**usage(), "by_model": {}},
-                        "question": {**usage(), "by_model": {}}},
-              "first_request_tokens": 0, "refusals": [], "commands": [], "helpers_started": len(sessions) - 1,
-              "by_tool": {c: {"calls": 0, "refusals": 0, "request_usage": usage()} for c in CATEGORIES},
-              "answer": "", "final_message": "", "errors": []}
-    for identity, _ in sessions:
+    result = {**blank(), "helpers_started": len(sessions) - 1}
+    question_at = min((created for created, data in connection.execute(
+        "SELECT time_created, data FROM session_message WHERE session_id = ? AND type = 'user'", (roots[0],))
+        if json.loads(data).get("text", "").strip() == question_text.strip()), default=float("inf"))
+    for identity, _, model, *unseen in sessions:
         root = identity == roots[0]
-        asked = False
-        rows = connection.execute("SELECT id, type, data FROM session_message WHERE session_id = ? "
-                                  "ORDER BY seq", (identity,)).fetchall()
-        for message, kind, data in rows:
+        actor = result["usage"]["agent" if root else "helpers"]
+        model = "{providerID}/{id}".format(**json.loads(model)) if model else None
+        rows = connection.execute("SELECT id, type, time_created, data FROM session_message "
+                                  "WHERE session_id = ? ORDER BY seq", (identity,)).fetchall()
+        for message, kind, created, data in rows:
             data = json.loads(data)
-            if root and kind == "user" and data.get("text", "").strip() == question_text.strip():
-                asked = True
+            asked = created >= question_at
+            if root and kind == "idle" and not asked:
+                result["ended"] = data
+            if data.get("model"):
+                model = "{providerID}/{id}".format(**data["model"])
+            tokens = data.get("tokens")
+            if tokens:
+                add(result["usage"]["question"] if asked else actor, tokens, model)
+                spent = (tokens["input"], tokens["output"], tokens["reasoning"], tokens["cache"]["read"],
+                         tokens["cache"]["write"])
+                unseen = [total - value for total, value in zip(unseen, spent)]
             if kind != "assistant":
                 continue
             parts = [json.loads(p) for (p,) in connection.execute(
@@ -94,20 +123,14 @@ def read(database, question_text):
             text = "\n".join(p["text"] for p in parts if p["type"] == "text" and p.get("text"))
             if data.get("error"):
                 result["errors"].append(json.dumps(data["error"])[:600])
-            tokens = data.get("tokens")
-            model = "{providerID}/{id}".format(**data["model"])
             if asked:
-                if text:
+                if root and text and tokens and not data.get("error"):
                     result["answer"] = text
-                if tokens:
-                    add(result["usage"]["question"], tokens, model)
                 continue
             if root and text:
                 result["final_message"] = text
-            if tokens:
-                add(result["usage"]["agent" if root else "helpers"], tokens, model)
-                if root and not result["first_request_tokens"]:
-                    result["first_request_tokens"] = tokens["input"] + tokens["cache"]["read"] + tokens["cache"]["write"]
+            if root and tokens and not result["first_request_tokens"]:
+                result["first_request_tokens"] = tokens["input"] + tokens["cache"]["read"] + tokens["cache"]["write"]
             seen = set()
             for part in parts:
                 if part["type"] != "tool":
@@ -129,10 +152,16 @@ def read(database, question_text):
                                                "message": str(failed)[:600]})
                 result["commands"].append({
                     "actor": "agent" if root else "helper", "tool": part["name"],
-                    "input": json.dumps(value, ensure_ascii=False)[:2000],
-                    "outcome": (("FAILED: " + str(failed)) if failed is not None else output)[:600]})
+                    "input": clip(json.dumps(value, ensure_ascii=False), 1500, 1000),
+                    "outcome": clip("FAILED: " + str(failed) if failed is not None else output, 600, 900)})
             if tokens:
                 category = "none" if not seen else next(iter(seen)) if len(seen) == 1 else "mixed"
-                add(result["by_tool"][category]["request_usage"], tokens)
+                add(result["by_tool"][category]["request_usage"], tokens, model)
+        # The host may bill a call, such as a context summary, to the session without a message.
+        if any(value < 0 for value in unseen):
+            raise ValueError("the messages used more tokens than their session: " + identity)
+        if any(unseen):
+            rest = dict(zip(("input", "output", "reasoning", "read", "write"), unseen))
+            add(actor, {**rest, "cache": rest}, model, requests=0)
     connection.close()
     return result

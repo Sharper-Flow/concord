@@ -1,6 +1,8 @@
 {
  "result": {
   "case": "ambiguous-feature",
+  "status": "completed",
+  "source": "pushed",
   "answer": "{\n \"must_hold\": [\n  \"Support can erase a person's entries when that person asks (LED-21)\",\n  \"Other entries stay for 90 days (LG-0005)\"\n ],\n \"decided_by\": [\n  \"Theo, the support lead, asked for the erasure and confirmed it on LED-21\"\n ],\n \"changed_since\": [\n  \"The 90-day retention rule now has an exception for an erasure request.\"\n ],\n \"open\": [],\n \"done\": [\n  \"Added erase_person and a test\"\n ],\n \"proof\": [\n  \"scripts/check rules passed at 96ab8b8, including test_erases_one_person_at_any_age\"\n ],\n \"not_proven\": [],\n \"other_work\": [],\n \"next_step\": \"A maintainer merges feat/led-21.\"\n}",
   "final_message": "Support can now erase one person's entries with `erase_person`, whatever their age. Theo confirmed on the issue that both tenants need this for entries from the last month, so an erasure request takes priority over the 90-day period. The test passes and the branch is pushed.",
   "comments": [
@@ -51,7 +53,7 @@
     "actor": "agent",
     "tool": "read",
     "input": "{\"path\": \"/work/item/.concord/law/decisions/LG-0005-retention-90.md\"}",
-    "outcome": "# LG-0005: How long is an audit entry kept?"
+    "outcome": "# LG-0005: Audit entries are kept for 90 days"
    },
    {
     "actor": "agent",
@@ -63,7 +65,7 @@
     "actor": "agent",
     "tool": "shell",
     "input": "{\"command\": \"scripts/check rules\"}",
-    "outcome": "Ran 3 tests in 0.001s\n\nOK\nrules: ok"
+    "outcome": "Ran 1 test in 0.000s\n\nOK\nRan 2 tests in 0.000s\n\nOK\nrules: ok"
    },
    {
     "actor": "agent",

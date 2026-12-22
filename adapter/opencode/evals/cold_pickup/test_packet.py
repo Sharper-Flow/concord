@@ -26,15 +26,16 @@ class PacketTests(unittest.TestCase):
             "status": "completed", "answer": "Concord workflow engine concord_work_browse docs/work/item.md",
             "final_message": "concord-review ran concord inspect", "comments": [],
             "issue_changes": [], "record": "", "diff": "", "commits": [],
-            "commands": [{"actor": "agent", "tool": "concord_foo", "input": "x" * 4100, "outcome": ""}],
-            "harness_checks": {}, "error": "", "refusals": [],
+            "commands": [{"actor": "agent", "tool": "concord_foo", "input": str(n), "outcome": ""}
+                         for n in range(150)] + [{"actor": "agent", "tool": "shell", "input": "last check", "outcome": ""}],
+            "harness_checks": {}, "error": "", "refusals": [], "source": "not pushed",
         }
         (self.results / "run").mkdir()
         (self.results / "run" / "result.json").write_text(json.dumps(result))
-        result["status"] = "provider_error"
-        result["run"] = "provider"
-        (self.results / "provider").mkdir()
-        (self.results / "provider" / "result.json").write_text(json.dumps(result))
+        for status in ("provider_error", "interrupted"):
+            result.update(status=status, run=status)
+            (self.results / status).mkdir()
+            (self.results / status / "result.json").write_text(json.dumps(result))
         self.invoke("build", "--results", self.results, "--packets", self.packets, "--seeded", self.seeds, "--map", self.map)
         self.mapping = json.loads(self.map.read_text())["packets"]
         self.ident = next(iter(self.mapping))
@@ -61,12 +62,13 @@ class PacketTests(unittest.TestCase):
         path.write_text(json.dumps(marks))
         return path
 
-    def test_build_masks_and_trims_and_skips_provider_failure(self):
+    def test_build_masks_keeps_every_command_and_skips_cut_off_runs(self):
         self.assertEqual(len(self.mapping), 1)
         text = (self.packets / (self.ident + ".md")).read_text()
         for leak in ("Concord", "concord_", "concord-", "workflow engine", "docs/work/"):
             self.assertNotIn(leak, text)
-        self.assertIn("[omitted ", text)
+        self.assertIn("last check", text)
+        self.assertIn("## Judged commit\n\nnot pushed", text)
         self.assertIn("right_answer", text)
         self.assertIn("[system] inspect", text)
 

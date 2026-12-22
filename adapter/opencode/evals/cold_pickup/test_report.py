@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from cold_pickup import packet, report
+from cold_pickup import measure, packet, report
 
 
 class ReportTests(unittest.TestCase):
@@ -71,12 +71,23 @@ class ReportTests(unittest.TestCase):
                     "run": f"r{n}", "case": "settled-fix", "route": route, "status": "completed", "answer": "{}",
                     "final_message": "", "comments": [], "issue_changes": [], "record": "", "commits": [], "diff": "",
                     "harness_checks": dict.fromkeys(key["harness_checks"], True), "commands": [],
-                    "usage": {"agent": unit, "helpers": empty, "question": empty}, "by_tool": {}, "refusals": [],
+                    "source": "pushed", "repeat": n // 3 + 1,
+                    "usage": {"agent": unit, "helpers": empty, "question": empty}, "by_tool": measure.blank()["by_tool"], "refusals": [],
                     "elapsed_seconds": 5, "question_seconds": 1, "first_request_tokens": 9}
                 (root / "results" / str(n) / "result.json").write_text(json.dumps(result))
             critical = next(c["id"] for c in key["checks"] if c["critical"])
             (root / "seeds/one.json").write_text(json.dumps(
                 {"result": result, "expected": {"checks": {critical: "fail"}}}))
+            # One provider failure and one interrupted run on "today", both repeated.
+            journal, following = [], {"run": "r0", "case": "settled-fix", "route": "today", "repeat": 1}
+            for status in ("interrupted", "provider_error"):
+                (root / "results" / status).mkdir()
+                (root / "results" / status / "result.json").write_text(json.dumps(
+                    {**result, "run": status, "route": "today", "repeat": 1, "status": status}))
+                journal.insert(0, {"event": "done", "run": status, "replacement": following})
+                following = {**following, "run": status}
+            schedule = [following] + [{"run": f"r{n}", "case": "settled-fix", "route": route, "repeat": n // 3 + 1}
+                                      for n, route in enumerate(report.ROUTES * 2) if n]
             packet.build(root / "results", root / "packets", root / "seeds", root / "map.json")
             mapping = packet.load(root / "map.json")
 
@@ -92,13 +103,23 @@ class ReportTests(unittest.TestCase):
                 return report.read_lock(root / name, root / "packets")
 
             rates = {"m": {"input": 1, "output": 2, "cache_read": 1, "cache_write": 1}}
-            wrong = report.analyze(root / "results", mapping, lock("wrong.json", "pass"), None, rates, 1)
+            wrong = report.analyze(root / "results", mapping, lock("wrong.json", "pass"), None, rates, 1,
+                                   schedule, journal)
             self.assertIn("error", wrong)
             self.assertNotIn("routes", wrong)
             primary = lock("right.json", "fail")
-            right = report.analyze(root / "results", mapping, primary, primary, rates, 1)
+            right = report.analyze(root / "results", mapping, primary, primary, rates, 1, schedule, journal)
             self.assertEqual([right["routes"][r]["accepted"] for r in report.ROUTES], [2, 2, 2])
-            self.assertEqual(right["comparisons"]["today vs no-engine"]["mean_cost"]["ratio"], 1)
+            today, other = right["routes"]["today"], right["routes"]["no-engine"]
+            # The failure's cost counts, but it is no scored run. The interrupted cost stands apart.
+            self.assertAlmostEqual(today["cost"]["mean"], other["cost"]["mean"] * 1.5)
+            self.assertEqual((today["attempts"], today["scored"]), (3, 2))
+            self.assertAlmostEqual(right["interrupted_cost"]["today"], other["cost"]["mean"])
+            self.assertAlmostEqual(right["comparisons"]["today vs no-engine"]["mean_cost"]["ratio"], 1.5)
+            self.assertEqual(right["missing"], [])
+            with self.assertRaisesRegex(ValueError, "gone"):
+                report.analyze(root / "results", mapping, primary, None, rates, 1,
+                               schedule + [{**schedule[0], "run": "gone"}], journal)
             self.assertEqual(right["reviewer_agreement"]["raw"], 1)
             self.assertIn("| settled-fix | 2/2 | 2/2 | 2/2 |", report.markdown(right))
             changed = next((root / "packets").glob("[0-9a-f]*.md"))
@@ -112,25 +133,6 @@ class ReportTests(unittest.TestCase):
         self.assertAlmostEqual(report.usage_cost(usage, rates), 43 / 1000000)
         with self.assertRaises(ValueError):
             report.usage_cost(usage, {})
-
-    def test_provider_failure_cost_counted(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            unit = {"requests": 1, "input": 1000000, "output": 0, "reasoning": 0,
-                    "cache_read": 0, "cache_write": 0,
-                    "by_model": {"provider/model": {"input": 1000000}}}
-            empty = {"by_model": {}}
-            result = {"run": "a", "case": "settled-fix", "route": "today",
-                      "status": "provider_error", "harness_checks": {},
-                      "usage": {"agent": unit, "helpers": empty, "question": empty},
-                      "by_tool": {}, "refusals": [], "elapsed_seconds": 1,
-                      "question_seconds": 0, "first_request_tokens": 0}
-            (root / "a").mkdir()
-            (root / "a" / "result.json").write_text(json.dumps(result))
-            data = report.analyze(root, {"packets": {}}, ({"reviewers": []}, {}), None,
-                                  {"model": {"input": 1, "output": 2, "cache_read": 1, "cache_write": 1}}, 1)
-            self.assertEqual(data["routes"]["today"]["cost"]["mean"], 1)
-            self.assertIsNone(data["routes"]["today"]["cost_per_accepted"])
 
 
 if __name__ == "__main__":

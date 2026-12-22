@@ -35,8 +35,7 @@ Their wording decides whether the method reaches the agent.
 Front-load the task and name each distinct trigger branch once. For instruction
 writing, profiles, shared instructions, skills and definition manifests are
 different branches; several synonyms for editing are not. Use the exact loadable
-skill name. When a needed method is missed, sharpen its pointer before copying
-the whole method into always-loaded text.
+skill name.
 
 ## Order the material
 
@@ -65,10 +64,11 @@ not because a document crosses a word count.
 ## Diagnose a missed result
 
 Before strengthening an instruction that is not working, find what failed. If
-the reader never loaded it, repair the pointer. If the reader loaded it but did
-not follow it, repair its clarity or feasibility. If the reader followed it
-but the method missed a task requirement, repair the method; stricter wording
-cannot supply missing coverage.
+the reader never loaded it, sharpen its pointer before copying the whole method
+into always-loaded text. If the reader loaded it but did not follow it, repair
+its clarity or feasibility. If the reader followed it but the method missed a
+task requirement, repair the method; stricter wording cannot supply missing
+coverage.
 
 ## Prune and verify
 

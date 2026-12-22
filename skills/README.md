@@ -91,7 +91,14 @@ do not measure Concord:
 - [Tracking requirements through verification](https://arxiv.org/abs/2612.26833):
   test design, review, instruction writing and retrospective.
 - [Assertion strength and coverage](https://arxiv.org/abs/2612.22284): test design.
+- [Tests derived from current code keep its bugs](https://arxiv.org/abs/2412.14137):
+  test design.
 - [Repairs for inapplicable warnings](https://arxiv.org/abs/2612.25697): review.
+- [Independent verification from the specification](https://arxiv.org/abs/2610.28667):
+  review.
+- [Workflow constraints](https://arxiv.org/abs/2608.24569) and
+  [boundary rules](https://arxiv.org/abs/2608.29028) weakened in handoffs:
+  handoff writing.
 - [Stale skill state](https://arxiv.org/abs/2611.22525): instruction writing and
   retrospective.
 

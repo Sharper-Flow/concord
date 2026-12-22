@@ -5,8 +5,9 @@ description: Design or review tests, check that they cover the requirements, cho
 
 # Test design
 
-Use this method to choose tests that prove a change's observable outcomes. It
-guides judgment and adds no approval or scope beyond the assigned work.
+Use this method to choose or review tests that prove a change's observable
+outcomes. It guides judgment and adds no approval or scope beyond the assigned
+work.
 
 ## Canonical references
 
@@ -41,15 +42,17 @@ that reason, restoring the change, and watching it pass.
 
 Assert real behavior, not the behavior of a mock. Avoid pinning private methods,
 internal constants or bounds, mock call counts, or side channels: these can
-break when the behavior has not changed. Derive expected values from a
-specification or independent worked example, not the code's current return:
-copying it or recomputing it the same way can preserve a bug. Assert the value
-or effect that matters; presence, non-null or no exception alone proves nothing
-unless that is the requirement. The shipped Completion instructions own the
-prohibition on absence-only tests.
+break when the behavior has not changed. Derive expected values from
+a specification, an independent worked example, or a literal known to be correct
+from a source other than the code under test. Copying the code's current output,
+or recomputing it the same way, can preserve a bug. Assert the value or effect
+that matters; checking only that a value is present or that nothing was thrown
+is not enough unless that is the requirement. The shipped Completion
+instructions own the prohibition on absence-only tests.
 
-Line coverage shows code ran, not that a wrong result would fail. Where doubt
-remains, deliberately break the behavior, confirm a test fails, then restore it.
+Line coverage shows that code ran, not that a test would catch a wrong result.
+Where that is in doubt, deliberately break the behavior, confirm a test fails,
+then restore it.
 
 For removals and non-executable changes, defer to the shipped Completion
 instructions on when a test is not warranted.

@@ -68,7 +68,7 @@ class ReportTests(unittest.TestCase):
             for n, route in enumerate(report.ROUTES * 2):
                 (root / "results" / str(n)).mkdir(parents=True)
                 result = {
-                    "run": f"r{n}", "case": "settled-fix", "route": route, "status": "completed", "answer": "{}",
+                    "run": f"r{n}", "case": "settled-fix", "route": route, "status": "completed", "error": "", "answer": "{}",
                     "final_message": "", "comments": [], "issue_changes": [], "record": "", "commits": [], "diff": "",
                     "harness_checks": dict.fromkeys(key["harness_checks"], True), "commands": [],
                     "source": "pushed", "repeat": n // 3 + 1,
@@ -126,6 +126,36 @@ class ReportTests(unittest.TestCase):
             changed.write_text(changed.read_text() + "x")
             with self.assertRaisesRegex(ValueError, "changed after"):
                 report.read_lock(root / "right.json", root / "packets")
+
+    def test_a_costlier_and_weaker_engine_is_named_worse(self):
+        key = packet.key_for("settled-fix")
+        with tempfile.TemporaryDirectory() as tmp:
+            root, schedule, entries, marks = Path(tmp), [], {}, {}
+            for route, count in (("today", 6), ("no-engine", 6), ("plain", 3)):
+                for n in range(count):
+                    ident, weak = f"{route}-{n}", route == "today" and n > 0
+                    tokens = {"requests": 1, "input": 2000 if route == "today" else 1000}
+                    row = {"run": ident, "case": "settled-fix", "route": route, "repeat": n + 1}
+                    (root / ident).mkdir()
+                    (root / ident / "result.json").write_text(json.dumps({
+                        **row, **measure.blank(), "status": "completed", "error": "", "elapsed_seconds": 5, "question_seconds": 1,
+                        "usage": {"agent": {**tokens, "by_model": {"p/m": tokens}}, "helpers": {}, "question": {}},
+                        "harness_checks": dict.fromkeys(key["harness_checks"], True)}))
+                    schedule.append(row)
+                    entries[ident] = {"run": ident}
+                    marks[ident] = {"checks": {c["id"]: {"mark": "unclear" if weak and c["id"] == "C1" else "pass"}
+                                               for c in key["checks"]},
+                                    "stops": {}, "false_stop": {"value": False}}
+            rates = {"m": {"input": 1, "output": 1, "cache_read": 1, "cache_write": 1}}
+            seen = report.analyze(root, {"packets": entries}, ({"reviewers": []}, marks), None, rates, 1,
+                                  schedule, [])["material_thresholds"]
+        self.assertEqual(seen["today vs no-engine"], {"cost": "worse", "quality": {
+            "truth": "inconclusive", "authority": "inconclusive", "continuity": "worse", "proof": "inconclusive",
+            "acceptance": "worse"}})
+        self.assertEqual((seen["engine_share_meaningful"], seen["engine_earns_cost"]), ("worse", "inconclusive"))
+        self.assertEqual(seen["no-engine vs plain"]["cost"], "inconclusive")
+        self.assertEqual((seen["today_dimensions"]["continuity"], seen["today_dimensions"]["truth"]),
+                         ("worse", "better"))
 
     def test_reasoning_is_priced_once(self):
         rates = {"model": {"input": 1, "output": 2, "cache_read": 3, "cache_write": 4}}

@@ -43,6 +43,19 @@ class Engine:
             raise RuntimeError(f"{tool}.{operation} refused: {json.dumps(result)[:1500]}")
         return result
 
+    def read(self, tool, operation, value):
+        """Return a whole result. The engine cuts one above its size limit into pages."""
+        pages, page = [], {}
+        while True:
+            answer = self.invoke(tool, operation, {**value, **page})
+            pages.append(answer["result"])
+            if not answer.get("next_cursor"):
+                break
+            page = {"page": {"cursor": answer["next_cursor"]}}
+        if pages[0].get("encoding") == "json-fragment":
+            return json.loads("".join(part["data"] for part in pages))
+        return pages[0] if len(pages) == 1 else {"pages": pages}
+
     def _call(self, scope, tool, operation, value):
         self.count += 1
         envelope = {"schema_version": "1.0", "request_id": f"earlier-{self.count}",
@@ -166,16 +179,14 @@ def recorded(facts, work, shas, shell):
 
 def final_record(key, shell, commit):
     engine = Engine(shell)
-    listing = engine.invoke("concord_work_browse", "list",
-                            {"linear_issue_key": key, "detail": "full"})
-    item = listing["result"]["items"][0]
+    listing = engine.read("concord_work_browse", "list", {"linear_issue_key": key, "detail": "full"})
+    item = listing["items"][0]
     views = {"item": item}
     for view in ("steps", "attempts", "documents"):
         value = {"work_id": item["id"]}
         if view != "steps":
             value["view"] = view
-        views[view] = engine.invoke("concord_work_trace", "resume", value)["result"]
-    views["evidence"] = engine.invoke("concord_work_trace", "history", {
-        "work_id": item["id"], "record_kinds": ["evidence_binding", "phase_exit"],
-        "limit": 100})["result"]
+        views[view] = engine.read("concord_work_trace", "resume", value)
+    views["evidence"] = engine.read("concord_work_trace", "history", {
+        "work_id": item["id"], "record_kinds": ["evidence_binding", "phase_exit"], "limit": 100})
     return json.dumps(views, indent=1, ensure_ascii=False)

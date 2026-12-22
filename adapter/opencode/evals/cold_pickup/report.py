@@ -228,6 +228,7 @@ def analyze(results, mapping, primary, second, rates, seed, schedule, journal, c
                              for r in rows + interrupted if r["mark"] is None],
               "interrupted_cost": {route: sum(r["cost"] for r in interrupted if r["route"] == route)
                                    for route in ROUTES},
+              "ended_with_error": {run_id: r["error"] for run_id, r in runs.items() if r["error"]},
               "missing": [row for row in schedule if (row["case"], row["route"], row["repeat"]) not in scored],
               "routes": {}, "cases": {},
               "dimensions": {}, "checks": {}, "critical_failures": [], "stops": {},

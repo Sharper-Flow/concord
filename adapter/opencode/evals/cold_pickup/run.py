@@ -31,7 +31,8 @@ CONFIG = "/work/config/opencode"
 # A request that the provider refused for its size is a result of the route.
 TOO_LARGE = re.compile(
     r"(?i)context[ _](?:window|length|size|limit)|prompt (?:is )?too long|prompt exceeds max length|"
-    r"input is too long|maximum (?:prompt|input) length|input tokens? .*exceeds|token limit exceeded")
+    r"(?:input|request) is too long|too many tokens|reduce the length of the messages|"
+    r"maximum (?:prompt|input) length|input tokens? .*exceeds|token limit exceeded")
 SMALL_HELPERS = ("concord-explore", "concord-lookup")
 
 PROMPT = (
@@ -218,6 +219,7 @@ def accept(case, item, main, run_dir, host):
     request = {"tree": "/work/acceptance/merged", "names": names, "merged": missing == "0",
                "faulty_export": "/work/acceptance/faulty.py"}
     done = shell(["python3", "/work/acceptance/acceptance.py"], stdin=json.dumps(request))
+    shutil.rmtree(work)  # The agent still gets the fixed question and must not find the tests.
     return json.loads(done.splitlines()[-1])
 
 
@@ -259,7 +261,8 @@ def ending(code, seen):
         return "timeout", ""
     # A killed host leaves no idle record, or an old one from a turn that waited for a helper.
     if seen["ended"].get("outcome") == "succeeded" and 0 <= code < 128:
-        return "completed", ""
+        # A failed exit after a good turn can hide a cut-off wait for a helper, so it stays visible.
+        return "completed", "" if code == 0 else error or f"the host exited with code {code}"
     if seen["ended"].get("outcome") == "failed" and TOO_LARGE.search(error):
         return "completed", error
     return "interrupted", error or f"the host exited with code {code}"
@@ -328,7 +331,11 @@ def replacements(events):
 
 
 def batch(schedule, args, host, run=execute):
-    """Run every unclaimed row. A claim is written before the row starts."""
+    """Run every unclaimed row. A claim is written before the row starts.
+
+    Two cut-off runs in a row stop new starts, so a spent provider quota cannot use up every
+    repeat. The same command continues the batch later.
+    """
     journal = Path(args.out).resolve() / "journal.jsonl"
     journal.parent.mkdir(parents=True, exist_ok=True)
     events = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
@@ -338,16 +345,18 @@ def batch(schedule, args, host, run=execute):
         raise SystemExit("claimed runs without an end; inspect each, record its result.json, and add its done "
                          "event to the journal: " + ", ".join(sorted(claimed - done)))
     rows = [row for row in schedule + replacements(events) if row["run"] not in claimed]
-    lock = Lock()
+    lock, cut_off = Lock(), []
 
     def note(event):
         with lock, journal.open("a") as stream:
             stream.write(json.dumps(event) + "\n")
 
     def one(row):
-        while row is not None:
+        while row is not None and len(cut_off) < 2:
             note({"event": "claim", "run": row["run"]})
             result = run(row, args, host)
+            if len(cut_off) < 2:
+                cut_off[:] = [*cut_off, row["run"]] if result["status"] in UNSCORED else []
             following = None
             if result["status"] in UNSCORED and row.get("replacements", 0) < 3:
                 following = {**row, "run": secrets.token_hex(6), "replacements": row.get("replacements", 0) + 1}
@@ -358,6 +367,8 @@ def batch(schedule, args, host, run=execute):
 
     with ThreadPoolExecutor(args.parallel) as pool:
         list(pool.map(one, rows))
+    if len(cut_off) == 2:
+        raise SystemExit("stopped after two cut-off runs in a row: " + ", ".join(cut_off))
 
 
 def main():
@@ -383,7 +394,7 @@ def main():
             command.add_argument("--schedule", required=True)
             command.add_argument("--auth-file", required=True)
             command.add_argument("--parallel", type=int, default=1)
-            command.add_argument("--work-seconds", type=int, default=2700)
+            command.add_argument("--work-seconds", type=int, default=5400)
             command.add_argument("--question-seconds", type=int, default=900)
     args = parser.parse_args()
     if args.command == "schedule":

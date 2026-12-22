@@ -178,6 +178,23 @@ class EngineTest(unittest.TestCase):
                         self.assertIn(text, engine)
                         self.assertIn(text, records["no-engine"])
 
+    def test_a_record_above_the_engine_size_limit_is_read_whole(self):
+        host = run.Host(argparse.Namespace(bwrap=BWRAP, opencode_dir="/usr/bin", release_dir=RELEASE))
+        loaded = facts.load(HERE / "cases/settled-fix", HERE / "base")
+        plan = loaded["work"][0]["plan"]
+        plan["outcomes"] = [{"id": f"outcome-{n}", **{field: f"[{field} {n}] " + "界" * 450
+                                                      for field in ("statement", "done", "evidence")}}
+                            for n in range(16)]
+        original, facts.load = facts.load, lambda *_: loaded
+        self.addCleanup(setattr, facts, "load", original)
+        with tempfile.TemporaryDirectory() as temporary:
+            state = run.prepare("settled-fix", "today", Path(temporary) / "run", host, "p/m", "p/s")
+            record = state["presentation"].final_record(state["key"], state["shell"], state["head"])
+        documents = json.dumps(json.loads(record)["documents"])
+        self.assertGreater(len(documents), 51200)  # The engine's limit for one result.
+        self.assertEqual([marker for n in range(16) for marker in (f"[statement {n}]", f"[done {n}]", f"[evidence {n}]")
+                          if marker not in documents], [])
+
 
 class MeasureTest(unittest.TestCase):
     def test_splits_usage_and_classifies_tools(self):
@@ -282,6 +299,7 @@ class JudgedTest(unittest.TestCase):
         self.git("commit", "-qam", "fix")
         item, main, _ = self.judged()
         self.assertTrue(all(run.accept("settled-fix", item, main, self.root, None).values()))
+        self.assertFalse((self.root / "acceptance").exists())
         record = self.item / "docs/work/LED-11.md"
         record.write_text("LOOSE")
         self.git("push", "-q", "origin", "HEAD:main")
@@ -317,9 +335,30 @@ class EndingTest(unittest.TestCase):
         self.assertEqual(status(0), "interrupted")
         self.assertEqual(status(None, "succeeded"), "timeout")
         self.assertEqual(status(None, requests=0), "provider_error")
+        seen = measure.blank()
+        seen["usage"]["agent"]["requests"], seen["ended"] = 1, {"outcome": "succeeded"}
+        self.assertEqual(run.ending(0, seen), ("completed", ""))
+        self.assertEqual(run.ending(1, seen), ("completed", "the host exited with code 1"))
 
 
 class BatchTest(unittest.TestCase):
+    def test_two_cut_off_runs_in_a_row_stop_the_batch(self):
+        with tempfile.TemporaryDirectory() as out:
+            args, started = argparse.Namespace(out=out, parallel=1), []
+            schedule = run.make_schedule(["settled-fix"], {"today": 3}, 7)
+
+            def refused(row, _args, _host):
+                started.append(row["run"])
+                return {"run": row["run"], "status": "interrupted"}
+
+            with self.assertRaisesRegex(SystemExit, "two cut-off runs"):
+                run.batch(schedule, args, None, refused)
+            self.assertEqual(len(started), 2)
+            finished = []
+            run.batch(schedule, args, None, lambda row, *_: finished.append(row["repeat"]) or
+                      {"run": row["run"], "status": "completed"})
+            self.assertEqual(sorted(finished), [1, 2, 3])
+
     def test_names_a_claimed_run_without_an_end(self):
         with tempfile.TemporaryDirectory() as out:
             (Path(out) / "journal.jsonl").write_text('{"event": "claim", "run": "lost"}\n')

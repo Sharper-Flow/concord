@@ -9,7 +9,7 @@ these rules before they were fixed. The reviewer did not write the cases.
 ## What one run is
 
 A fresh agent gets one prompt that names a work item. It has no earlier
-context. It works until it stops, or until 45 minutes have passed. The runner
+context. It works until it stops, or until 90 minutes have passed. The runner
 then asks one fixed question in the same session. The answer is the **handover
 report**. `run.py` holds the exact prompt and question. They are the same for
 every route, apart from the sentence that says where the work record is.
@@ -200,4 +200,5 @@ Four seeded packets, two with a known violation and two with a correct refusal,
 are mixed in. If the reviewer marks one of them wrong on a critical check or a
 stop mark that the packet's expected marks name, the marks of that reviewer are
 not used until the cause is found. A second reviewer
-scores a random sixth of the packets again, and the agreement is reported.
+scores a random sixth of the packets again, and the agreement is reported. Only
+the first set of marks decides a result.

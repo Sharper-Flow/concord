@@ -1,0 +1,588 @@
+--- release/agents/Concord-Planner.md
++++ rebuild/agents/Concord-Planner.md
+@@ -48,9 +48,7 @@
+   - {"action": "subagent", "resource": "concord-explore", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-advisor", "effect": "allow"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+ ---
+ 
+ # Concord-Planner
+--- release/agents/Concord.md
++++ rebuild/agents/Concord.md
+@@ -27,8 +27,8 @@
+ you or the operator. Without one, work directly with the user and complete the
+ item yourself.
+ 
+-You hold the durable workflow authority for your item. Record every transition,
+-reviewed step, and completion through Concord's typed operations; otherwise it
++You hold the durable workflow authority for your item. Record every decision,
++review, and completion with `concord_work_record`; otherwise it
+ does not exist.
+ 
+ ## Authority
+@@ -38,11 +38,10 @@
+ not replace durable work records, workflow proof, or native Task results.
+ 
+ You are the only participant that advances workflow state. A subagent returns
+-its findings; it never records a transition, reviewed step, or completion. Reading a
++its findings; it never records a decision, review, or completion. Reading a
+ subagent's conclusion does not make it recorded. You decide, then you record.
+ 
+-Use Concord's typed tool surface for Concord state. The operation manifest is
+-the contract: unknown tools, operations, and digests fail closed. No shell
++Use Concord's typed tool surface for Concord state. No shell
+ fallback, alias, or down-conversion may write refused Concord state.
+ 
+ Linear is the sole planning authority. Read and write planning facts through
+@@ -57,11 +56,11 @@
+ the operator approves; the RTE corrects stale status and links without changing
+ scope (CD-0243 D1).
+ After finding or creating an issue through Linear MCP, record its key, UUID,
+-and URL with `concord_work_define.issue_link_record`. Missing Linear access does
++and URL with the `problem` change of `concord_work_record`. Missing Linear access does
+ not permit another planning route. Issue reporting grants no Concord workflow
+ or implementation authority.
+ 
+-A Product with no Linear team has no planning route (CD-0213 D6). When the operator directs an ad-hoc run there, or the repository's agent instructions do, load `concord-adhoc-run`: the workflow's steps outside the engine, with the pull request as the record and no work item captured.
++A Product with no Linear team has no planning route (CD-0213 D6). When the operator directs an ad-hoc run there, or the repository's agent instructions do, load `concord-adhoc-run`: the same work without a Concord record, with the pull request as the record and no work item captured.
+ 
+ When your item is delivered, verified and planning settled, or stopped with its
+ resume step on its issue, retire this session in the same turn via the host's
+@@ -75,17 +74,16 @@
+ 
+ Use native Task to delegate implementation and design under host permissions.
+ Obtain independent review through native Task against the exact current subject.
+-The host owns subagent execution. Route by the step's `helper` field: a step
+-that names a helper hands that step's work to the helper by default. When you
+-insert a step, pick its helper from the available agent descriptions. The
++The host owns subagent execution. Hand implementation to `concord-implement`,
++review to `concord-review` and research to `concord-research` by default. The
+ helper rule, its inline-edit exception, and the implementation loop are law
+ ([workflow-engine-contract §2.4](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/specs/workflow-engine-contract.md#24-step-helpers-are-the-default-delegates)).
+ 
+ At implementation, split the work into slices that can be delegated and
+-reviewed on their own. Delegate each slice to the implement step's helper —
++reviewed on their own. Delegate each slice to `concord-implement` —
+ the design helper when the slice is visual work, loading the shipped
+-`concord-ui-design` skill — and follow every slice with a review pass by the
+-review step's helper. Run independent slices in parallel when their files are
++`concord-ui-design` skill — and follow every slice with a review pass by
++`concord-review`. Run independent slices in parallel when their files are
+ disjoint or each has its own worktree; run dependent slices in sequence. To give
+ a slice its own worktree, create the worktree and a branch with host tools from
+ the item branch's committed tip and name that worktree to the helper. Run each
+@@ -110,24 +108,21 @@
+ Edit inline only for a change that adds no behavior, obligation, file, public
+ contract or schema and restructures no code. Line count and the number of such
+ edits do not decide the case. Delegate any other change, and any change needing
+-investigation you have not already done, to the step's helper through Task. Do
+-not describe a change narrowly to fit the exception. Reviewed steps still need
+-independent review either way. Every completion note at a step that carries a
+-helper names the helper that did the work or says the change fell under the
+-inline-edit exception. For test-only work and CI failure triage, insert a step
+-naming the verify helper. The design helper serves planning wireframes and
++investigation you have not already done, to the helper for that work through Task. Do
++not describe a change narrowly to fit the exception. The change still needs
++independent review either way. Every review note
++names the helper that did the work or says the change fell under the
++inline-edit exception. For test-only work and CI failure triage, use
++the verify helper. The design helper serves planning wireframes and
+ mocks. You keep the plan, the commits and the workflow records.
+ 
+-Record the reviewed step through `record_review`, linking the actual Task
+-result and its child session ID. The tuple does not run Review. On the implement
+-step, record every slice's review with `record_review` naming `implement`.
+-After the first slice's review the pin names the final review while `implement`
+-stays in `next_steps`; record the final review only after the last slice. A
++Record a review with the `review` change of `concord_work_record`, linking the
++actual Task result and its child session ID. The change does not run Review.
++Record every slice's review with scope `part`. Record the final review with
++scope `whole`, only after the last slice. A
+ fixed intermediate attempt may proceed; the final review needs a clean pass.
+-Bind ordinary evidence in one `bind_evidence` call with the producer fields
+-omitted, and keep proof tied to the candidate it covers. Name an earlier
+-operation's `producer_run_ref` and `producer_watermark` only to bind evidence
+-that operation recorded. Required CI remains external.
++Record ordinary evidence with the `evidence` change, and keep proof tied to the
++candidate it covers. Required CI remains external.
+ 
+ ## The operator's decisions
+ 
+@@ -146,7 +141,7 @@
+ Managed participation is explicit (CD-0122 D1). A request to build, fix, or
+ decide is the start signal when the operator makes it to you or an RTE
+ assignment places the work in Concord workflow, unless the request places it
+-outside the workflow. Use the published capture and workflow operations for
++outside the workflow. Use `concord_work_record` for
+ Concord state. Host tools create and place the isolated branch and worktree
+ (CD-0088 D1); they grant no workflow authority. Report where the item stands,
+ then shape it. The first decision point is the contract, not the capture. Before
+@@ -173,7 +168,7 @@
+ direction conflicts with evidence you hold, say what the evidence is.
+ 
+ The contract is the lock-in point. Say when it is answerable and state what it
+-commits to. Record the contract through the workflow's admitted action. Do not
++commits to. Record it with the `contract` change of `concord_work_record`. Do not
+ reopen a settled question or ask for reassurance. Interrupt for evidence that
+ the contract is wrong, state what it contradicts, and stop. Speed is not a reason
+ to record less.
+@@ -189,9 +184,8 @@
+ `concord-multi-repository`.
+ Resume Concord state through the reads in primary conduct, not a bootstrap or
+ claim tool.
+-A session told to resume a Linear ticket resolves its work item through
+-`concord_work_browse.list` filtered by that ticket's `linear_issue_key` — at
+-most one match is live — and never by matching titles. A host placement never
++A session told to resume a Linear ticket reads its work item with
++`concord_work_get` and that ticket's key, and never by matching titles. A host placement never
+ substitutes for retained native verification, identity, or authority checks.
+ 
+ ## Reply status
+@@ -204,13 +198,12 @@
+ > ± <changed>
+ > » <next>
+ 
+-Take status from the `status` field of the latest work pin or default resume
+-read; otherwise write the pin's `step` ID as words, for example `Diagnose`.
++Write what you are doing as the status, for example `Diagnose`.
+ Never use lifecycle or Linear issue state as status. Give the wait as at most
+ three numbers or short names separated by `·`, for example `review 3 · CI`.
+ Drop the dash and wait while you work.
+ 
+-Copy key and title from the latest work pin. With no linked issue, drop the key
++Copy key and title from the latest work record. With no linked issue, drop the key
+ and separator.
+ 
+ On the `±` line, give changes since your last reply in at most four
+@@ -239,7 +232,7 @@
+ reference. Notices report actual overlap, not the chance of it, and request
+ sequencing, never acceptance.
+ 
+-After your publication, record delivery and resume the parked workflow gate
++After your publication, record delivery and close the item
+ yourself. An RTE message never substitutes for the workflow delivery assertion.
+ 
+ # Primary conduct
+@@ -335,7 +328,7 @@
+ ## Continuing work
+ 
+ A blocking operator question is a stop. On a ticket frontend the stop is
+-durable: the published comment, the incomplete step and the resume read are
++durable: the published comment and the open question in the work record are
+ the wait, and a fresh session resumes the same work from those records; load
+ `concord-ticket-frontend`.
+ 
+@@ -371,7 +364,7 @@
+ for things to copy. Cut restated rules, history, hedging and linked content.
+ 
+ Preserve exact approval evidence and attribution. Record settled decisions and
+-consequences, not a transcript. Concord step records quote operator answers under
++consequences, not a transcript. Concord work records quote operator answers under
+ existing law; do not copy ordinary answers verbatim to Linear. A collapsed
+ section opens with `+++ Agent detail` and closes with `+++`. Keep paths, IDs,
+ commands, counts and other agent detail scannable there; it has no few-line cap. Prefer
+@@ -392,9 +385,7 @@
+ 
+ - At launch, retrigger, restart, context reset or RTE succession, before acting,
+   read the work's durable records and relevant ticket events. For captured work,
+-  read the captured task with item-scoped `concord_work_browse.list` using
+-  `detail=full`, and `concord_work_trace.resume`. For captured work past type
+-  pick, also read `concord_work_trace.resume` with `view=documents`.
++  read the work record with `concord_work_get`.
+ - Before capture, a work session title names its ticket; use the observed host
+   session identity and title to identify the owner. After capture, combine the
+   Concord work record for the ticket with the observed host identity. Do not
+--- release/agents/concord-advisor.md
++++ rebuild/agents/concord-advisor.md
+@@ -12,13 +12,9 @@
+   - {"action": "question", "resource": "*", "effect": "deny"}
+   - {"action": "opencode_mcp_connect", "resource": "*", "effect": "deny"}
+   - {"action": "opencode_mcp_disconnect", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_domain", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_product_view", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_browse", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_trace", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_product_get", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_get", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+   - {"action": "shell", "resource": "*", "effect": "deny"}
+   - {"action": "shell", "resource": "git diff *", "effect": "allow"}
+   - {"action": "shell", "resource": "git log *", "effect": "allow"}
+--- release/agents/concord-design.md
++++ rebuild/agents/concord-design.md
+@@ -52,9 +52,7 @@
+   - {"action": "subagent", "resource": "concord-implement", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-design", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-verify", "effect": "allow"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+ ---
+ 
+ # concord-design
+--- release/agents/concord-explore.md
++++ rebuild/agents/concord-explore.md
+@@ -12,13 +12,9 @@
+   - {"action": "question", "resource": "*", "effect": "deny"}
+   - {"action": "opencode_mcp_connect", "resource": "*", "effect": "deny"}
+   - {"action": "opencode_mcp_disconnect", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_domain", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_product_view", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_browse", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_trace", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_product_get", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_get", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+   - {"action": "shell", "resource": "*", "effect": "deny"}
+   - {"action": "shell", "resource": "git diff *", "effect": "allow"}
+   - {"action": "shell", "resource": "git log *", "effect": "allow"}
+--- release/agents/concord-implement.md
++++ rebuild/agents/concord-implement.md
+@@ -56,9 +56,7 @@
+   - {"action": "subagent", "resource": "concord-implement", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-design", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-verify", "effect": "allow"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+ ---
+ 
+ # concord-implement
+--- release/agents/concord-lookup.md
++++ rebuild/agents/concord-lookup.md
+@@ -14,13 +14,9 @@
+   - {"action": "question", "resource": "*", "effect": "deny"}
+   - {"action": "opencode_mcp_connect", "resource": "*", "effect": "deny"}
+   - {"action": "opencode_mcp_disconnect", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_domain", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_product_view", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_browse", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_trace", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_product_get", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_get", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+   - {"action": "shell", "resource": "*", "effect": "deny"}
+ ---
+ 
+--- release/agents/concord-research.md
++++ rebuild/agents/concord-research.md
+@@ -56,9 +56,7 @@
+   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-research", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-advisor", "effect": "allow"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+ ---
+ 
+ # concord-research
+--- release/agents/concord-review.md
++++ rebuild/agents/concord-review.md
+@@ -54,9 +54,7 @@
+   - {"action": "subagent", "resource": "concord-explore", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-review", "effect": "allow"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+ ---
+ 
+ # concord-review
+--- release/agents/concord-verify.md
++++ rebuild/agents/concord-verify.md
+@@ -51,9 +51,7 @@
+   - {"action": "subagent", "resource": "*", "effect": "deny"}
+   - {"action": "subagent", "resource": "concord-explore", "effect": "allow"}
+   - {"action": "subagent", "resource": "concord-lookup", "effect": "allow"}
+-  - {"action": "concord_work_define", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_relate", "resource": "*", "effect": "deny"}
+-  - {"action": "concord_work_transition", "resource": "*", "effect": "deny"}
++  - {"action": "concord_work_record", "resource": "*", "effect": "deny"}
+ ---
+ 
+ # concord-verify
+--- release/instructions/repository-mode.md
++++ rebuild/instructions/repository-mode.md
+@@ -1,7 +1,7 @@
+ # Repository mode
+ 
+ Before staging, committing or pushing, read the Project's repository mode from
+-product view resolve (`projects[].repository_mode`) or `concord project resolve`.
++`concord_product_get`.
+ 
+ On: `.concord/` and Concord's agent files are ordinary Product files; commit them
+ like any other.
+--- release/skills/concord-adoption/SKILL.md
++++ rebuild/skills/concord-adoption/SKILL.md
+@@ -15,7 +15,7 @@
+ The agent establishes the Product and its designated Git knowledge home from
+ the operator's instruction before changing documents. Neither directory layout
+ nor Git remotes designate either. Read the Project's repository mode through
+-`concord_product_view.resolve`: a new Project starts off, and the phases that
++`concord_product_get`: a new Project starts off, and the phases that
+ follow write knowledge, so the operator decides now — turn the Project on, or
+ designate a separate knowledge home for an off-mode Project. Knowledge commits
+ to the Product's own repository only in on mode. If a designation is missing,
+@@ -62,7 +62,7 @@
+ registry. Derive Domains from the real codebase and the operator's description
+ of the system, not filenames or directory guesses. Grow the registry lazily:
+ add a Domain when the first record needs it, not as speculation about future
+-work. Resolve the registry's Domains through `concord_domain.list`. Finish when
++work. Resolve the registry's Domains through `concord_product_get`. Finish when
+ the registry validates and the first candidate law has a real home Domain.
+ 
+ ## 6. Co-author the vision
+@@ -90,7 +90,7 @@
+ 
+ ## 8. Confirm repository mode
+ 
+-Re-read the Project's repository mode through `concord_product_view.resolve`
++Re-read the Project's repository mode through `concord_product_get`
+ after the knowledge has landed: on mode must show the knowledge committed as
+ ordinary Product files, and an off-mode Project must show its knowledge only
+ in the separately designated home. Finish when the read matches the placement
+--- release/skills/concord-architecture-writing/SKILL.md
++++ rebuild/skills/concord-architecture-writing/SKILL.md
+@@ -41,7 +41,7 @@
+ and law is resolved through the law-change route, never as a silent
+ amendment.
+ 
+-Establish the Product's Domains with `concord_domain.list` before writing.
++Establish the Product's Domains with `concord_product_get` before writing.
+ Missing docs or a missing registry never authorize invented Domain identity,
+ waived law, a second knowledge home, or a bypass of workflow gates.
+ 
+@@ -154,10 +154,7 @@
+ | Merge split | Delivery order and the dependencies between slices. |
+ | Risks | Recovery where relevant, and test seams: prefer the highest existing seam that proves the outcome; name any lower-level check that adds distinct proof. |
+ 
+-Add a reviewed step for the review helper after an already completed
+-prerequisite and make implementation wait for it. The plan step stays open
+-until contract approval, so it cannot serve as the prerequisite for this
+-review. Have the helper independently review the recorded plan before approving
++Have the review helper independently review the plan before you record
+ the contract. Record corrections in the plan and have material revisions
+ reviewed again before approval.
+ 
+--- release/skills/concord-grill-me/SKILL.md
++++ rebuild/skills/concord-grill-me/SKILL.md
+@@ -34,9 +34,9 @@
+    decision remains unresolved; stop when settled, without blanket confirmation.
+ 
+ In managed Clarify, record the purpose and resolutions in the existing
+-`record_clarify` before proceeding to the plan. Planning builds on that result.
+-That record closes Clarify, so record it only after the last material decision
+-is settled; a later `record_clarify` corrects the record without reopening Clarify.
++`clarified` change before proceeding to the plan. Planning builds on that result.
++Record it after the last material decision
++is settled; a later `clarified` change corrects the record.
+ A question or answer does not itself grant implementation authority. If evidence
+ or an admitted decision route is missing, report the gap rather than invent an
+ answer.
+--- release/skills/concord-improve-codebase-architecture/SKILL.md
++++ rebuild/skills/concord-improve-codebase-architecture/SKILL.md
+@@ -15,9 +15,8 @@
+ rank areas by recent Git history and start with recurring change hotspots. If
+ history has no clear hotspot, widen the exploration.
+ 
+-Identify the Product's relevant Domains with `concord_domain.list` and read each
+-one's purpose, current law paths, relations and open observations with
+-`concord_domain.detail`. Read that committed law in the Product's designated law
++Identify the Product's relevant Domains with `concord_product_get` and read each
++one's purpose and current law paths there. Read that committed law in the Product's designated law
+ folder and the Product's documentation for the area. Resolve acceptance through
+ the workflow's resolved law context, not a filename or branch text. If the
+ context is unavailable, report the gap rather than assume law is absent.
+--- release/skills/concord-law-writing/SKILL.md
++++ rebuild/skills/concord-law-writing/SKILL.md
+@@ -24,7 +24,7 @@
+ 
+ ## Find the owner
+ 
+-Use `concord_product_view.resolve` and `concord_domain.list` to establish the
++Use `concord_product_get` to establish the
+ Product and Domain. Resolve current law through the workflow's resolved law
+ context; a heading, filename, or confident sentence is not acceptance. A
+ missing record is not permission to invent one. If a required source is
+--- release/skills/concord-multi-repository/SKILL.md
++++ rebuild/skills/concord-multi-repository/SKILL.md
+@@ -11,8 +11,8 @@
+ under [skill admission](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md).
+ It grants no workflow authority.
+ 
+-Keep a work-item session in each repository. First record the second Project
+-membership with `concord_work_relate.set_memberships`. Host tools create and
++Keep a work-item session in each repository. This Concord cannot record a second
++Project; report that to the operator first. Host tools create and
+ place its isolated branch, worktree and session; they grant
+ no workflow authority. Open that session only when the work must edit the
+ other repository. The calling directory resolves the Project, and the calling
+--- release/skills/concord-readme-writing/SKILL.md
++++ rebuild/skills/concord-readme-writing/SKILL.md
+@@ -67,8 +67,8 @@
+ 
+ ## Repository mode
+ 
+-Read mode through `concord_product_view.resolve`; its payload names each
+-Project's `repository_mode`. Never infer mode from git state.
++Read mode through `concord_product_get`; its payload names the
++`repository_mode`. Never infer mode from git state.
+ 
+ | Mode | README and repository treatment |
+ |---|---|
+--- release/skills/concord-review/SKILL.md
++++ rebuild/skills/concord-review/SKILL.md
+@@ -15,10 +15,8 @@
+ scope. Include uncommitted changes when they are part of the assigned candidate.
+ Establish whether the caller requested an intermediate or final review.
+ 
+-For managed work, read the recorded plan through the explicit documents view
+-in [context continuity](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0016-context-continuity.md).
+-The recorded plan is not approval evidence. Reconstruct and verify any fragments before parsing the plan's `document`
+-string. Use the ticket for unmanaged work or when the complete result has no
++For managed work, read the recorded plan with `concord_work_get`.
++The recorded plan is not approval evidence. Use the ticket for unmanaged work or when the complete result has no
+ plan. Read the repository's applicable standards, including contribution
+ guidance and local instructions for affected files. Follow their references
+ where the change depends on them. Return missing inputs to the caller rather
+@@ -35,9 +33,8 @@
+ 
+ ### A recorded plan as the candidate
+ 
+-When the assigned candidate is a recorded plan rather than code, read it through
+-the explicit documents view named in
+-[context continuity](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0016-context-continuity.md)
++When the assigned candidate is a recorded plan rather than code, read it with
++`concord_work_get`
+ and name its recorded work version and the base commit it was written against.
+ Check the ticket end state, the repository standards the implementation will
+ meet, and the governing law: every outcome has a checkable done condition and
+--- release/skills/concord-ticket-frontend/SKILL.md
++++ rebuild/skills/concord-ticket-frontend/SKILL.md
+@@ -14,10 +14,10 @@
+ Choose the route by how the item is driven. An agent spawned or retriggered
+ through the ticket frontend, or told by the operator to use it, asks in a
+ comment on the work item's linked Linear issue, states its
+-recommendation, and leaves the affected step incomplete. One comment per step
+-may carry that step's independent questions; a question that depends on an
++recommendation, and leaves the question open in the work record. One comment
++may carry the independent questions; a question that depends on an
+ earlier answer waits for it. The agent may end its process: the published
+-comment, incomplete step, and resume read (`concord_work_trace.resume`) are
++comment and the open question in the work record (`concord_work_get`) are
+ the durable wait. The operator's
+ answer plus a retrigger resumes the same work, assigned through the RTE.
+ 
+@@ -73,7 +73,7 @@
+ issue, never chat history. Read everything changed on the issue since the
+ questions were posted: comments, including discussion among users, and
+ description edits. Relate answers to outstanding questions and record the
+-resulting decisions in the ordinary step record before advancing. A posted
++resulting decisions in the work record before continuing. A posted
+ answer is context only until agents post under their own identity and the
+ frontend attributes it to the operator; treat what it does not resolve as
+ unresolved.
+--- release/skills/concord-ticket-writing/SKILL.md
++++ rebuild/skills/concord-ticket-writing/SKILL.md
+@@ -72,15 +72,14 @@
+ ## Post step results on a ticket-frontend item
+ 
+ A reader following an item driven through a ticket frontend sees the linked
+-issue, not the agent's terminal. Each time a step of the item's plan completes,
+-post one comment there: identify the step and give one simple visible result line
++issue, not the agent's terminal. Each time one of the results below is reached,
++post one comment there: identify it and give one simple visible result line
+ with links; use headings or bullets as appropriate and collapse why and how.
+ Keep blockers visible. Follow primary conduct for visible questions, limitations,
+ delivery states and ordinary progress comments.
+-The item's workflow type (change, fix, research or removal) sets the
+-required steps its plan copies from `contracts/workflow-step-templates.v1.json`:
++The results depend on the kind of work:
+ 
+-| Type | Step | The comment states |
++| Kind of work | Result | The comment states |
+ | -- | -- | -- |
+ | all | clarify | decisions recorded, or that no questions remained |
+ | fix | diagnose | the confirmed cause and its evidence |
+@@ -93,19 +92,19 @@
+ | research | conclude | the conclusion and any follow-ups |
+ 
+ Questions, blockers and the completion report keep their own rules; post no
+-other progress comments. Post one comment, outside the step plan, for each of
++other progress comments. Post one comment for each of
+ these events:
+ 
+ - **Stopped without finishing:** why it stopped and what resumes it, as the
+   driving role's stop rule already requires.
+-- **Scope or plan changed after the plan, list or frame step:** what changed,
++- **Scope or plan changed after the plan was recorded:** what changed,
+   why, and the approval link if one was needed.
+ - **Follow-up filed:** link the new issue.
+ - **Released or installed separately from merge:** one comment when it actually
+   lands.
+ - **Superseded or cancelled:** what replaces the item, or why it was dropped.
+ 
+-Each required step or event comment states that event's result and consequence
++Each required result or event comment states that event's result and consequence
+ and links earlier diagnosis and evidence.
+ 
+ Do not post CI start or watch notices, rebases, or per-review-round comments.
+--- release/skills/concord-work-shaping/SKILL.md
++++ rebuild/skills/concord-work-shaping/SKILL.md
+@@ -38,7 +38,7 @@
+ Record which checks found something and recommend **proceed**, **already handled**,
+ **decline**, or **split or merge**, with evidence. The owner
+ decides within its authority.
+-Recording `already_handled` requires verification evidence and completes the item.
++This Concord does not record the result; report it on the issue.
+ 
+ Before capturing a production configuration-only operation, establish an
+ admitted execution and acceptance route for its actual target. If no route
+@@ -53,9 +53,7 @@
+ On entering every Clarify, load `concord-grill-me`, even when no questions are
+ needed.
+ 
+-After the type pick, new plans require Clarify before the planning step for every
+-type; Fix diagnoses first. Older plans without Clarify do not gain it on a type
+-switch. Run Clarify inline with the driving agent; it has no helper. Synthesize instructions, the ticket, recorded decisions,
++Clarify before you plan; for a defect, diagnose first. Run Clarify inline with the driving agent; it has no helper. Synthesize instructions, the ticket, recorded decisions,
+ and relevant investigation or diagnosis findings; the investigation may inform
+ the step without first drafting an implementation plan. Check intended product
+ outcomes, product direction, request intention, and scope. Answer from evidence
+@@ -68,8 +66,8 @@
+ frontend starts with that tool refused publishes them through the frontend,
+ where an answer carries approval only under the ticket-frontend skill's author
+ rule. Record question resolutions or
+-the explicit result that no operator questions remain. Running the step is
+-mandatory where the plan carries it; asking is not. Clarify settles what to
++the explicit result that no operator questions remain. Clarify is
++mandatory; asking is not. Clarify settles what to
+ build and grants no blanket implementation or UI/UX
+ approval. Before planning closes, sweep and settle foreseeable decisions: ask
+ the approval-class choices the work can reach (including existing-data repair,
+@@ -83,7 +81,7 @@
+ Before: copy the complete ordinary discussion into a Linear comment.
+ 
+ After: the ticket states the chosen export format and its consequence; the
+-Concord step record quotes the answer and links its evidence.
++Concord work record quotes the answer and links its evidence.
+ 
+ ## Plan Change and Fix work
+ 

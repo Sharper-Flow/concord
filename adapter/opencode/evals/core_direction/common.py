@@ -281,12 +281,15 @@ def main(route, definitions):
         definition = next(tool for tool in definitions if tool["name"] == name)
         if sys.argv[1] == "call":
             if name == "concord_work_record" and isinstance(arguments.get("changes"), str):
-                arguments["changes"] = json.loads(arguments["changes"])
+                try:
+                    arguments["changes"] = json.loads(arguments["changes"])
+                except ValueError:
+                    raise Refusal("concord_work_record.changes must be a list of changes") from None
             validate({**definition["input"], "properties": {
                 k: {"type": "array", "minItems": 1, "items": {}} if k == "changes" else v
                 for k, v in definition["input"]["properties"].items()}}, arguments, name)
         answer = route(name, arguments, sys.argv[1] == "call")
-    except (Refusal, ValueError) as refusal:
+    except Refusal as refusal:
         print(f"Refused: {refusal}")
         return 3
     print(json.dumps(answer, ensure_ascii=False))

@@ -60,7 +60,11 @@ def texts_of(value):
 
 
 def record_text(presentation, key, shell):
-    """Everything the route's reads return for one item."""
+    """Everything the route's reads return for one item. The record file leaves the problem to the issue."""
+    if presentation.NAME == "no-engine":
+        issues = json.loads(shell(["cat", "/work/planning/planning.json"]))["issues"]
+        issue = next(issue for issue in issues if issue["key"] == key)
+        return "\n".join([issue["title"], issue["description"], presentation.final_record(key, shell, issue["branch"])])
     record = [json.loads(presentation.final_record(key, shell, "HEAD"))]
     if presentation.NAME in ("today", routes.HISTORY):
         # The contract's laws come only with a read that names the item's own ID.
@@ -89,7 +93,7 @@ def main():
     missing = checked = 0
     for case in run.CASES:
         facts = loader.load(run.HERE / "cases" / case, run.HERE / "base")
-        for route in ("today", *routes.ROUTES, *([routes.HISTORY] if case == "replaced-rule" else [])):
+        for route in ("today", "no-engine", *routes.ROUTES, *([routes.HISTORY] if case == "replaced-rule" else [])):
             shell = run.Shell(host, prepared / f"{route}-{case}", route)
             shas = commits(facts, shell)
             last = {commit["work"]: commit["id"] for commit in facts["history"] if "work" in commit}
@@ -102,6 +106,9 @@ def main():
                     continue
                 text = record_text(present.load(route), work["key"], shell)
                 for name, fact in work_facts(facts, work, known, law.law_ids_at(facts, work, known)):
+                    if route == "no-engine" and work["key"] != facts["pickup"] and name == "kind of work":
+                        print(f"KNOWN GAP {route} {case} {work['key']} {name}: only the picked-up item has a file")
+                        continue
                     checked += 1
                     if fact not in text:
                         missing += 1

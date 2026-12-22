@@ -1,6 +1,12 @@
-"""The trial routes, added to the cold-pickup runner without a change to it."""
+"""The trial routes, added to the cold-pickup runner without a change to it.
+
+``CORE_DIRECTION_RELEASE_COPY`` may name a copy of the installed release. A run then mounts that copy at
+the installed path, so an upgrade of the host during a batch does not change the later runs.
+"""
 
 import json
+import os
+import re
 import sys
 import types
 from pathlib import Path
@@ -70,14 +76,47 @@ def presentation(route):
         if work["stage"] == "merged":
             return
         seen = 0
-        for batch in changes(route, facts, work, shas, law.law_ids_at(facts, work, shas)):
+        laws = law.law_ids_at(facts, work, shas)
+        if work["key"] == facts["pickup"] and work["stage"] != "captured":
+            shell.rules_at_pickup = laws
+        for batch in changes(route, facts, work, shas, laws):
             seen = call(shell, "seed", "concord_work_record",
                         {"key": work["key"], "seen": seen, "changes": batch})["version"]
 
-    module.recorded = recorded
-    module.final_record = lambda key, shell, commit: json.dumps(
-        call(shell, "call", "concord_work_get", {"key": key}), indent=1, ensure_ascii=False)
+    def final_record(key, shell, commit):
+        answer = call(shell, "call", "concord_work_get", {"key": key})
+        # As in today's presentation: a rule that was there at pickup is the earlier agent's statement.
+        answer["rules_in_contract"] = {"at_pickup": getattr(shell, "rules_at_pickup", []),
+                                       "at_end": answer["record"].get("contract", {}).get("laws", [])}
+        return json.dumps(answer, indent=1, ensure_ascii=False)
+
+    module.recorded, module.final_record = recorded, final_record
     return module
+
+
+def with_all_facts(render):
+    """Add two facts that the baseline's record file left out: the kind of work and the contract's rules."""
+    from cold_pickup.present import law
+
+    def rendered(facts, work, shas):
+        text = render(facts, work, shas).replace("\n- Type: ", f"\n- Kind: {work['kind']}\n- Type: ", 1)
+        if work["stage"] == "captured":
+            return text
+        return text + "\n## Rules that the contract names\n\n" + "".join(
+            f"- {identifier}\n" for identifier in law.law_ids_at(facts, work, shas))
+
+    return rendered
+
+
+def with_refusals(refusal):
+    """Count a refusal of a prototype, which is plain text, like one of the engine."""
+    def found(name, state, output):
+        message = refusal(name, state, output)
+        if message is None and name.startswith("concord_") and output.startswith("Refused: "):
+            return output.removeprefix("Refused: ")
+        return message
+
+    return found
 
 
 def history_presentation():
@@ -102,7 +141,8 @@ def history_presentation():
 
 def install():
     """Teach the runner the routes. Return the runner module."""
-    from cold_pickup import present, run
+    from cold_pickup import measure, packet, present, run
+    from cold_pickup.present import record_file
     if ROUTES[0] in present.ROUTES:
         return run
     for route in ROUTES:
@@ -110,9 +150,23 @@ def install():
         sys.modules["cold_pickup.present." + route] = presentation(route)
     present.ROUTES[HISTORY] = HISTORY
     sys.modules["cold_pickup.present." + HISTORY] = history_presentation()
+    record_file.render = with_all_facts(record_file.render)
+    measure.refusal = with_refusals(measure.refusal)
+    packet.REPLACEMENTS = ((re.escape(MOUNT) + r"[^\s\"'`<>]*", "[system path]"), *packet.REPLACEMENTS)
     host_config, base_argv = run.host_config, run.Host.argv
+    copy = os.environ.get("CORE_DIRECTION_RELEASE_COPY")
 
     def argv(self, run_dir, route, command, extra=()):
+        return pinned(routed(self, run_dir, route, command, extra), self.release_dir)
+
+    def pinned(argv, release):
+        mount = ["--ro-bind", str(release), str(release)]
+        at = next((n for n in range(len(argv) - 2) if argv[n:n + 3] == mount), None)
+        if copy and at is not None:
+            argv[at + 1] = copy
+        return argv
+
+    def routed(self, run_dir, route, command, extra):
         if route not in ROUTES:
             return base_argv(self, run_dir, "today" if route == HISTORY else route, command, extra)
         mounts = ("--ro-bind", str(HERE), MOUNT, "--setenv", "CORE_DIRECTION_ROUTE", route,
@@ -121,9 +175,13 @@ def install():
         return base_argv(self, run_dir, "today" if route == "evolve" else "plain", command, (*mounts, *extra))
 
     def configured(route, host, run_dir, model, small_model):
-        config = host_config(route, host, run_dir, model, small_model)
+        source = types.SimpleNamespace(release_dir=copy or host.release_dir)
+        config = host_config(route, source, run_dir, model, small_model)
+        target = run_dir / "config/opencode"
+        if "plugins" in config:
+            config["plugins"] = [f"file://{host.release_dir}/adapter/opencode"]
+            (target / "opencode.json").write_text(json.dumps(config, indent=2) + "\n")
         if route in ROUTES:
-            target = run_dir / "config/opencode"
             texts.apply(route, target)
             config["plugins"] = [f"file://{MOUNT}/plugin"]
             (target / "opencode.json").write_text(json.dumps(config, indent=2) + "\n")

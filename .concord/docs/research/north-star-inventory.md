@@ -133,8 +133,9 @@ Five checks shaped this version.
    not chosen: 16 marked `replace` or `remove` and 8 marked `keep`. 1 of the 16 would have lost a rule, 5 rows had a
    wrong or missing fact, and 18 were clean. All 6 faults are corrected here. With only 16 rows, the true share of
    `replace` and `remove` rows that lose something could be as high as about 30%.
-   To repeat the draw, use the data at commit `60b866200dd8a1f4528a7c9b2cc3669e2141a1c4`, sort each group by kind and
-   ID, and call Python's `random.Random` with that commit ID as the seed: `sample` 16, then `sample` 8.
+   To repeat the draw, take the data file at commit `931cd379444f93cbc44e1db2c134d49ac6870a72` and sort each group by kind and ID.
+   Seed Python's `random.Random` with the text `60b866200dd8a1f4528a7c9b2cc3669e2141a1c4`, then call `sample` for 16 and
+   `sample` for 8.
 
 Two other attempts were thrown away: one reviewer opened the inventory too early, and one opened rows before it fixed
 a sample.

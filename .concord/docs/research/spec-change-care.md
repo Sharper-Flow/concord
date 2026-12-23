@@ -7,7 +7,9 @@ observable promise can be lasting if the operator expressly reserves it, or
 current design otherwise. Current design is temporary if it names an end
 condition. Existing approval rules still apply.
 
-## Pilot decision to propose
+The bounded comparison has run. See the [result and current recommendation](spec-change-care-pilot-result.md).
+
+## Pilot scope
 
 > Concord will test, on a small set of mixed rules, whether stating committed
 > behavior separately from implementation helps agents find affected consumers
@@ -129,7 +131,7 @@ pass. Also record unnecessary approvals or coordination, unsupported claims,
 and reading and review cost. Consider wider use only if both split-arm
 readers avoid the same material miss the baseline readers make, without new
 material errors or needless gates. An inconclusive result means no wider
-labeling. This check is proposed, not run.
+labeling. The [result](spec-change-care-pilot-result.md) applies this threshold.
 
 ## What the blind trial can answer
 
@@ -187,4 +189,4 @@ reader still cannot say what breaks.
 
 This is a Concord hypothesis, not a prescribed ADLC category. It adds no
 approval tier, compatibility promise, storage model, or placement decision.
-The pilot and its test wording are not approved or enacted.
+The pilot was approved and run; the wording tested was not approved as law.

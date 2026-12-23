@@ -492,7 +492,14 @@ func workflowRetainedRecordOwner(plan *WorkflowStepPlan, actionID string, record
 		return "", false
 	}
 	owner := workflowPlanDeclaringStep(plan, actionID)
-	return owner, owner != "" && records[actionID]
+	if owner == "" {
+		return "", false
+	}
+	if records[actionID] {
+		return owner, true
+	}
+	step, found := stepByID(plan.Steps, owner)
+	return owner, actionID == "record_plan" && owner == "plan" && found && !workflowPlanStepOpen(*plan, step) && slices.Contains(WorkflowStepPlanTemplateActions(plan.Type, owner), actionID)
 }
 
 func workflowPlanFrontierActionOwner(plan *WorkflowStepPlan, actionID string) string {

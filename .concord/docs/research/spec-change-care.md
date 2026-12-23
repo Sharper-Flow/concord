@@ -7,7 +7,14 @@ observable promise can be lasting if the operator expressly reserves it, or
 current design otherwise. Current design is temporary if it names an end
 condition. Existing approval rules still apply.
 
-## Decision to propose
+## Pilot decision to propose
+
+> Concord will test, on a small set of mixed rules, whether stating committed
+> behavior separately from implementation helps agents find affected consumers
+> and the proof a change needs. The pilot changes no law, approval, or existing
+> check. Wider use needs a separate decision based on the results.
+
+## Wording to test, not proposed for approval
 
 > A rule in Concord's own Product law separates committed behavior from
 > implementation where it contains both. Committed behavior is an observable
@@ -18,7 +25,7 @@ condition. Existing approval rules still apply.
 > An agent changing committed behavior identifies who relies on it and updates
 > affected consumers and their proof, following every applicable compatibility
 > and cutover rule. An agent changing only implementation preserves the
-> committed behavior.
+> committed behavior and amends any current rule the change would contradict.
 >
 > This distinction changes the care a change needs, not who approves it. It is
 > separate from whether a rule is lasting, current, or temporary. Both kinds
@@ -105,15 +112,24 @@ First justify and amend the rule through its existing route. Conversely,
 changing an adapter's readback method does not require moving clients when
 the same reconciliation guarantee and proof still hold.
 
-Before requiring labels or migrating the corpus, compare readers given the
-same rules and proposed changes with and without the new distinction. Score
-whether they identify the changed promise, affected consumers, required
-proof and existing authority, and whether they ask for approvals or migration
-that the change does not need. Include a stable interface with a replaced
-implementation, a changed promise with a live consumer, and an internal
-shape that current law expressly fixes. Adopt a stronger presentation only
-if it prevents material misses without needless coordination. This check
-is proposed, not run.
+Before running the comparison, fix four cases from Concord's rules. Include
+an unchanged interface with a new implementation, a changed promise with a
+live consumer not named by the rule, a protection needed by recovery, and an
+internal shape the current rule expressly fixes. Use the same task, code,
+model, budget and check instructions in both arms. Give one arm the current
+presentation and the other the split. Use two independent readers per arm;
+no reader sees both. This is a small directional check, not a performance
+estimate.
+
+Write the expected answers before any run. An independent reviewer who did
+not author the cases scores anonymized answers against that key. A material
+miss is a missed affected consumer, dropped protection, omitted applicable
+proof or cutover, or mistaken authority that could let an invalid change
+pass. Also record unnecessary approvals or coordination, unsupported claims,
+and reading and review cost. Consider wider use only if both split-arm
+readers avoid the same material miss the baseline readers make, without new
+material errors or needless gates. An inconclusive result means no wider
+labeling. This check is proposed, not run.
 
 ## What the blind trial can answer
 
@@ -141,12 +157,17 @@ interface with a consumer, and a protection carried by ordinary current design.
   [Concord keeps the ID for a compatible amendment](../../law/decisions/CD-0036-breaking-law-cutovers.md#d2-amendment-and-replacement).
   The pilot preserves Concord's route: it is checking consumer impact, not
   changing who decides or adopting Atlas's successor mechanism.
-- **Vary evidence by the change, not by a rule's permanence.** Atlas's
+- **Evidence bands are separate from permanence.** Atlas's
   [obligation-bands entry](https://github.com/Sharper-Flow/agentic-atlas/blob/552e270465648d7c1004480b70ac4771440787db/library/concord/obligation-bands.md#L13-L23)
   describes [Concord's existing maturity and audience bands](../../law/decisions/CD-0006-concord-root-product-policy.md#d4-proportional-rigor-uses-independent-obligation-bands).
   They concern applicable evidence, not who may change a given rule. The
   Atlas entry reports acceptance, not operational effectiveness, and is not
   evidence from another Product.
+- **A recorded consumer list is not proof of completeness.** In Atlas's
+  [interface-consumer walkthrough](https://github.com/Sharper-Flow/agentic-atlas/blob/552e270465648d7c1004480b70ac4771440787db/lessons/advance-scope-changes.md#L7-L19),
+  checking recorded dependencies misses a new consumer. The lesson calls for
+  consumer discovery when the set may have changed. These are paper examples,
+  not measured failures or evidence that any particular discovery method works.
 - **Test the decision, not the presence of a label.** The
   [rule-lifecycle synthesis](https://github.com/Sharper-Flow/agentic-atlas/blob/552e270465648d7c1004480b70ac4771440787db/syntheses/rule-lifecycle.md#L10-L27)
   distinguishes writing a rule from following it. The
@@ -166,4 +187,4 @@ reader still cannot say what breaks.
 
 This is a Concord hypothesis, not a prescribed ADLC category. It adds no
 approval tier, compatibility promise, storage model, or placement decision.
-The quoted wording remains a candidate, not approved text.
+The pilot and its test wording are not approved or enacted.

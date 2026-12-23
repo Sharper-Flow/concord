@@ -42,7 +42,6 @@ The same current rule excerpts:
 
 1–2. Result envelope §1–2.
 - Committed behavior: A result has exactly one typed `ok` or `error` outcome. `ok` means the requested logical operation completed; `error` means it did not produce a successful logical result. No `success` boolean exists and prose never owns result classification. `next_cursor` is an opaque token or `null` and is always present.
-- The rule does not fix how the producer obtains continuation state.
 
 3. CD-0242 D2.
 - Committed protection: Recovery uses verified snapshots. Cleanup never removes the newest verified snapshot or one unfinished recovery needs.

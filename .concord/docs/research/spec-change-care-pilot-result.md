@@ -68,7 +68,7 @@ The operator's request to show a difference remains. Three ways to do that:
 > approval, review, or compatibility duty.
 
 The operator approved the wording above for Concord's own Product law. The
-approved authority wording stays unchanged. The proposed clarity entry in the
+approved authority wording stays unchanged. The approved clarity entry in the
 [lasting list](lasting-requirements-proposal.md#initial-list-approved-exact-wording)
 reflects that choice and received separate exact approval. Nothing here
 enacts law, changes scope for another Product, or selects a folder layout.

@@ -1,6 +1,13 @@
 # Which Product rules may an agent replace?
 
-**Recommendation for decision:** distinguish rules by who may change them,
+**Status:** the operator later approved the
+[exact reservation wording and five lasting requirements](lasting-requirements-proposal.md)
+and the [conditional presentation wording](spec-change-care-pilot-result.md),
+for Concord's own Product rules only. Nothing is enacted. The analysis below
+predates those approvals; the [proposed build order](#proposed-build-order)
+follows from them.
+
+**Recommendation:** distinguish rules by who may change them,
 not who wrote them. The operator reserves lasting outcomes or protections
 explicitly. An agent can replace current design in scope, with a reason and
 independent review. Temporary design follows that same authority and names when
@@ -86,9 +93,13 @@ Those are different questions.
 
 We inspected the law tree at `a939f740635376878fbd925cd6b173e9ea9f0bbf`;
 the tree is unchanged at `18ccd3b61603f220fa7fac03053099df65867b64`.
-All 139 paths have source ranges in the [candidate index](rule-permanence-index.tsv).
-The 3,980 rows refer to 3,822 distinct path/range pairs; multiple clauses can
-share a range.
+The original candidate index covered all 139 files. Its 3,980 rows named 3,822
+distinct path/range pairs and included 72 exact duplicate rows; the counts
+below include them. The index is not kept here because its labels are
+provisional and no conclusion depends on a single row. The exact file is
+[retained at its original commit](https://github.com/Sharper-Flow/concord/blob/ba3c20d52d6691332e49e3c2e7f295d9f821d86d/.concord/docs/research/rule-permanence-index.tsv)
+(SHA-256 `a14c11ffa95fbecd946abadd63ac8ac7c9e0f57467cbb2b20d997bc4d18afc1b`).
+
 There are 128 `derived` and 11 `legislated` files. A scan for a bold `Approval:`
 heading found one in 70 `derived` and 8 `legislated` files. The heading test
 counts a heading, not an operator decision, let alone intent to reserve a rule.
@@ -111,13 +122,43 @@ counts of obligations or expiry decisions. No automated label authorizes a
 change. The inventory is not evidence of completeness below file coverage;
 some ranges overlap or contain more than one obligation.
 
-The index uses source path and inclusive line range at the pinned tree.
+The original index used source path and inclusive line range at the pinned tree.
 `authority_signal` means the extraction spotted an attribution or an
 operator-only claim that needs checking; `-` does not prove absence.
 `effect_to_check` is a triage hint for reviewing removal, not a finding that
 a class does or does not apply. `temporary_rule` points to a candidate for
 checking whether its end condition actually happened. Neither the date in a
 header nor the existence of a later release proves expiry.
+
+### Rebuilding a comparable inventory
+
+These steps produce a comparable inventory, not the original bytes. This report
+does not record the original extraction prompt, model settings or sample
+selection.
+
+1. Read every file under `.concord/law/` at
+   `a939f740635376878fbd925cd6b173e9ea9f0bbf`. Expect 139 files.
+2. For each candidate clause, record the path relative to `.concord/law/`, the
+   inclusive one-based start and end lines, and one primary role from the table
+   above. Ranges may overlap.
+3. Where the text suggests it, record the values below; otherwise use `-`.
+   - `timing`: `temporary_rule`, `reopen_trigger`, `runtime_condition` or
+     `not_temporary`
+   - `authority_signal`: `review`
+   - `effect_to_check`: `production_or_customer_data`, `security`,
+     `product_direction`, `ui_ux` or `spending`
+4. Write tab-separated columns in this order: `path`, `start`, `end`,
+   `text_role`, `timing`, `authority_signal`, `effect_to_check`. Check that
+   every file appears and every range is in bounds. Report exact duplicates and
+   ranges with several roles.
+5. Draw 120 ranges with a recorded seed. A second reviewer, without seeing the
+   first labels, judges whether each range fully or partly matches its source
+   and assigns a role.
+6. Report exact role agreement, then agreement with mechanism and procedure
+   treated as one role. Compare with the original 70/120 and 90/120, and with
+   its 111 full and 9 partial source matches.
+7. Record the model, prompt, settings and seed. Compare distributions and
+   agreement with the original, not row identity.
 
 ### What can go on a lasting list?
 
@@ -261,6 +302,19 @@ owner verifies setup and scores the runs without sharing the keys. This is a
 test of register presentation, not folder separation or write enforcement.
 Treat an engine incompatibility as a limitation of that arm, not a scored
 result for the proposed structure.
+
+## Proposed build order
+
+1. Enact the approved wording inside the existing law files. Reconcile it in
+   the same change with CD-0243 D3 and D4, CD-0230 D4 and the current approval
+   gates. This step does not depend on placement.
+2. Decide placement after the blind trial reports and the core direction is
+   settled.
+3. Sort the existing rules in reviewed batches. Keep current protections and
+   give each temporary rule an end condition a reader can verify.
+4. Verify cold pickup, effects on consumers and operator stops before rollout.
+
+Another Product adopts the model only through its own decision.
 
 ## External evidence and reversal conditions
 

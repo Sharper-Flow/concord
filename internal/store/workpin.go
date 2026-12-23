@@ -317,6 +317,11 @@ func workPinFrontierActionIDsTx(ctx context.Context, tx *sql.Tx, workID string, 
 
 func workPinReplacementActionIDsTx(ctx context.Context, tx *sql.Tx, workID string, plan *WorkflowStepPlan, records map[string]bool, ids []string) ([]string, error) {
 	var retainedActions []string
+	if !records["record_plan"] {
+		if _, eligible := workflowRetainedRecordOwner(plan, "record_plan", records); eligible {
+			retainedActions = append(retainedActions, "record_plan")
+		}
+	}
 	for action := range records {
 		// Review is admitted as a step attempt, not as a retained record.
 		if action == "record_review" {

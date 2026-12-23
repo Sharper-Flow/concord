@@ -369,6 +369,13 @@ step keeps admitting the first delivery recording. Once recorded, this
 section's current-record replacement owns delivery corrections. Neither route
 bypasses the completion gate, which still refuses a missing prerequisite
 where that prerequisite is required.
+
+In a nonterminal workflow, a completed `plan` step that declares `record_plan`
+for the active type still admits the first plan record, as after a type switch.
+The ordinary action checks still apply. The write leaves the step, its attempts
+and instance state unchanged. Once recorded, the ordinary replacement
+rules apply; revising a plan requires a reason.
+
 A record-only replacement holds the current step, instance state and lifecycle;
 it does not repeat the original forward transition. In particular,
 `record_delivery` replaces a completed item's reported delivery links without
@@ -614,7 +621,8 @@ dispatcher performs this order:
 1. Check that the action is available; refuse structurally until the item's
    workflow instance holds a readable state: before a type is picked only the
    intake prelude actions are available; after the pick, the plan's derived
-   frontier admits its actions ([section 2](#2-workflow-type-templates-and-step-plans)).
+   frontier admits its actions ([section 2](#2-workflow-type-templates-and-step-plans));
+   off-frontier actions follow [§4.2](#42-ordinary-retry-and-record-correction).
 2. Validate the closed action ID and payload against the action catalog's
    entry. Existing-record replacement follows §4.2.
    Unknown fields, missing fields, or wrong bounds return `invalid_input`
@@ -660,7 +668,7 @@ dispatcher performs this order:
 |---|---|---|
 | Unknown action or step in the action catalog, or an invalid action definition | `invariant_violation` | `reread_entities` |
 | Undeclared or missing action payload field | `invalid_input` | `correct_request` |
-| Action not declared on a frontier step (wrong graph step) | `invalid_transition` | `reread_entities` |
+| Action not admitted on a frontier step or under §4.2 (wrong graph step) | `invalid_transition` | `reread_entities` |
 | Stale expected work version | `version_conflict` | `reread_entities` |
 | Incomplete actor tuple | `unauthorized` | `contact_operator` |
 
@@ -839,6 +847,8 @@ workflow actions and reading prepared state for capture.
   (criterion 1).
 - `WF37-action-availability-before-register` checks that `confirm_premise`
   before type pick returns `invalid_transition` and leaves state unchanged.
+- `internal/store.TestWorkflowTypeSwitchRecordsFirstPlan` checks the first plan
+  record after a type switch, preserved plan state, pin and revision rules (§4.2).
 - `WF19-completion-one-transaction` injects a completion append conflict and
   asserts no completion effect or terminal metadata remains and the lifecycle
   stays in progress (criterion 2).

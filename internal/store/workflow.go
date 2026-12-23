@@ -678,7 +678,7 @@ func workflowPlanDeclaringStep(plan *WorkflowStepPlan, actionID string) string {
 }
 
 // foldWorkflowRetainedRecordTx admits an event-level write of a record owner
-// off the frontier while its current record exists (§4.2).
+// off the frontier under the same eligibility rule as action admission (§4.2).
 func foldWorkflowRetainedRecordTx(ctx context.Context, tx *sql.Tx, workID string, plan *WorkflowStepPlan, stepID, actionID string) (bool, error) {
 	if !workflowRecordAction(actionID) || !workflowStepDeclaresAction(plan, stepID, actionID) {
 		return false, nil
@@ -687,7 +687,8 @@ func foldWorkflowRetainedRecordTx(ctx context.Context, tx *sql.Tx, workID string
 	if err != nil {
 		return false, err
 	}
-	return records[actionID], nil
+	owner, eligible := workflowRetainedRecordOwner(plan, actionID, records)
+	return eligible && owner == stepID, nil
 }
 
 func foldWorkflowActionStarted(ctx context.Context, tx *sql.Tx, event Event) error {

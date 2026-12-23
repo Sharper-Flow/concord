@@ -1,9 +1,16 @@
 # Which Product rules may an agent replace?
 
-**Recommendation for decision:** keep only operator-reserved requirements in
-`.concord/law/` and put current design outside it. Keep both in the same
-Product knowledge home. Show the kind at each read, not just in the file.
-Choosing that structure does not approve a new reservation rule or any entry.
+**Recommendation for decision:** distinguish rules by who may change them,
+not who wrote them. The operator reserves lasting outcomes or protections
+explicitly. An agent can replace current design in scope, with a reason and
+independent review. Temporary design follows that same authority and names when
+it ends. A rule with no recorded operator decision reserving it defaults to
+current design. Approval of a past contract or implementation does not reserve
+its clauses. The six approval classes still apply to the effect of a change.
+
+The decision is about meaning, change authority and the default, not folder
+placement. Choosing this model does not approve a new reservation rule or any
+entry.
 Giving a rule a new operator-only status outside today's six classes adds an
 approval and narrows CD-0243 D3's retirement discretion for that rule. Under
 D2 the operator must approve the exact wording separately, including what
@@ -119,8 +126,11 @@ decision. Match the statement, scope, duration, and actor. Check whether a
 later decision changed those facts. Mere use of “permanent,” a `legislated`
 mark, a coordinator's approval, and approval of a contract containing a rule
 are not enough. Disagreement or missing attribution is a review finding, not
-permission to remove an existing protection. A specifically reserved gate can
-remain operator-owned even if its current implementation does not need to last.
+permission to remove an existing protection. Keep that protection or show how
+its replacement preserves it. Missing attribution alone is not a reason to ask;
+apply the consequence test and honor recorded operator decisions. A specifically
+reserved gate can remain operator-owned even if its current implementation does
+not need to last.
 
 | Candidate or group | Source and limit |
 |---|---|
@@ -139,31 +149,31 @@ proposed reservation to its specific evidence and expose what changing it
 would newly require. Also identify current reservations affected by the
 migration so none disappears by omission.
 
-## Structures compared
+## Placement options
 
 | Structure | At a cold read | Enforcement and migration | Loading and portability |
 |---|---|---|---|
 | Mark each rule in the existing law body | Clear if the actual mark arrives alongside the sentence. A title, fragment or contract reference can lose it. | Existing IDs stay. A checker must parse the marks, spot omissions and verify operator evidence; prose still shares one acceptance path. | No extra lookup for marked text. Every reader and exporter needs the grammar; mixed legacy prose is expensive to mark correctly. |
 | Separate sections within a law file | Clear in a full page. Extracts can omit a heading and still look binding. Mixed ownership lives in one edit boundary. | File-level admission and review are easy to retain, but the reviewer or checker must attribute changed clauses and distinguish a move from a retirement. | Fits Markdown and keeps links stable, but loads unrelated design with a reservation. Fragile for imported docs and arbitrary slices. |
 | One operator register; current design retains existing paths | The register gives a bounded answer by stable ID, including when body text is missing. Other files still arrive as accepted law, so the agent needs a clear reconciliation rule. | One place to check additions and removals. If the register and law body both state a requirement, duplicate text can drift. Preserving the engine may require accepting that the trial measures presentation only. | Can load a short register up front; repeated source text has a cost. Other Products can adopt the presentation before replacing their paths. |
-| **Separate operator law from current design** | The path says why the rule binds, and the read carries the kind even without the path. A temporary design also carries its end condition. | A small operator-owned set can use one evidence and review boundary. More migration work: separate files with mixed clauses, update resolvers, contract references and proof bindings, and prove no current obligation went absent. | Load only applicable requirements and current design; avoid a second full corpus or an unbounded always-loaded register. Products with a designated Git home can share the rule; off-mode repositories without one must not invent local Product law. |
+| Separate operator law from current design | The path says why the rule binds, and the read carries the kind even without the path. A temporary design also carries its end condition. | A small operator-owned set can use one evidence and review boundary. More migration work: separate files with mixed clauses, update resolvers, contract references and proof bindings, and prove no current obligation went absent. | Load only applicable requirements and current design; avoid a second full corpus or an unbounded always-loaded register. Products with a designated Git home can share the rule; off-mode repositories without one must not invent local Product law. |
 
-Prefer separation because an agent cannot put a design there by choosing a
-stronger adjective. Separation does not itself prove that the operator
-approved a record; the write boundary must check that separately. Use a
-thin rule lookup in existing Product context, served with stable IDs, kind,
-canonical locator and enough text to make the immediate decision. A complete
-small register can be loaded once in the fixture. At Product scale a resolver
-must be able to distinguish “not reserved in the authoritative revision” from
-“the read did not have enough context.” A missing read is not that distinction.
+Separate placement is a provisional technical preference: a path can make the
+kind visible before an agent reads a sentence. It does not prove the operator
+approved the record. The first full-context probe scored sentence labels at
+32/32 on reserved rules, versus 8/32 for the combined register and moved path.
+The revised wording reached 32/32; the exercise does not establish a winner.
+Leave placement open until the blind trial and core direction are settled.
+The trial compares a bundled register presentation, so a production folder
+split would still need its own integration evidence.
 
-Reconsider separation if a source-bound in-file format preserves the kind
-through every real read and supports equally reliable change verification at
-materially lower migration and context cost. Reject a folder split that
-cannot preserve in-flight acceptance, reviewable design changes and
-subject-bound proof. Do not ship the path names as a compatibility alias.
-The case for separation is structural; the exploratory tests below do not
-favor it over sentence labels or establish that it is safer.
+Whatever the location, serve stable IDs, kind, canonical locator and enough
+text in ordinary Product context. Distinguish “not reserved in the authoritative
+revision” from “the read did not have enough context.” Do not equate a missing
+read with a complete list. Prefer a source-bound in-file format if real reads
+carry the kind and verify changes as reliably at materially lower cost. Reject
+any placement change that loses in-flight acceptance, reviewable design changes
+or subject-bound proof. Do not retain a second path as a compatibility alias.
 
 ## What stops new accidental rules
 
@@ -196,7 +206,22 @@ favor it over sentence labels or establish that it is safer.
 
 The prompt, response and scoring records for the exploratory probes and the
 120-range spot check are not published in this report. The figures below are
-unreproducible diagnostics, not comparative acceptance evidence.
+unreproducible diagnostics, not comparative acceptance evidence. The saved
+response rows identify explicit OpenAI model requests and mark calls without a
+model override as `default`; they do not record effective provider/model for
+individual default calls. Times below are retained result-write times in UTC,
+not per-call timestamps.
+
+| Batch | OpenAI GPT-6 Luna low | OpenAI GPT-6.1 Terra low | Inherited default (not independently attributed) | Results written (UTC, Dec 23, 2026) |
+|---|---:|---:|---:|---|
+| Authority, first wording (960) | 480 | 240 | 240 | 01:19:50 |
+| Authority, revised wording (768) | 384 | 192 | 192 | 01:26:05 |
+| Next action (405) | 270 | 90 | 45 | 01:20:08 |
+
+No batch explicitly selected `zai-coding-plan`. The host logged a parent
+session switch from Anthropic Claude Opus 5.6 to OpenAI GPT-6.2 Sol at 01:21:54
+UTC. That is contextual evidence, not provider attribution for default model
+calls. No further probes ran to fill the logging gap.
 
 A synthetic authority probe used 16 scenarios across two invented Products,
 five presentations, three levels of available context and four model draws

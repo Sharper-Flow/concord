@@ -252,9 +252,6 @@ const workflowReviewAttributionTeaching = "For a reviewed step, set reviewer to 
 const workflowStepReviewTeaching = "The work pin's step_reviewed applies only to the pin's named step; for another step read steps[].reviewed from concord_work_trace.resume. For an unreviewed step omit reviewer, result, commit, and link; for a reviewed step supply all four."
 
 func validateStepPlanAttemptsShape(step WorkflowPlanStep, refuse func(string) error) error {
-	if len(step.Attempts) > 64 {
-		return refuse("plan step holds too many attempts")
-	}
 	for _, attempt := range step.Attempts {
 		if len(attempt.Note) < 2 || len(attempt.Note) > 4096 || attempt.CompletedAt == "" || attempt.CompletionSeq < 0 {
 			return refuse("plan step attempt is invalid")

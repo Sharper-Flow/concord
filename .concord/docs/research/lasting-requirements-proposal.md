@@ -1,11 +1,12 @@
 # Candidate reservation wording and initial lasting requirements
 
-Research proposal. The operator chose the model: explicit reservations,
-current design by default, and verified expiry for temporary design.
-The exact reservation wording and initial list below are separate decisions.
+The operator chose the model and approved the exact reservation wording below
+for Concord's own rules. The initial list is a separate, pending decision.
 The citations support the proposed outcomes; the list decision asks whether
-those outcomes should be lasting. Neither decision is in force. This proposal does not select a folder layout or
-authorize changing existing law, approval gates, code, or production data.
+those outcomes should be lasting. Nothing is enacted. Applying the reservation
+model to another Product needs its own decision. This research does not select
+folder placement or authorize changing law, approval gates, code, or production
+data.
 
 ## First decision: the reservation rule
 
@@ -44,7 +45,7 @@ already requires exact wording when changing what needs operator approval.
 |---|---|---|
 | A person or agent picking up a change managed by Concord can tell, without the prior session, what must be true, who decided it, what is still open, and what proves it. | The operator approved the wording in the [Concord North Star](../product-vision.md#north-star): “anyone, person or agent, can pick up a change cold and know what must be true, who decided it, what is still open and what proves it, at the lowest cost per accepted change.” The candidate leaves cost in the vision rather than reserving it as an obligation. [CD-0242](../../law/decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) separately records that the operator required fresh-session recovery without full workflow history. | An agent could no longer use Concord's deletion exemption to remove this pickup outcome. Product-vision changes already require approval. Changing the records or recovery mechanism while preserving pickup does not trigger this reservation. |
 | An agent reading a Concord rule can tell who may change it and whether it is a lasting requirement, current design, or temporary design. | The operator's request to distinguish forever requirements from for-now requirements, and subsequent selection of the authority model, are retained in the item evidence. The [research report](rule-permanence.md) states the selected distinction without adopting a mechanism. | Removing the distinction from the agent's available context, even when framed as reducing prompt or record size. Moving or abbreviating the presentation while keeping the answer clear does not trigger this rule. |
-| Concord must detect slop and dead code and see it through to removal, in the same change for bloat that change introduced and through follow-up to closure for unrelated cleanup. | [Concord priorities](../../law/constitution/priorities.md#constraints) quotes “Not allowing slop or dead code to continue existing or go unnoticed”; its surrounding text, not the quotation, says the constraint must not change. [R1](../../law/constitution/priorities.md#appendix-a-conflict-rules-approved-by-the-operator-2026-10-16) records the operator's words: “if the bloat was made by the fix then remove, otherwise create a follow up tech debt item”. | Dropping detection or allowing known slop or dead code to remain indefinitely, even as an internal policy change. The text preserves the follow-up route; methods can change without this approval. |
+| Concord's own development must find and remove slop and dead code: in the same change for bloat that change introduced, and through follow-up to closure for unrelated cleanup. | [Concord priorities](../../law/constitution/priorities.md#constraints) quotes “Not allowing slop or dead code to continue existing or go unnoticed”; its surrounding text, not the quotation, says the constraint must not change. [R1](../../law/constitution/priorities.md#appendix-a-conflict-rules-approved-by-the-operator-2026-10-16) records the operator's words: “if the bloat was made by the fix then remove, otherwise create a follow up tech debt item”. | Dropping detection or allowing known slop or dead code to remain indefinitely, even as an internal policy change. The text preserves the follow-up route; methods can change without this approval. |
 
 The list does not make a particular cost target, review method, store,
 workflow, test count, product integration, or file location permanent.

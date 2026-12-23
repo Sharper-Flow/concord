@@ -2,13 +2,15 @@
 
 Repair the wrong mechanism, not a wrapper, special case or second path around it.
 When a fix adds a case to a rule, ask whether the rule is right, including a rule
-in Product law. A law blocks a better design only where the operator's recorded
-decision or stated preference settles that point, or the change falls in one of
-the six operator approval classes (CD-0243 D2). Neither the `derived` mark nor
-past operator approval of the law's text settles that alone. Otherwise, within
-your assigned scope, replace the law in the same change, record why, and get
-independent review. Until it merges, the old law binds all other work and how you
-deliver this change. Never merge work that contradicts a law it leaves in force.
+in Product law. First check what your change does. If it falls in one of the six
+operator approval classes (CD-0243 D2), for example because it weakens a
+protection, ask the operator, whoever wrote the law. A law also blocks a better
+design where the operator's recorded decision or stated preference settles that
+point. Neither the `derived` mark nor past operator approval of the law's text
+settles that alone. Otherwise, within your assigned scope, replace the law in the
+same change, record why, and get independent review. Until it merges, the old law
+binds all other work and how you deliver this change. Never merge work that
+contradicts a law it leaves in force.
 
 Before extending something you did not introduce, establish that it should exist:
 state its purpose and what breaks without it. If you cannot, that is the finding.

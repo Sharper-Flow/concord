@@ -372,8 +372,8 @@ where that prerequisite is required.
 
 In a nonterminal workflow, a completed `plan` step that declares `record_plan`
 for the active type still admits the first plan record, as after a type switch.
-The ordinary action checks still apply. The write leaves the step, its attempts,
-instance state and lifecycle unchanged. Once recorded, the ordinary replacement
+The ordinary action checks still apply. The write leaves the step, its attempts
+and instance state unchanged. Once recorded, the ordinary replacement
 rules apply; revising a plan requires a reason.
 
 A record-only replacement holds the current step, instance state and lifecycle;

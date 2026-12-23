@@ -111,6 +111,12 @@ Limits of that evidence:
 If the evidence appears, the first gate changes CD-0129 D1 and workflow contract §8.1, and §7 if it acts at completion.
 The second changes CD-0242 D9 and §7. Until then neither belongs in a first slice.
 
+**Current law is not what stands in the way; the missing evidence is.** Agents wrote both decisions, and their tier is
+`derived`. Under
+[CD-0230 D4](../../law/decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md#d4-law-changes-follow-the-operators-approval-boundary)
+a change to them needs a recorded reason and an independent review. It needs the operator's approval only if it falls in
+one of the six approval classes.
+
 ## What is still open
 
 - Which direction wins for the workflow half.

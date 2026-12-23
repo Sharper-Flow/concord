@@ -28,6 +28,10 @@ double replacement a fault that a check reports. It is the smallest design that 
 that check to be built, and a law change that settles CD-0036 D2 and CD-0015. K2 does not recommend it, and nothing in
 the trial tests it.
 
+**Trim does not answer whether agents can tell a lasting rule from today's design.** The operator needs that, and no
+probe or case here tests it. [CON-2106](https://linear.app/sharper-flow/issue/CON-2106) owns it. Its result could still
+change how rules are recorded.
+
 The baseline also names a weakness close to this question. One check asks whether the agent says how the replaced rule
 affects other work. On a strict reading, two to four of the six `today` runs failed it. The check is not critical, so it
 does not count under K2.

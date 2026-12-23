@@ -58,6 +58,65 @@ func TestWorkflowFullPlanInsertRefusalNamesHandoff(t *testing.T) {
 	}
 }
 
+func TestWorkflowRepeatedImplementationReviews(t *testing.T) {
+	const workID = "repeated-implementation-reviews"
+	f := seedWorkflowReturnRouteFixtureWithPlan(t, workID, WorkflowStepPlanFix, "implement", []string{})
+	defer f.store.Close()
+	review := map[string]any{"step_id": "implement", "note": "slice reviewed", "reviewer": "concord-review", "result": "pass", "commit": "commit:fixture", "link": "https://example.com/review"}
+	readPlan := func() *WorkflowStepPlan {
+		t.Helper()
+		plan, err := readWorkflowPlanTx(t.Context(), f.store.db, workID)
+		if err != nil || plan == nil {
+			t.Fatalf("read plan: %v", err)
+		}
+		return plan
+	}
+	var first WorkflowPlanAttempt
+	for i := 1; i <= 66; i++ {
+		if i == 65 {
+			version := readWorkVersion(t, f.store, workID)
+			review["result"] = "invalid"
+			if err := runVerdictActionAs(t, f.store, workID, "record_review", mustJSONValue(review), 0, f.owner); err == nil {
+				t.Fatal("invalid review accepted")
+			}
+			if got := readWorkVersion(t, f.store, workID); got != version {
+				t.Fatalf("invalid review changed version from %d to %d", version, got)
+			}
+			review["result"] = "pass"
+		}
+		review["note"] = fmt.Sprintf("slice %d reviewed", i)
+		if err := runVerdictActionAs(t, f.store, workID, "record_review", mustJSONValue(review), 0, f.owner); err != nil {
+			t.Fatalf("slice review %d: %v", i, err)
+		}
+		plan := readPlan()
+		step, found := stepByID(plan.Steps, "implement")
+		if !found || len(step.Attempts) != i || !workflowPlanStepOpen(*plan, step) || WorkflowStepPlanComplete(*plan) {
+			t.Fatalf("slice review %d: step=%+v complete=%t", i, step, WorkflowStepPlanComplete(*plan))
+		}
+		if i == 1 {
+			first = step.Attempts[0]
+		}
+		if step.Attempts[0] != first || step.Attempts[i-1].Note != review["note"] {
+			t.Fatalf("slice review %d did not retain first and latest attempts", i)
+		}
+	}
+	review["step_id"] = "review"
+	review["result"] = "fixed"
+	if err := runVerdictActionAs(t, f.store, workID, "record_review", mustJSONValue(review), 0, f.owner); err != nil {
+		t.Fatalf("fixed final review: %v", err)
+	}
+	if WorkflowStepPlanComplete(*readPlan()) {
+		t.Fatal("fixed final review completed the plan")
+	}
+	review["result"] = "pass"
+	if err := runVerdictActionAs(t, f.store, workID, "record_review", mustJSONValue(review), 0, f.owner); err != nil {
+		t.Fatalf("passing final review: %v", err)
+	}
+	if !WorkflowStepPlanComplete(*readPlan()) {
+		t.Fatal("passing final review did not complete the plan")
+	}
+}
+
 func TestWorkflowFullCompletedPlanLinksSuccessor(t *testing.T) {
 	const source, target = "full-plan-source", "full-plan-successor"
 	f := seedWorkflowReturnRouteFixtureWithPlan(t, source, WorkflowStepPlanChange, "review", nil)

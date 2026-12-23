@@ -69,6 +69,6 @@ The operator's request to show a difference remains. Three ways to do that:
 
 The operator approved the wording above for Concord's own Product law. The
 approved authority wording stays unchanged. The proposed clarity entry in the
-[lasting list](lasting-requirements-proposal.md#initial-list-exact-wording-for-a-separate-decision)
-reflects that choice; it still needs separate exact approval. Nothing here
+[lasting list](lasting-requirements-proposal.md#initial-list-approved-exact-wording)
+reflects that choice and received separate exact approval. Nothing here
 enacts law, changes scope for another Product, or selects a folder layout.

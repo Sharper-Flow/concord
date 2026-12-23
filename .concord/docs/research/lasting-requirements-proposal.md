@@ -1,10 +1,10 @@
-# Candidate reservation wording and initial lasting requirements
+# Approved reservation wording and initial lasting requirements
 
 The operator chose the model and approved the exact reservation wording below
 for Concord's own rules. When the coordinator named cost, single-machine
 operation, and OpenCode as omissions, the operator agreed to include them.
-That response did not approve exact wording for the list. The citations support
-the outcomes; the list decision asks whether they should be lasting. Nothing
+That response did not approve exact wording. The operator later approved the
+five exact entries below as lasting for Concord's own Product rules. Nothing
 is enacted. Applying the model to another Product needs its own decision.
 This research does not choose a folder or authorize changes to law, approval
 gates, code, or production data.
@@ -40,7 +40,7 @@ and [P12](../../law/constitution/priorities.md#appendix-a-conflict-rules-approve
 in one coherent change. [CD-0243 D2](../../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision)
 already requires exact wording when changing what needs operator approval.
 
-## Initial list: exact wording for a separate decision
+## Initial list: approved exact wording
 
 | Candidate text | Operator-originated evidence | What would newly need approval |
 |---|---|---|

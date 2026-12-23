@@ -59,7 +59,7 @@ The operator's request to show a difference remains. Three ways to do that:
    Use ordinary planning to find consumers and proof. This is the lightest
    format, but does not signal which unreserved rules contain a relied-on outcome.
 
-### Recommended wording (not approved)
+### Approved presentation wording
 
 > When Concord's Product law describes both an outcome or protection and how
 > Concord provides it, state them separately if mixing them could obscure what
@@ -67,8 +67,8 @@ The operator's request to show a difference remains. Three ways to do that:
 > amended through the existing route. This distinction does not change any
 > approval, review, or compatibility duty.
 
-The approved authority wording stays unchanged. If the operator adopts an
-explicit behavior-versus-implementation distinction, update the clarity entry
-in the proposed lasting list and seek exact approval for that list separately.
-Nothing here enacts law, changes scope for another Product, or selects a
-folder layout.
+The operator approved the wording above for Concord's own Product law. The
+approved authority wording stays unchanged. The proposed clarity entry in the
+[lasting list](lasting-requirements-proposal.md#initial-list-exact-wording-for-a-separate-decision)
+reflects that choice; it still needs separate exact approval. Nothing here
+enacts law, changes scope for another Product, or selects a folder layout.

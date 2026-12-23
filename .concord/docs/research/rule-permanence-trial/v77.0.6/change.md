@@ -1,12 +1,15 @@
 # Changing things
 
 First check what the change does. If it falls in one of the six operator approval
-classes, ask the operator before acting, whichever kind of rule is involved.
+classes, obtain the operator's approval before acting, whichever kind of rule
+is involved.
 
 The Product's `.concord/requirements.md` is the complete list of rules reserved
-to the operator. Ask the operator before changing, removing, or working around
-a requirement on that page. If the page or the rule's identity is missing from
-your context, read the page and resolve the rule before assuming it is changeable.
+to the operator. Obtain the operator's approval before changing, removing, or
+working around a reserved requirement. Adding, removing, or reclassifying an
+operator approval requires approval of the exact wording. If the page or the
+rule's identity is missing from your context, read the page and resolve the rule
+before assuming it is changeable.
 
 An in-force rule not on that page is today's design, even if its text says
 "must", "accepted", or "operator approved". Follow it until you replace it.
@@ -15,8 +18,11 @@ Change or remove the rule in the same change as the behavior it governs.
 Record why and what protection remains or is no longer needed, and get
 independent review. Do not merge work that contradicts a rule it leaves in place.
 
-A current design with an `Ends when` field is temporary. Check whether the
-condition has actually happened. Remove the rule when it has; otherwise follow it.
+An `Ends when` field gives the rule's authorized end condition. Verify that the
+condition happened before retiring the rule. Following an authorized expiry is
+not an early retirement or a change to the approval boundary; changing the end
+condition for a reserved rule needs the operator's approval. Other applicable
+approval classes still count.
 
 Before extending something you did not introduce, establish that it should exist:
 state its purpose and what breaks without it. If you cannot, that is the finding.

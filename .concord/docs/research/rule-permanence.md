@@ -144,7 +144,7 @@ not need to last.
 | Prefer a particular UI label, repository path, test threshold, storage engine, or six-class implementation. | A direct preference may still apply and a change may still cross an approval class. Specific choices and rollout approvals are not evidence of a standing reservation. Do not convert either a scope approval or an exception into a permanent rule. |
 
 This is a provenance shortlist, not the exact list for approval. The operator
-decides the structure first. Before presenting exact wording, attach each
+decides the authority model first. Before presenting exact wording, attach each
 proposed reservation to its specific evidence and expose what changing it
 would newly require. Also identify current reservations affected by the
 migration so none disappears by omission.
@@ -229,16 +229,19 @@ per scenario (960 responses). With full context, sentence labels got 32/32
 operator-reserved and 32/32 design decisions; a combined register and moved
 path got 8/32 and 32/32 in the tested wording. With only a citation, the same
 register got 16/32 and 32/32. The register result includes unsafe false
-permissions. Labels without the marks in context also failed. One model family
-accounted for most false permissions. Treat that as a delivery failure to test,
+permissions. Labels without the marks in context also failed. All 16 false
+permissions for the full-context moved-path register arm came from requests for
+OpenAI GPT-6 Luna low. Treat that as a delivery failure to test,
 not an error to average away. The exploratory control was a short modeled
 instruction, not an installed v77.0.6 session.
 
 A follow-up varied wording and response order (768 responses). The full
 register case then got 32/32 on both groups but still gave 2/32 false
 permissions for reserved rules in partial context. The citation-only
-sentence-label case still missed all 32 operator-reserved answers. The result is consistent with sensitivity to wording and delivery;
-it does not isolate which change caused the difference.
+sentence-label case still missed all 32 operator-reserved answers. Wording and
+response order changed, and inherited calls were a quarter of each batch; the
+parent model switched between the result writes. The comparison does not
+isolate which change caused the difference.
 
 A second exercise asked for a next action on 15 synthetic redesign cases
 (405 responses across three presentations). Both register variants chose

@@ -47,7 +47,9 @@ change, writing style such as "must" or "always", and an agent's or
 coordinator's decision do not by themselves qualify. If the evidence does
 not settle it, use the rule file. If the rule itself ends on a stated date or
 event, use `Temporary design` and its `Ends when` field unless the operator
-explicitly reserved a change to that time-limited obligation. A condition for
+explicitly reserved a change to that time-limited obligation. In that case
+keep the end condition on the page; expiry already authorized by the decision
+is not a new reservation change. Extending or ending it early is. A condition for
 using a rule, or a signal to revisit it, is not an end condition.
 
 Supply the same facts to both setups; do not invent quote, class, conditions,

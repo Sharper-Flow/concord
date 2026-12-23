@@ -47,6 +47,14 @@ test("exports exactly the generated tool names", () => {
   expect(new Set(contractOperations.map((operation: any) => operation.tool))).toEqual(new Set(names.map((name) => `concord_${name}`)))
 })
 
+test("work trace teaches relation depth filters in its registered description", () => {
+  const description = adapter.work_trace.description
+  const guidance = description.match(/For relations depth 2 or 3, relation_kinds must name one or more labels, using only: ([^.]+)\. At depth 1, relation_kinds may be omitted\./g)
+  expect(guidance).toHaveLength(1)
+  const labels = guidance![0].match(/only: ([^.]+)\./)![1].split(", ")
+  expect(labels).toEqual(["blocked_by", "blocks", "child_of", "depends_on", "parent"])
+})
+
 test("published tool arguments expose a host-safe request shape", async () => {
   const tools = {
     concord_product_view: adapter.product_view,

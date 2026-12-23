@@ -86,12 +86,34 @@ The frozen commit is `d00d5552d`. The batch runs from an exported copy of it, wi
 |---|---|
 | 1, 2026-12-22 | All 144 runs failed in setup within a minute, with 0 model requests. The author had made the copies read-only just before the launch, and each sandbox copies those files and then edits them. Nothing was learned about a route, so the attempt counts for nothing. |
 | 2, 2026-12-22 | Stopped at its first import, before any run existed. A checking script of the author had the name of a Python module and lay beside the launcher. |
-| 3, 2026-12-22 | The trial. |
+| 3, 2026-12-22 | The host's kernel stopped the trial after 39 results; three other runs were in progress, and 102 had not started. systemd recorded `oom-kill` and a 23.1 GiB peak for the unit. The retained log does not identify which processes held that memory. |
 
 All three use the same commit, schedule and seed. From attempt 2 a launcher outside the frozen programs starts no new
 run after three setup failures in a row. Before attempt 2, one practice run for each of the four routes went through it
 and completed. In those, every message came from `glm-5.4` at `high`, and no plugin that could change the model was
-loaded. Each met the provider's rate limit 3 to 6 times at four in parallel, so the trial runs three in parallel.
+loaded. Each met the provider's rate limit 3 to 6 times at four in parallel, so the trial started at three in parallel.
+
+The 39 completed results and the three partial logs were copied to private evidence and checked by checksum before
+marking. The [locked scoring rules](../../../adapter/opencode/evals/cold_pickup/SCORING.md) already cover a host
+stop during a run: repeat it and list its cost separately. No rule or scored slot changes.
+
+All 39 completed runs answered the fixed question and recorded no explicit memory error in their results or
+tool-error logs. They stay in the trial. Median elapsed time, including the fixed question, was 14.2, 19.1 and
+24.0 minutes across consecutive groups of 13 completions. Groups are in finish order, not matched by route or case.
+Those times cannot separate memory pressure from the schedule, so neither completion nor the timings establish
+that the completed runs were unaffected. The available logs cannot distinguish one large run from memory that
+accumulated across runs.
+
+The continuation keeps the 39 completed results byte for byte and repeats the three interrupted slots after the
+102 unstarted rows, in their original order. All three interrupted runs stopped before the fixed question.
+Their recorded token usage is a lower bound and their cost is listed separately.
+
+The continuation runs two workers under an 8 GiB unit limit, with throttling at 6 GiB and a 512 MiB swap
+limit. A model-free run verified all three limits on the unit before a synthetic start and end. Each trial
+logs the unit's memory and memory events at its start and end. A hard-limit kill may stop both workers;
+these measurements do not identify a single run's memory use. Report any timeouts alongside the unit's
+throttling events before marking. Use elapsed time only as supporting evidence because the first 39 runs
+used three workers and no limit.
 
 ## Burden, estimated before any mark
 

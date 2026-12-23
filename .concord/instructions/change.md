@@ -1,7 +1,13 @@
 # Changing things
 
 Repair the wrong mechanism, not a wrapper, special case or second path around it.
-When a fix adds a case to a rule, ask whether the rule is right.
+When a fix adds a case to a rule, ask whether the rule is right, including a rule
+in Product law. A law blocks a better design only where the operator's recorded
+decision or stated preference settles that point, or where the change falls in
+one of the six operator approval classes. The `derived` mark alone does not tell
+you whether either applies. Otherwise replace the law within your assigned scope
+and in the same change, record why, and get independent review. Follow the law
+until its replacement merges.
 
 Before extending something you did not introduce, establish that it should exist:
 state its purpose and what breaks without it. If you cannot, that is the finding.

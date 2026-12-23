@@ -20,8 +20,9 @@ masked scorer flagged requests for approval without a shown trigger, or for
 coordination before an affected consumer was established. It did not identify
 an arm from any answer. These are scoring judgments, not observed changes in
 a workflow. The full [outputs and masked scoring](spec-change-care-pilot-results.json)
-retain the findings, including one generic scorer caveat about citations. The
-packet provided summaries and citation labels, not full source files.
+retain the findings. The scorer noted that the packet gave summaries and
+citation labels, not full files, and that C2 does not show the adapter relies
+on field presence.
 
 The [input and key](spec-change-care-pilot.md) were fixed at
 `0714d28ce6e609e134a0b49fa6e919f199652e1a`. The reader requests explicitly
@@ -40,8 +41,9 @@ The control already had clear excerpts, short source clues and a direct prompt
 to identify consumers. There was no missed baseline dependency for the split to
 recover. The setup cannot tell whether the distinction would help a cold agent
 discover missing evidence in a larger repository, and it does not measure live
-agent changes, longer-term upkeep, or cost per accepted change. It uses no
-material or results from the frozen authority-presentation trial.
+agent changes, longer-term upkeep, or cost per accepted change. The split arm changed both the presentation and
+its accompanying guidance, so the pilot cannot isolate either feature. It uses
+no material or results from the frozen authority-presentation trial.
 
 The operator's request to show a difference remains. Three ways to do that:
 

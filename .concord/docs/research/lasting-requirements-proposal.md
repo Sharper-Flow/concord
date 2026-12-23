@@ -1,9 +1,10 @@
 # Candidate reservation wording and initial lasting requirements
 
 The operator chose the model and approved the exact reservation wording below
-for Concord's own rules. The initial list is a separate, pending decision.
-The citations support the proposed outcomes; the list decision asks whether
-those outcomes should be lasting. Nothing is enacted. Applying the reservation
+for Concord's own rules. The initial list is a separate, pending decision. The operator asked to add
+cost, single-machine operation, and OpenCode to the proposal; that direction
+was not approval of the exact text. The citations support the proposed
+outcomes; the list decision asks whether those outcomes should be lasting. Nothing is enacted. Applying the reservation
 model to another Product needs its own decision. This research does not select
 folder placement or authorize changing law, approval gates, code, or production
 data.
@@ -39,16 +40,18 @@ and [P12](../../law/constitution/priorities.md#appendix-a-conflict-rules-approve
 in one coherent change. [CD-0243 D2](../../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision)
 already requires exact wording when changing what needs operator approval.
 
-## Second decision: exact initial list
+## Initial list: decide after the spec distinction
 
 | Candidate text | Operator-originated evidence | What would newly need approval |
 |---|---|---|
-| A person or agent picking up a change managed by Concord can tell, without the prior session, what must be true, who decided it, what is still open, and what proves it. | The operator approved the wording in the [Concord North Star](../product-vision.md#north-star): “anyone, person or agent, can pick up a change cold and know what must be true, who decided it, what is still open and what proves it, at the lowest cost per accepted change.” The candidate leaves cost in the vision rather than reserving it as an obligation. [CD-0242](../../law/decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) separately records that the operator required fresh-session recovery without full workflow history. | An agent could no longer use Concord's deletion exemption to remove this pickup outcome. Product-vision changes already require approval. Changing the records or recovery mechanism while preserving pickup does not trigger this reservation. |
+| A person or agent picking up a change managed by Concord can tell, without the prior session, what must be true, who decided it, what is still open, and what proves it, at the lowest cost per accepted change. | The operator approved the wording in the [Concord North Star](../product-vision.md#north-star): “anyone, person or agent, can pick up a change cold and know what must be true, who decided it, what is still open and what proves it, at the lowest cost per accepted change.” The phrase “at the lowest cost per accepted change” is included, as requested. [CD-0242](../../law/decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) separately records that the operator required fresh-session recovery without full workflow history. | An agent could no longer use Concord's deletion exemption to remove this pickup outcome. Product-vision changes already require approval. It would also take approval to drop the cost objective rather than keep comparing cost for changes that meet the outcome and its protections. This sets no numeric cap and reserves no recovery mechanism. |
 | An agent reading a Concord rule can tell who may change it and whether it is a lasting requirement, current design, or temporary design. | The operator's request to distinguish forever requirements from for-now requirements, and subsequent selection of the authority model, are retained in the item evidence. The [research report](rule-permanence.md) states the selected distinction without adopting a mechanism. | Removing the distinction from the agent's available context, even when framed as reducing prompt or record size. Moving or abbreviating the presentation while keeping the answer clear does not trigger this rule. |
 | Concord's own development must find and remove slop and dead code: in the same change for bloat that change introduced, and through follow-up to closure for unrelated cleanup. | [Concord priorities](../../law/constitution/priorities.md#constraints) quotes “Not allowing slop or dead code to continue existing or go unnoticed”; its surrounding text, not the quotation, says the constraint must not change. [R1](../../law/constitution/priorities.md#appendix-a-conflict-rules-approved-by-the-operator-2026-10-16) records the operator's words: “if the bloat was made by the fix then remove, otherwise create a follow up tech debt item”. | Dropping detection or allowing known slop or dead code to remain indefinitely, even as an internal policy change. The text preserves the follow-up route; methods can change without this approval. |
+| Concord can coordinate agent-led software development from one machine without requiring a second Concord host. | The [operator's vision](../product-vision.md#purpose) quotes “a single machine solution using Opencode to coordinate agent led code development of software products.” [CD-0006 D8](../../law/decisions/CD-0006-concord-root-product-policy.md#d8-one-installation-per-host-is-permanent-scope) separately limits the current operating envelope. | Requiring multiple Concord hosts would need approval even if proposed as a technical simplification. This does not ban external planning or model services or change the current installation limit. |
+| Concord supports coordinating agent-led software development through OpenCode. | The [same operator statement](../product-vision.md#purpose) names “using Opencode”, and the operator specifically asked to add it to this list. | Dropping OpenCode support would need approval even if proposed as an adapter replacement. This does not reserve the current adapter, invocation protocol or how OpenCode integration is implemented. |
 
-The list does not make a particular cost target, review method, store,
-workflow, test count, product integration, or file location permanent.
+The list does not make a numeric cost target, review method, store,
+workflow, test count, file layout, or specific adapter implementation permanent.
 The design must still carry the named protections and proof that they work.
 
 ## Existing decisions this proposal does not displace
@@ -85,15 +88,11 @@ existing gate. Omission is not approval to drop it.
 
 ## Not proposed as lasting
 
-- **One installation per host, OpenCode as host, no team server.** The
-  [operator's vision](../product-vision.md#purpose) names a one-machine
-  OpenCode solution, and [CD-0006 D8](../../law/decisions/CD-0006-concord-root-product-policy.md#d8-one-installation-per-host-is-permanent-scope)
-  calls one installation per host “permanent scope”. The refactor opens these
-  choices for evaluation; it did not approve a change to the current operating
-  envelope. Under the proposed model these remain current design, not new list
-  entries. A change to what Concord offers, whom it serves, or the outcomes it
-  pursues remains product direction and needs approval. Do not re-reserve the
-  particular host or installation count without a direct decision to do so.
+- **An exact installation count, a ban on optional additional hosts, or a
+  fixed OpenCode integration.** The proposed one-machine capability and OpenCode
+  support do not re-enact every detail of the operating envelope in [CD-0006 D8](../../law/decisions/CD-0006-concord-root-product-policy.md#d8-one-installation-per-host-is-permanent-scope).
+  The existing envelope still binds. A scope change or change in whom Concord
+  serves remains product direction.
 - **Keeping or dropping full event history.** The operator accepted losing it
   in a specific design. The proposed cold-pickup rule preserves the outcome,
   not a requirement to keep or to discard any particular storage model.
@@ -102,7 +101,7 @@ existing gate. Omission is not approval to drop it.
   preserving them through the redesign, not placing each under a new lasting
   reservation based on an approved contract or a description of a mechanism.
   Current review, security and other applicable approval requirements still bind.
-- **SQLite, Linear's integration, specific roles, path names, and current
+- **SQLite, Linear's integration, OpenCode adapter internals, specific roles, path names, and current
   release evidence machinery.** Choosing or relying on a mechanism does not
   reserve it. Naming a different mechanism does not retire its safeguards.
 

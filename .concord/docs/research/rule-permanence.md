@@ -61,8 +61,9 @@ its own:
    [CD-0243](../../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md)
    is `derived`, yet reserves approval of any change to the approval boundary.
 3. **Shipped text.** [Shared change instructions](../../instructions/change.md)
-   lead with replacing the wrong mechanism, but send law retirement through a
-   different-sounding route. The [primary role](../../roles/concord.md)
+   lead with the effects that need operator approval, then let an agent replace
+   obstructing law within assigned scope. They do not say which rules are
+   lasting. The [primary role](../../roles/concord.md)
    describes setting `derived` when enacting a revision. The
    [law-writing skill](../../../skills/concord-law-writing/SKILL.md) explains
    the boundary, but reaches an agent after it has decided to edit law.
@@ -305,9 +306,13 @@ result for the proposed structure.
 
 ## Proposed build order
 
-1. Enact the approved wording inside the existing law files. Reconcile it in
-   the same change with CD-0243 D3 and D4, CD-0230 D4 and the current approval
-   gates. This step does not depend on placement.
+1. Enact the approved wording inside the existing law files. First trace the
+   affected authority and implementation routes, and stop on an unmapped
+   approval gate. Reconcile the wording in the same change with CD-0243 D3 and
+   D4, CD-0230 D4, P12 in the priorities and the current approval gates. This
+   step does not depend on placement.
+   Law binds on merge, so this change must itself show that agents stop for
+   the operator before changing a lasting requirement.
 2. Decide placement after the blind trial reports and the core direction is
    settled.
 3. Sort the existing rules in reviewed batches. Keep current protections and

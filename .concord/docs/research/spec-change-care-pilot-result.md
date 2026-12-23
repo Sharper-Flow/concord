@@ -25,7 +25,7 @@ citation labels, not full files, and that C2 does not show the adapter relies
 on field presence.
 
 The [input and key](spec-change-care-pilot.md) were fixed at
-`0714d28ce6e609e134a0b49fa6e919f199652e1a`. The reader requests explicitly
+[`0714d28ce6e609e134a0b49fa6e919f199652e1a`](https://github.com/Sharper-Flow/concord/commit/0714d28ce6e609e134a0b49fa6e919f199652e1a). The reader requests explicitly
 named `openai/gpt-6.2-sol#low`; the scorer request named
 `openai/gpt-6.2-sol#medium`. The calling surface did not return effective
 per-call provider or model identity. The final cases and key were prepared

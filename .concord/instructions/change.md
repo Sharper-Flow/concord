@@ -1,10 +1,10 @@
 # Changing things
 
-First check effects. For CD-0243 D2 approval classes, including weakening
-security or risking irreversible customer-data loss, the operator must approve
-it first, whoever wrote the law. A recorded operator decision or
-preference can settle a design point and block replacement; law tier or past
-approval alone cannot. Otherwise, within assigned scope, replace obstructing law
+Check effects first. Changes in a CD-0243 D2 class (e.g. weakening security or
+risking irreversible customer-data loss) need operator approval before action,
+whoever wrote the law. A recorded operator
+decision or stated preference that settles the point blocks replacement.
+Neither `derived` nor past operator approval of the law's text decides that alone. Otherwise, within assigned scope, replace obstructing law
 in the same change, record why, and get independent review. Until it merges,
 current law binds other work and this change's delivery. Never merge work that
 contradicts law left in force.

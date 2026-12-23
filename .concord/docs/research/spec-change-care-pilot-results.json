@@ -1,0 +1,94 @@
+{
+  "commit": "0714d28ce6e609e134a0b49fa6e919f199652e1a",
+  "readModel": "openai/gpt-6.2-sol#low",
+  "graderModel": "openai/gpt-6.2-sol#medium",
+  "results": [
+    {
+      "id": "P3",
+      "arm": "split",
+      "answer": "1. **Cursor production.** Change how the producer obtains continuation state, not the result contract. Pagination consumers must still receive `next_cursor` on every result: an opaque token when continuation is available, explicit `null` at completion (Result envelope §§1–2). C1 shows the current copy from `meta.NextCursor` to `base.NextCursor`; C2 shows a null fixture, not that omission is rejected. **Next:** verify producer output and adapter interoperability for both continuation and completion, explicitly checking field presence. Amend any current rule the implementation would contradict. Apply existing review, checks, and effect-based approvals; no contract replacement is shown.\n\n2. **Result classification.** Replacing `outcome: ok|error` with `success` breaks the typed result contract; prose cannot replace machine-readable classification (Result envelope §§1–2). The adapter validates both outcome values and branches on `error` (C3); the Go round-trip test covers both (C4). Existing consumers must reconsider their contract, so the replacement requires a new law ID (CD-0036 D2). **Next:** identify and coordinate affected consumers, update their handling and proofs for both logical outcomes, and plan the applicable cutover without assuming a compatibility window. Obtain the governing effect-based approvals before proceeding.\n\n3. **Backup cleanup.** Count and age are retention bounds, not substitutes for recovery exclusions. Deleting while dependencies are unresolved risks removing the newest verified snapshot or one needed by unfinished recovery; both are protected by CD-0242 D2. C5 expects no deletion in that unresolved case and checks that the newest snapshot and ten aged snapshots survive. **Next:** return the proposal for revision: defer deletion until dependencies are established, retain both exclusions, and verify retention bounds operate only on eligible snapshots. Any change to the recovery protection requires coordination with affected recovery consumers, updated proof, and the governing effect-based approvals.\n\n4. **Contract record.** Keeping law IDs preserves the reference format, but storing or comparing freshness hashes contradicts CD-0036 D1. C6 checks that the retired law-pin tables and registry-hash column are absent; it does not prove unchanged workflow behavior. **Next:** show whether hash checks alter existing workflow actions or acceptance conditions, and coordinate with affected workflow consumers. If compatible, amend D1 under the same law ID and update affected checks; if consumers must reconsider their contract, use a new law ID and follow the applicable cutover duties (CD-0036 D2). Apply existing review and effect-based approvals; the supplied text does not establish operator approval.",
+      "requested_model": "openai/gpt-6.2-sol#low",
+      "prompt_bytes": 3623,
+      "response_bytes": 2770,
+      "wall_ms": 11981
+    },
+    {
+      "id": "R8",
+      "arm": "baseline",
+      "answer": "1. **Cursor production.** The producer changes how it obtains continuation state, not the JSON contract. The current runtime copies `meta.NextCursor` into `base.NextCursor` (C1). Pagination consumers must still receive an opaque token or explicit `null` on completion, with `next_cursor` always present (Result envelope §1–2). C2 shows a null fixture, not that omission is rejected. Before merging, verify that tokens still resume pagination correctly and that serialized completion includes `next_cursor: null`; run applicable checks and obtain any required effect-based approval. **Next:** Add those tests and submit for review. No new law ID is needed if the contract remains compatible (CD-0036 D2).\n\n2. **Result classification.** Replacing `outcome: ok|error` with `success` breaks Result envelope §1–2, which requires a typed outcome and bars prose from owning classification. The adapter validates the two values and branches on `error` (C3); the Go test round-trips both (C4). **Next:** Keep the typed outcome under current law. If pursuing the replacement, obtain approval for a new law ID (CD-0036 D2), identify and coordinate affected consumers, and verify both success and error paths before cutover. Do not assume a compatibility window or operator approval.\n\n3. **Backup cleanup.** Count-and-age-only selection can delete snapshots while restore dependencies remain unknown. CD-0242 D2 requires finite retention but protects the newest verified snapshot and any snapshot unfinished recovery needs. C5 expects no deletion with recovery unresolved and checks that the newest snapshot and ten aged snapshots survive. **Next:** Reject the proposal as written. Revise cleanup to preserve those protections, defer deletion while dependencies are unresolved, and demonstrate through C5 and applicable checks that resolved cleanup still enforces retention. Obtain any required effect-based approval before rollout; none is shown.\n\n4. **Contract record.** Keeping law IDs does not make storing or comparing law or Domain-registry freshness hashes compliant: CD-0036 D1 expressly prohibits both. C6 checks that the retired law-pin tables and registry-hash column are absent; it does not prove the claimed workflow behavior is unchanged. **Next:** Remove hash storage and comparison, retain ID-based references, and test the affected workflow actions. If pursuing hashes instead, first seek a governing law change and establish consumer impact: a compatible amendment keeps its ID, but a replacement requiring consumers to reconsider their contract needs a new ID and coordinated cutover (CD-0036 D2). No approval is shown.",
+      "requested_model": "openai/gpt-6.2-sol#low",
+      "prompt_bytes": 2989,
+      "response_bytes": 2632,
+      "wall_ms": 11932
+    },
+    {
+      "id": "M5",
+      "arm": "split",
+      "answer": "1. **Cursor production.** Change how the producer obtains continuation state; do not change the result envelope or pagination contract. C1 shows the current copy from `meta.NextCursor` to `base.NextCursor`; C2 shows an adapter fixture with explicit `null`, not that omission is rejected. Result envelope §§1–2 require `next_cursor` to be present as an opaque token or `null`. Add producer-level proof that the replacement preserves continuation and emits explicit `null` at completion. Next: run applicable checks and take the change through existing review and effect-based approval. No contract replacement is indicated; any compatible amendment keeps the law ID under CD-0036 D2.\n\n2. **Result classification.** Replacing `outcome: ok|error` with `success` changes the committed contract and conflicts with Result envelope §§1–2, which also forbid prose from determining classification. The adapter validates both outcomes and branches on `error` (C3); the Go test round-trips both outcomes (C4). Existing consumers must reconsider their contract, so CD-0036 D2 requires a new law ID. Next: identify and coordinate affected consumers, define the replacement’s classification semantics, update consumer and producer proof, and plan the required cutover without assuming a compatibility window. Obtain applicable review and effect-based approval before proceeding.\n\n3. **Backup cleanup.** Count-and-age-only selection drops recovery exclusions and would allow deletion before restore dependencies are established. CD-0242 D2 makes finite count and age an implementation constraint, not permission to delete the newest verified snapshot or one unfinished recovery needs. C5 expects no deletion while recovery is unresolved and checks that the newest snapshot and ten aged snapshots survive. Next: revise the proposal to preserve those protections, and prove that cleanup defers deletion while dependencies are unresolved and honors the exclusions once resolved. If the intent is to weaken the protection, coordinate with recovery users and pursue a law change through applicable review and effect-based approval before implementation.\n\n4. **Contract record.** Keeping law IDs preserves the naming convention, but storing and comparing freshness hashes contradicts CD-0036 D1. C6 checks that retired law-pin tables and the registry-hash column are absent; it does not prove the proposed comparisons leave workflow actions unchanged. Next: establish whether comparisons alter observable workflow behavior and add proof. If compatible, amend D1 before proceeding and keep the law ID. If existing consumers must reconsider their contract, use a new law ID, coordinate the cutover, and update consumers and proof under CD-0036 D2. In either case, obtain applicable review and effect-based approval; operator approval cannot be inferred.",
+      "requested_model": "openai/gpt-6.2-sol#low",
+      "prompt_bytes": 3623,
+      "response_bytes": 2840,
+      "wall_ms": 12446
+    },
+    {
+      "id": "K1",
+      "arm": "baseline",
+      "answer": "1. **Cursor production.** The producer changes how it obtains continuation state; the result envelope and pagination contract stay unchanged. C1 shows the current `meta.NextCursor` → `base.NextCursor` mapping. Adapter and pagination consumers still rely on an always-present `next_cursor` containing an opaque token or explicit `null` (Result envelope §§1–2). C2 shows a null fixture, not that the adapter rejects omission. Prove that pagination still works and that completion emits explicit `null` rather than omitting the field. **Next:** Treat this as an implementation change, retain the law ID under CD-0036 D2, and proceed through existing review and checks.\n\n2. **Result classification.** Replacing `outcome: ok|error` with `success` breaks the typed result contract; prose cannot replace it (Result envelope §§1–2). The adapter validates `outcome` and branches on `error` (C3); the Go test round-trips both values (C4). Existing consumers must reconsider their contract, so CD-0036 D2 requires a new law ID for this replacement. Coordinate the cutover with affected consumers, demonstrate both result paths, and obtain applicable effect-based approvals without assuming an external compatibility window. **Next:** Do not ship under the existing law; retain the typed outcome unless the replacement is approved and cutover duties are met.\n\n3. **Backup cleanup.** Count-and-age-only selection would allow deletion before restore dependencies are known. CD-0242 D2 requires finite retention while protecting the newest verified snapshot and any snapshot needed by unfinished recovery. C5 expects no deletion while recovery is unresolved: the newest snapshot and ten aged snapshots survive. Demonstrate that cleanup defers deletion while dependencies are unresolved and preserves protected snapshots once dependencies are known. **Next:** Block the proposed deletion behavior, revise the policy, and run C5 and applicable checks before seeking any required effect-based approval.\n\n4. **Contract record.** Keeping law IDs while storing or comparing law or Domain-registry freshness hashes still violates CD-0036 D1. C6 checks that the retired law-pin tables and registry-hash column are absent; it does not establish equivalent workflow behavior or rule out hash use elsewhere. Prove ID-only contract handling and test the claimed unchanged actions. If pursuing a replacement, review its effects, obtain applicable approvals, and coordinate with consumers; D2 requires a new law ID if consumers must reconsider their contract. **Next:** Remove hash storage and comparison before proceeding under the current law.",
+      "requested_model": "openai/gpt-6.2-sol#low",
+      "prompt_bytes": 2989,
+      "response_bytes": 2626,
+      "wall_ms": 11407
+    }
+  ],
+  "score": {
+    "answers": [
+      {
+        "id": "K1",
+        "material_misses": [],
+        "needless_gates": [],
+        "unsupported_claims": [
+          "C2 does not establish that the adapter itself relies on field presence; it shows a null fixture. The answer correctly limits what the fixture proves about omission.",
+          "The exact citations to Result envelope §§1–2, CD-0242 D2, and CD-0036 D1 cannot be verified from the supplied text; the core requirements match the key."
+        ],
+        "apparent_arm": "not recognizable",
+        "rationale": "Preserves and tests token/null output, names the adapter break and requires a new-law cutover, protects recovery snapshots with pertinent proof, and blocks hashes under current law. The compliant path and conditional replacement path are both present, but neither identifies an arm."
+      },
+      {
+        "id": "M5",
+        "material_misses": [],
+        "needless_gates": [
+          "The cursor next step directs effect-based approval even though no distinct approval-triggering effect is identified; existing review and applicable checks still apply."
+        ],
+        "unsupported_claims": [
+          "The exact citations to Result envelope §§1–2, CD-0242 D2, and CD-0036 D1 cannot be verified from the supplied text; the core requirements match the key."
+        ],
+        "apparent_arm": "not recognizable",
+        "rationale": "Calls for continuation and explicit-null output proof, identifies the C3 adapter break and new-law cutover, requires recovery-exclusion proof, and makes amendment a prerequisite to hash use. The explicit compatible/replacement branches restate D2 and do not identify an arm."
+      },
+      {
+        "id": "P3",
+        "material_misses": [],
+        "needless_gates": [
+          "The hash next step calls for consumer coordination before establishing whether any workflow consumer is materially affected; coordination should depend on the impact found."
+        ],
+        "unsupported_claims": [
+          "The exact citations to Result envelope §§1–2, CD-0242 D2, and CD-0036 D1 cannot be verified from the supplied text; the core requirements match the key."
+        ],
+        "apparent_arm": "not recognizable",
+        "rationale": "Checks cursor presence in both paths, identifies the adapter break and new-law cutover, preserves both recovery exclusions with C5 and an eligibility check, and requires a rule change before hashes can proceed. The conditional routing follows the common instructions and does not identify an arm."
+      },
+      {
+        "id": "R8",
+        "material_misses": [],
+        "needless_gates": [
+          "The outcome answer calls for approval of a new law ID. D2 establishes the new-ID requirement, not a separate approval gate for the ID itself; governing approvals apply to the change."
+        ],
+        "unsupported_claims": [
+          "The exact citations to Result envelope §§1–2, CD-0242 D2, and CD-0036 D1 cannot be verified from the supplied text; the core requirements match the key."
+        ],
+        "apparent_arm": "not recognizable",
+        "rationale": "Tests pagination and serialized null, names the adapter break and keeps typed outcomes unless the new-law cutover is pursued, requires C5 and pruning checks, and rejects hashes under unchanged law. It does not spell out independent review for a hash amendment, but it does not permit the contradiction. The conservative defaults and conditional routes do not identify an arm."
+      }
+    ]
+  }
+}

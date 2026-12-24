@@ -68,6 +68,9 @@
 - **Approval:** Operator approved the exact text on 2026-10-23 (package SHA-256 `808f55997b3e5a61ca20e841c40530fe06ad6976e8392f5f439bd08ba42893f4`).
 - **Supplement approval:** Operator approved the complete supplement on 2026-10-23 (SHA-256 `972f2aab111173f051f0e7e4041decf31394f7a360f5553e9e512d9bda98cff2`).
 - **Linear write ownership approval:** The operator approved D1's Linear write split on 2026-10-23 in [Concord (CON) issue 1304](https://linear.app/sharper-flow/issue/CON-1304).
+- **Lasting requirements:** The operator approved the reservation that D3 and D4
+  point to on 2026-12-23. [Priorities](../constitution/priorities.md#lasting-requirements-and-current-design)
+  holds the exact text.
 
 ## Context
 
@@ -137,8 +140,10 @@ reviewer can supply the operator's approval.
 
 ### D3. Decisions outside those classes belong to agents
 
-Outside D2, an agent does not stop to ask for discretionary approval. Routine
-technical preferences, implementation within approved product direction, and
+Outside D2 and the
+[lasting-requirements reservation](../constitution/priorities.md#lasting-requirements-and-current-design),
+an agent does not stop to ask for discretionary approval. Routine technical
+preferences, implementation within approved product direction, and
 work management are agent-owned. Examples include internal helper names, test
 organization, cancelling obsolete work, combining duplicate work, and deleting
 unneeded research records.
@@ -151,7 +156,7 @@ Within assigned work on Concord, a Concord agent may retire or delete Concord’
 
 The agent records why, retires the governing requirements with or before the behavior, and delivers the removal through an ordinary pull request with independent review and required CI. The pull request and completion report list each retired law and its change in meaning. Each deleted test cites the clause that retires its behavior. Do not delete valid checks merely to hide failures or silently substitute an assigned item’s agreed outcome.
 
-This exemption does not authorize changes to other Products’ law or data, production application data, irreversible customer-data loss, removal or weakening of security protections, legal obligations, or increased spending. Their existing approval rules remain. Changes to the operator’s approval boundary still require approval of their exact wording. Existing operator-only gate waivers and current tool refusals remain binding.
+This exemption does not authorize adding, amending or retiring a lasting requirement, changes to other Products’ law or data, production application data, irreversible customer-data loss, removal or weakening of security protections, legal obligations, or increased spending. Their existing approval rules remain. Changes to the operator’s approval boundary still require approval of their exact wording. Existing operator-only gate waivers and current tool refusals remain binding.
 
 Approval is not authorization to exceed scope, impersonate an actor, fabricate
 evidence, or bypass a tool refusal. Missing information, credentials, host
@@ -161,8 +166,9 @@ report an implementation gap instead of evading a gate.
 
 ### D4. Law changes use the same approval boundary
 
-A law change requires operator approval only when it falls within D2. Being
-serious, touching several Domains, or having crucial size does not independently
+A law change requires operator approval only when it falls within D2 or the
+[lasting-requirements reservation](../constitution/priorities.md#lasting-requirements-and-current-design).
+Being serious, touching several Domains, or having crucial size does not independently
 require approval. An agent records the reason for a law change it owns and
 publishes it through the applicable law and repository checks.
 
@@ -170,7 +176,7 @@ A law revision enacted without operator approval has the `derived` authority
 tier under CD-0230 D4. This decision does not change legislative standing,
 law-revision identity, explicit amendment or replacement, or the ban on silent
 scope cuts. Changes to the approval boundary always require exact-text approval
-under D2, including changes to that reservation itself.
+under D2, including changes to that boundary itself.
 
 ### D5. Recovery informs the decision; it is not an absolute veto
 
@@ -231,8 +237,9 @@ requires operator consent only when a D2 class applies.
 
 `specs-as-laws.md` is a companion explanation,
 not new law. It follows this same boundary: a law conflict is identified and
-recorded, but an agent pauses for operator approval only under D2 or when
-information needed to decide the task is missing. An agent may evolve law
+recorded, but an agent pauses for operator approval only under D2 or the
+lasting-requirements reservation in D4, or when information needed to decide
+the task is missing. An agent may evolve law
 within its scope and record why. It never silently cuts governed scope.
 Legislative standing remains unchanged. The documentation index summarizes
 these requirements.

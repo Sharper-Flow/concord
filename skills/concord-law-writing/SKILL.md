@@ -142,6 +142,8 @@ change to the approval boundary requires approval of its exact wording. Otherwis
 record the agent-owned reason and required authority tier. An implementation gap
 or tool refusal does not waive a current gate.
 
+For Concord's own rules, also apply the
+[lasting-requirements reservation](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/constitution/priorities.md#lasting-requirements-and-current-design).
 For assigned work on Concord itself, apply CD-0243 D3's deletion exemption
 before classifying a retirement. Deleting Concord law, unwanted mechanisms and
 systems, and tests of retired behavior alone needs no product-direction, UI/UX

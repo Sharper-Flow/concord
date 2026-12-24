@@ -130,13 +130,15 @@ agent raises it under R3 and does not apply the letter silently.
 
 An agent changes a law and records why. Operator approval applies only when
 the change falls within a class defined by
-[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision).
+[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision)
+or adds, amends or retires a
+[lasting requirement](../constitution/priorities.md#lasting-requirements-and-current-design).
 Seriousness, Domain count, and crucial size do not independently require
 approval. The P12 Domain test counts the child Domains of the laws a change
 adds, modifies, or removes, not its footprint record. Adding, removing, or reclassifying an operator approval always
 requires the operator's approval of its exact wording.
 
-Law changes and law mandates require operator approval only under CD-0243 D2.
+Law changes and law mandates require operator approval only in those two cases.
 An agent-owned change carries the agent's recorded reason.
 
 A law revision enacted without the operator's
@@ -200,8 +202,8 @@ and the D3 record already names the rule.
 
 ## Consequences
 
-A law change outside the six classes needs no operator turn. An agent records
-its reason and review checks the applicable approval classes.
+A law change outside D4's two cases needs no operator turn. An agent records
+its reason, and review checks whether either case applies.
 
 A record the operator legislated becomes `derived` when an agent revises it
 without operator approval, so its standing shows who last enacted it.

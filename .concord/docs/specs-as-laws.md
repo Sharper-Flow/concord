@@ -19,12 +19,13 @@ requirements remain required.
 Specs are Product law, organized through one canonical Domain architecture. When
 a **user's request** challenges existing law, Concord identifies and records the
 conflict. An agent evolves law within its scope and records why; it asks the
-operator only when an approval class applies or information needed to decide is
+operator only when an approval class or, for Concord's own rules, the
+lasting-requirements reservation applies, or information needed to decide is
 missing. Agents never silently cut scope. Concurrent Product-changing
 work also declares its Domain footprint and exact law revisions, so two cleanly
 merging changes cannot silently enact contradictory Product truth. **The
-approval boundary follows the six classes, not seriousness, size, or Domain
-count ([CD-0243](../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md) D2-D4).**
+approval boundary follows the six classes and that reservation, not seriousness,
+size, or Domain count ([CD-0243](../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md) D2-D4).**
 
 ---
 
@@ -48,14 +49,15 @@ or the agent.
 - **Specs are laws:** agents respect them; drift is prevented. (Prior-system
   strength — unchanged.)
 - **Law changes use the six approval classes:** operator approval is required
-  only under CD-0243 D2. Seriousness, size, and Domain count are not independent
-  triggers. Outside those classes, the agent changes law within scope and records
-  why. A revision enacted without operator approval has the `derived` authority
-  tier, including when the prior revision was operator-approved
+  only under CD-0243 D2 and, for Concord's own rules, the
+  [lasting-requirements reservation](../law/constitution/priorities.md#lasting-requirements-and-current-design).
+  Seriousness, size, and Domain count are not independent triggers. Otherwise
+  the agent changes law within scope and records why. A revision enacted
+  without operator approval has the `derived` authority tier, including when the prior revision was operator-approved
   ([CD-0230](../law/decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md) D4).
 - **A law conflict requires an explicit resolution.** Ask the operator when a
-  class applies or needed information is missing; otherwise decide and record
-  the reason. Never silently cut governed scope to avoid the conflict.
+  class or the lasting-requirements reservation applies, or needed information
+  is missing; otherwise decide and record the reason. Never silently cut governed scope to avoid the conflict.
 
 ---
 
@@ -66,9 +68,9 @@ an existing spec law **and** the request implies conflict or stretch:
 
 1. **DETECT** — identify the specific spec law(s) challenged.
 2. **Classify** — apply CD-0243 D2-D4. A conflict alone does not require approval.
-3. **Resolve** — use §4. Ask only for an applicable approval class or missing
-   information; otherwise decide within scope and record why. Keep current tool
-   gates and admitted recovery routes (CD-0243 D6-D7).
+3. **Resolve** — use §4. Ask only for an applicable approval class, a lasting
+   requirement or missing information; otherwise decide within scope and record
+   why. Keep current tool gates and admitted recovery routes (CD-0243 D6-D7).
 4. **RECORD** — whichever path is chosen, the decision is auditable (§5).
 
 This flow is a **required step**, not optional agent behavior.
@@ -80,7 +82,7 @@ This flow is a **required step**, not optional agent behavior.
 | Option | Meaning | When |
 |---|---|---|
 | **(a) Clarify intent** | The conflict may be a misunderstanding; disambiguate the request. No spec change. | The request is ambiguous or the agent misread the law's scope. |
-| **(b) Evolve the spec** | The agent records an explicit law delta and its reason. Operator approval follows the six classes; without it, the revision is `derived`. | The request genuinely requires the law to change. |
+| **(b) Evolve the spec** | The agent records an explicit law delta and its reason. Operator approval follows the six classes and, for Concord's own rules, the lasting-requirements reservation; without it, the revision is `derived`. | The request genuinely requires the law to change. |
 | **(c) Consciously accept scope reduction** | The user agrees to cut scope to comply. Recorded explicitly as a user decision — never silent. | The user decides the law should stand and the scope cut is acceptable. |
 
 ---
@@ -105,7 +107,8 @@ CD-0006 fixes the workflow policy:
 - group requirements that share one root conflict while keeping unrelated conflicts
   separate;
 - present one planning checkpoint, then ask the human one decision at a time;
-- apply the six approval classes to law changes, record the reason for agent-owned
+- apply the six approval classes and, for Concord's own rules, the
+  lasting-requirements reservation to law changes, record the reason for agent-owned
   amendments, and retain operator approval for governed scope reductions
   ([CD-0230](../law/decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md) D4; CD-0243 D2-D7);
 - route newly discovered execution conflicts back to planning; and

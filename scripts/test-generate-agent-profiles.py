@@ -210,6 +210,43 @@ class ProfileTests(unittest.TestCase):
                        and rule["effect"] == "allow" for rule in rules):
                     self.assertEqual(effect("git log --grep stash"), "allow")
 
+    def test_allowed_shell_commands_do_not_write_files(self):
+        utilities = {utility["id"]: utility for utility in self.manifest["utilities"]}
+        planner = next(profile for profile in self.profiles["profiles"] if profile["id"] == "Concord-Planner")
+        cases = [
+            (name, generator.utility_projection(utilities[name]), utilities[name]["allowed_commands"], "deny")
+            for name in ("explore", "advisor")
+        ]
+        cases.append((planner["id"], generator.primary_projection(planner, "Role\n"),
+                      [rule["pattern"] for rule in planner["bash"] if rule["action"] == "allow"], "ask"))
+        output_arguments = (
+            "--output=out.txt", '-"-output=out.txt"', "-'-output=out.txt'", r"-\-output=out.txt",
+            '--o"utput=out.txt"', "--o'utput=out.txt'", r"--o\utput=out.txt",
+            '"$OPTION"', "`git log -1`", "{a,b}", "{1..2}",
+        )
+        reads = (
+            "git status --short --branch", "git diff --stat", 'git log --oneline --grep="x" -n 2',
+            "git log -S 'name() {' --oneline", 'git log -1 --format="%H %ad %s" --date=short',
+            "git show HEAD:path/a.go", "git show HEAD@{1}", "git log -L1,2:path/a.go",
+            'git show --stat HEAD -- "path/a.go"',
+        )
+        for name, text, allowed, refused in cases:
+            rules = checks.permission_rules(checks.split_frontmatter(text), "bash")
+            with self.subTest(profile=name):
+                for pattern in allowed:
+                    command = pattern.removesuffix(" *")
+                    for redirect in (" > out.txt", " >> out.txt", " 2>out.txt"):
+                        self.assertEqual(checks.evaluate(rules, command + redirect), refused, command + redirect)
+                for command in ("git blame", "git diff", "git log", "git show"):
+                    for argument in output_arguments:
+                        sample = f"{command} {argument}"
+                        self.assertEqual(checks.evaluate(rules, sample), refused, sample)
+                for command in reads:
+                    self.assertEqual(checks.evaluate(rules, command), "allow", command)
+                if name == planner["id"]:
+                    for command in ("git commit", "git push", "git tag v1", "gh pr merge"):
+                        self.assertEqual(checks.evaluate(rules, command + " > out.txt"), "deny", command)
+
     def test_utilities_keep_execute(self):
         for utility in self.manifest["utilities"]:
             with self.subTest(utility=utility["id"]):

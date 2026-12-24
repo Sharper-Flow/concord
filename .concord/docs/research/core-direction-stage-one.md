@@ -119,12 +119,11 @@ one of the six approval classes.
 
 ## What is still open
 
-- Which direction wins for the workflow half.
 - A rehearsed migration. Rebuild needs one to take a tie.
 - Whether either proposed gate is justified.
 
-The [stage-two record](core-direction-stage-two.md) settles the knowledge comparison under rule K2, and holds the
-estimates for the tie rule and the setup of the trial.
+The [stage-two record](core-direction-stage-two.md) holds the recommendation for both halves, the trial and the
+estimates for the tie rule.
 
 ## Atlas basis
 

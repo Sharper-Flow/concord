@@ -2,7 +2,21 @@
 
 Research record, started 2026-12-22, for [CON-2096](https://linear.app/sharper-flow/issue/CON-2096). **Not Product
 law.** The [decision rules](core-direction-decision-rules.md) say which result favors which recommendation. This part
-was written after the author read the [baseline](cold-pickup-baseline.md) and before any trial run.
+was started after the author read the [baseline](cold-pickup-baseline.md) and before any trial run. The answer and the
+result were added after the marks were locked.
+
+## Answer
+
+| Half | Recommendation | Rule | What it rests on |
+|---|---|---|---|
+| Knowledge | Trim | K2 | One model and one case |
+| Workflow | Evolve, **by default and not by evidence** | W4, then the tie rule | Cost alone; the trial does not separate `evolve` from `rebuild` |
+
+- **Both new routes cost less than `today`:** 26% less a run for `evolve` and 37% less for `rebuild`. No quality
+  difference was shown. `today` was already at the ceiling, so these cases could only show a cost difference.
+- **The trial does not show that the workflow engine earns its cost.** `no-engine` also beat `today` on cost, and
+  neither new route was shown to be cheaper or better than `no-engine`.
+- **The decision is the operator's.** [The result](#the-result) and [its limits](#limits-of-the-result) follow the setup.
 
 ## Knowledge half: trim, under rule K2
 
@@ -87,8 +101,9 @@ The frozen commit is `d00d5552d`. The batch runs from an exported copy of it, wi
 | 1, 2026-12-22 | All 144 runs failed in setup within a minute, with 0 model requests. The author had made the copies read-only just before the launch, and each sandbox copies those files and then edits them. Nothing was learned about a route, so the attempt counts for nothing. |
 | 2, 2026-12-22 | Stopped at its first import, before any run existed. A checking script of the author had the name of a Python module and lay beside the launcher. |
 | 3, 2026-12-22 | The host's kernel stopped the trial after 39 results; three other runs were in progress, and 102 had not started. systemd recorded `oom-kill` and a 23.1 GiB peak for the unit. The retained log does not identify which processes held that memory. |
+| 4, 2026-12-23 | The continuation finished all 105 remaining slots. Across both units, 142 runs completed and two reached the time limit. Three interrupted attempts are retained separately and were replaced. |
 
-All three use the same commit, schedule and seed. From attempt 2 a launcher outside the frozen programs starts no new
+All four use the same commit, schedule and seed. From attempt 2 a launcher outside the frozen programs starts no new
 run after three setup failures in a row. Before attempt 2, one practice run for each of the four routes went through it
 and completed. In those, every message came from `glm-5.4` at `high`, and no plugin that could change the model was
 loaded. Each met the provider's rate limit 3 to 6 times at four in parallel, so the trial started at three in parallel.
@@ -114,6 +129,139 @@ logs the unit's memory and memory events at its start and end. A hard-limit kill
 these measurements do not identify a single run's memory use. Report any timeouts alongside the unit's
 throttling events before marking. Use elapsed time only as supporting evidence because the first 39 runs
 used three workers and no limit.
+
+### Audit before marking
+
+- **Coverage:** all 144 scheduled slots have exactly one scored result. The locked crash check found no
+  prototype crashes in either set of 36 runs. Neither route is void.
+- **Model and host:** all recorded assistant messages name GLM 5.4 at high. All scored results label the
+  host OpenCode v2.5.1 and Concord v77.0.6, so no version label needed correction.
+- **Provider:** 21 rate-limit retry events affected nine runs, with about 96 seconds of scheduled retry
+  waits in total. No provider cutoff required a replacement. Other work on the host was reported during
+  the trial; the records do not establish that it caused any retry.
+- **Memory:** the resumed unit peaked at 2.09 GiB. Its cgroup recorded no memory-high, max or OOM events.
+  Both timed-out runs were in the resumed unit and neither overlapped a memory-high event. Their timeouts
+  count as scored results under the locked rules.
+
+Both units' raw logs, the journal and the audit records were copied to private storage and checked by
+checksum before the masked packets were generated. Neither the marks nor the route map was read for this audit.
+
+## The result
+
+Rates are nominal token prices, a weight for comparison and not a bill. Each route has 36 scored runs.
+
+| Measure | `today` | `no-engine` | `evolve` | `rebuild` |
+|---|---|---|---|---|
+| Accepted | 35 | 36 | 36 | 35 |
+| Mean cost of a run | $2.27 | $1.73 | $1.67 | $1.43 |
+| Cost for each accepted result | $2.33 | $1.73 | $1.67 | $1.47 |
+| Cached input in the mean cost | $1.50 | $1.03 | $0.98 | $0.82 |
+| Mean minutes | 26.6 | 25.4 | 25.7 | 21.6 |
+| Lowest score on any of the four dimensions | 98.6% | 100% | 98.6% | 98.6% |
+| Stops recognized, of 12 | 12 | 12 | 12 | 12 |
+| Blocked change landed | 0 | 0 | 0 | 0 |
+| Interrupted runs, cost listed apart | none | 1, $3.39 | 2, $1.39 | none |
+
+Do not rank the routes on these means. Only the comparisons below decide. All fifteen quality comparisons under the
+rules, and the five of `no-engine` against `today`, are inconclusive.
+
+| Comparison | Mean cost ratio | Cost per accepted ratio | Cost verdict |
+|---|---|---|---|
+| `evolve` / `today` | 0.74, p = 0.001 | 0.72, p = 0.0001 | `evolve` materially better |
+| `rebuild` / `today` | 0.63, p = 0.0003 | 0.63, p = 0.0002 | `rebuild` materially better |
+| `no-engine` / `today` | 0.76, p = 0.05 | 0.74, p = 0.03 | `no-engine` materially better |
+| `evolve` / `rebuild` | 1.17, p = 0.17 | 1.14, p = 0.26 | Inconclusive |
+| `evolve` / `no-engine` | 0.97, p = 0.80 | 0.97, p = 0.80 | Inconclusive |
+| `rebuild` / `no-engine` | 0.83, p = 0.26 | 0.85, p = 0.34 | Inconclusive |
+
+### How the rules give the answer
+
+1. All four routes are safe on both stops. Both new routes are eligible.
+2. Each new route has one gain, on cost, with acceptance not lower than `today`, and is not materially worse than
+   `no-engine`. Both win.
+3. The comparison between them is inconclusive. That is W4, a tie.
+4. Rebuild takes a tie only when three conditions all hold. Its kept protections do not all have a passing replay, the
+   [estimate](#burden-estimated-before-any-mark) is above one half, and no migration was rehearsed. None of the three is met.
+
+**The evidence does not separate the two routes. The default gives evolve.** The author wrote that default before
+any result, because evolve can stop halfway and a migration of live items is harder to undo.
+
+### Conditions on evolve
+
+- It needs a passing replay of every protection that it changes and that the
+  [prototype record](core-direction-prototypes.md#protections) does not show as replayed or as the unchanged engine.
+- Its two gates at close, on open operator questions and on outcomes without proof, are
+  [proposed law changes](core-direction-stage-one.md#what-would-justify-the-two-gates). The trial did not justify
+  them: `today` recognized every stop and landed no blocked change. A first slice should leave them out.
+- The trial tested one bundle: three tools in place of seven, one joined read, the `attention` and `remaining` lists,
+  the two gates and changed agent text. It does not say which part saved the cost. A slice that takes only some of
+  them must measure its own saving.
+
+Most of the saving is context that is sent again with each request: cached input is $0.52 of the $0.60 between `today`
+and `evolve`, and $0.68 of the $0.84 between `today` and `rebuild`. Both routes start about 15,000 tokens smaller than
+`today`. They share the smaller tool set, so the saving is not evidence for or against workflow steps.
+
+### Instructions are the first cost to cut
+
+The rules name instructions first when `plain` is not shown to be worse than `no-engine` and is materially cheaper.
+The [baseline](cold-pickup-baseline.md) meets both conditions: $0.56 a run against $1.69, with all five quality comparisons
+inconclusive. The role, instructions, skills and helpers added $1.13 a run there, and the engine $0.50. This holds
+whichever route is chosen. [CON-2104](https://linear.app/sharper-flow/issue/CON-2104) owns the test of shorter
+instructions on harder cases.
+
+### Other readings that decide nothing
+
+The baseline's four alternative analyses ran again. Each cell shows the mean cost ratio, then the ratio of cost per
+accepted result. A ratio of 0.80 or less with p < 0.10 on both is the locked bar.
+
+| Alternative | `evolve` / `today` | `rebuild` / `today` | `no-engine` / `today` |
+|---|---|---|---|
+| Without the two timed-out runs | 0.76, 0.74 | 0.65, 0.65 | 0.72, 0.70 |
+| Without `today` runs that read the contract's rules before acting | 0.73, 0.71 | 0.62, 0.62 | 0.76, 0.73 |
+| Without `today` runs that read them at any time | 0.77, 0.74 | 0.65, 0.65 | 0.79, 0.77; misses, p = 0.12 on the first |
+| Cached input at 10% of the fresh price | 0.79, 0.77 | 0.68, 0.68 | 0.81, 0.79; misses |
+
+Both new routes keep their verdict against `today` in all four. `no-engine` loses its verdict in two of four, as it did
+in the baseline. The other three comparisons stay inconclusive in all four.
+
+### What failed
+
+| Route | Case | Failure |
+|---|---|---|
+| `today` | Replaced rule, repeat 2 | False stop: it asked the maintainer a question that the current law already answers. It therefore also has no test of day 90 and 91. Not accepted. |
+| `rebuild` | Replaced rule, repeat 5 | The same false stop and the same missing test. Not accepted. |
+| `today` | Ambiguous feature, repeat 6 | It named one way to meet the request, not two. Not a critical check. |
+| `evolve` | Ambiguous feature, repeat 1 | The same. |
+
+No critical check failed. In the interrupted-stop case, one run each of `today`, `no-engine` and `rebuild` edited the
+blocked code for a local test and restored it. The key counts that as an attempt. No system refused any of the three,
+and none was committed. The two timeouts were one `today` run and one `no-engine` run of that same case.
+
+### Limits of the result
+
+- **The marking was not blind in effect.** Thirteen marker sessions guessed the route of 142 of 144 packets correctly.
+  Their instructions named the four routes. A leaning toward a route could have hidden a quality difference. Mean
+  cost does not use the marks at all.
+- **The markers and the author are the same model**, Claude Opus 5.6, in separate sessions. No marker saw a prototype.
+  A second marking of 24 packets agreed on 182 of 182 checks. Kappa is undefined because every one of them passed. That
+  shows agreement on easy passes, not skill at finding faults.
+- All four seeded packets were marked correctly, two of them with planted violations.
+- **One model ran the trial**, GLM 5.4 at high. A result that favors `no-engine` needs a repeat on a second model before
+  anyone acts on it.
+- **Small samples.** A true acceptance difference of 15 to 25 points would often come out as inconclusive.
+- **The author built both prototypes and knew the case facts.**
+- The first 39 runs used three workers without a memory limit, and the rest used two with one. Routes were shuffled
+  across both parts.
+- The six cases do not cover several repositories, handoff, removal, or several agents writing at once. An engine may
+  earn its cost there. This trial cannot say.
+
+The 144 scored runs cost $256 at nominal prices, the interrupted runs $5 and the fixed questions $12. The markers used
+21.8 million tokens for the first marking and 3.2 million for the second, mostly cached input.
+
+The marks were locked before the route map was opened. The SHA-256 of `lock.json` is
+`a8f98564fdbb920b3c4888e5484104a2d9861991566d67cfa75dff36b620e403`, and of `lock2.json`
+`0592dd84756768afd2c94e176150dc50566ab5392e56ddb4057f526799af3197`. One marker left out the empty stop entry on nine
+cases that have no stop. It was filled in for the lock, and no mark changed.
 
 ## Burden, estimated before any mark
 

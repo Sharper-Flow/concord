@@ -98,8 +98,9 @@ The generated permission rules that refuse file writes remain, for a host where
 the adapter did not load.
 
 The check judges command text. It does not cover programs that the Git or shell
-configuration on the host runs during an allowed read, files Git maintains for
-itself such as its index, or other host tools. It is not a sandbox.
+configuration on the host runs during an allowed read, files Git or `gh`
+maintains for itself, such as Git's index or gh's cache, or other host tools. It
+is not a sandbox.
 
 ## Consequences
 

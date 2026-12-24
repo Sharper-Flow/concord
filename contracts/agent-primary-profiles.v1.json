@@ -67,7 +67,9 @@
       },
       "edit": [
         {"pattern": "*", "action": "deny"},
-        {"pattern": ".planning/*", "action": "allow"}
+        {"pattern": ".planning/*", "action": "allow"},
+        {"pattern": "*/HEAD", "action": "deny"},
+        {"pattern": "*.git/*", "action": "deny"}
       ],
       "bash": [
         {"pattern": "*", "action": "ask"},

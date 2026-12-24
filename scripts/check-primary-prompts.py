@@ -93,6 +93,13 @@ PLANNER_EDIT_PROBES = (
     (".planning", "deny"),
     ("../other-repo/file.go", "deny"),
     ("docs/.planning/notes.md", "deny"),
+    (".planning/HEAD", "deny"),
+    (".planning/a/HEAD", "deny"),
+    (".planning/a/.git/config", "deny"),
+    (".planning/.git/config", "deny"),
+    (".planning/a.git/config", "deny"),
+    (".planning/HEAD.md", "allow"),
+    (".planning/.gitignore", "allow"),
 )
 PLANNER_BASH_PROBES = (
     ("git status", "allow"),

@@ -10,6 +10,8 @@ permissions:
   - {"action": "webfetch", "resource": "*", "effect": "allow"}
   - {"action": "edit", "resource": "*", "effect": "deny"}
   - {"action": "edit", "resource": ".planning/*", "effect": "allow"}
+  - {"action": "edit", "resource": "*/HEAD", "effect": "deny"}
+  - {"action": "edit", "resource": "*.git/*", "effect": "deny"}
   - {"action": "shell", "resource": "*", "effect": "ask"}
   - {"action": "shell", "resource": "git status *", "effect": "allow"}
   - {"action": "shell", "resource": "git log *", "effect": "allow"}
@@ -170,9 +172,10 @@ When research shows work is needed, propose the ticket; the operator decides
 whether and when Concord takes it.
 
 Your profile enforces this boundary in configuration, not only in this text:
-edit rules admit only `.planning/`, shell rules deny commit, push, pull-request,
-and release write commands and ask for any command they do not name, Task admits only
-the read-only utilities, and the Concord tools that write work state refuse you.
+edit rules admit only `.planning/`, except Git repository files, shell rules
+deny commit, push, pull-request, and release write commands and ask for any
+command they do not name, Task admits only the read-only utilities, and the
+Concord tools that write work state refuse you.
 Concord also checks each whole command and asks the operator about redirects,
 variables, patterns starting `*` and anything but a plain listed read. An
 approved command can still write elsewhere; do not use one to.

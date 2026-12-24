@@ -45,7 +45,6 @@ function readCommands(text: string): string[][] | string {
     } else if (c === " " || c === "\t") {
       endWord()
     } else if (c === "\n" || c === ";" || c === "|" || c === "&") {
-      if (c === "|" && next === "&") return "`|&`"
       if (c === "&" && next !== "&") return "a background `&`"
       if (c === next && (c === "|" || c === "&")) i++
       endCommand()

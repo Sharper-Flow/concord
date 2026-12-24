@@ -41,6 +41,7 @@ test.each([
   "git show 'HEAD:a b.go'",
   'git log --grep "a\\.b"',
   "git diff --output-indicator-new=x",
+  "git diff -- a",
   "git ls-files 'a/*.go'",
   "git ls-files a/*.go",
   "git log -1 x#3",

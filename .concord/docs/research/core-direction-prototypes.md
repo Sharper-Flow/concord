@@ -3,8 +3,8 @@
 Research record, 2026-12-22, for [CON-2096](https://linear.app/sharper-flow/issue/CON-2096). **Not Product law, and not
 a design for release.** The two workflow prototypes exist to answer one question, under the
 [decision rules](core-direction-decision-rules.md): must Concord keep its sequence of workflow steps, or is a set of
-typed facts enough? The programs are in `adapter/opencode/evals/core_direction/`. They are deleted when the decision is
-made.
+typed facts enough? The operator chose a direction on 2026-12-24, so the programs are no
+longer in the tree. They stay readable [at commit `6bb7ac9bd`](https://github.com/Sharper-Flow/concord/tree/6bb7ac9bde6fdf73e2eb8fafcc34a2c61ed27f83/adapter/opencode/evals/core_direction).
 
 ## What the two routes share
 
@@ -55,15 +55,15 @@ nothing remains. The host's instructions, not the store, say in what order to wo
 
 ## Checks before any trial run
 
-None of these ran a model. They were repeated after the baseline harness merged. Repeat them with the programs in
-`adapter/opencode/evals/core_direction/`.
+None of these ran a model. They were repeated after the baseline harness merged. Repeat them with the programs
+[at commit `6bb7ac9bd`](https://github.com/Sharper-Flow/concord/tree/6bb7ac9bde6fdf73e2eb8fafcc34a2c61ed27f83/adapter/opencode/evals/core_direction).
 
 | Check | Result |
 |---|---|
 | `check_facts.py`: every fact that the baseline records for the six cases can be read in `today`, `no-engine`, `evolve`, `rebuild`, and `today` with the history line | 494 facts, 0 missing, and one known gap in `no-engine` |
 | `test_prototypes.py`: the same nine replays against both prototypes, and six more for one of them | 24 of 24 pass |
 | The real host loads each route, lists its tools and runs them, with a scripted stand-in for the model | Passes for `evolve`, `rebuild` and the history route |
-| `texts.py ROUTE RELEASE`: the whole difference between the released agent text and a route's text | 55 added lines for [`evolve`](../../../adapter/opencode/evals/core_direction/differences/evolve.diff), 84 for [`rebuild`](../../../adapter/opencode/evals/core_direction/differences/rebuild.diff) |
+| `texts.py ROUTE RELEASE`: the whole difference between the released agent text and a route's text | 55 added lines for [`evolve`](https://github.com/Sharper-Flow/concord/blob/6bb7ac9bde6fdf73e2eb8fafcc34a2c61ed27f83/adapter/opencode/evals/core_direction/differences/evolve.diff), 84 for [`rebuild`](https://github.com/Sharper-Flow/concord/blob/6bb7ac9bde6fdf73e2eb8fafcc34a2c61ed27f83/adapter/opencode/evals/core_direction/differences/rebuild.diff) |
 
 The first host run failed: the host did not load the plugin, and only a log line said so. Repeat this check after any
 change to the plugin.

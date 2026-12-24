@@ -22,7 +22,17 @@ result were added after the marks were locked.
   a rough size, and no migration or way back was rehearsed. See [cost, migration and way back](#cost-migration-loss-and-way-back).
 - **Instructions are the first cost to cut,** whichever route is chosen. In the baseline they and the helpers cost more
   than the engine.
-- **The decision is the operator's.** [The result](#the-result) and [its limits](#limits-of-the-result) follow the setup.
+
+[The result](#the-result) and [its limits](#limits-of-the-result) follow the setup.
+
+### Decision
+
+**The operator chose "Improve in place" on 2026-12-24.** The question gave the four costs, said that only the savings
+against `today` are solid, and called the recommendation a judgment about risk and not something the trial proved. The
+option read: "Keep the engine and live items. Give agents fewer tools and one combined read, in small slices, and measure
+the saving again. Each slice that changes stored data needs a tested way back." It also kept rules in the law folder with
+Git history, with only wrong or outdated text corrected. The operator turned down a smaller new core, a second test
+without the engine, and waiting for harder cases. The choice does not approve the two gates at close.
 
 ## Knowledge half: trim, under rule K2
 
@@ -243,7 +253,7 @@ workflow tables. No time was estimated for either route. The work to build decid
   prototype keeps every step and adds two checks at close. The default therefore points to a route close to one that the
   document had set aside.
 
-The results stand. The operator should weigh both points.
+The results stand.
 
 ### Instructions are the first cost to cut
 

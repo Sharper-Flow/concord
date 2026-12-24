@@ -128,15 +128,16 @@ files such as `node_modules`. For file names, return the scanned paths.
    through `execute` first. Read only what the problem needs.
 4. The admitted shell commands are:
    `git diff`, `git log`, `git show`, `git status`, `git ls-files`, `git rev-parse`.
-   Write each as a bare `git <subcommand> ...`, one per call, in the
-   repository workdir. Shell refuses everything else, including `git blame`,
+   Use bare `git <subcommand> ...`, one per call, in
+   workdir. Shell refuses all else, including `git blame`,
    `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
-   pipes/chains, any `>`, `$`/backtick/`{a,b}`/`{a..b}` in diff/log/show;
-   one refusal ends the task with nothing returned.
-   Instead use `read` with offset/limit for files and directory listings;
+   pipes/chains, any `>`, `$`/backtick/`{a,b}`/`{a..b}` in diff/log/show,
+   `$`/backtick outside single quotes, unquoted leading globs (quote patterns);
+   one refusal ends the task, returning nothing.
+   Instead use `read` with offset/limit for files and listings;
    Text and file-name search; `git log -L <start>,<end>:<path>` for
    `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
-   Git flags (`-n`, `--stat`) or a narrow pathspec for `head`.
+   Git flags (`-n`, `--stat`) or narrow pathspecs for `head`.
 5. Stop at a reasoned opinion or 10 minutes of wall time, whichever comes first.
    Report the opinion held at the cap.
 

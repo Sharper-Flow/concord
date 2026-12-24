@@ -68,8 +68,8 @@ a path, a line range, or a command for each finding.
 utilities keep separate jobs. CD-0149 D1 governs the limit of that exclusion.
 `execute` reaches the host tool interpreter, and the host owns what that
 interpreter exposes. This record therefore guarantees that the adviser cannot
-change a repository file or record Concord state. It does not guarantee that
-every host tool is out of reach.
+change a repository file or record Concord state, within the limits CD-0149 D5
+states. It does not guarantee that every host tool is out of reach.
 
 ### D2. The adviser receives a problem, never a proposed answer
 
@@ -96,8 +96,9 @@ audit, not a control.
 Concord cannot enforce that the adviser and the caller differ in model family.
 The host admits the adviser through its native Task surface under the caller's
 task permission; the adviser then runs under its generated subagent profile's
-tool permissions, and the adapter registers no tool
-execution hook. The host routing layer picks a model after that point.
+tool permissions, and the adapter's shell command
+check (CD-0149 D5) does not read or change the serving model. The host routing
+layer picks a model after that point.
 
 No mechanism instructs a caller to compare the disclosed model against its own
 serving model, or to discount on a match. The coordinator definitions, the

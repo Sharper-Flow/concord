@@ -118,9 +118,12 @@ keeps technical decisions and coordinates dependencies with the RTE.
 profile-level Concord-tool denial. Their shell rules only deny named unsafe
 commands; the host's shell rules govern every other command.
 `Concord-Planner`'s profile enforces its boundary in configuration: its edit
-rules admit only the `.planning` directory; its shell rules allow named read-only and
+rules admit only the `.planning` directory, and there refuse `HEAD` files and
+anything in a directory whose name ends in `.git`, so its edits cannot make a
+Git repository; its shell rules allow named read-only and
 diagnostic commands, deny commit, push, pull-request, and release write
-commands, and ask for every other command; its Task rules admit only Concord
+commands, and ask for every other command (CD-0149 D5 adds a check of the whole
+command); its Task rules admit only Concord
 utilities; and it
 is denied every Concord tool that writes work state.
 Those capabilities do not transfer another session's workflow authority or the

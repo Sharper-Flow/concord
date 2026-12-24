@@ -11,9 +11,13 @@ test("the OpenCode entry exposes a v2 plugin object", () => {
 test("setup registers the catalog through the v2 tool editor", async () => {
   const tools: Array<any> = []
   const hooks: string[] = []
+  const toolHooks: Array<{ name: string; hook: any }> = []
   await plugin.setup({
     location: { directory: "/synthetic/project" },
-    tool: { transform: async (transform: any) => transform({ add: (tool: any) => tools.push(tool) }) },
+    tool: {
+      transform: async (transform: any) => transform({ add: (tool: any) => tools.push(tool) }),
+      hook: async (name: string, hook: any) => { toolHooks.push({ name, hook }) },
+    },
     session: { hook: async (name: string) => { hooks.push(name) } },
   } as any)
 
@@ -26,6 +30,9 @@ test("setup registers the catalog through the v2 tool editor", async () => {
     expect(typeof tool.execute).toBe("function")
   }
   expect(hooks).toEqual(["context"])
+  expect(toolHooks.map((hook) => hook.name)).toEqual(["execute.before"])
+  await expect(toolHooks[0].hook({ agent: "concord-explore", tool: "shell", input: { command: "git status > a" } }))
+    .rejects.toThrow("Concord shell check refused")
 })
 
 test("repeated setup registers independent tools", async () => {
@@ -57,7 +64,7 @@ test("the context hook announces each agent switch once per session", async () =
   let contextHook: any
   await plugin.setup({
     location: { directory: "/synthetic/project" },
-    tool: { transform: async (transform: any) => transform({ add: () => {} }) },
+    tool: { transform: async (transform: any) => transform({ add: () => {} }), hook: async () => {} },
     session: { hook: async (_name: string, hook: any) => { contextHook = hook } },
   } as any)
   const send = (sessionID: string, agent: string) => {

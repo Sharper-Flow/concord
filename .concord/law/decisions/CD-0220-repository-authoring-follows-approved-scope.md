@@ -53,7 +53,8 @@ approves neither content nor evidence.
 ### D5. Host permission and review remain separate
 
 Host permissions govern native tools and Task execution. Concord adds no
-subagent tool-capability interceptor, sandbox or producer-identity attestation.
+subagent tool-capability interceptor, sandbox or producer-identity attestation,
+except the shell command check in CD-0149 D5.
 Independent review examines the actual Git delta, approved scope and law-change
 authority. Structural checks validate artifacts, not who wrote or approved them.
 CD-0072's host file-write boundary remains unchanged.

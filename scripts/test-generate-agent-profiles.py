@@ -359,10 +359,31 @@ class ProfileTests(unittest.TestCase):
 
     def test_primary_role_map_has_exact_population(self):
         text = generator.primary_ts_projection(self.profiles, self.manifest)
-        data = json.loads(text.split(" = ", 1)[1])
+        data = json.JSONDecoder().raw_decode(text.split(" = ", 1)[1])[0]
         self.assertEqual(set(data), {"Concord", "Concord-RTE", "Concord-Planner", "concord-explore", "concord-lookup", "concord-advisor", "concord-review", "concord-verify", "concord-implement", "concord-research", "concord-design"})
         for utility in self.manifest["utilities"]:
             self.assertEqual(data[f"concord-{utility['id']}"]["tools"], generator.concord_tool_ids())
+
+    def test_shell_check_table_follows_the_allowed_commands(self):
+        text = generator.primary_ts_projection(self.profiles, self.manifest)
+        table = json.loads(text.split("export const shellCheckRoles", 1)[1].split(" = ", 1)[1])
+        self.assertEqual({role: entry["mode"] for role, entry in table.items()},
+                         {"concord-explore": "refuse", "concord-advisor": "refuse", "Concord-Planner": "ask"})
+        reads = [["git", command] for command in ("diff", "log", "show", "status", "ls-files", "rev-parse")]
+        self.assertEqual(table["concord-explore"]["allowed"], reads)
+        self.assertEqual(table["concord-advisor"]["allowed"], reads)
+        planner = table["Concord-Planner"]["allowed"]
+        self.assertIn(["git", "tag", "--list"], planner)
+        self.assertIn(["gh", "pr", "view"], planner)
+        self.assertNotIn(["git", "commit"], planner)
+
+    def test_shell_check_refuses_a_pattern_that_is_not_plain_words(self):
+        for pattern in ("git log", "git log --format=* *", "git log 'a' *"):
+            profiles = copy.deepcopy(self.profiles)
+            planner = next(profile for profile in profiles["profiles"] if profile["id"] == "Concord-Planner")
+            planner["bash"].append({"pattern": pattern, "action": "allow"})
+            with self.subTest(pattern=pattern), self.assertRaisesRegex(ValueError, "plain words"):
+                generator.primary_ts_projection(profiles, self.manifest)
 
     def test_restricted_primary_cannot_grant_unlisted_tasks(self):
         profiles = copy.deepcopy(self.profiles)

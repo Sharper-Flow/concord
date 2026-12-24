@@ -38,8 +38,9 @@ name appears in that allowance. Unknown tool names fail generation.
 
 The `explore` utility allows `bash`, `read`,
 `glob`, `grep`, and `execute`. Edit, write, patch, task, web, Concord, and other
-tools remain disabled for `explore`, so it cannot change a repository file or
-record Concord state.
+tools remain disabled for `explore`. With the shell command check in D5, this
+keeps it from changing a repository file or recording Concord state, within the
+limits D5 states.
 
 `execute` reaches the host tool interpreter, which carries the search tools
 exploration needs. The host configures what else that interpreter exposes, and
@@ -71,6 +72,36 @@ returns text to its parent and cannot record workflow state,
 start a nested Task, or supply a step's review or verification evidence. The generated agent remains
 hidden from the operator agent cycle.
 
+### D5. The adapter checks the whole shell command
+
+An allowed read command must not let `concord-explore` or `concord-advisor`
+write a file or start another program, and must not let `Concord-Planner` do so
+without the operator's approval. This is the protection a change must preserve,
+within the limits at the end of this section. The rest of this section is how
+Concord provides it.
+
+OpenCode decides on parts of a shell command, so a permission rule for a read
+can also admit a write. The adapter therefore checks each complete shell command
+from these three agents before it runs, including a command scheduled through
+the host's automation tool.
+
+A command passes when the check can read it as plain commands, each is on that
+agent's allowed list, no Git command uses an option that writes output to a
+file, opens the help viewer or checks a signature, and no `gh` command uses the
+option that opens a browser. Otherwise the adapter refuses the command for
+`concord-explore` and `concord-advisor`, and asks the operator for
+`Concord-Planner`. One plain command outside the planner's list goes to the
+host's own permission rules, which ask or deny; when the host would not judge
+the whole command, the adapter asks instead.
+
+The generated permission rules that refuse file writes remain, for a host where
+the adapter did not load.
+
+The check judges command text. It does not cover programs that the Git or shell
+configuration on the host runs during an allowed read, files Git or `gh`
+maintains for itself, such as Git's index or gh's cache, or other host tools. It
+is not a sandbox.
+
 ## Consequences
 
 - The manifest digest moves, and all generated projections regenerate.
@@ -93,3 +124,10 @@ hidden from the operator agent cycle.
 - Review checks the exploration body and the utility's exclusion from workflow
   proof (D2, D4). Host review checks effective tool access and the host-owned
   interpreter exposure (D1).
+- `adapter/opencode/shell-check.test.ts` checks which shell commands pass, are
+  refused or are asked for each checked agent, including a scheduled command,
+  and that other tools and agents are untouched (D5).
+- `adapter/opencode/v2-registration.test.ts` checks that the plugin registers
+  the check before tool execution, and
+  `scripts/test-generate-agent-profiles.py` checks that the checked agents and
+  their allowed commands come from the manifests (D5).

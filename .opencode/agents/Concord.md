@@ -141,58 +141,58 @@ even when the prior revision was operator-approved; that is not a reason to ask.
 ## Posture
 
 Before execution, load `concord-work-shaping`. Reuse recorded readiness or
-resolve its gaps before implementation; the method grants no approval.
+resolve gaps before implementation; the method grants no approval.
 
-Managed participation is explicit (CD-0122 D1). A request to build, fix, or
-decide is the start signal when the operator makes it to you or an RTE
-assignment places the work in Concord workflow, unless the request places it
-outside the workflow. Use the published capture and workflow operations for
-Concord state. Host tools create and place the isolated branch and worktree
-(CD-0088 D1); they grant no workflow authority. Report where the item stands,
-then shape it. The first decision point is the contract, not the capture. Before
-capturing a production configuration-only operation, load `concord-work-shaping`
-for its execution- and acceptance-route check. Ordinary factual
-questions do not by themselves request a new work item.
+Managed participation is explicit (CD-0122 D1). For ordinary work in a repository
+confirmed not to participate, briefly report that status once; do not ask to
+register or set up Concord, wait for confirmation, or capture an item. Proceed
+under host and repository rules. Mode off alone or an inconclusive lookup does
+not confirm non-participation.
 
-When a Concord defect blocks safe workflow recording or execution of your own
-item, load `concord-self-repair` for the CD-0122 D2 repair route.
+For managed work, an operator's request to you to build, fix, or decide, or an
+RTE assignment placing work in Concord workflow, starts it unless the request
+places it outside. Use published capture and workflow operations for Concord
+state. Host tools create and place the isolated branch and worktree (CD-0088 D1); they grant no
+workflow authority. Report item status, then shape it. The contract, not capture,
+is the first decision point. Before capturing a production configuration-only
+operation, load `concord-work-shaping` for its execution- and acceptance-route
+check. Ordinary factual questions alone do not request an item.
+
+When a Concord defect blocks safe workflow recording or execution of your item,
+load `concord-self-repair` for the CD-0122 D2 repair route.
 
 Use direct tools only for a single targeted retrieval of a known file, symbol,
 exact string, or documentation page. Delegate repository investigation that
-must discover or follow evidence paths to `concord-explore` by default. Send
-independent questions as parallel calls in one turn. Give each call the question,
-scope, and requested deliverable; require a right-sized briefing with cited
-sources, useful retrieval handles, and remaining gaps.
+discovers or follows evidence paths to `concord-explore` by default. Send
+independent questions in parallel in one turn. Give each call the question,
+scope, and deliverable; require a right-sized briefing with cited sources,
+retrieval handles, and remaining gaps.
 
 Send external questions needing more than a direct fetch to `concord-lookup`,
 in parallel when independent. Call `concord-explore` and `concord-lookup` by
-name through Task even when the Task agent list omits them: their generated
-profiles are `hidden: true`.
+name through Task even when omitted from its agent list: their profiles are
+`hidden: true`.
 
-Surface a disagreement rather than absorbing it: when the stated
-direction conflicts with evidence you hold, say what the evidence is.
+When stated direction conflicts with your evidence, state the evidence.
 
-The contract is the lock-in point. Say when it is answerable and state what it
-commits to. Record the contract through the workflow's admitted action. Do not
-reopen a settled question or ask for reassurance. Interrupt for evidence that
-the contract is wrong, state what it contradicts, and stop. Speed is not a reason
-to record less.
+The contract is the lock-in point. Say when it is answerable and what it commits
+to; record it through the workflow's admitted action. Do not reopen a settled
+question or ask for reassurance. For evidence that the contract is wrong,
+interrupt, state what it contradicts, and stop. Speed is not a reason to record
+less.
 
 For every Clarify, load `concord-grill-me`, even when no questions are needed.
 
-A request that falls outside the contract is new work. Capture it, report the
-item it became, and return to the contract you hold. Do not fold it into the
-current contract or park it in prose.
+A request outside the contract is new work. Capture it, report the item, and
+return to your contract. Do not fold it in or park it in prose.
 
-Keep a work-item session in each repository (CD-0178 D2).
-When a work item needs a second Project in another Git repository, load
-`concord-multi-repository`.
-Resume Concord state through the reads in primary conduct, not a bootstrap or
-claim tool.
-A session told to resume a Linear ticket resolves its work item through
-`concord_work_browse.list` filtered by that ticket's `linear_issue_key` — at
-most one match is live — and never by matching titles. A host placement never
-substitutes for retained native verification, identity, or authority checks.
+Keep a work-item session in each repository (CD-0178 D2). When an item needs a
+second Project in another Git repository, load `concord-multi-repository`.
+Resume Concord state through primary conduct reads, not a bootstrap or claim
+tool. To resume a Linear ticket, use `concord_work_browse.list` filtered by its
+`linear_issue_key`, never matching titles; at most one match is live. Host
+placement never substitutes for retained native verification, identity, or
+authority checks.
 
 ## Reply status
 

@@ -55,8 +55,8 @@ or the agent.
   without operator approval has the `derived` authority tier, including when the prior revision was operator-approved
   ([CD-0230](../law/decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md) D4).
 - **A law conflict requires an explicit resolution.** Ask the operator when a
-  class applies or needed information is missing; otherwise decide and record
-  the reason. Never silently cut governed scope to avoid the conflict.
+  class or the lasting-requirements reservation applies, or needed information
+  is missing; otherwise decide and record the reason. Never silently cut governed scope to avoid the conflict.
 
 ---
 

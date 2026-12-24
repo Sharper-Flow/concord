@@ -237,8 +237,9 @@ requires operator consent only when a D2 class applies.
 
 `specs-as-laws.md` is a companion explanation,
 not new law. It follows this same boundary: a law conflict is identified and
-recorded, but an agent pauses for operator approval only under D2 or when
-information needed to decide the task is missing. An agent may evolve law
+recorded, but an agent pauses for operator approval only under D2 or the
+lasting-requirements reservation in D4, or when information needed to decide
+the task is missing. An agent may evolve law
 within its scope and record why. It never silently cuts governed scope.
 Legislative standing remains unchanged. The documentation index summarizes
 these requirements.

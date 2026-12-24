@@ -124,10 +124,10 @@ These five are the only rules the operator has approved as lasting:
 Most Concord rules do not say which kind they are. Read a rule that is not
 listed above as current design, or as temporary design if it names an end
 condition. That includes a rule that says "permanent" or "must not change", and
-one whose file records an operator approval. The rule still binds until it is
-amended or retired through the existing route. A change to it still needs
-approval where an approval class, an operator-only gate or a stated operator
-preference covers that change.
+one whose file records an operator approval. The rule still binds as written,
+including any end condition, until it is amended or retired through the existing
+route. Every approval requirement, operator-only gate, stated operator
+preference and tool refusal that covers a change to it still applies.
 
 ### Outcomes and methods
 

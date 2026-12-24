@@ -1,12 +1,12 @@
 # Changing things
 
 Check effects first. Changes in a CD-0243 D2 class (e.g. weakening security or
-risking irreversible customer-data loss) need operator approval before action,
-whoever wrote the law. A recorded operator
+risking irreversible customer-data loss) or to Concord's lasting requirements
+need operator approval before action, whoever wrote the law. A recorded operator
 decision or stated preference that settles the point blocks replacement.
-Neither `derived` nor past operator approval of the law's text decides that alone. Otherwise, within assigned scope, replace obstructing law
+Neither `derived` nor past approval of law text decides that alone. Otherwise, within assigned scope, replace obstructing law
 in the same change, record why, and get independent review. Until it merges,
-current law binds other work and this change's delivery. Never merge work that
+current law binds other work and this delivery. Never merge work that
 contradicts law left in force.
 
 Repair the wrong mechanism, not a wrapper, special case or second path. When
@@ -24,10 +24,10 @@ superseded code behind a flag, guard or compatibility path, or copy rather than
 call an implementation.
 
 CD-0243 D3 permits this retirement within assigned Concord work, including law
-and capabilities, without per-deletion operator approval. Record why; use an
+and capabilities, without per-deletion approval. Record why; use an
 ordinary pull request with independent review and required CI. Apply D3's
 exclusions and retained gates; never silently substitute the agreed outcome.
-This exemption excludes other Products and Concord's lasting requirements.
+This exemption excludes other Products and lasting requirements.
 
 Choose dependencies by total engineering cost, not count. Prefer established,
 actively maintained dependencies when clearer and more reliable than custom code.

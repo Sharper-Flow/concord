@@ -202,8 +202,8 @@ and the D3 record already names the rule.
 
 ## Consequences
 
-A law change outside the six classes needs no operator turn. An agent records
-its reason and review checks the applicable approval classes.
+A law change outside D4's two cases needs no operator turn. An agent records
+its reason, and review checks whether either case applies.
 
 A record the operator legislated becomes `derived` when an agent revises it
 without operator approval, so its standing shows who last enacted it.

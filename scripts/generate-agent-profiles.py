@@ -27,6 +27,8 @@ STEP_HELPER_TASKS = {
     "concord-research": {"concord-research", "concord-advisor"},
 }
 STASH_DENIALS = ("git stash *", "*/git stash *")
+OUTPUT_OPTION_COMMANDS = ("git diff *", "git log *", "git show *")
+OUTPUT_OPTION_MARKS = ("--ou", '-"', "-'", "-/", '--o"', "--o'", "--o/", "$", "{*,*}", "{*..*}")
 TEXT_SEARCH = r"""## Text and file-name search
 
 Use `grep` and `glob` when offered. OpenCode's full Code Mode hides them;
@@ -123,7 +125,8 @@ Keep source-text observations separate from the caller's resolved law context.""
 UTILITY_GIT_READ_GUIDANCE = """Write each as a bare `git <subcommand> ...`, one per call, in the
    repository workdir. Shell refuses everything else, including `git blame`,
    `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
-   pipes, chains and redirects; one refusal ends the task with nothing returned.
+   pipes/chains, any `>`, `$`/brace lists in diff/log/show; one refusal ends
+   the task with nothing returned.
    Instead use `read` with offset/limit for files and directory listings;
    Text and file-name search; `git log -L <start>,<end>:<path>` for
    `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
@@ -297,6 +300,21 @@ def load_manifest(path: Path | None = None) -> dict:
     return manifest
 
 
+def file_write_rules(allowed: list[str], effect: str) -> list[str]:
+    """Return the later rules that take file writes back out of allowed patterns."""
+    # Rules match the raw command text, so an allowed prefix also admits `>` and
+    # git's output option. `--ou` is that option. A quote or a backslash, which
+    # matches as a slash, after `-` or `--o` can split its spelling. `$` and
+    # brace lists or ranges can expand to it.
+    resources = []
+    for pattern in allowed:
+        if pattern.endswith(" *"):
+            resources.append(pattern + ">*")
+            if pattern in OUTPUT_OPTION_COMMANDS:
+                resources.extend(pattern + mark + "*" for mark in OUTPUT_OPTION_MARKS)
+    return [permission_rule("shell", resource, effect) for resource in resources]
+
+
 def utility_projection(utility: dict) -> str:
     grants = {key: "allow" if key in utility["allowed_tools"] else "deny" for key in UTILITY_TOOL_KEYS if key != "bash"}
     permissions = [permission_rule(action, "*", effect) for action, effect in tool_grants(grants) if effect == "deny"]
@@ -304,6 +322,7 @@ def utility_projection(utility: dict) -> str:
     permissions.append(permission_rule("shell", "*", "deny"))
     if utility["allowed_commands"]:
         permissions.extend(permission_rule("shell", command, "allow") for command in utility["allowed_commands"])
+        permissions.extend(file_write_rules(utility["allowed_commands"], "deny"))
         permissions.extend(permission_rule("shell", pattern, "deny") for pattern in STASH_DENIALS)
     minutes, seconds = divmod(utility["time_seconds_max"], 60)
     duration = f"{minutes} minutes" if seconds == 0 else f"{utility['time_seconds_max']} seconds"
@@ -420,6 +439,10 @@ def primary_projection(profile: dict, role_source: str) -> str:
             continue
         lines.extend(permission_rule(action_name(key), rule["pattern"], rule["action"]) for rule in profile[key])
         if key == "bash":
+            default = profile[key][0]
+            if default["pattern"] == "*":
+                allowed = [rule["pattern"] for rule in profile[key] if rule["action"] == "allow"]
+                lines.extend(file_write_rules(allowed, default["action"]))
             lines.extend(permission_rule("shell", pattern, "deny") for pattern in STASH_DENIALS)
     lines.extend(permission_rule(tool, "*", "deny") for tool in profile["denied_concord_tools"])
     lines.extend(["---", "", role_source.rstrip("\n")])

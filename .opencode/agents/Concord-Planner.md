@@ -42,6 +42,57 @@ permissions:
   - {"action": "shell", "resource": "gh release list *", "effect": "allow"}
   - {"action": "shell", "resource": "gh release view *", "effect": "allow"}
   - {"action": "shell", "resource": "git tag --list *", "effect": "allow"}
+  - {"action": "shell", "resource": "git status *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *--ou*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *-\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *-'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *-/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *--o\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *--o'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *--o/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *$*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *{*,*}*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *{*..*}*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *--ou*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *-\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *-'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *-/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *--o\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *--o'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *--o/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *$*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *{*,*}*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *{*..*}*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *--ou*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *-\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *-'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *-/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *--o\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *--o'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *--o/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *$*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *{*,*}*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *{*..*}*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git ls-files *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git rev-parse *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh issue view *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh issue list *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh run view *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh run list *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "ls *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "wc *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "du *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh pr view *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh pr list *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh pr checks *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh pr diff *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh release list *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "gh release view *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git tag --list *>*", "effect": "ask"}
   - {"action": "shell", "resource": "git stash *", "effect": "deny"}
   - {"action": "shell", "resource": "*/git stash *", "effect": "deny"}
   - {"action": "subagent", "resource": "*", "effect": "deny"}

@@ -27,7 +27,7 @@ CD-0243 D3 permits this retirement within assigned Concord work, including law
 and capabilities, without per-deletion operator approval. Record why; use an
 ordinary pull request with independent review and required CI. Apply D3's
 exclusions and retained gates; never silently substitute the agreed outcome.
-This exemption excludes other Products.
+This exemption excludes other Products and Concord's lasting requirements.
 
 Choose dependencies by total engineering cost, not count. Prefer established,
 actively maintained dependencies when clearer and more reliable than custom code.

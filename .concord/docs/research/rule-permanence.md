@@ -3,9 +3,10 @@
 **Status:** the operator later approved the
 [exact reservation wording and five lasting requirements](lasting-requirements-proposal.md)
 and the [conditional presentation wording](spec-change-care-pilot-result.md),
-for Concord's own Product rules only. Nothing is enacted. The analysis below
-predates those approvals; the [proposed build order](#proposed-build-order)
-follows from them.
+for Concord's own Product rules only.
+[Priorities](../../law/constitution/priorities.md#lasting-requirements-and-current-design)
+now holds the approved text as law. The analysis below predates those approvals;
+the [proposed build order](#proposed-build-order) follows from them.
 
 **Recommendation:** distinguish rules by who may change them,
 not who wrote them. The operator reserves lasting outcomes or protections

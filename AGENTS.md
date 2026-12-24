@@ -46,10 +46,14 @@ operator-role humans and local AI agents. Linux amd64 is the only release platfo
 
 ## Knowledge closure
 
-Only files under `.concord/law/` on the default branch are law: decisions,
-specifications and constitutional documents there own Product law. Other prose,
-including this host instruction, is not law, however it reads. See
-[law-folder authority](.concord/law/constitution/law-folder-authority.md).
+Only files under `.concord/law/` on the default branch are [law](.concord/law/constitution/law-folder-authority.md).
+Other prose, including this file, is not, however it reads.
+
+Before changing one of Concord's own rules, read
+[who may change it](.concord/law/constitution/priorities.md#lasting-requirements-and-current-design).
+The operator must first approve the exact text to add, amend, retire or stop
+meeting a lasting requirement. Change any other rule within scope; existing
+approvals and gates still apply.
 
 ## Go style
 
@@ -64,7 +68,6 @@ Conventional Commit titles determine release semver.
 |---|---|
 | CLI inputs and JSON-stdin rules | `commandSpecs` in [`cmd/concord/main.go`](cmd/concord/main.go); `concord --help` |
 | Branch verification contract | [CI](.github/workflows/ci.yml) |
-| Current Product law and authority | [law](.concord/law/) on default branch; [precedence](.concord/law/constitution/law-folder-authority.md) |
 | Local conformance workload and host admission | [`bin/oc-test`](bin/oc-test) header |
 | Changed-behavior test selection, widening and evidence | [`TESTING.md`](TESTING.md) |
 | Ready quality tools and check commands | [tooling](.concord/tooling.v1.json) |
@@ -73,5 +76,5 @@ Conventional Commit titles determine release semver.
 | PR title grammar and semver effect | [title check](scripts/check-commit-title.py); [release script](scripts/release.py) |
 | Release build and publication | [release workflow](.github/workflows/release.yml) |
 | Proved versus merely present | Each decision's Verification section; [CD-0249](.concord/law/decisions/CD-0249-decisions-carry-no-coverage-records.md); [reachability exceptions](.concord/docs/reachability-exceptions.v1.json) |
-| Product law, priorities and documentation rules | [docs README](.concord/docs/README.md); [priorities](.concord/law/constitution/priorities.md) |
+| Documentation rules | [docs README](.concord/docs/README.md) |
 | Package and seam ownership | [core architecture](.concord/docs/core-architecture.md) §4 |

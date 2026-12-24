@@ -15,7 +15,7 @@
 > **Status:** Public constitutional planning authority.\
 > **Codename:** Concord (concordance: bringing scattered work into one view).\
 > **Created:** 2026-07-25, from product-design work.\
-> **Authority:** The public [`Sharper-Flow/concord`](https://github.com/Sharper-Flow/concord) repository is the authority for this document and its accepted companions. This file ranks first among Concord's law. It is the **sole canonical source** for the operating envelope, the constraints, the conflict rules (Appendix A), and the standing law that serves the operator's goals in [`../../docs/product-vision.md`](../../docs/product-vision.md). `product-vision.md` is guidance, not law. A decision record it cites stays the authority for what that record decides. Companion documents link here; they do not redefine them.
+> **Authority:** The public [`Sharper-Flow/concord`](https://github.com/Sharper-Flow/concord) repository is the authority for this document and its accepted companions. This file ranks first among Concord's law. It is the **sole canonical source** for the operating envelope, the lasting requirements, the constraints, the conflict rules (Appendix A), and the standing law that serves the operator's goals in [`../../docs/product-vision.md`](../../docs/product-vision.md). `product-vision.md` is guidance, not law. A decision record it cites stays the authority for what that record decides. Companion documents link here; they do not redefine them.
 
 ---
 
@@ -69,6 +69,76 @@ or admission gate until the operator sets one.
 
 ---
 
+## Lasting requirements and current design
+
+This section covers Concord's own Product rules only. Another Product adopts it
+through its own decision. The block quotes hold text the operator approved word
+for word on 2026-12-23; the lines around them explain that text and add nothing
+to it.
+
+### Who may change a rule
+
+> For Concord's own Product rules, a lasting requirement is an outcome or
+> protection whose exact wording the operator has explicitly approved as lasting.
+> Every other rule is current design, temporary if it names an end condition.
+> Neither a rule's wording or location nor past approval of a change makes it lasting.
+>
+> An agent must obtain the operator's approval of the exact text to add, amend,
+> or retire a lasting requirement before implementation. A change that stops
+> meeting a lasting requirement must amend or retire it with or before that
+> change. An agent may change how Concord meets a lasting requirement without this
+> approval.
+>
+> This reservation is additional to the six approval classes and takes precedence
+> over Concord's deletion exemption and the six-classes-only rule for law changes,
+> solely for additions, amendments, and retirements of lasting requirements.
+> Other approvals, operator-only gates, stated operator preferences, and tool
+> refusals keep their current force and limits.
+
+Where another Concord law says that only the six approval classes require
+approval of a law change, this reservation still applies.
+
+### Lasting requirements
+
+These five are the only rules the operator has approved as lasting:
+
+> 1. A person or agent picking up a change managed by Concord can tell, without
+>    the prior session, what must be true, who decided it, what is still open,
+>    and what proves it. Concord pursues the lowest cost per accepted change that
+>    still meets this outcome and its protections; an increase in cost on its own
+>    does not breach the requirement.
+> 2. An agent reading a Concord rule can tell who may change it, whether it is
+>    a lasting requirement, current design, or temporary design, and what outcome
+>    or protection a change must preserve when that could be confused with how
+>    Concord provides it.
+> 3. Concord's own development must find and remove slop and dead code: in the
+>    same change for bloat that change introduced, and through follow-up to
+>    closure for unrelated cleanup.
+> 4. Concord can coordinate agent-led software development on one machine
+>    without requiring a second machine to run Concord.
+> 5. Concord supports coordinating agent-led software development through
+>    OpenCode.
+
+### Rules that do not say which kind they are
+
+Most Concord rules do not say which kind they are. Read a rule that is not
+listed above as current design, or as temporary design if it names an end
+condition. That includes a rule that says "permanent" or "must not change", and
+one whose file records an operator approval. The rule still binds until it is
+amended or retired through the existing route. A change to it still needs
+approval where an approval class, an operator-only gate or a stated operator
+preference covers that change.
+
+### Outcomes and methods
+
+> When Concord's Product law describes both an outcome or protection and how
+> Concord provides it, state them separately if mixing them could obscure what a
+> change must preserve. An implementation requirement remains binding until
+> amended through the existing route. This distinction does not change any
+> approval, review, or compatibility duty.
+
+---
+
 ## Operating envelope
 
 Concord is permanently scoped to one installation per host, while remaining
@@ -98,9 +168,8 @@ Concord.
   customer-data loss require operator approval. The operator may explicitly approve an explained
   irreversible loss without a verified recovery route. Lack of recovery is not a separate approval
   class or absolute stop outside the six classes (CD-0243 D2, D5).
-- Must not change, even where it slows agents down: "Not allowing slop or dead code to continue existing or go
-  unnoticed". Bloat a change did not make still gets a follow-up item (rule R1), and those items must be closed
-  (goal E in `product-vision.md`).
+- Slop and dead code: [lasting requirement 3](#lasting-requirements) holds even
+  where it slows agents down. Rule R1 says which change removes the bloat.
 
 ---
 
@@ -168,7 +237,11 @@ attributes, not by a fixed gate count.
   A reviewer's own corrective edits are verified, not reviewed again.
 - No silent drift — deviations from spec, architecture binding, or plan are surfaced, not papered over.
 - Required-obligation blocking — unmet blocking obligations halt the work.
-- Human authority at consequence boundaries — the operator decides the six classes in [CD-0243 D2](../decisions/CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision), including law changes within those classes (U, R3, P12). Seriousness, Domain count, and crucial size do not independently require approval.
+- Human authority at consequence boundaries — the operator decides the six classes in
+  [CD-0243 D2](../decisions/CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision),
+  including law changes within those classes (U, R3, P12), and each addition,
+  amendment or retirement of a [lasting requirement](#lasting-requirements-and-current-design).
+  Seriousness, Domain count, and crucial size do not independently require approval.
 - Durable proof — evidence is retained and inspectable after the work is finished.
 - Proportional rigor — each type's template sets its mandatory steps in the item's plan, Main may add depth, and no agent may waive a mandatory step or an operator approval ([CD-0242 D4](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d4-types-compose-shared-stages-and-rules-set-the-minimum)).
 
@@ -326,6 +399,9 @@ Approved proposals (situation, then rule):
 - P12 Approval test for law changes under R3. Apply CD-0243 D2's six approval classes. Seriousness,
   Domain count, and crucial size do not independently require approval. Adding, removing, or reclassifying
   an operator approval always requires the operator's approval of its exact wording.
+  So does adding, amending or retiring a
+  [lasting requirement](#lasting-requirements-and-current-design); the exemption
+  below does not cover it.
   CD-0243 D3 exempts deletion of Concord's own law, unwanted mechanisms and systems, and tests of retired
   behavior within assigned work on Concord from per-deletion product-direction, UI/UX and governed-scope-cut
   approval. Its recording, law-retirement, independent-review and required-CI duties, exclusions and gates remain.
@@ -350,6 +426,6 @@ Not a full sweep. In each case this file's rule wins, and the conflicting text i
 
 | # | Current text | Conflicting decision |
 |---|---|---|
-| 3 | None left. CD-0006 D5, CD-0159 D4 and CD-0222 D4 follow CD-0243 D2. The row stays because CD-0243 D6 names it. | Agents change law with a recorded reason; approval follows R3 and P12's six-class test. |
+| 3 | None left. CD-0006 D5, CD-0159 D4 and CD-0222 D4 follow CD-0243 D2. The row stays because CD-0243 D6 names it. | Agents change law with a recorded reason; approval follows R3 and P12. |
 | 4 | CD-0222 D6: "only the operator may approve compatibility, merger, supersession, or a sequence that changes Product scope." | The coordinator sequences the overlapping step (R2). |
 | 10 | Prose instruction files under `.concord/instructions/` given to every agent session. | Programmed tools wherever a tool can do the job (goal D, P7). |

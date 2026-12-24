@@ -130,13 +130,15 @@ agent raises it under R3 and does not apply the letter silently.
 
 An agent changes a law and records why. Operator approval applies only when
 the change falls within a class defined by
-[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision).
+[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision)
+or adds, amends or retires a
+[lasting requirement](../constitution/priorities.md#lasting-requirements-and-current-design).
 Seriousness, Domain count, and crucial size do not independently require
 approval. The P12 Domain test counts the child Domains of the laws a change
 adds, modifies, or removes, not its footprint record. Adding, removing, or reclassifying an operator approval always
 requires the operator's approval of its exact wording.
 
-Law changes and law mandates require operator approval only under CD-0243 D2.
+Law changes and law mandates require operator approval only in those two cases.
 An agent-owned change carries the agent's recorded reason.
 
 A law revision enacted without the operator's

@@ -48,10 +48,11 @@ or the agent.
 - **Specs are laws:** agents respect them; drift is prevented. (Prior-system
   strength — unchanged.)
 - **Law changes use the six approval classes:** operator approval is required
-  only under CD-0243 D2. Seriousness, size, and Domain count are not independent
-  triggers. Outside those classes, the agent changes law within scope and records
-  why. A revision enacted without operator approval has the `derived` authority
-  tier, including when the prior revision was operator-approved
+  only under CD-0243 D2 and, for Concord's own rules, the
+  [lasting-requirements reservation](../law/constitution/priorities.md#lasting-requirements-and-current-design).
+  Seriousness, size, and Domain count are not independent triggers. Otherwise
+  the agent changes law within scope and records why. A revision enacted
+  without operator approval has the `derived` authority tier, including when the prior revision was operator-approved
   ([CD-0230](../law/decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md) D4).
 - **A law conflict requires an explicit resolution.** Ask the operator when a
   class applies or needed information is missing; otherwise decide and record
@@ -66,9 +67,9 @@ an existing spec law **and** the request implies conflict or stretch:
 
 1. **DETECT** — identify the specific spec law(s) challenged.
 2. **Classify** — apply CD-0243 D2-D4. A conflict alone does not require approval.
-3. **Resolve** — use §4. Ask only for an applicable approval class or missing
-   information; otherwise decide within scope and record why. Keep current tool
-   gates and admitted recovery routes (CD-0243 D6-D7).
+3. **Resolve** — use §4. Ask only for an applicable approval class, a lasting
+   requirement or missing information; otherwise decide within scope and record
+   why. Keep current tool gates and admitted recovery routes (CD-0243 D6-D7).
 4. **RECORD** — whichever path is chosen, the decision is auditable (§5).
 
 This flow is a **required step**, not optional agent behavior.

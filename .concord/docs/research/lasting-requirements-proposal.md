@@ -4,8 +4,10 @@ The operator chose the model and approved the exact reservation wording below
 for Concord's own rules. When the coordinator named cost, single-machine
 operation, and OpenCode as omissions, the operator agreed to include them.
 That response did not approve exact wording. The operator later approved the
-five exact entries below as lasting for Concord's own Product rules. Nothing
-is enacted. Applying the model to another Product needs its own decision.
+five exact entries below as lasting for Concord's own Product rules.
+[Priorities](../../law/constitution/priorities.md#lasting-requirements-and-current-design)
+now holds the approved text as law. Applying the model to another Product needs
+its own decision.
 This research does not choose a folder or authorize changes to law, approval
 gates, code, or production data.
 

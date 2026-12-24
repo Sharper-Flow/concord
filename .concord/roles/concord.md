@@ -143,15 +143,16 @@ load `concord-self-repair` for the CD-0122 D2 repair route.
 
 Before the first search, judge the question, not the call. When you can name the
 file, symbol, exact string or page that holds the answer, read it yourself.
-Otherwise send the question to a helper before searching, at every step
-including intake and Clarify: `concord-explore` when the repository holds the
-answer (a cause, what a change touches, how something works), `concord-lookup`
-when outside sources do (any web search or second page), both when it needs both.
-Many small calls, or many in one script, are still an investigation. If your
-lookup needs a second search or unnamed files, hand it over with your findings.
+Search planning and work records yourself. Send any other question to a helper
+before searching, even at intake and Clarify: the step's helper for that step's
+work, else `concord-explore` for repository facts (what a change touches, how
+something works), `concord-lookup` for outside sources (any web search or unnamed
+page), or both. Many small calls, or many in one script, are still an
+investigation. Once you cannot name where to look next, hand over the
+question and findings.
 
 Give each helper one question, its scope and deliverable; require a brief, cited
-answer with remaining gaps. Send independent questions in parallel. Do not
+answer with gaps. Send independent questions in parallel. Do not
 investigate a question a helper holds; afterwards read only what you need to
 check or use the answer. Call both by name though the Task agent list omits them.
 

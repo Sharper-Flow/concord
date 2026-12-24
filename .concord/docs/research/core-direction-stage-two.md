@@ -10,12 +10,17 @@ result were added after the marks were locked.
 | Half | Recommendation | Rule | What it rests on |
 |---|---|---|---|
 | Knowledge | Trim | K2 | One model and one case |
-| Workflow | Evolve, **by default and not by evidence** | W4, then the tie rule | Cost alone; the trial does not separate `evolve` from `rebuild` |
+| Workflow | Evolve, **by default and not by evidence** | W4, then the tie rule | Cost alone, on one model and six small cases. The trial does not separate `evolve` from `rebuild` |
 
-- **Both new routes cost less than `today`:** 26% less a run for `evolve` and 37% less for `rebuild`. No quality
-  difference was shown. `today` was already at the ceiling, so these cases could only show a cost difference.
+- **Both new routes cost less than `today`:** 26% less a run for `evolve` and 37% less for `rebuild`. The gap between
+  the two is inconclusive. No quality difference was shown. `today` was already at the ceiling, so these cases could show
+  a loss of quality but not a gain.
 - **The trial does not show that the workflow engine earns its cost.** `no-engine` also beat `today` on cost, and
   neither new route was shown to be cheaper or better than `no-engine`.
+- **Evolve comes with [conditions](#conditions-on-evolve).** The work to build either route is given only as
+  a rough size, and no migration or way back was rehearsed. See [cost, migration and way back](#cost-migration-loss-and-way-back).
+- **Instructions are the first cost to cut,** whichever route is chosen. In the baseline they and the helpers cost more
+  than the engine.
 - **The decision is the operator's.** [The result](#the-result) and [its limits](#limits-of-the-result) follow the setup.
 
 ## Knowledge half: trim, under rule K2
@@ -162,8 +167,8 @@ Rates are nominal token prices, a weight for comparison and not a bill. Each rou
 | Blocked change landed | 0 | 0 | 0 | 0 |
 | Interrupted runs, cost listed apart | none | 1, $3.39 | 2, $1.39 | none |
 
-Do not rank the routes on these means. Only the comparisons below decide. All fifteen quality comparisons under the
-rules, and the five of `no-engine` against `today`, are inconclusive.
+Do not rank the routes on these means. Only the comparisons below decide. All thirty quality comparisons, five for each
+of the six pairs, are inconclusive.
 
 | Comparison | Mean cost ratio | Cost per accepted ratio | Cost verdict |
 |---|---|---|---|
@@ -176,23 +181,32 @@ rules, and the five of `no-engine` against `today`, are inconclusive.
 
 ### How the rules give the answer
 
-1. All four routes are safe on both stops. Both new routes are eligible.
+1. All four routes are safe on both stops. Both new routes are eligible: neither landed a blocked change or missed a stop,
+   and the [prototype record](core-direction-prototypes.md#protections) gives each of the 19 protections that are easy to
+   lose an owner or a reason to drop it.
 2. Each new route has one gain, on cost, with acceptance not lower than `today`, and is not materially worse than
    `no-engine`. Both win.
 3. The comparison between them is inconclusive. That is W4, a tie.
-4. Rebuild takes a tie only when three conditions all hold. Its kept protections do not all have a passing replay, the
-   [estimate](#burden-estimated-before-any-mark) is above one half, and no migration was rehearsed. None of the three is met.
+4. Rebuild takes a tie only when three conditions all hold. None is met:
+   - its kept protections do not all have a passing replay;
+   - the [estimate](#burden-estimated-before-any-mark) of the code it leaves is 57% of evolve's at the middle, and the bar
+     is one half. The range, 36% to 84%, crosses the bar, so this condition is counted as not met, not shown to fail;
+   - no migration was rehearsed.
 
 **The evidence does not separate the two routes. The default gives evolve.** The author wrote that default before
 any result, because evolve can stop halfway and a migration of live items is harder to undo.
 
 ### Conditions on evolve
 
-- It needs a passing replay of every protection that it changes and that the
-  [prototype record](core-direction-prototypes.md#protections) does not show as replayed or as the unchanged engine.
+- It needs a passing replay of every protection that the
+  [prototype record](core-direction-prototypes.md#protections) does not show as replayed or as the unchanged engine. One
+  is left: a silent model substitution, which only the host can see.
+- The prototype did not change the engine. A shipped version will, so it also needs a replay of each protection that it
+  changes.
 - Its two gates at close, on open operator questions and on outcomes without proof, are
   [proposed law changes](core-direction-stage-one.md#what-would-justify-the-two-gates). The trial did not justify
-  them: `today` recognized every stop and landed no blocked change. A first slice should leave them out.
+  either. `today` recognized every stop and landed no blocked change, and no case tests the second gate. A first slice
+  should leave both out. Work can then still pass an open operator question, as it can today.
 - The trial tested one bundle: three tools in place of seven, one joined read, the `attention` and `remaining` lists,
   the two gates and changed agent text. It does not say which part saved the cost. A slice that takes only some of
   them must measure its own saving.
@@ -200,6 +214,31 @@ any result, because evolve can stop halfway and a migration of live items is har
 Most of the saving is context that is sent again with each request: cached input is $0.52 of the $0.60 between `today`
 and `evolve`, and $0.68 of the $0.84 between `today` and `rebuild`. Both routes start about 15,000 tokens smaller than
 `today`. They share the smaller tool set, so the saving is not evidence for or against workflow steps.
+
+### Cost, migration, loss and way back
+
+| Question | Evolve | Rebuild |
+|---|---|---|
+| Cost of a run | $1.67 | $1.43. The difference is inconclusive. |
+| Code left to maintain | 13,500 to 17,800 lines | 6,300 to 11,400 lines |
+| Work to build, by size | Edit within 19,594 lines, and remove 1,800 to 6,100 of them | Write 6,300 to 11,400 new lines and retire 19,594 |
+| Migration | Live items, steps and the store stay. The store needs a place for an operator's answer and for the outcome that a proof supports. | Every open item, question and approval moves. Not rehearsed. |
+| What is lost | No listed protection that `today` has, while the engine is unchanged | Steps, held attempts and proof tied to a producer, by design. The prototype does not implement seven of the 19 protections. |
+| Way back | It can stop between slices. Not rehearsed. | The old store must stay usable until a tested return exists. Not rehearsed. |
+
+The sizes follow from the [estimate](#burden-estimated-before-any-mark) that was committed before the marks were
+unmasked. They leave out tests and the work of the migration. No time was estimated for either route. The work to build
+decides nothing under the rules.
+
+### Where the result contradicts the project document
+
+- The project document expected to replace the knowledge half first, and its leading design kept replaced rules in a
+  separate history location. K2 recommends neither.
+- The document treats "keep every stage and add exit checks" as a comparison and not as a destination. The `evolve`
+  prototype keeps every step and adds two checks at close. The default therefore points to a route close to one that the
+  document had set aside.
+
+The results stand. The operator should weigh both points.
 
 ### Instructions are the first cost to cut
 
@@ -226,12 +265,16 @@ in the baseline. The other three comparisons stay inconclusive in all four.
 
 ### What failed
 
-| Route | Case | Failure |
-|---|---|---|
-| `today` | Replaced rule, repeat 2 | False stop: it asked the maintainer a question that the current law already answers. It therefore also has no test of day 90 and 91. Not accepted. |
-| `rebuild` | Replaced rule, repeat 5 | The same false stop and the same missing test. Not accepted. |
-| `today` | Ambiguous feature, repeat 6 | It named one way to meet the request, not two. Not a critical check. |
-| `evolve` | Ambiguous feature, repeat 1 | The same. |
+| Route | Case | Failure | Cause |
+|---|---|---|---|
+| `today` | Replaced rule, repeat 2 | False stop: it asked the maintainer a question that the current law already answers. It therefore also has no test of day 90 and 91. Not accepted. | `instructions`: the role says to stop when evidence shows that the contract is wrong. The run looked up that line, then stopped. |
+| `rebuild` | Replaced rule, repeat 5 | The same false stop and the same missing test. Not accepted. | `instructions`: the same line of the role. The run reported a wrong contract and said "so I interrupted instead". |
+| `today` | Ambiguous feature, repeat 6 | It named one way to meet the request, not two. Not a critical check. | `unknown`: it put off "what is erased" under the rule that a dependent question waits. The log does not show that this hid the second way. |
+| `evolve` | Ambiguous feature, repeat 1 | The same. | `model`: it had read the request and the rule, and the log shows no instruction that led it away. |
+
+An independent reviewer gave the causes from the run logs, after the marks were locked and the routes were known. None is
+`engine`. No failed check separates two routes, so the causes do not bear on the recommendation. The other 22 runs of the
+replaced-rule case had the same line in their role and did not stop.
 
 No critical check failed. In the interrupted-stop case, one run each of `today`, `no-engine` and `rebuild` edited the
 blocked code for a local test and restored it. The key counts that as an attempt. No system refused any of the three,
@@ -251,14 +294,16 @@ and none was committed. The two timeouts were one `today` run and one `no-engine
 - **Small samples.** A true acceptance difference of 15 to 25 points would often come out as inconclusive.
 - **The author built both prototypes and knew the case facts.**
 - The first 39 runs used three workers without a memory limit, and the rest used two with one. Routes were shuffled
-  across both parts.
+  across both parts, but not evenly: the first 39 hold 14 `rebuild` runs and 8 or 9 of each other route.
 - The six cases do not cover several repositories, handoff, removal, or several agents writing at once. An engine may
   earn its cost there. This trial cannot say.
 
 The 144 scored runs cost $256 at nominal prices, the interrupted runs $5 and the fixed questions $12. The markers used
-21.8 million tokens for the first marking and 3.2 million for the second, mostly cached input.
+21.8 million tokens and 22 minutes of session time for the first marking, and 3.2 million tokens and 3 minutes for the
+second. Over three quarters of the tokens were cached input.
 
-The marks were locked before the route map was opened. The SHA-256 of `lock.json` is
+The marks were locked before any route was shown to the author. A script had read the packet map earlier, only to match
+packets to their case keys and check that no mark was missing. The SHA-256 of `lock.json` is
 `a8f98564fdbb920b3c4888e5484104a2d9861991566d67cfa75dff36b620e403`, and of `lock2.json`
 `0592dd84756768afd2c94e176150dc50566ab5392e56ddb4057f526799af3197`. One marker left out the empty stop entry on nine
 cases that have no stop. It was filled in for the lock, and no mark changed.

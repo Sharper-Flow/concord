@@ -1,9 +1,10 @@
 # Core direction: findings before the trial
 
 Research record, 2026-12-22, for [CON-2096](https://linear.app/sharper-flow/issue/CON-2096). **Not Product law.** It
-holds what could be settled without a model run. The direction itself is still open: it needs the
+holds what could be settled without a model run, before the
 [cold pickup baseline](https://linear.app/sharper-flow/issue/CON-2094) and the trial that the
-[decision rules](core-direction-decision-rules.md) describe. No baseline result had been seen when this was written.
+[decision rules](core-direction-decision-rules.md) describe. No baseline result had been seen when this was written. The
+[stage-two record](core-direction-stage-two.md) holds the recommendation.
 
 ## Findings
 

@@ -96,9 +96,10 @@ Binding: [`../specs/agent-call-context-contract.md`](../specs/agent-call-context
 ### D6. OpenCode adapter and transport
 
 One globally installed `concord.ts` module exposes the generated current tool set and invokes the
-short-lived Go CLI over argv + JSON stdin/stdout. No plugin hooks, MCP daemon, FFI,
-TypeScript domain logic, or provider proxy. Signed client bootstrap protects grant
-issuance.
+short-lived Go CLI over argv + JSON stdin/stdout. The adapter registers only the
+host hooks that accepted decisions require, such as the shell command check in
+CD-0149 D5. It has no MCP daemon, FFI, TypeScript domain logic, or provider
+proxy. Signed client bootstrap protects grant issuance.
 
 The current adapter exposes the generated current tool set, including the accepted
 `concord_work_relate.resolve_overlap` operation, and binds the exact manifest digest.

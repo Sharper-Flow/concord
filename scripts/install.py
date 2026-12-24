@@ -125,6 +125,7 @@ ADAPTER_FILES = (
     "mutation-result.ts",
     "primary-role.ts",
     "release-entry.ts",
+    "shell-check.ts",
 )
 INSTRUCTION_FILES = (
     "change.md",

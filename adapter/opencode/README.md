@@ -206,9 +206,10 @@ profiles allow native Task delegation. `Concord-Planner` is optional research an
 refinement: its profile edits only under `.planning/`, asks before any shell
 command it does not name, denies commit, push, pull-request, and release
 commands, delegates only to the read-only utilities, and the adapter refuses
-it every Concord tool that writes work state. Shell rules match command text,
-so a redirect can still write outside `.planning/`; the ask default is the
-human gate. Numbered host examples keep their narrower Task policy;
+it every Concord tool that writes work state. The adapter also checks each whole
+shell command, so a redirect on a named command asks too
+([CD-0149 D5](../../.concord/law/decisions/CD-0149-the-registry-gains-a-read-only-exploration-utility.md#d5-the-adapter-checks-the-whole-shell-command));
+the check is not a sandbox. Numbered host examples keep their narrower Task policy;
 hosts own those files and may configure their permissions independently.
 
 The native `concord-review` helper loads the review method, repairs in-scope

@@ -2,6 +2,7 @@ import type { Plugin } from "@opencode/plugin"
 import { product_view, work_browse, work_trace, work_define, domain, work_transition, work_relate } from "./concord"
 import { createAgentSwitchNotice } from "./agent-switch-hook"
 import { guardPrimaryRole } from "./primary-role"
+import { createShellCheck } from "./shell-check"
 
 const definitions = [product_view, work_browse, work_trace, work_define, domain, work_transition, work_relate]
 
@@ -26,5 +27,6 @@ export default {
       }
     })
     await ctx.session.hook("context", agentSwitch.context)
+    await ctx.tool.hook("execute.before", createShellCheck(ctx.permission))
   },
 } satisfies Plugin.Plugin

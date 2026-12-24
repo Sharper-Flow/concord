@@ -65,12 +65,29 @@ and return it to the caller; continue only work independent of that law state.
 Candidate text outside the Product's current law folder is not accepted law.
 Keep source-text observations separate from the caller's resolved law context.
 
+## Text and file-name search
+
+Use `grep` and `glob` when offered. OpenCode's full Code Mode hides them;
+then search inside `execute`, which starts no program and needs no shell:
+
+```js
+const root = "/absolute/worktree", hits = []
+for await (const path of new Bun.Glob("internal/**/*.go").scan({ cwd: root, dot: true })) {
+  const lines = (await Bun.file(`${root}/${path}`).text()).split("\n")
+  lines.forEach((line, i) => { if (/pattern/.test(line)) hits.push(`${path}:${i + 1}: ${line.trim()}`) })
+}
+return hits
+```
+
+Start the glob at the directory the question needs: it does not skip ignored
+files such as `node_modules`. For file names, return the scanned paths.
+
 ## Method
 
 1. Discover connected tools by need with `search` inside `execute`; call the
    exact path and signature. Use read-only tools and verify results against sources.
-2. Use `read` for known files and listings; `glob` or `grep` when no connected
-   discovery tool fits.
+2. Use `read` for known files and listings; use Text and file-name search
+   when no connected discovery tool fits.
 3. Choose searches from evidence. Follow relevant callers, owners, consumers
    and tests; read only what answers the question.
 4. The admitted shell commands are:
@@ -80,7 +97,7 @@ Keep source-text observations separate from the caller's resolved law context.
    `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
    pipes, chains and redirects; one refusal ends the task with nothing returned.
    Instead use `read` with offset/limit for files and directory listings;
-   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   Text and file-name search; `git log -L <start>,<end>:<path>` for
    `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
    Git flags (`-n`, `--stat`) or a narrow pathspec for `head`.
 5. Stop when the question has a source-backed answer, or after 10 minutes of

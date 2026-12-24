@@ -268,7 +268,7 @@ class ProfileTests(unittest.TestCase):
             text = generator.primary_projection(profile, "Role source\n")
             self.assertIn(f"mode: {profile.get('mode', 'primary')}\n", text)
             if profile["id"] in generator.STEP_HELPER_IDS:
-                self.assertTrue(text.endswith("Role source\n\n" + generator.STEP_HELPER_BOUNDARY + "\n"))
+                self.assertTrue(text.endswith("Role source\n\n" + generator.STEP_HELPER_BOUNDARY + "\n\n" + generator.TEXT_SEARCH + "\n"))
             else:
                 self.assertTrue(text.endswith("Role source\n\n" + conduct + "\n"))
                 self.assertNotIn("## Shared boundaries", text)
@@ -301,14 +301,22 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(text.count(generator.STEP_HELPER_BOUNDARY), 1)
 
     def test_step_helper_read_refusal_route_is_allowed(self):
-        for helper_id in generator.STEP_HELPER_IDS:
-            with self.subTest(profile=helper_id):
-                profile = next(p for p in self.profiles["profiles"] if p["id"] == helper_id)
-                source = (ROOT / profile["role_source"]).read_text()
-                text = generator.primary_projection(profile, source)
+        projections = [(p["id"], generator.primary_projection(p, (ROOT / p["role_source"]).read_text()))
+                       for p in self.profiles["profiles"]]
+        projections += [(u["id"], generator.utility_projection(u)) for u in self.manifest["utilities"]]
+        for name, text in projections:
+            with self.subTest(profile=name):
+                if name not in (*generator.STEP_HELPER_IDS, "explore", "advisor"):
+                    self.assertNotIn("## Text and file-name search", text)
+                    continue
+                self.assertEqual(text.count("## Text and file-name search"), 1)
+                self.assertEqual(text.count("```js"), 1)
+                self.assertIn("/absolute/worktree", text)
+                self.assertIn("/pattern/", text)
+                self.assertIn('split("\\n")', text)
                 rules = checks.v2_rules(checks.split_frontmatter(text))
                 flat = [(rule["action"], rule["effect"]) for rule in rules if rule["resource"] == "*"]
-                for tool in generator.STEP_HELPER_READ_ROUTE:
+                for tool in ("read", "glob", "grep", "execute"):
                     with self.subTest(tool=tool):
                         self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow")
 

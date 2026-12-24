@@ -314,7 +314,7 @@
     },
     {
       "id": "concord-design",
-      "standing_load_budget_bytes": 35700,
+      "standing_load_budget_bytes": 37034,
       "mode": "subagent",
       "description": "Make one bounded visual UI or UX change, planning wireframe, mock or design directions in the caller's worktree. Return uncommitted changes, checks, screenshots with exact locations and an inspectable versioned preview URL whenever reachable for operator-owned UI/UX approval; use Product browser tooling when exposed.",
       "role_source": ".concord/roles/design.md",

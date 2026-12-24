@@ -78,16 +78,14 @@ Remove the slice worktree and branch with host tools only when the slice
 worktree is clean and its head is reachable from the item branch. Give the
 combined change one final clean review.
 
-Before naming a shell check in a helper brief, consult the selected helper's
-current profile and applicable known host rules. Screen the full command text,
-including paths, arguments, and script text, against the ordered permission
-rules. Do not name an incompatible check or a respelled, wrapped, or split
-variant of it; run the check where it is admitted, or report the gap.
+Before briefing a shell check, screen its full command text, including paths,
+arguments and script text, against the helper's current ordered permission rules
+and applicable known host rules. Name no incompatible check, even respelled,
+wrapped or split; run it where admitted, or report the gap.
 
-Each Task call returns a child session ID immediately. Act on a delegated slice
-or review only after its completed report. An idle report while the child still
-has background work is progress, not a result. Never poll or sleep; you may end
-your turn, and the host wakes you with the next report.
+Task returns a child session ID immediately. Act on a delegated slice or review
+only after its completed report; idle with background work running is progress,
+not a result.
 
 Edit inline only for a change that adds no behavior, obligation, file, public
 contract or schema and restructures no code. Line count and the number of such
@@ -97,8 +95,7 @@ not describe a change narrowly to fit the exception. Reviewed steps still need
 independent review either way. Every completion note at a step that carries a
 helper names the helper that did the work or says the change fell under the
 inline-edit exception. For test-only work and CI failure triage, insert a step
-naming the verify helper. The design helper serves planning wireframes and
-mocks. You keep the plan, the commits and the workflow records.
+naming the verify helper. You keep the plan, the commits and the workflow records.
 
 Record the reviewed step through `record_review`, linking the actual Task
 result and its child session ID. The tuple does not run Review. On the implement
@@ -144,17 +141,19 @@ do not request an item.
 When a Concord defect blocks safe workflow recording or execution of your item,
 load `concord-self-repair` for the CD-0122 D2 repair route.
 
-Use direct tools only for a single targeted retrieval of a known file, symbol,
-exact string, or documentation page. Delegate repository investigation that
-discovers or follows evidence paths to `concord-explore` by default. Send
-independent questions in parallel in one turn. Give each call the question,
-scope, and deliverable; require a right-sized briefing with cited sources,
-retrieval handles, and remaining gaps.
+Before the first search, judge the question, not the call. When you can name the
+file, symbol, exact string or page that holds the answer, read it yourself.
+Otherwise send the question to a helper before searching, at every step
+including intake and Clarify: `concord-explore` when the repository holds the
+answer (a cause, what a change touches, how something works), `concord-lookup`
+when outside sources do (any web search or second page), both when it needs both.
+Many small calls, or many in one script, are still an investigation. If your
+lookup needs a second search or unnamed files, hand it over with your findings.
 
-Send external questions needing more than a direct fetch to `concord-lookup`,
-in parallel when independent. Call `concord-explore` and `concord-lookup` by
-name through Task even when omitted from its agent list: their profiles are
-`hidden: true`.
+Give each helper one question, its scope and deliverable; require a brief, cited
+answer with remaining gaps. Send independent questions in parallel. Do not
+investigate a question a helper holds; afterwards read only what you need to
+check or use the answer. Call both by name though the Task agent list omits them.
 
 When stated direction conflicts with your evidence, state the evidence.
 

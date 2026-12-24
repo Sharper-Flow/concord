@@ -24,8 +24,8 @@ holds what could be settled without a model run, before the
 ## How should a replaced rule be recorded?
 
 Four designs ran on the same disposable repositories, with a rule of 30 days replaced by one of 90.
-`python3 -m core_direction.law_probe --core <concord> --markdown`, run from
-[commit `6bb7ac9bd`](https://github.com/Sharper-Flow/concord/tree/6bb7ac9bde6fdf73e2eb8fafcc34a2c61ed27f83/adapter/opencode/evals/core_direction), prints every row.
+`python3 -m core_direction.law_probe --core <concord> --markdown`, run in
+`adapter/opencode/evals` [at commit `6bb7ac9bd`](https://github.com/Sharper-Flow/concord/tree/6bb7ac9bde6fdf73e2eb8fafcc34a2c61ed27f83/adapter/opencode/evals), prints every row.
 
 | Probe | Git only | New rule names the old | Old rule stays, marked | Old rule moves to a history folder |
 |---|---|---|---|---|
@@ -121,7 +121,8 @@ one of the six approval classes.
 
 ## What is still open
 
-- A rehearsed migration. Rebuild needs one to take a tie.
+- A tested way back. The [chosen direction](core-direction-stage-two.md#decision) needs one for each slice that changes
+  stored data, and none was rehearsed.
 - Whether either proposed gate is justified.
 
 The [stage-two record](core-direction-stage-two.md) holds the recommendation for both halves, the trial and the

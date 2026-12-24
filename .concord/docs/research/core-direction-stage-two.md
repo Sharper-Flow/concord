@@ -23,16 +23,19 @@ result were added after the marks were locked.
 - **Instructions are the first cost to cut,** whichever route is chosen. In the baseline they and the helpers cost more
   than the engine.
 
-[The result](#the-result) and [its limits](#limits-of-the-result) follow the setup.
+[The result](#the-result) and [its limits](#limits-of-the-result) follow the setup. The programs that this record names
+are no longer in the tree. They are
+[at commit `6bb7ac9bd`](https://github.com/Sharper-Flow/concord/tree/6bb7ac9bde6fdf73e2eb8fafcc34a2c61ed27f83/adapter/opencode/evals/core_direction).
 
 ### Decision
 
 **The operator chose "Improve in place" on 2026-12-24.** The question gave the four costs, said that only the savings
 against `today` are solid, and called the recommendation a judgment about risk and not something the trial proved. The
 option read: "Keep the engine and live items. Give agents fewer tools and one combined read, in small slices, and measure
-the saving again. Each slice that changes stored data needs a tested way back." It also kept rules in the law folder with
-Git history, with only wrong or outdated text corrected. The operator turned down a smaller new core, a second test
-without the engine, and waiting for harder cases. The choice does not approve the two gates at close.
+the saving again. Each slice that changes stored data needs a tested way back." The question also said that under this
+option rules stay in the law folder with Git history, and only wrong or outdated text is corrected. The operator
+turned down a smaller new core, a second test without the engine, and waiting for harder cases. The choice does not
+approve the two gates at close.
 
 ## Knowledge half: trim, under rule K2
 

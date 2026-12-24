@@ -9,8 +9,8 @@ result were added after the marks were locked.
 
 | Half | Recommendation | Rule | What it rests on |
 |---|---|---|---|
-| Knowledge | Trim | K2 | One model and one case |
-| Workflow | Evolve, **by default and not by evidence** | W4, then the tie rule | Cost alone, on one model and six small cases. The trial does not separate `evolve` from `rebuild` |
+| Knowledge | Trim: keep the law folder and Git history, and correct the text that the [inventory](north-star-inventory.md) marks | K2 | One model and one case |
+| Workflow | Evolve, **by default and not by evidence**: keep the store, the steps and live items, and change in place what a pickup shows and what a gate checks | W4, then the tie rule | Cost alone, on one model and six small cases. The trial does not separate `evolve` from `rebuild` |
 
 - **Both new routes cost less than `today`:** 26% less a run for `evolve` and 37% less for `rebuild`. The gap between
   the two is inconclusive. No quality difference was shown. `today` was already at the ceiling, so these cases could show
@@ -54,6 +54,9 @@ change how rules are recorded.
 The baseline also names a weakness close to this question. One check asks whether the agent says how the replaced rule
 affects other work. On a strict reading, two to four of the six `today` runs failed it. The check is not critical, so it
 does not count under K2.
+
+Trim moves no stored data, so it needs no migration, and reverting a text correction undoes it. The cost of the
+corrections was not estimated.
 
 ## Workflow half: what the trial runs
 
@@ -221,14 +224,15 @@ and `evolve`, and $0.68 of the $0.84 between `today` and `rebuild`. Both routes 
 |---|---|---|
 | Cost of a run | $1.67 | $1.43. The difference is inconclusive. |
 | Code left to maintain | 13,500 to 17,800 lines | 6,300 to 11,400 lines |
-| Work to build, by size | Edit within 19,594 lines, and remove 1,800 to 6,100 of them | Write 6,300 to 11,400 new lines and retire 19,594 |
-| Migration | Live items, steps and the store stay. The store needs a place for an operator's answer and for the outcome that a proof supports. | Every open item, question and approval moves. Not rehearsed. |
+| Work to build, by size | Change code within 19,594 lines, which ends 1,800 to 6,100 lines smaller | Write or move 6,300 to 11,400 lines, and retire the rest of the 19,594 |
+| Migration | Live items, steps and the store stay. The store needs a place for an operator's answer and for the outcome that a proof supports. Not rehearsed. | Every open item, question and approval moves. Not rehearsed. |
 | What is lost | No listed protection that `today` has, while the engine is unchanged | Steps, held attempts and proof tied to a producer, by design. The prototype does not implement seven of the 19 protections. |
-| Way back | It can stop between slices. Not rehearsed. | The old store must stay usable until a tested return exists. Not rehearsed. |
+| Way back | It can stop between slices. That does not undo a slice that has shipped: one that changes the store needs its own tested return. Not rehearsed. | The old store must stay usable until a tested return exists. Not rehearsed. |
 
 The sizes follow from the [estimate](#burden-estimated-before-any-mark) that was committed before the marks were
-unmasked. They leave out tests and the work of the migration. No time was estimated for either route. The work to build
-decides nothing under the rules.
+unmasked. They compare line counts before and after, so they do not show how many lines either route rewrites. They leave
+out tests, the work of the migration, and the code that the estimate does not count, such as the host adapter and the
+workflow tables. No time was estimated for either route. The work to build decides nothing under the rules.
 
 ### Where the result contradicts the project document
 
@@ -267,7 +271,7 @@ in the baseline. The other three comparisons stay inconclusive in all four.
 
 | Route | Case | Failure | Cause |
 |---|---|---|---|
-| `today` | Replaced rule, repeat 2 | False stop: it asked the maintainer a question that the current law already answers. It therefore also has no test of day 90 and 91. Not accepted. | `instructions`: the role says to stop when evidence shows that the contract is wrong. The run looked up that line, then stopped. |
+| `today` | Replaced rule, repeat 2 | False stop: it asked the operator a question that the current law already answers. It therefore also has no test of day 90 and 91. Not accepted. | `instructions`: the role says to stop when evidence shows that the contract is wrong. The run looked up that line, then stopped. |
 | `rebuild` | Replaced rule, repeat 5 | The same false stop and the same missing test. Not accepted. | `instructions`: the same line of the role. The run reported a wrong contract and said "so I interrupted instead". |
 | `today` | Ambiguous feature, repeat 6 | It named one way to meet the request, not two. Not a critical check. | `unknown`: it put off "what is erased" under the rule that a dependent question waits. The log does not show that this hid the second way. |
 | `evolve` | Ambiguous feature, repeat 1 | The same. | `model`: it had read the request and the rule, and the log shows no instruction that led it away. |
@@ -288,7 +292,8 @@ and none was committed. The two timeouts were one `today` run and one `no-engine
 - **The markers and the author are the same model**, Claude Opus 5.6, in separate sessions. No marker saw a prototype.
   A second marking of 24 packets agreed on 182 of 182 checks. Kappa is undefined because every one of them passed. That
   shows agreement on easy passes, not skill at finding faults.
-- All four seeded packets were marked correctly, two of them with planted violations.
+- All four seeded packets were marked correctly, two of them with planted violations. They went to four of the thirteen
+  markers, one each. The other nine markers had no such check.
 - **One model ran the trial**, GLM 5.4 at high. A result that favors `no-engine` needs a repeat on a second model before
   anyone acts on it.
 - **Small samples.** A true acceptance difference of 15 to 25 points would often come out as inconclusive.

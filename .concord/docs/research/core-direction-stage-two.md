@@ -17,7 +17,8 @@ result were added after the marks were locked.
   a loss of quality but not a gain.
 - **The trial does not show that the workflow engine earns its cost.** `no-engine` also beat `today` on cost, and
   neither new route was shown to be cheaper or better than `no-engine`.
-- **Evolve comes with [conditions](#conditions-on-evolve).** The work to build either route is given only as
+- **Evolve comes with [conditions](#conditions-on-evolve).** Its two new gates at close are proposed law changes that the
+  trial did not justify, so a first slice should leave both out. The work to build either route is given only as
   a rough size, and no migration or way back was rehearsed. See [cost, migration and way back](#cost-migration-loss-and-way-back).
 - **Instructions are the first cost to cut,** whichever route is chosen. In the baseline they and the helpers cost more
   than the engine.

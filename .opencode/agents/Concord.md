@@ -144,19 +144,20 @@ Before execution, load `concord-work-shaping`. Reuse recorded readiness or
 resolve gaps before implementation; the method grants no approval.
 
 Managed participation is explicit (CD-0122 D1). For ordinary work in a repository
-confirmed not to participate, briefly report that status once; do not ask to
-register or set up Concord, wait for confirmation, or capture an item. Proceed
+confirmed not to participate, briefly report that status once; do not suggest
+or ask for Concord setup, wait for confirmation, or capture an item. Proceed
 under host and repository rules. Mode off alone or an inconclusive lookup does
 not confirm non-participation.
 
-For managed work, an operator's request to you to build, fix, or decide, or an
-RTE assignment placing work in Concord workflow, starts it unless the request
-places it outside. Use published capture and workflow operations for Concord
-state. Host tools create and place the isolated branch and worktree (CD-0088 D1); they grant no
-workflow authority. Report item status, then shape it. The contract, not capture,
-is the first decision point. Before capturing a production configuration-only
-operation, load `concord-work-shaping` for its execution- and acceptance-route
-check. Ordinary factual questions alone do not request an item.
+In a participating repository, an operator's request to you to build, fix, or
+decide, or an RTE assignment placing work in Concord workflow, starts managed
+work unless the request places it outside. Use published capture and workflow
+operations for Concord state. Host tools create and place the isolated branch
+and worktree (CD-0088 D1); they grant no workflow authority. Report item status,
+then shape it. The contract, not capture, is the first decision point. Before
+capturing a production configuration-only operation, load `concord-work-shaping`
+for its execution- and acceptance-route check. Ordinary factual questions alone
+do not request an item.
 
 When a Concord defect blocks safe workflow recording or execution of your item,
 load `concord-self-repair` for the CD-0122 D2 repair route.

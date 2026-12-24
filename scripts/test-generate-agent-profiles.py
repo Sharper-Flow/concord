@@ -222,7 +222,7 @@ class ProfileTests(unittest.TestCase):
         output_arguments = (
             "--output=out.txt", '-"-output=out.txt"', "-'-output=out.txt'", r"-\-output=out.txt",
             '--o"utput=out.txt"', "--o'utput=out.txt'", r"--o\utput=out.txt",
-            '"$OPTION"', "{a,b}", "{1..2}",
+            '"$OPTION"', "`git log -1`", "{a,b}", "{1..2}",
         )
         reads = (
             "git status --short --branch", "git diff --stat", 'git log --oneline --grep="x" -n 2',
@@ -237,7 +237,7 @@ class ProfileTests(unittest.TestCase):
                     command = pattern.removesuffix(" *")
                     for redirect in (" > out.txt", " >> out.txt", " 2>out.txt"):
                         self.assertEqual(checks.evaluate(rules, command + redirect), refused, command + redirect)
-                for command in ("git diff", "git log", "git show"):
+                for command in ("git blame", "git diff", "git log", "git show"):
                     for argument in output_arguments:
                         sample = f"{command} {argument}"
                         self.assertEqual(checks.evaluate(rules, sample), refused, sample)

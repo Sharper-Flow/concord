@@ -35,6 +35,7 @@ permissions:
   - {"action": "shell", "resource": "git diff *--o'*", "effect": "deny"}
   - {"action": "shell", "resource": "git diff *--o/*", "effect": "deny"}
   - {"action": "shell", "resource": "git diff *$*", "effect": "deny"}
+  - {"action": "shell", "resource": "git diff *`*", "effect": "deny"}
   - {"action": "shell", "resource": "git diff *{*,*}*", "effect": "deny"}
   - {"action": "shell", "resource": "git diff *{*..*}*", "effect": "deny"}
   - {"action": "shell", "resource": "git log *>*", "effect": "deny"}
@@ -46,6 +47,7 @@ permissions:
   - {"action": "shell", "resource": "git log *--o'*", "effect": "deny"}
   - {"action": "shell", "resource": "git log *--o/*", "effect": "deny"}
   - {"action": "shell", "resource": "git log *$*", "effect": "deny"}
+  - {"action": "shell", "resource": "git log *`*", "effect": "deny"}
   - {"action": "shell", "resource": "git log *{*,*}*", "effect": "deny"}
   - {"action": "shell", "resource": "git log *{*..*}*", "effect": "deny"}
   - {"action": "shell", "resource": "git show *>*", "effect": "deny"}
@@ -57,6 +59,7 @@ permissions:
   - {"action": "shell", "resource": "git show *--o'*", "effect": "deny"}
   - {"action": "shell", "resource": "git show *--o/*", "effect": "deny"}
   - {"action": "shell", "resource": "git show *$*", "effect": "deny"}
+  - {"action": "shell", "resource": "git show *`*", "effect": "deny"}
   - {"action": "shell", "resource": "git show *{*,*}*", "effect": "deny"}
   - {"action": "shell", "resource": "git show *{*..*}*", "effect": "deny"}
   - {"action": "shell", "resource": "git status *>*", "effect": "deny"}
@@ -128,8 +131,8 @@ files such as `node_modules`. For file names, return the scanned paths.
    Write each as a bare `git <subcommand> ...`, one per call, in the
    repository workdir. Shell refuses everything else, including `git blame`,
    `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
-   pipes/chains, any `>`, `$`/brace lists in diff/log/show; one refusal ends
-   the task with nothing returned.
+   pipes/chains, any `>`, `$`/backtick/`{a,b}`/`{a..b}` in diff/log/show;
+   one refusal ends the task with nothing returned.
    Instead use `read` with offset/limit for files and directory listings;
    Text and file-name search; `git log -L <start>,<end>:<path>` for
    `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;

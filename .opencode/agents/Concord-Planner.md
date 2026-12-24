@@ -52,6 +52,7 @@ permissions:
   - {"action": "shell", "resource": "git log *--o'*", "effect": "ask"}
   - {"action": "shell", "resource": "git log *--o/*", "effect": "ask"}
   - {"action": "shell", "resource": "git log *$*", "effect": "ask"}
+  - {"action": "shell", "resource": "git log *`*", "effect": "ask"}
   - {"action": "shell", "resource": "git log *{*,*}*", "effect": "ask"}
   - {"action": "shell", "resource": "git log *{*..*}*", "effect": "ask"}
   - {"action": "shell", "resource": "git diff *>*", "effect": "ask"}
@@ -63,6 +64,7 @@ permissions:
   - {"action": "shell", "resource": "git diff *--o'*", "effect": "ask"}
   - {"action": "shell", "resource": "git diff *--o/*", "effect": "ask"}
   - {"action": "shell", "resource": "git diff *$*", "effect": "ask"}
+  - {"action": "shell", "resource": "git diff *`*", "effect": "ask"}
   - {"action": "shell", "resource": "git diff *{*,*}*", "effect": "ask"}
   - {"action": "shell", "resource": "git diff *{*..*}*", "effect": "ask"}
   - {"action": "shell", "resource": "git show *>*", "effect": "ask"}
@@ -74,9 +76,21 @@ permissions:
   - {"action": "shell", "resource": "git show *--o'*", "effect": "ask"}
   - {"action": "shell", "resource": "git show *--o/*", "effect": "ask"}
   - {"action": "shell", "resource": "git show *$*", "effect": "ask"}
+  - {"action": "shell", "resource": "git show *`*", "effect": "ask"}
   - {"action": "shell", "resource": "git show *{*,*}*", "effect": "ask"}
   - {"action": "shell", "resource": "git show *{*..*}*", "effect": "ask"}
   - {"action": "shell", "resource": "git blame *>*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *--ou*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *-\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *-'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *-/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *--o\"*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *--o'*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *--o/*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *$*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *`*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *{*,*}*", "effect": "ask"}
+  - {"action": "shell", "resource": "git blame *{*..*}*", "effect": "ask"}
   - {"action": "shell", "resource": "git ls-files *>*", "effect": "ask"}
   - {"action": "shell", "resource": "git rev-parse *>*", "effect": "ask"}
   - {"action": "shell", "resource": "gh issue view *>*", "effect": "ask"}

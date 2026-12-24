@@ -27,8 +27,8 @@ STEP_HELPER_TASKS = {
     "concord-research": {"concord-research", "concord-advisor"},
 }
 STASH_DENIALS = ("git stash *", "*/git stash *")
-OUTPUT_OPTION_COMMANDS = ("git diff *", "git log *", "git show *")
-OUTPUT_OPTION_MARKS = ("--ou", '-"', "-'", "-/", '--o"', "--o'", "--o/", "$", "{*,*}", "{*..*}")
+OUTPUT_OPTION_COMMANDS = ("git blame *", "git diff *", "git log *", "git show *")
+OUTPUT_OPTION_MARKS = ("--ou", '-"', "-'", "-/", '--o"', "--o'", "--o/", "$", "`", "{*,*}", "{*..*}")
 TEXT_SEARCH = r"""## Text and file-name search
 
 Use `grep` and `glob` when offered. OpenCode's full Code Mode hides them;
@@ -125,8 +125,8 @@ Keep source-text observations separate from the caller's resolved law context.""
 UTILITY_GIT_READ_GUIDANCE = """Write each as a bare `git <subcommand> ...`, one per call, in the
    repository workdir. Shell refuses everything else, including `git blame`,
    `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
-   pipes/chains, any `>`, `$`/brace lists in diff/log/show; one refusal ends
-   the task with nothing returned.
+   pipes/chains, any `>`, `$`/backtick/`{a,b}`/`{a..b}` in diff/log/show;
+   one refusal ends the task with nothing returned.
    Instead use `read` with offset/limit for files and directory listings;
    Text and file-name search; `git log -L <start>,<end>:<path>` for
    `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
@@ -304,8 +304,8 @@ def file_write_rules(allowed: list[str], effect: str) -> list[str]:
     """Return the later rules that take file writes back out of allowed patterns."""
     # Rules match the raw command text, so an allowed prefix also admits `>` and
     # git's output option. `--ou` is that option. A quote or a backslash, which
-    # matches as a slash, after `-` or `--o` can split its spelling. `$` and
-    # brace lists or ranges can expand to it.
+    # matches as a slash, after `-` or `--o` can split its spelling. `$`,
+    # backticks and brace lists or ranges can expand to it.
     resources = []
     for pattern in allowed:
         if pattern.endswith(" *"):

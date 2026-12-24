@@ -27,8 +27,23 @@ STEP_HELPER_TASKS = {
     "concord-research": {"concord-research", "concord-advisor"},
 }
 STASH_DENIALS = ("git stash *", "*/git stash *")
-STEP_HELPER_READ_ROUTE = ("read", "glob", "grep")
-STEP_HELPER_BOUNDARY = f"""## Shared boundaries
+TEXT_SEARCH = r"""## Text and file-name search
+
+Use `grep` and `glob` when offered. OpenCode's full Code Mode hides them;
+then search inside `execute`, which starts no program and needs no shell:
+
+```js
+const root = "/absolute/worktree", hits = []
+for await (const path of new Bun.Glob("internal/**/*.go").scan({ cwd: root, dot: true })) {
+  const lines = (await Bun.file(`${root}/${path}`).text()).split("\n")
+  lines.forEach((line, i) => { if (/pattern/.test(line)) hits.push(`${path}:${i + 1}: ${line.trim()}`) })
+}
+return hits
+```
+
+Start the glob at the directory the question needs: it does not skip ignored
+files such as `node_modules`. For file names, return the scanned paths."""
+STEP_HELPER_BOUNDARY = """## Shared boundaries
 
 Work only under the worktree the caller names, defaulting to the caller's
 worktree. Use absolute paths under that root and set it as the shell working
@@ -55,8 +70,9 @@ Shell rules match text anywhere in a command, even inside a word, including path
 search terms and quoted strings, not just the program. The host can cancel a helper on its first refused
 command, losing all findings for the caller.
 
-Use `read`, `glob`, `grep` and other admitted dedicated tools discovered by need
-for every file read, listing, line count and content search, never shell commands
+Use `read`, the Text and file-name search section and other admitted dedicated
+tools discovered by need for every file read, listing, line count and content
+search, never shell commands
 such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
 `python -c` readers. Use shell Git reads only when no dedicated tool answers:
 one plain `git` command per call, without pipes, chains or redirects. Text your
@@ -76,7 +92,7 @@ Start with the first necessary assigned action or required setup; omit incidenta
 preflight. When a command is refused, including a host permission denial or an
 admission failure, never retry, rewrite, repackage, or split the refused command.
 If the command only read or searched repository files, continue with only
-{", ".join(f"`{tool}`" for tool in STEP_HELPER_READ_ROUTE)}: that is the admitted route for that purpose. Otherwise stop the whole task
+`read` and the Text and file-name search section's route. Otherwise stop the whole task
 and return the exact command and refusal to the caller; do not switch tools to
 pursue the refused purpose. A refusal a utility reports is its finding: continue
 your remaining work, never run its refused command yourself, and report the gap.
@@ -109,7 +125,7 @@ UTILITY_GIT_READ_GUIDANCE = """Write each as a bare `git <subcommand> ...`, one 
    `git branch`, `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git -C`, `cd`,
    pipes, chains and redirects; one refusal ends the task with nothing returned.
    Instead use `read` with offset/limit for files and directory listings;
-   `glob`/`grep` for files and text; `git log -L <start>,<end>:<path>` for
+   Text and file-name search; `git log -L <start>,<end>:<path>` for
    `git blame`; `git rev-parse --symbolic --branches --remotes` for `git branch`;
    Git flags (`-n`, `--stat`) or a narrow pathspec for `head`."""
 UTILITY_BODY_TEMPLATES = {
@@ -130,12 +146,14 @@ parent can do directly, not a reason to start an investigation.
 
 {law_boundary}
 
+{text_search}
+
 ## Method
 
 1. Discover connected tools by need with `search` inside `execute`; call the
    exact path and signature. Use read-only tools and verify results against sources.
-2. Use `read` for known files and listings; `glob` or `grep` when no connected
-   discovery tool fits.
+2. Use `read` for known files and listings; use Text and file-name search
+   when no connected discovery tool fits.
 3. Choose searches from evidence. Follow relevant callers, owners, consumers
    and tests; read only what answers the question.
 4. The admitted shell commands are:
@@ -229,6 +247,8 @@ supplied answer anchors to it, and the parent asked for an independent one.
 
 {law_boundary}
 
+{text_search}
+
 ## Method
 
 1. Restate the problem before reasoning.
@@ -288,7 +308,7 @@ def utility_projection(utility: dict) -> str:
     minutes, seconds = divmod(utility["time_seconds_max"], 60)
     duration = f"{minutes} minutes" if seconds == 0 else f"{utility['time_seconds_max']} seconds"
     commands = ", ".join(f"`{command.removesuffix(' *')}`" for command in utility["allowed_commands"])
-    body = UTILITY_BODY_TEMPLATES[utility["id"]].format(duration=duration, git_commands=commands, law_boundary=UTILITY_LAW_BOUNDARY, git_read_guidance=UTILITY_GIT_READ_GUIDANCE).rstrip()
+    body = UTILITY_BODY_TEMPLATES[utility["id"]].format(duration=duration, git_commands=commands, law_boundary=UTILITY_LAW_BOUNDARY, git_read_guidance=UTILITY_GIT_READ_GUIDANCE, text_search=TEXT_SEARCH).rstrip()
     return f"""---
 description: Concord {utility['id']} utility — {utility['purpose']}
 mode: subagent
@@ -406,7 +426,7 @@ def primary_projection(profile: dict, role_source: str) -> str:
     if profile["id"] in PRIMARY_PROFILE_IDS:
         lines.extend(["", PRIMARY_CONDUCT.read_text(encoding="utf-8").rstrip("\n")])
     if profile["id"] in STEP_HELPER_IDS:
-        lines.extend(["", STEP_HELPER_BOUNDARY])
+        lines.extend(["", STEP_HELPER_BOUNDARY, "", TEXT_SEARCH])
     return "\n".join(lines) + "\n"
 
 

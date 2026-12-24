@@ -176,7 +176,7 @@ A law revision enacted without operator approval has the `derived` authority
 tier under CD-0230 D4. This decision does not change legislative standing,
 law-revision identity, explicit amendment or replacement, or the ban on silent
 scope cuts. Changes to the approval boundary always require exact-text approval
-under D2, including changes to that reservation itself.
+under D2, including changes to that boundary itself.
 
 ### D5. Recovery informs the decision; it is not an absolute veto
 

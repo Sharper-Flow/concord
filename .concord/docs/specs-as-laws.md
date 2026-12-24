@@ -19,12 +19,13 @@ requirements remain required.
 Specs are Product law, organized through one canonical Domain architecture. When
 a **user's request** challenges existing law, Concord identifies and records the
 conflict. An agent evolves law within its scope and records why; it asks the
-operator only when an approval class applies or information needed to decide is
+operator only when an approval class or, for Concord's own rules, the
+lasting-requirements reservation applies, or information needed to decide is
 missing. Agents never silently cut scope. Concurrent Product-changing
 work also declares its Domain footprint and exact law revisions, so two cleanly
 merging changes cannot silently enact contradictory Product truth. **The
-approval boundary follows the six classes, not seriousness, size, or Domain
-count ([CD-0243](../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md) D2-D4).**
+approval boundary follows the six classes and that reservation, not seriousness,
+size, or Domain count ([CD-0243](../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md) D2-D4).**
 
 ---
 
@@ -81,7 +82,7 @@ This flow is a **required step**, not optional agent behavior.
 | Option | Meaning | When |
 |---|---|---|
 | **(a) Clarify intent** | The conflict may be a misunderstanding; disambiguate the request. No spec change. | The request is ambiguous or the agent misread the law's scope. |
-| **(b) Evolve the spec** | The agent records an explicit law delta and its reason. Operator approval follows the six classes; without it, the revision is `derived`. | The request genuinely requires the law to change. |
+| **(b) Evolve the spec** | The agent records an explicit law delta and its reason. Operator approval follows the six classes and, for Concord's own rules, the lasting-requirements reservation; without it, the revision is `derived`. | The request genuinely requires the law to change. |
 | **(c) Consciously accept scope reduction** | The user agrees to cut scope to comply. Recorded explicitly as a user decision — never silent. | The user decides the law should stand and the scope cut is acceptable. |
 
 ---
@@ -106,7 +107,8 @@ CD-0006 fixes the workflow policy:
 - group requirements that share one root conflict while keeping unrelated conflicts
   separate;
 - present one planning checkpoint, then ask the human one decision at a time;
-- apply the six approval classes to law changes, record the reason for agent-owned
+- apply the six approval classes and, for Concord's own rules, the
+  lasting-requirements reservation to law changes, record the reason for agent-owned
   amendments, and retain operator approval for governed scope reductions
   ([CD-0230](../law/decisions/CD-0230-the-conflict-rules-are-one-checked-table-and-an-agent-changes-law-that-is-not-serious.md) D4; CD-0243 D2-D7);
 - route newly discovered execution conflicts back to planning; and

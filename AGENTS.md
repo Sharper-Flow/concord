@@ -47,7 +47,7 @@ operator-role humans and local AI agents. Linux amd64 is the only release platfo
 ## Knowledge closure
 
 Only files under `.concord/law/` on the default branch are [law](.concord/law/constitution/law-folder-authority.md).
-Other prose, including this file, is not, however it reads.
+Other prose, including this file, is not.
 
 Before changing one of Concord's own rules, read
 [who may change it](.concord/law/constitution/priorities.md#lasting-requirements-and-current-design).

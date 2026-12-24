@@ -79,7 +79,9 @@ or a valid statement that it did not fit, and never a fragment.
 The host owns session lifecycle, placement, titles, prompts, continuation, and
 tool availability. Concord reads the host session directory per call for core
 Project resolution; it does not manage or move sessions, inject prompts, or
-gate host tools. Adapter/core pairing and migration safety follow
+gate host tools, except for the shell command check in
+[CD-0149 D5](CD-0149-the-registry-gains-a-read-only-exploration-utility.md#d5-the-adapter-checks-the-whole-shell-command).
+Adapter/core pairing and migration safety follow
 [CD-0257](CD-0257-an-install-activates-its-release-at-once.md).
 
 The agent writes its completion response from the recorded facts and evidence.

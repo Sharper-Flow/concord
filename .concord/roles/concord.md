@@ -68,10 +68,10 @@ them. Name the agent and ask once for the fields its role or skill defines
 the result when its turn ends. Run the script in the background; link
 `worker.id` as the review's session.
 
-Otherwise use `subagent`, as for edits, work you may redirect and reviews that
-need helpers. If a running helper's brief was wrong, incomplete or changed, send
-a follow-up with the same agent and `sessionID`. Start a fresh one for a new
-assignment or any independent review.
+Use `subagent` otherwise, and for edits, work you may redirect and reviews that
+need helpers. If a helper's brief was wrong, incomplete or changed, send a
+follow-up, even mid-run, with the same agent and `sessionID`. Start a fresh one
+for a new assignment or any independent review.
 
 At implementation, split the work into reviewable slices. Delegate each to the
 implement step's helper (for visual work, the design helper) and have the review

@@ -26,7 +26,8 @@ type WorkPin struct {
 	StepSkill               *string `json:"step_skill,omitempty"`
 	StepHelper              *string `json:"step_helper,omitempty"`
 	StepReviewed            *bool   `json:"step_reviewed,omitempty"`
-	// Steps are the plan's step summaries, absent until a type is picked.
+	// Steps are the plan's step summaries, absent until a type is picked and
+	// from every mutation result but workflow_action's (CD-0113 D1).
 	Steps            []WorkflowResumeStep `json:"steps,omitempty"`
 	Watermark        string               `json:"watermark"`
 	NextValidIntents []WorkPinIntent      `json:"next_valid_intents"`

@@ -277,10 +277,87 @@ func TestMutationPinCarriesEveryStepOfAFullPlan(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if result.Pins[0].Version != want.Version {
+				t.Fatalf("pin version=%d, resume read version=%d", result.Pins[0].Version, want.Version)
+			}
 			if len(want.Steps) != 64 || !reflect.DeepEqual(result.Pins[0].Steps, want.Steps) {
 				t.Fatalf("pin carries %d steps, resume read %d; want the same 64", len(result.Pins[0].Steps), len(want.Steps))
 			}
 		})
+	}
+}
+
+// CD-0113 D1: only workflow_action can return an oversized result by
+// reference, so a lifecycle pin omits the steps and a plan of any size does not
+// refuse the call.
+func TestLifecycleMutationOnAFullPlanReturnsAPinWithoutSteps(t *testing.T) {
+	f := capturedTypePickFixture(t, "task")
+	spineOK(t, f.action(t, "record_intake", map[string]any{"outcome": "proceed"}))
+	spineOK(t, f.action(t, "pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}))
+	setFullPlan(t, f, strings.Repeat("x", 2048))
+	current, err := store.ReadWorkPin(t.Context(), f.s, f.work)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response := spineOK(t, f.call(t, "concord_work_transition", "lifecycle", map[string]any{"work_id": f.work, "expected_version": current.Version, "target": "cancelled", "reason": "The work is not needed.", "idempotency_key": "full-plan-cancel"}))
+	assertBoundedRead(t, response)
+	var result struct {
+		Pins []map[string]json.RawMessage `json:"work_pins"`
+	}
+	if err := json.Unmarshal(response.Result, &result); err != nil || len(result.Pins) != 1 {
+		t.Fatalf("result=%s err=%v", response.Result, err)
+	}
+	if _, ok := result.Pins[0]["steps"]; ok {
+		t.Fatal("lifecycle pin carries steps")
+	}
+}
+
+// CD-0113 D1: the plan's steps ride only on a workflow_action result. Every
+// other pin-carrying mutation omits them.
+func TestOnlyWorkflowActionResultsCarryPinSteps(t *testing.T) {
+	f := capturedTypePickFixture(t, "task")
+	spineOK(t, f.action(t, "record_intake", map[string]any{"outcome": "proceed"}))
+	spineOK(t, f.action(t, "pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}))
+	current, err := store.ReadWorkPin(t.Context(), f.s, f.work)
+	if err != nil || len(current.Steps) == 0 {
+		t.Fatalf("fixture pin steps=%d err=%v, want a planned item", len(current.Steps), err)
+	}
+	withSteps := 0
+	for _, op := range agentcontract.ContractOperations {
+		if op.Kind != agentcontract.OperationMutation {
+			continue
+		}
+		changed := enrichmentChangedRefs(f.work, current.Version, op.ID)
+		if changed[0].EntityKind != "work_item" {
+			continue
+		}
+		t.Run(op.ID, func(t *testing.T) {
+			var enriched json.RawMessage
+			if err := f.s.Transact(t.Context(), func(tx *store.Transaction) error {
+				var txErr error
+				enriched, _, _, txErr = (runtime{Tool: op.Tool, Operation: op.Operation}).enrichMutationPayloadTx(t.Context(), tx, mutationPayload(changed), changed)
+				return txErr
+			}); err != nil {
+				t.Fatal(err)
+			}
+			var result struct {
+				Pins []map[string]json.RawMessage `json:"work_pins"`
+			}
+			if err := json.Unmarshal(enriched, &result); err != nil || len(result.Pins) != 1 {
+				t.Fatalf("result=%s err=%v", enriched, err)
+			}
+			_, carried := result.Pins[0]["steps"]
+			if want := op.ID == "concord_work_transition.workflow_action"; carried != want {
+				t.Fatalf("pin carries steps=%t, want %t", carried, want)
+			}
+			if carried {
+				withSteps++
+			}
+		})
+	}
+	if withSteps != 1 {
+		t.Fatalf("%d operations carried steps, want only workflow_action", withSteps)
 	}
 }
 

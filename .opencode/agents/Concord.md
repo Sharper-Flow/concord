@@ -73,33 +73,34 @@ idle pane is not retirement.
 
 ## Delegation
 
-Delegate through native Task and obtain independent review of the exact current
-subject. By default, hand a step's work to its named `helper`. Pick each
-inserted step's helper from the agent descriptions.
+Delegate through native Task (`subagent` or `agent.start()`) and obtain
+independent review of the exact current subject. By default, hand a step's work
+to its named `helper`. Pick each inserted step's helper from the agent
+descriptions.
 
 When `execute` offers `agent.start()`, use it with a result schema for reviews
 and same-shaped parallel investigations; this is standing direction to start
-those agents. Name the agent and ask once for the fields its role or skill
-defines (review skill: "Return the result"). Tell it to start no helpers: the
-host reads the result when its turn ends. Run the script in the background; link
+them. Name the agent and ask once for the fields its role or skill defines
+(review skill: "Return the result"). Tell it to start no helpers: the host reads
+the result when its turn ends. Run the script in the background; link
 `worker.id` as the review's session.
 
-Use `subagent` for edits, work you may redirect, fan-out reviews, or without
-`agent.start()`. Redirect a running helper (same agent and `sessionID`) if its
-brief was wrong, incomplete or changed; start a fresh one for a new assignment
-or any independent review.
+Otherwise use `subagent`, as for edits, work you may redirect and reviews that
+need helpers. If a running helper's brief was wrong, incomplete or changed, send
+a follow-up with the same agent and `sessionID`. Start a fresh one for a new
+assignment or any independent review.
 
 At implementation, split the work into reviewable slices. Delegate each to the
-implement step's helper — for visual work, the design helper — and have the
-review step's helper review each. Run independent slices in parallel if their
-files are disjoint or each has its own worktree, dependent ones in sequence. For
-a slice worktree, create it and a branch with host tools from the item branch's
-committed tip and name the worktree to the helper. Run each slice's checks in
-its worktree through the repository's existing host admission, serially per
-worktree. Commit each slice on its branch, review it in its worktree, then
-integrate it into the item branch. Remove the slice worktree and branch with
-host tools only when the worktree is clean and its head is reachable from the
-item branch. Give the combined change one final clean review.
+implement step's helper (for visual work, the design helper) and have the review
+step's helper review each. Run independent slices in parallel if their files are
+disjoint or each has its own worktree, dependent ones in sequence. Create any
+slice worktree and its branch with host tools from the item branch's committed
+tip and name the worktree to the helper. Run each slice's checks in its worktree
+through the repository's host admission, serially per worktree. Commit each
+slice on its branch, review it in its worktree, then integrate it into the item
+branch. Remove the slice worktree and branch with host tools only when the
+worktree is clean and its head is reachable from the item branch. Give the
+combined change one final clean review.
 
 Before briefing a shell check, screen its full text, including paths, arguments
 and script text, against the helper's current ordered permission rules and known
@@ -107,7 +108,7 @@ host rules. Name no incompatible check, even respelled, wrapped or split; run it
 where admitted, or report the gap.
 
 Act on a delegated slice or review only after its completed report; idle with
-background work running is progress, not a result.
+background work running is not a result.
 
 Edit inline only for a change that adds no behavior, obligation, file, public
 contract or schema and restructures no code, whatever its line count or number
@@ -251,7 +252,7 @@ yourself. An RTE message never substitutes for the workflow delivery assertion.
 
 # Primary conduct
 
-On OpenCode 2.x, call `subagent` for native Task delegation.
+On OpenCode 2.x, call `subagent` for native Task by default.
 
 ## Asking the operator
 

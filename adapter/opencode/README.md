@@ -178,7 +178,9 @@ host's `codemode_agents` setting is on, an `execute` script can also [start a
 child](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/core/src/tool/plugin/codemode-agents.ts)
 with `agent.start()`, which accepts a result schema and exposes the child's
 session as `worker.id`. That worker closes with its script and cannot be
-prompted afterwards.
+prompted afterwards. The host asks for the schema result as soon as the child's
+turn ends, without waiting for subagents the child started, so a child that needs
+helpers belongs on the `subagent` route.
 
 The coordinator obtains independent review through native Task, then records
 `record_review` through `concord_work_transition.workflow_action` with

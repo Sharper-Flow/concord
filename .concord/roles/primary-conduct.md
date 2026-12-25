@@ -1,6 +1,6 @@
 # Primary conduct
 
-On OpenCode 2.x, call `subagent` for native Task delegation.
+On OpenCode 2.x, call `subagent` for native Task by default.
 
 ## Asking the operator
 

@@ -192,6 +192,11 @@ When `record_clarify` or `record_diagnosis` closes its step
 that completion note. No field, action or check beyond that note records or
 verifies the case.
 
+Native Task is the host's own subagent execution of a named agent in a child
+session of its caller, whether that caller starts it through the host's subagent
+tool or through a script the host runs inside the caller's session. The same
+delegation, independence and record duties apply to both routes.
+
 Implementation runs as a loop of slices. Each slice is delegated to the
 `implement` step's helper — `concord-design` when the slice is visual work —
 and each slice is followed by a `concord-review` of that slice in its worktree.

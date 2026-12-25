@@ -107,9 +107,7 @@ including existing guards. An automated warning is a lead, not a finding. When a
 check you wrote fails, confirm the check is valid before treating the failure as
 a finding.
 
-For each finding, give its location, the rule or outcome it contradicts, the
-observed defect and consequence, and the correction. Mark an unproven concern as
-an open question, not a confirmed defect.
+Mark an unproven concern as an open question, not a confirmed defect.
 
 Repair findings within the caller's authorized scope and verify those repairs:
 check every path the finding names, and check that the repair broke nothing else.
@@ -119,14 +117,26 @@ Keep low-severity issues visible even when the repository permits them to remain
 
 ## Return the result
 
-Name the reviewed candidate and step, assess both axes, and return the result to
-the caller: pass, fixed and pass, or blocked. Include brief evidence or the gap
-for each outcome, findings by severity, fixes made, verification of those fixes,
-and remaining questions or limits. When repairs change the candidate, identify
-the resulting subject as well as the reviewed one.
+Assess both axes and return these result fields to the caller:
 
-An intermediate review may return fixed and pass after its repairs are verified.
-A final review passes only when it needs no fixes. If it fixed anything, return
-blocked pending another final review, with the fixes and resulting candidate;
-do not report a final pass from the review that made the fixes. The caller owns
-that next review and any workflow transition or completion decision.
+- reviewed step;
+- reviewed candidate commit, noting any uncommitted changes included; for a
+  recorded plan, its work version and base commit;
+- resulting subject, when repairs changed the candidate;
+- verdict: pass, fixed or blocked;
+- for each owed outcome, its brief evidence or gap;
+- findings, each with axis, severity, location, rule or outcome contradicted,
+  defect and consequence, correction, whether it was repaired and how the repair
+  was verified;
+- checks run, with results;
+- open questions and limits.
+
+When the caller supplies a result schema, return the same facts through it and
+put nothing required only in prose. Otherwise end the report with these fields.
+
+An intermediate review may return fixed after its repairs are verified. A final
+review passes only when it needs no fixes. If it fixed anything, return blocked
+pending another final review, with the fixes and resulting candidate; do not
+report a final pass from the review that made the fixes. A blocked verdict never
+counts as a completed review. The caller owns that next review and any workflow
+transition or completion decision.

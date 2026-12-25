@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -202,7 +203,7 @@ func pinStepsMatchingResume(t *testing.T, f *spineFixture, mutation agentcontrac
 		t.Fatalf("mutation result=%s err=%v", raw, err)
 	}
 	var resume steps
-	raw = spineOK(t, f.call(t, "concord_work_trace", "resume", map[string]any{"work_id": f.work})).Result
+	raw, _ = readResumeToolDocument(t, f)
 	if err := json.Unmarshal(raw, &resume); err != nil {
 		t.Fatal(err)
 	}
@@ -210,6 +211,57 @@ func pinStepsMatchingResume(t *testing.T, f *spineFixture, mutation agentcontrac
 		t.Fatalf("pin=%v, resume=%v", result.Pins[0], resume)
 	}
 	return resume.Steps
+}
+
+// readResumeToolDocument dispatches the default resume view and returns its
+// whole document with the number of reads, joining the fragments of an
+// oversized one.
+func readResumeToolDocument(t *testing.T, f *spineFixture) (json.RawMessage, int) {
+	t.Helper()
+	input := map[string]any{"work_id": f.work}
+	var document []byte
+	for reads := 1; ; reads++ {
+		response := spineOK(t, f.call(t, "concord_work_trace", "resume", input))
+		assertBoundedRead(t, response)
+		var page mutationFragmentPage
+		if err := json.Unmarshal(response.Result, &page); err != nil {
+			t.Fatal(err)
+		}
+		if page.Encoding == "" {
+			return response.Result, reads
+		}
+		if page.Offset != len(document) || page.FragmentBytes == 0 {
+			t.Fatalf("resume page offset=%d bytes=%d, want offset %d", page.Offset, page.FragmentBytes, len(document))
+		}
+		document = append(document, page.Data...)
+		if page.DocumentComplete {
+			if len(document) != page.TotalBytes || mutationDocumentDigest(document) != page.Digest {
+				t.Fatal("reconstructed resume document differs from its digest or length")
+			}
+			return document, reads
+		}
+		if response.NextCursor == nil {
+			t.Fatal("incomplete resume document lacks a continuation")
+		}
+		input["page"] = map[string]any{"cursor": *response.NextCursor}
+	}
+}
+
+// requirePinMatchesResumeTool compares a pin's steps and version with the
+// default resume view as the agent tool serves it.
+func requirePinMatchesResumeTool(t *testing.T, f *spineFixture, pin store.WorkPin) {
+	t.Helper()
+	raw, _ := readResumeToolDocument(t, f)
+	var resume store.WorkflowResumeRead
+	if err := json.Unmarshal(raw, &resume); err != nil {
+		t.Fatal(err)
+	}
+	if pin.Version != resume.Version {
+		t.Fatalf("pin version=%d, resume tool version=%d", pin.Version, resume.Version)
+	}
+	if !reflect.DeepEqual(pin.Steps, resume.Steps) {
+		t.Fatalf("pin carries %d steps, resume tool %d; want them equal", len(pin.Steps), len(resume.Steps))
+	}
 }
 
 func storeFixturePlan(t *testing.T, f *spineFixture, plan store.WorkflowStepPlan) {
@@ -283,8 +335,76 @@ func TestMutationPinCarriesEveryStepOfAFullPlan(t *testing.T) {
 			if len(want.Steps) != 64 || !reflect.DeepEqual(result.Pins[0].Steps, want.Steps) {
 				t.Fatalf("pin carries %d steps, resume read %d; want the same 64", len(result.Pins[0].Steps), len(want.Steps))
 			}
+			requirePinMatchesResumeTool(t, f, result.Pins[0])
 		})
 	}
+}
+
+// CD-0113 D1: the largest plan the admitted actions can build still fits the
+// retained mutation result, so the action commits and its pin is rebuilt whole.
+// '<' is the widest character: JSON retains each of its bytes as six.
+func TestMaximalPlanPinEnvelopeIsRetainedAndRebuilt(t *testing.T) {
+	f := capturedTypePickFixtureTitled(t, "task", strings.Repeat("<", 256))
+	spineOK(t, f.action(t, "record_intake", map[string]any{"outcome": "proceed"}))
+	spineOK(t, f.action(t, "pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}))
+
+	// order is a topological order of the plan. Each insertion takes up to 16
+	// prerequisites before its position and 16 dependants after it. clarify
+	// stays first, so record_clarify remains admitted on the full plan.
+	order := []string{"clarify", "plan", "implement", "review"}
+	for i := 0; len(order) < 64; i++ {
+		id := fmt.Sprintf("s%02d%s", i, strings.Repeat("x", 61))
+		at := len(order) / 2
+		spineOK(t, f.action(t, "insert_step", map[string]any{
+			"id": id, "after": order[max(0, at-16):at], "before": order[at:min(len(order), at+16)],
+			"skill": strings.Repeat("<", 128), "helper": strings.Repeat("<", 128), "reason": strings.Repeat("<", 2048),
+		}))
+		order = slices.Insert(order, at, id)
+	}
+
+	response := spineOK(t, f.action(t, "record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}))
+	assertBoundedRead(t, response)
+	var projection struct {
+		Reference *struct {
+			ReadPointer struct {
+				Input map[string]any `json:"input"`
+			} `json:"read_pointer"`
+		} `json:"projection_reference"`
+	}
+	if err := json.Unmarshal(response.Result, &projection); err != nil || projection.Reference == nil {
+		t.Fatalf("result=%s err=%v, want a projection reference", response.Result, err)
+	}
+	input := projection.Reference.ReadPointer.Input
+	key := input["idempotency_key"]
+	before := f.request
+	document := readMutationDocument(t, f, input)
+	fragments := f.request - before
+
+	var result struct {
+		Pins []store.WorkPin `json:"work_pins"`
+	}
+	if err := json.Unmarshal(document, &result); err != nil || len(result.Pins) != 1 || len(result.Pins[0].Steps) != 64 {
+		t.Fatalf("pins=%d err=%v, want one pin with 64 steps", len(result.Pins), err)
+	}
+	edges := 0
+	for _, step := range result.Pins[0].Steps {
+		edges += len(step.After)
+	}
+	// Three template edges, then min(32, n) for each insertion into n=4..63 steps.
+	if edges != 1517 {
+		t.Fatalf("plan holds %d after edges, want the maximum 1517", edges)
+	}
+	requirePinMatchesResumeTool(t, f, result.Pins[0])
+
+	var retained, snapshot string
+	if err := f.s.DatabaseForTesting().QueryRow(`SELECT result_payload,authorized_scope_snapshot FROM idempotency_records WHERE tool='concord_work_transition' AND operation_kind='workflow_action' AND idempotency_key=?`, key).Scan(&retained, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if retained != string(document) {
+		t.Fatalf("retained payload is %d bytes, rebuilt document %d; want the same bytes", len(retained), len(document))
+	}
+	_, resumeReads := readResumeToolDocument(t, f)
+	t.Logf("retained result_payload=%d bytes, authorized_scope_snapshot=%d bytes, fragment reads=%d, resume reads=%d", len(retained), len(snapshot), fragments, resumeReads)
 }
 
 // CD-0113 D1: only workflow_action can return an oversized result by

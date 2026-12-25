@@ -203,8 +203,7 @@ func pinStepsMatchingResume(t *testing.T, f *spineFixture, mutation agentcontrac
 		t.Fatalf("mutation result=%s err=%v", raw, err)
 	}
 	var resume steps
-	raw, _ = readResumeToolDocument(t, f)
-	if err := json.Unmarshal(raw, &resume); err != nil {
+	if err := json.Unmarshal(readResumeToolDocument(t, f), &resume); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(result.Pins[0], resume) {
@@ -213,47 +212,19 @@ func pinStepsMatchingResume(t *testing.T, f *spineFixture, mutation agentcontrac
 	return resume.Steps
 }
 
-// readResumeToolDocument dispatches the default resume view and returns its
-// whole document with the number of reads, joining the fragments of an
-// oversized one.
-func readResumeToolDocument(t *testing.T, f *spineFixture) (json.RawMessage, int) {
+// readResumeToolDocument returns the whole default resume view as the agent
+// tool serves it, inline or from fragments.
+func readResumeToolDocument(t *testing.T, f *spineFixture) json.RawMessage {
 	t.Helper()
-	input := map[string]any{"work_id": f.work}
-	var document []byte
-	for reads := 1; ; reads++ {
-		response := spineOK(t, f.call(t, "concord_work_trace", "resume", input))
-		assertBoundedRead(t, response)
-		var page mutationFragmentPage
-		if err := json.Unmarshal(response.Result, &page); err != nil {
-			t.Fatal(err)
-		}
-		if page.Encoding == "" {
-			return response.Result, reads
-		}
-		if page.Offset != len(document) || page.FragmentBytes == 0 {
-			t.Fatalf("resume page offset=%d bytes=%d, want offset %d", page.Offset, page.FragmentBytes, len(document))
-		}
-		document = append(document, page.Data...)
-		if page.DocumentComplete {
-			if len(document) != page.TotalBytes || mutationDocumentDigest(document) != page.Digest {
-				t.Fatal("reconstructed resume document differs from its digest or length")
-			}
-			return document, reads
-		}
-		if response.NextCursor == nil {
-			t.Fatal("incomplete resume document lacks a continuation")
-		}
-		input["page"] = map[string]any{"cursor": *response.NextCursor}
-	}
+	return readTraceDocument(t, f, "resume", map[string]any{"work_id": f.work})
 }
 
 // requirePinMatchesResumeTool compares a pin's steps and version with the
 // default resume view as the agent tool serves it.
 func requirePinMatchesResumeTool(t *testing.T, f *spineFixture, pin store.WorkPin) {
 	t.Helper()
-	raw, _ := readResumeToolDocument(t, f)
 	var resume store.WorkflowResumeRead
-	if err := json.Unmarshal(raw, &resume); err != nil {
+	if err := json.Unmarshal(readResumeToolDocument(t, f), &resume); err != nil {
 		t.Fatal(err)
 	}
 	if pin.Version != resume.Version {
@@ -340,21 +311,24 @@ func TestMutationPinCarriesEveryStepOfAFullPlan(t *testing.T) {
 	}
 }
 
-// CD-0113 D1: the largest plan the admitted actions can build still fits the
+// CD-0113 D1: a Change plan at every step, text and edge limit still fits the
 // retained mutation result, so the action commits and its pin is rebuilt whole.
 // '<' is the widest character: JSON retains each of its bytes as six.
 func TestMaximalPlanPinEnvelopeIsRetainedAndRebuilt(t *testing.T) {
+	t.Parallel()
 	f := capturedTypePickFixtureTitled(t, "task", strings.Repeat("<", 256))
 	spineOK(t, f.action(t, "record_intake", map[string]any{"outcome": "proceed"}))
 	spineOK(t, f.action(t, "pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}))
 
 	// order is a topological order of the plan. Each insertion takes up to 16
 	// prerequisites before its position and 16 dependants after it. clarify
-	// stays first, so record_clarify remains admitted on the full plan.
+	// stays first, so record_clarify remains admitted on the full plan. The
+	// other template steps stay in the last 16, so no inserted edge names their
+	// short ids.
 	order := []string{"clarify", "plan", "implement", "review"}
 	for i := 0; len(order) < 64; i++ {
 		id := fmt.Sprintf("s%02d%s", i, strings.Repeat("x", 61))
-		at := len(order) / 2
+		at := max(1, len(order)-16)
 		spineOK(t, f.action(t, "insert_step", map[string]any{
 			"id": id, "after": order[max(0, at-16):at], "before": order[at:min(len(order), at+16)],
 			"skill": strings.Repeat("<", 128), "helper": strings.Repeat("<", 128), "reason": strings.Repeat("<", 2048),
@@ -403,8 +377,7 @@ func TestMaximalPlanPinEnvelopeIsRetainedAndRebuilt(t *testing.T) {
 	if retained != string(document) {
 		t.Fatalf("retained payload is %d bytes, rebuilt document %d; want the same bytes", len(retained), len(document))
 	}
-	_, resumeReads := readResumeToolDocument(t, f)
-	t.Logf("retained result_payload=%d bytes, authorized_scope_snapshot=%d bytes, fragment reads=%d, resume reads=%d", len(retained), len(snapshot), fragments, resumeReads)
+	t.Logf("retained result_payload=%d bytes, authorized_scope_snapshot=%d bytes, fragment reads=%d", len(retained), len(snapshot), fragments)
 }
 
 // CD-0113 D1: only workflow_action can return an oversized result by
@@ -484,23 +457,40 @@ func TestOnlyWorkflowActionResultsCarryPinSteps(t *testing.T) {
 // readMutationDocument reconstructs a projected mutation result from its pages.
 func readMutationDocument(t *testing.T, f *spineFixture, input map[string]any) json.RawMessage {
 	t.Helper()
+	document := readTraceDocument(t, f, "mutation_result", input)
+	if mutationDocumentDigest(document) != input["digest"] {
+		t.Fatal("reconstructed mutation result differs from the referenced digest")
+	}
+	return document
+}
+
+// readTraceDocument reads one concord_work_trace document, joining its
+// fragments when the result does not fit one envelope.
+func readTraceDocument(t *testing.T, f *spineFixture, operation string, input map[string]any) json.RawMessage {
+	t.Helper()
 	var document []byte
 	for {
-		response := spineOK(t, f.call(t, "concord_work_trace", "mutation_result", input))
+		response := spineOK(t, f.call(t, "concord_work_trace", operation, input))
 		assertBoundedRead(t, response)
 		var page mutationFragmentPage
-		if err := json.Unmarshal(response.Result, &page); err != nil || page.Offset != len(document) || page.FragmentBytes == 0 {
-			t.Fatalf("page offset=%d bytes=%d err=%v, want offset %d", page.Offset, page.FragmentBytes, err, len(document))
+		if err := json.Unmarshal(response.Result, &page); err != nil {
+			t.Fatal(err)
+		}
+		if page.Encoding == "" && len(document) == 0 {
+			return response.Result
+		}
+		if page.Offset != len(document) || page.FragmentBytes == 0 {
+			t.Fatalf("%s page offset=%d bytes=%d, want offset %d", operation, page.Offset, page.FragmentBytes, len(document))
 		}
 		document = append(document, page.Data...)
 		if page.DocumentComplete {
-			if len(document) != page.TotalBytes || mutationDocumentDigest(document) != input["digest"] {
-				t.Fatal("reconstructed mutation result differs from its digest or length")
+			if len(document) != page.TotalBytes || mutationDocumentDigest(document) != page.Digest {
+				t.Fatalf("reconstructed %s document differs from its digest or length", operation)
 			}
 			return document
 		}
 		if response.NextCursor == nil {
-			t.Fatal("incomplete mutation result lacks a continuation")
+			t.Fatalf("incomplete %s document lacks a continuation", operation)
 		}
 		input["page"] = map[string]any{"cursor": *response.NextCursor}
 	}

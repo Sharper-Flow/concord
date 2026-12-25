@@ -39,7 +39,10 @@ The read surface scatters the same facts. The version is readable through
 ### D1. One projection
 
 `internal/store` defines a `WorkPin`: `work_id`, `version`, `lifecycle`,
-`workflow_type`, `step`, and `watermark`. One tx-scoped reader derives it.
+`workflow_type`, `step`, `steps`, and `watermark`. One tx-scoped reader derives it.
+`steps` lists each plan step with its `reviewed` and `completed` state, from the
+same derivation as the default resume read; it is absent while the item has no
+plan.
 The store connection invariant applies: no `s.db`-backed call runs inside the
 transaction.
 
@@ -125,6 +128,9 @@ Scenario: intents stay honest
 - `internal/store.TestReadWorkPinUsesOneTransactionAndDeclaredStepActions`
   compares the transactional pin to the read pin and checks the plan-step
   actions and their expected version (D1, D3).
+- `internal/agent.TestMutationPinStepsMatchTheDefaultResumeRead` compares each
+  mutation result's `steps` with the default resume read's at the pin's
+  version (D1).
 - `internal/agent.TestEveryMutationResultGuardsWorkPins` checks mutation result
   guards for matching pin versions and omission counts;
   `internal/agent.TestMutationPinOmissionKeepsOtherWorkPins` checks that a

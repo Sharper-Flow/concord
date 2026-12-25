@@ -864,6 +864,13 @@
         "step_reviewed": {
           "type": "boolean"
         },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/resume_step_summary"
+          }
+        },
         "driving_sessions": {
           "type": "array",
           "uniqueItems": true,

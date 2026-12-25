@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -126,6 +127,52 @@ func TestPinLifecycleIntentProjection(t *testing.T) {
 				t.Fatalf("terminal pin=%+v err=%v", terminal, err)
 			}
 		})
+	}
+}
+
+// CD-0113 D1: the pin carries the plan's steps as the default resume read
+// reports them at the pin's version, so a caller need not read them again.
+func TestMutationPinStepsMatchTheDefaultResumeRead(t *testing.T) {
+	f := capturedTypePickFixture(t, "task")
+	completed := false
+	for _, action := range []struct {
+		id     string
+		fields map[string]any
+	}{
+		{"record_intake", map[string]any{"outcome": "proceed"}},
+		{"pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}},
+		{"record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}},
+		{"record_plan", agentPlanFields()},
+	} {
+		result := spineOK(t, f.action(t, action.id, action.fields))
+		var mutation struct {
+			Pins []struct {
+				Version int64            `json:"version"`
+				Steps   []map[string]any `json:"steps"`
+			} `json:"work_pins"`
+		}
+		if err := json.Unmarshal(result.Result, &mutation); err != nil || len(mutation.Pins) != 1 {
+			t.Fatalf("%s result=%s err=%v", action.id, result.Result, err)
+		}
+		pin := mutation.Pins[0]
+
+		response := spineOK(t, f.call(t, "concord_work_trace", "resume", map[string]any{"work_id": f.work}))
+		var resume struct {
+			Version int64            `json:"version"`
+			Steps   []map[string]any `json:"steps"`
+		}
+		if err := json.Unmarshal(response.Result, &resume); err != nil || resume.Version != pin.Version {
+			t.Fatalf("%s resume=%s err=%v, want version %d", action.id, response.Result, err, pin.Version)
+		}
+		if !reflect.DeepEqual(pin.Steps, resume.Steps) {
+			t.Fatalf("%s pin steps=%v, resume steps=%v", action.id, pin.Steps, resume.Steps)
+		}
+		for _, step := range pin.Steps {
+			completed = completed || step["completed"] == true
+		}
+	}
+	if !completed {
+		t.Fatal("no pin carried a completed step; the comparison is vacuous")
 	}
 }
 

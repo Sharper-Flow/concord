@@ -188,17 +188,23 @@ func summarizeWorkflowResume(full WorkflowResumeAttemptsRead) WorkflowResumeRead
 		NextSteps:   full.NextSteps, OpeningSteps: full.OpeningSteps,
 	}
 	if full.Steps != nil {
-		plan := WorkflowStepPlan{Type: full.Type, Steps: full.Steps}
-		out.Steps = make([]WorkflowResumeStep, 0, len(full.Steps))
-		for _, step := range full.Steps {
-			out.Steps = append(out.Steps, WorkflowResumeStep{
-				ID: step.ID, Required: step.Required, After: step.After, Skill: step.Skill,
-				Helper: step.Helper, Reviewed: step.Reviewed, Reason: step.Reason,
-				Completed: !workflowPlanStepOpen(plan, step),
-			})
-		}
+		out.Steps = summarizeWorkflowPlanSteps(WorkflowStepPlan{Type: full.Type, Steps: full.Steps})
 	}
 	return out
+}
+
+// summarizeWorkflowPlanSteps derives each stored step's summary. The default
+// resume read and the WorkPin both report it.
+func summarizeWorkflowPlanSteps(plan WorkflowStepPlan) []WorkflowResumeStep {
+	steps := make([]WorkflowResumeStep, 0, len(plan.Steps))
+	for _, step := range plan.Steps {
+		steps = append(steps, WorkflowResumeStep{
+			ID: step.ID, Required: step.Required, After: step.After, Skill: step.Skill,
+			Helper: step.Helper, Reviewed: step.Reviewed, Reason: step.Reason,
+			Completed: !workflowPlanStepOpen(plan, step),
+		})
+	}
+	return steps
 }
 
 func readWorkflowResumeAttemptsTx(ctx context.Context, tx *sql.Tx, workID string) (WorkflowResumeAttemptsRead, error) {

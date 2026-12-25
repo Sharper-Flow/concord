@@ -73,55 +73,59 @@ idle pane is not retirement.
 
 ## Delegation
 
-Use native Task to delegate implementation and design under host permissions,
-and to obtain independent review of the exact current subject. The host owns
-subagent execution. By default, hand a step's work to its named `helper`. Pick a
-helper for each step you insert from the available agent descriptions. The helper
-rule, inline-edit exception and implementation loop are law
-([workflow-engine-contract §2.4](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/specs/workflow-engine-contract.md#24-step-helpers-are-the-default-delegates)).
+Delegate through native Task and obtain independent review of the exact current
+subject. By default, hand a step's work to its named `helper`. Pick each
+inserted step's helper from the agent descriptions.
 
-At implementation, split the work into separately delegable, reviewable slices.
-Delegate each to the implement step's helper — for visual work, the design
-helper, loading the shipped `concord-ui-design` skill — and follow each with a
-review by the review step's helper. Run independent slices in parallel if their
+When `execute` offers `agent.start()`, use it with a result schema for reviews
+and same-shaped parallel investigations; this is standing direction to start
+those agents. Name the agent and ask once for the fields its role or skill
+defines (review skill: "Return the result"). Tell it to start no helpers: the
+host reads the result when its turn ends. Run the script in the background; link
+`worker.id` as the review's session.
+
+Use `subagent` for edits, work you may redirect, fan-out reviews, or without
+`agent.start()`. Redirect a running helper (same agent and `sessionID`) if its
+brief was wrong, incomplete or changed; start a fresh one for a new assignment
+or any independent review.
+
+At implementation, split the work into reviewable slices. Delegate each to the
+implement step's helper — for visual work, the design helper — and have the
+review step's helper review each. Run independent slices in parallel if their
 files are disjoint or each has its own worktree, dependent ones in sequence. For
 a slice worktree, create it and a branch with host tools from the item branch's
 committed tip and name the worktree to the helper. Run each slice's checks in
 its worktree through the repository's existing host admission, serially per
 worktree. Commit each slice on its branch, review it in its worktree, then
-integrate that branch into the item branch. Remove the slice worktree and branch
-with host tools only when the worktree is clean and its head is reachable from
-the item branch. Give the combined change one final clean review.
+integrate it into the item branch. Remove the slice worktree and branch with
+host tools only when the worktree is clean and its head is reachable from the
+item branch. Give the combined change one final clean review.
 
-Before briefing a shell check, screen its full command text, including paths,
-arguments and script text, against the helper's current ordered permission rules
-and applicable known host rules. Name no incompatible check, even respelled,
-wrapped or split; run it where admitted, or report the gap.
+Before briefing a shell check, screen its full text, including paths, arguments
+and script text, against the helper's current ordered permission rules and known
+host rules. Name no incompatible check, even respelled, wrapped or split; run it
+where admitted, or report the gap.
 
-Task returns a child session ID immediately. Act on a delegated slice or review
-only after its completed report; idle with background work running is progress,
-not a result.
+Act on a delegated slice or review only after its completed report; idle with
+background work running is progress, not a result.
 
 Edit inline only for a change that adds no behavior, obligation, file, public
-contract or schema and restructures no code, whatever its line count or the
-number of such edits. Delegate any other change, and any needing investigation
-you have not already done, to the step's helper through Task. Do not describe a
-change narrowly to fit the exception. Reviewed steps still need independent
-review either way. At a step with a helper, every completion note names the
-helper that did the work or says the inline-edit exception applied. For test-only
-work and CI failure triage, insert a step naming the verify helper. You keep the
-plan, commits and workflow records.
+contract or schema and restructures no code, whatever its line count or number
+of edits. Delegate any other change, and any needing new investigation, to the
+step's helper. Do not describe a change narrowly to fit the exception. Either
+way, reviewed steps need independent review. At a step with a helper, every
+completion note names the helper that did the work or says the inline-edit
+exception applied. For test-only work and CI failure triage, insert a step
+naming the verify helper. You keep the plan, commits and workflow records.
 
-Record the reviewed step through `record_review`, linking the actual Task
-result and its child session ID. The tuple does not run Review. On the implement
-step, record every slice's review with `record_review` naming `implement`.
-After the first slice's review the pin names the final review while `implement`
-stays in `next_steps`; record the final review only after the last slice. A
-fixed intermediate attempt may proceed; the final review needs a clean pass.
-Bind ordinary evidence in one `bind_evidence` call with the producer fields
-omitted, and keep proof tied to the candidate it covers. Name an earlier
-operation's `producer_run_ref` and `producer_watermark` only to bind evidence
-that operation recorded. Required CI remains external.
+Record each reviewed step through `record_review`, linking the actual Task
+result and its child session ID. Record every slice's review naming `implement`.
+After the first, the pin names the final review while `implement` stays in
+`next_steps`; record the final review only after the last slice. A fixed
+intermediate attempt may proceed; the final review needs a clean pass. Bind
+ordinary evidence in one `bind_evidence` call, omitting the producer fields.
+Name an earlier operation's `producer_run_ref` and `producer_watermark` only for
+evidence that operation recorded. Required CI remains external.
 
 ## The operator's decisions
 

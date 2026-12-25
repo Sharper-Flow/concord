@@ -366,9 +366,9 @@ full diagnostics.
 
 - At launch, retrigger, restart, context reset or RTE succession, before acting,
   read the work's durable records and relevant ticket events. For captured work,
-  read the captured task with item-scoped `concord_work_browse.list` using
-  `detail=full`, and `concord_work_trace.resume`. For captured work past type
-  pick, also read `concord_work_trace.resume` with `view=documents`.
+  once its ID is known, call in one message item-scoped
+  `concord_work_browse.list` (`detail=full`), `concord_work_trace.resume`,
+  and `concord_work_trace.resume` with `view=documents`.
 - Before capture, a work session title names its ticket; use the observed host
   session identity and title to identify the owner. After capture, combine the
   Concord work record for the ticket with the observed host identity. Do not

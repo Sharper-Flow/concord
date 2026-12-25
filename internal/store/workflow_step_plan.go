@@ -249,7 +249,7 @@ func validateStepPlanStepShape(steps []WorkflowPlanStep, step WorkflowPlanStep, 
 }
 
 const workflowReviewAttributionTeaching = "For a reviewed step, set reviewer to concord-review and put the actual review Task's session ID or result link in link."
-const workflowStepReviewTeaching = "The work pin's step_reviewed applies only to the pin's named step; for another step read steps[].reviewed from concord_work_trace.resume. For an unreviewed step omit reviewer, result, commit, and link; for a reviewed step supply all four."
+const workflowStepReviewTeaching = "The work pin's step_reviewed covers only the pin's named step; for others read the pin's steps[].reviewed or concord_work_trace.resume. For an unreviewed step omit reviewer, result, commit, and link; for a reviewed step supply all four."
 
 func validateStepPlanAttemptsShape(step WorkflowPlanStep, refuse func(string) error) error {
 	for _, attempt := range step.Attempts {

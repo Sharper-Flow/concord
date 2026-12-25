@@ -1220,6 +1220,11 @@ func (r runtime) enrichMutationPayloadTx(ctx context.Context, tx *store.Transact
 			pinless = append(pinless, ref.ID)
 			continue
 		}
+		// CD-0113 D1: only an operation whose oversized result travels by
+		// reference carries the steps, so no other result grows with the plan.
+		if !mutationProjectionSupported(r.Tool, r.Operation) {
+			pin.Steps = nil
+		}
 		pins = append(pins, pin)
 	}
 	enriched, intents, err := enrichMutationPayload(payload, pins)

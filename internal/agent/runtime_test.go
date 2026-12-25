@@ -226,10 +226,28 @@ func TestDispatchCaptureCreatesWorkAndMembershipsAtomically(t *testing.T) {
 	if err := s.DatabaseForTesting().QueryRow(`SELECT count(*) FROM work_items w JOIN work_projects p ON p.work_id=w.id WHERE w.title='Need' AND p.project_id='project-1'`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("capture projection count=%d err=%v", count, err)
 	}
+	type linkRow struct {
+		humanKey, remoteUUID, url, updatedAt string
+		version                              int64
+	}
+	readLink := func() linkRow {
+		var row linkRow
+		if err := s.DatabaseForTesting().QueryRow(`SELECT human_key,remote_issue_uuid,url,updated_at,version FROM linear_issue_links WHERE work_id=?`, (*response.ChangedRefs)[0].ID).Scan(&row.humanKey, &row.remoteUUID, &row.url, &row.updatedAt, &row.version); err != nil {
+			t.Fatalf("read captured issue link: %v", err)
+		}
+		return row
+	}
+	captured := readLink()
+	if captured.humanKey != "ZZ-1911" || captured.remoteUUID != "fixture-capture-idem-1" || captured.url != "https://linear.app/example/issue/ZZ-1911" {
+		t.Fatalf("captured issue link=%+v", captured)
+	}
 	env.RequestID = "capture-request-2"
 	replay, err := Dispatch(ctx, s, service, request, env)
 	if err != nil || replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != string(response.Result) {
 		t.Fatalf("capture replay=%+v err=%v", replay, err)
+	}
+	if replayed := readLink(); replayed != captured {
+		t.Fatalf("capture replay changed the issue link: before=%+v after=%+v", captured, replayed)
 	}
 	revise := InvokeRequest{Tool: "concord_work_define", Operation: "revise_intent", Input: json.RawMessage(`{"work_id":"work-` + (*replay.ChangedRefs)[0].ID[len("work-"):] + `","expected_version":3,"title":"Need revised","kind":"task","reason":"clarified","evidence":[{"kind":"commit","authority":"git","locator_kind":"commit","locator":"commit:7b83cbf41af2f9fa7990294a41a50cb75a1d6d1e"}],"idempotency_key":"revise-idem-1"}`)}
 	env.RequestID = "revise-request-1"

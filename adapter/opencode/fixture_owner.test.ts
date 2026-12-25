@@ -206,15 +206,39 @@ class LineReader {
     })
   }
 
-  async textAfterExit(boundMs = 5_000): Promise<string> {
-    // The inner run inherits the owner's pipes, so the stream can stay open
-    // briefly past the owner's own exit (and past an owner SIGKILL, until
-    // recovery contains the survivors). Bounded, never unbounded.
-    const deadline = Date.now() + boundMs
-    while (!this.done && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
+  async textAfterExit(boundMs = 30_000): Promise<string> {
+    // Return the complete journal at EOF. The limit leaves room for cleanup
+    // to wait through several successive grace periods, but catches a stuck pipe.
+    const deadline = performance.now() + boundMs
+    while (!this.done) {
+      const remaining = deadline - performance.now()
+      if (remaining <= 0) {
+        throw new Error(`Timed out after ${boundMs} ms waiting for the owner journal to end:\n${this.text.slice(-2000)}`)
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(remaining, 20)))
+    }
     return this.text
   }
 }
+
+test("LineReader returns the complete journal or rejects at its read limit", async () => {
+  const encoder = new TextEncoder()
+  const open = new LineReader(new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode("partial journal"))
+    },
+  }))
+  await expect(open.textAfterExit(20)).rejects.toThrow(/20 ms[\s\S]*partial journal/)
+
+  const closed = new LineReader(new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode("first line\n"))
+      controller.enqueue(encoder.encode("last line"))
+      controller.close()
+    },
+  }))
+  await expect(closed.textAfterExit()).resolves.toBe("first line\nlast line")
+})
 
 async function expectProcessGone(pid: number | undefined, label: string): Promise<void> {
   if (!pid) return

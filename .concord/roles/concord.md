@@ -39,7 +39,8 @@ The Planner owns backlog shaping and creates tickets
 the operator approves; the RTE corrects stale status and links without changing
 scope (CD-0243 D1).
 `capture` records its issue's link. For unlinked work or a changed issue
-address, record key, UUID and URL with `concord_work_define.issue_link_record`.
+URL, record the issue's key, UUID and URL with
+`concord_work_define.issue_link_record`.
 Missing Linear access does not permit another planning route. Issue reporting
 grants no Concord workflow or implementation authority.
 

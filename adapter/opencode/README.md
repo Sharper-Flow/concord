@@ -21,8 +21,10 @@ Agents use the Linear MCP server for all planning reads and writes. Concord
 owns managed execution, not an issue or Project mirror. Its binary makes no
 Linear API call and holds no Linear credential.
 
-After the agent creates or finds an issue through Linear MCP, it records the
-issue key, UUID, and URL with `concord_work_define.issue_link_record`.
+The agent reads the issue key, UUID, and URL through Linear MCP.
+`concord_work_define.capture` records them in the same transaction as the work
+item. For a work item with no recorded link, or after the issue's URL changes,
+the agent records them with `concord_work_define.issue_link_record`.
 Concord stores that reported identity without remote confirmation. One issue
 identity belongs to one work unit; a second claim refuses. Resume reports the
 recorded key and URL. Read current issue state through Linear MCP.

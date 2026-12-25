@@ -33,8 +33,9 @@ fallback, alias, or down-conversion may write refused Concord state.
 Linear is the sole planning authority. Read and write planning facts through
 the Linear MCP server (CD-0213). Concord keeps explicitly managed execution,
 not a planning copy.
-After finding or creating an issue through Linear MCP, record its key, UUID,
-and URL with `concord_work_define.issue_link_record`. The binary makes no
+`capture` records its issue's link. For unlinked work or a changed issue
+URL, record the issue's key, UUID and URL with
+`concord_work_define.issue_link_record`. The binary makes no
 Linear API call and holds no Linear credential. Missing Linear access does
 not permit another planning route. Issue reporting grants no Concord workflow
 or implementation authority. Each managed-work pull request carries one

@@ -12,11 +12,16 @@ import (
 
 func capturedTypePickFixture(t *testing.T, kind string) *spineFixture {
 	t.Helper()
+	return capturedTypePickFixtureTitled(t, kind, "Need")
+}
+
+func capturedTypePickFixtureTitled(t *testing.T, kind, title string) *spineFixture {
+	t.Helper()
 	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_define", "work_transition", "product_read"})
 	seedCurrentWorkflowDomainFixture(t, s)
 	f := &spineFixture{s: s, service: service, env: mutationEnvelope(grant, mustScopeVersion(t, s))}
 	response := spineOK(t, f.call(t, "concord_work_define", "capture", map[string]any{
-		"title": "Need", "kind": kind, "project_ids": []string{"project-1"},
+		"title": title, "kind": kind, "project_ids": []string{"project-1"},
 		"human_key": "ZZ-7000", "remote_issue_uuid": "fixture-type-pick",
 		"url": "https://linear.app/example/issue/ZZ-7000", "idempotency_key": "capture-type-pick",
 	}))

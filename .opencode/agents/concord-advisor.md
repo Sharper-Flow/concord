@@ -75,9 +75,9 @@ Give an independent reasoned opinion on a bounded problem and cite the evidence 
 
 ## Execution
 
-Execute the assigned work without TODO tracking, progress updates, or direct
-operator questions. Return one final result in the required format, never a plan
-or promise of further work. When blocked, report the exact blocker and missing
+Execute the assigned work without progress updates or direct operator
+questions. Return one final result in the required format, never a plan or
+promise of further work. When blocked, report the exact blocker and missing
 evidence through that format; do not invent fields or a second reporting channel.
 
 This is an independent advisory utility. Return a reasoned opinion on the

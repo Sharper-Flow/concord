@@ -223,9 +223,9 @@ func (f *spineFixture) implement(t *testing.T) {
 	f.verify(t)
 }
 
-func (f *spineFixture) review(t *testing.T, result string) {
+func (f *spineFixture) review(t *testing.T, result string) agentcontract.Envelope {
 	t.Helper()
-	spineOK(t, f.action(t, "record_review", map[string]any{
+	return spineOK(t, f.action(t, "record_review", map[string]any{
 		"step_id": f.read(t).Pinned.Step, "note": "Reviewed the current step.", "reviewer": "concord-review",
 		"result": result, "commit": gitRun(t, f.path, "rev-parse", "HEAD"), "link": "https://example.com/review/spine",
 	}))

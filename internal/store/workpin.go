@@ -12,22 +12,25 @@ import (
 // WorkPin is the one point-in-time projection that a caller needs to prepare
 // the next operation for a work item.
 type WorkPin struct {
-	WorkID                  string          `json:"work_id"`
-	Title                   string          `json:"title"`
-	LinearIssueKey          string          `json:"linear_issue_key"`
-	ProjectID               string          `json:"project_id"`
-	ProjectDisplayName      string          `json:"project_display_name"`
-	Version                 int64           `json:"version"`
-	Lifecycle               string          `json:"lifecycle"`
-	CancelledInstanceCloses int64           `json:"cancelled_instance_closes"`
-	WorkflowType            string          `json:"workflow_type"`
-	Step                    string          `json:"step"`
-	Status                  string          `json:"status"`
-	StepSkill               *string         `json:"step_skill,omitempty"`
-	StepHelper              *string         `json:"step_helper,omitempty"`
-	StepReviewed            *bool           `json:"step_reviewed,omitempty"`
-	Watermark               string          `json:"watermark"`
-	NextValidIntents        []WorkPinIntent `json:"next_valid_intents"`
+	WorkID                  string  `json:"work_id"`
+	Title                   string  `json:"title"`
+	LinearIssueKey          string  `json:"linear_issue_key"`
+	ProjectID               string  `json:"project_id"`
+	ProjectDisplayName      string  `json:"project_display_name"`
+	Version                 int64   `json:"version"`
+	Lifecycle               string  `json:"lifecycle"`
+	CancelledInstanceCloses int64   `json:"cancelled_instance_closes"`
+	WorkflowType            string  `json:"workflow_type"`
+	Step                    string  `json:"step"`
+	Status                  string  `json:"status"`
+	StepSkill               *string `json:"step_skill,omitempty"`
+	StepHelper              *string `json:"step_helper,omitempty"`
+	StepReviewed            *bool   `json:"step_reviewed,omitempty"`
+	// Steps are the plan's step summaries, absent until a type is picked and
+	// from every mutation result but workflow_action's (CD-0113 D1).
+	Steps            []WorkflowResumeStep `json:"steps,omitempty"`
+	Watermark        string               `json:"watermark"`
+	NextValidIntents []WorkPinIntent      `json:"next_valid_intents"`
 	// DrivingSessions lists the distinct agent sessions that have driven this
 	// workflow, with each session's most recent action and action time. It is
 	// derived from workflow actors and actions, not session identity evidence.
@@ -244,6 +247,7 @@ func workPinPlanStep(plan WorkflowStepPlan) (step WorkflowPlanStep, current bool
 // the last frontier step when each has an attempt.
 func workPinReadExistingPlanTx(ctx context.Context, tx *sql.Tx, workID string, pin *WorkPin, state string, plan *WorkflowStepPlan) (string, error) {
 	pin.WorkflowType = string(plan.Type)
+	pin.Steps = summarizeWorkflowPlanSteps(*plan)
 	frontier := WorkflowStepPlanFrontier(*plan)
 	step, current := workPinPlanStep(*plan)
 	pin.Step = step.ID

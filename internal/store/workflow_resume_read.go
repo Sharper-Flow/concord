@@ -194,12 +194,13 @@ func summarizeWorkflowResume(full WorkflowResumeAttemptsRead) WorkflowResumeRead
 }
 
 // summarizeWorkflowPlanSteps derives each stored step's summary. The default
-// resume read and the WorkPin both report it.
+// resume read and the WorkPin both report it. A stored plan may hold null
+// after edges; the summary reports them as an empty array.
 func summarizeWorkflowPlanSteps(plan WorkflowStepPlan) []WorkflowResumeStep {
 	steps := make([]WorkflowResumeStep, 0, len(plan.Steps))
 	for _, step := range plan.Steps {
 		steps = append(steps, WorkflowResumeStep{
-			ID: step.ID, Required: step.Required, After: step.After, Skill: step.Skill,
+			ID: step.ID, Required: step.Required, After: append([]string{}, step.After...), Skill: step.Skill,
 			Helper: step.Helper, Reviewed: step.Reviewed, Reason: step.Reason,
 			Completed: !workflowPlanStepOpen(plan, step),
 		})

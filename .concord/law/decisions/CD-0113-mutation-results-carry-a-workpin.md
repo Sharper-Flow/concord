@@ -128,9 +128,12 @@ Scenario: intents stay honest
 - `internal/store.TestReadWorkPinUsesOneTransactionAndDeclaredStepActions`
   compares the transactional pin to the read pin and checks the plan-step
   actions and their expected version (D1, D3).
-- `internal/agent.TestMutationPinStepsMatchTheDefaultResumeRead` compares each
-  mutation result's `steps` with the default resume read's at the pin's
-  version (D1).
+- `internal/agent.TestMutationPinStepsMatchTheDefaultResumeRead` compares the
+  `steps` of intake, type-pick, record and review results with the default
+  resume read's at the pin's version (D1).
+- `internal/agent.TestMutationPinCarriesEveryStepOfAFullPlan` checks that a
+  `workflow_action` result carries all 64 steps of a full plan, inline or
+  reconstructed from its projection reference (D1, D2, D5).
 - `internal/agent.TestEveryMutationResultGuardsWorkPins` checks mutation result
   guards for matching pin versions and omission counts;
   `internal/agent.TestMutationPinOmissionKeepsOtherWorkPins` checks that a

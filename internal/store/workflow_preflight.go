@@ -603,9 +603,10 @@ func workflowFrontierRemedy(plan *WorkflowStepPlan) string {
 // completed steps, and an unreviewed step with an attempt never reopens, so
 // a step without attempts is completed without review fields and one with
 // attempts needs nothing. A caller that wants to record a review reads
-// steps[].reviewed from the resume read to find a reviewed step.
+// steps[].reviewed from its latest pin or the resume read to find a reviewed
+// step.
 func workflowUnreviewedStepRemedy(step WorkflowPlanStep) string {
-	const findReviewed = "to record a review, target a reviewed step: read steps[].reviewed from concord_work_trace.resume"
+	const findReviewed = "to record a review, target a reviewed step: read steps[].reviewed from the latest work pin or concord_work_trace.resume"
 	if len(step.Attempts) == 0 {
 		return fmt.Sprintf("step %q does not require review: record its completion with complete_step, supplying step_id %q and note, and omit reviewer, result, commit, and link; the step's other completion prerequisites still apply; %s", step.ID, step.ID, findReviewed)
 	}

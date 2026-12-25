@@ -133,46 +133,179 @@ func TestPinLifecycleIntentProjection(t *testing.T) {
 // CD-0113 D1: the pin carries the plan's steps as the default resume read
 // reports them at the pin's version, so a caller need not read them again.
 func TestMutationPinStepsMatchTheDefaultResumeRead(t *testing.T) {
-	f := capturedTypePickFixture(t, "task")
-	completed := false
-	for _, action := range []struct {
-		id     string
-		fields map[string]any
-	}{
-		{"record_intake", map[string]any{"outcome": "proceed"}},
-		{"pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}},
-		{"record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}},
-		{"record_plan", agentPlanFields()},
-	} {
-		result := spineOK(t, f.action(t, action.id, action.fields))
-		var mutation struct {
-			Pins []struct {
-				Version int64            `json:"version"`
-				Steps   []map[string]any `json:"steps"`
-			} `json:"work_pins"`
+	t.Run("opening actions and plan", func(t *testing.T) {
+		f := capturedTypePickFixture(t, "task")
+		completed := false
+		for _, action := range []struct {
+			id     string
+			fields map[string]any
+		}{
+			{"record_intake", map[string]any{"outcome": "proceed"}},
+			{"pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}},
+			{"record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}},
+			{"record_plan", agentPlanFields()},
+		} {
+			for _, step := range pinStepsMatchingResume(t, f, f.action(t, action.id, action.fields)) {
+				completed = completed || step["completed"] == true
+			}
 		}
-		if err := json.Unmarshal(result.Result, &mutation); err != nil || len(mutation.Pins) != 1 {
-			t.Fatalf("%s result=%s err=%v", action.id, result.Result, err)
+		if !completed {
+			t.Fatal("no pin carried a completed step; the comparison is vacuous")
 		}
-		pin := mutation.Pins[0]
+	})
+	t.Run("reviewed steps", func(t *testing.T) {
+		f := newSpineFixture(t)
+		for _, want := range []struct {
+			step               string
+			implementCompleted bool
+		}{{"implement", false}, {"review", true}} {
+			if step := f.read(t).Pinned.Step; step != want.step {
+				t.Fatalf("current step=%q, want %q", step, want.step)
+			}
+			for _, step := range pinStepsMatchingResume(t, f, f.review(t, "pass")) {
+				if step["id"] == "implement" && (step["reviewed"] != true || step["completed"] != want.implementCompleted) {
+					t.Fatalf("after the %s review implement=%v, want completed=%t", want.step, step, want.implementCompleted)
+				}
+			}
+		}
+	})
+	t.Run("stored null prerequisites", func(t *testing.T) {
+		f := capturedTypePickFixture(t, "task")
+		spineOK(t, f.action(t, "record_intake", map[string]any{"outcome": "proceed"}))
+		spineOK(t, f.action(t, "pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}))
+		plan, err := store.WorkflowStepPlanTemplate(store.WorkflowStepPlanChange)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan.Steps[0].After = nil
+		storeFixturePlan(t, f, plan)
+		steps := pinStepsMatchingResume(t, f, f.action(t, "record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}))
+		if after, ok := steps[0]["after"].([]any); !ok || len(after) != 0 {
+			t.Fatalf("first step after=%v, want an empty array", steps[0]["after"])
+		}
+	})
+}
 
-		response := spineOK(t, f.call(t, "concord_work_trace", "resume", map[string]any{"work_id": f.work}))
-		var resume struct {
-			Version int64            `json:"version"`
-			Steps   []map[string]any `json:"steps"`
-		}
-		if err := json.Unmarshal(response.Result, &resume); err != nil || resume.Version != pin.Version {
-			t.Fatalf("%s resume=%s err=%v, want version %d", action.id, response.Result, err, pin.Version)
-		}
-		if !reflect.DeepEqual(pin.Steps, resume.Steps) {
-			t.Fatalf("%s pin steps=%v, resume steps=%v", action.id, pin.Steps, resume.Steps)
-		}
-		for _, step := range pin.Steps {
-			completed = completed || step["completed"] == true
-		}
+// pinStepsMatchingResume returns the steps of the one pin a mutation result
+// carries, after comparing them with the default resume read at its version.
+func pinStepsMatchingResume(t *testing.T, f *spineFixture, mutation agentcontract.Envelope) []map[string]any {
+	t.Helper()
+	type steps struct {
+		Version int64            `json:"version"`
+		Steps   []map[string]any `json:"steps"`
 	}
-	if !completed {
-		t.Fatal("no pin carried a completed step; the comparison is vacuous")
+	var result struct {
+		Pins []steps `json:"work_pins"`
+	}
+	raw := spineOK(t, mutation).Result
+	if err := json.Unmarshal(raw, &result); err != nil || len(result.Pins) != 1 {
+		t.Fatalf("mutation result=%s err=%v", raw, err)
+	}
+	var resume steps
+	raw = spineOK(t, f.call(t, "concord_work_trace", "resume", map[string]any{"work_id": f.work})).Result
+	if err := json.Unmarshal(raw, &resume); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(result.Pins[0], resume) {
+		t.Fatalf("pin=%v, resume=%v", result.Pins[0], resume)
+	}
+	return resume.Steps
+}
+
+func storeFixturePlan(t *testing.T, f *spineFixture, plan store.WorkflowStepPlan) {
+	t.Helper()
+	if _, err := f.s.DatabaseForTesting().Exec(`INSERT INTO write_guard(active) VALUES(1); UPDATE workflow_instances SET step_plan=? WHERE work_id=?; DELETE FROM write_guard`, string(retryJSON(plan)), f.work); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// setFullPlan stores a plan at the 64-step limit whose added steps each carry
+// the given reason.
+func setFullPlan(t *testing.T, f *spineFixture, reason string) {
+	t.Helper()
+	plan, err := store.WorkflowStepPlanTemplate(store.WorkflowStepPlanChange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := plan.Steps[len(plan.Steps)-1].ID
+	for i := len(plan.Steps); i < 64; i++ {
+		plan.Steps = append(plan.Steps, store.WorkflowPlanStep{ID: fmt.Sprintf("extra-%02d", i), After: []string{last}, Reason: reason})
+	}
+	storeFixturePlan(t, f, plan)
+}
+
+// Agent result envelope section 8.2: a pin at the 64-step limit reaches the
+// caller whole, inline when the envelope fits and through the projection
+// reference when it does not.
+func TestMutationPinCarriesEveryStepOfAFullPlan(t *testing.T) {
+	for _, tc := range []struct {
+		name, reason string
+		projected    bool
+	}{
+		{"short reasons stay inline", "additional work", false},
+		{"longest reasons are projected", strings.Repeat("x", 2048), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := capturedTypePickFixture(t, "task")
+			spineOK(t, f.action(t, "record_intake", map[string]any{"outcome": "proceed"}))
+			spineOK(t, f.action(t, "pick_type", map[string]any{"type": "change", "reason": "The work changes behavior."}))
+			setFullPlan(t, f, tc.reason)
+
+			response := spineOK(t, f.action(t, "record_clarify", map[string]any{"resolved_questions": []string{}, "note": "No operator questions remain."}))
+			assertBoundedRead(t, response)
+			document := response.Result
+			var projection struct {
+				Reference *struct {
+					ReadPointer struct {
+						Input map[string]any `json:"input"`
+					} `json:"read_pointer"`
+				} `json:"projection_reference"`
+			}
+			if err := json.Unmarshal(response.Result, &projection); err != nil || (projection.Reference != nil) != tc.projected {
+				t.Fatalf("projected=%t err=%v, want projected=%t", projection.Reference != nil, err, tc.projected)
+			}
+			if tc.projected {
+				document = readMutationDocument(t, f, projection.Reference.ReadPointer.Input)
+			}
+			var result struct {
+				Pins []store.WorkPin `json:"work_pins"`
+			}
+			if err := json.Unmarshal(document, &result); err != nil || len(result.Pins) != 1 {
+				t.Fatalf("pins=%d err=%v", len(result.Pins), err)
+			}
+			want, err := store.ReadWorkflowResume(t.Context(), f.s, f.work)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(want.Steps) != 64 || !reflect.DeepEqual(result.Pins[0].Steps, want.Steps) {
+				t.Fatalf("pin carries %d steps, resume read %d; want the same 64", len(result.Pins[0].Steps), len(want.Steps))
+			}
+		})
+	}
+}
+
+// readMutationDocument reconstructs a projected mutation result from its pages.
+func readMutationDocument(t *testing.T, f *spineFixture, input map[string]any) json.RawMessage {
+	t.Helper()
+	var document []byte
+	for {
+		response := spineOK(t, f.call(t, "concord_work_trace", "mutation_result", input))
+		assertBoundedRead(t, response)
+		var page mutationFragmentPage
+		if err := json.Unmarshal(response.Result, &page); err != nil || page.Offset != len(document) || page.FragmentBytes == 0 {
+			t.Fatalf("page offset=%d bytes=%d err=%v, want offset %d", page.Offset, page.FragmentBytes, err, len(document))
+		}
+		document = append(document, page.Data...)
+		if page.DocumentComplete {
+			if len(document) != page.TotalBytes || mutationDocumentDigest(document) != input["digest"] {
+				t.Fatal("reconstructed mutation result differs from its digest or length")
+			}
+			return document
+		}
+		if response.NextCursor == nil {
+			t.Fatal("incomplete mutation result lacks a continuation")
+		}
+		input["page"] = map[string]any{"cursor": *response.NextCursor}
 	}
 }
 

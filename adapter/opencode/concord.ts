@@ -1,5 +1,5 @@
 import { clientRef } from "./credentials"
-import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
+import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, transitiveRelationLabels, workflowActionPublicVariants } from "./generated-contracts"
 import { validateGeneratedEnvelope, validateGeneratedPayload, envelopeFailurePath, payloadFailurePath } from "./generated-contract-tests"
 import { concordBinaryPath, CoreBinaryUnavailable } from "./core-runtime"
 import { reconstructMutationResult } from "./mutation-result"
@@ -908,7 +908,7 @@ function boundedUTF8(value: string, maxBytes: number): string {
 
 export const product_view = tool({ name: "concord_product_view", description: "Concord product view" })
 export const work_browse = tool({ name: "concord_work_browse", description: "Concord work browse" })
-export const work_trace = tool({ name: "concord_work_trace", description: "Concord work trace" })
+export const work_trace = tool({ name: "concord_work_trace", description: `Concord work trace. For relations depth 2 or 3, relation_kinds must name one or more labels, using only: ${transitiveRelationLabels.join(", ")}. At depth 1, relation_kinds may be omitted.` })
 export const work_define = tool({ name: "concord_work_define", description: "Concord work define" })
 export const domain = tool({ name: "concord_domain", description: "Concord domain" })
 export const work_transition = tool({ name: "concord_work_transition", description: ["Concord work transition. Use operation workflow_action for declared workflow actions, including record_review. Route discovery does not prove admission at the current workflow step.", publicationNotation(), ...sharedActionTeaching().map((group) => group.text)].join("\n") })

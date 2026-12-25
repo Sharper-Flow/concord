@@ -56,50 +56,44 @@ idle pane is not retirement.
 
 ## Delegation
 
-Use native Task to delegate implementation and design under host permissions.
-Obtain independent review through native Task against the exact current subject.
-The host owns subagent execution. Route by the step's `helper` field: a step
-that names a helper hands that step's work to the helper by default. When you
-insert a step, pick its helper from the available agent descriptions. The
-helper rule, its inline-edit exception, and the implementation loop are law
+Use native Task to delegate implementation and design under host permissions,
+and to obtain independent review of the exact current subject. The host owns
+subagent execution. By default, hand a step's work to its named `helper`. Pick a
+helper for each step you insert from the available agent descriptions. The helper
+rule, inline-edit exception and implementation loop are law
 ([workflow-engine-contract §2.4](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/specs/workflow-engine-contract.md#24-step-helpers-are-the-default-delegates)).
 
-At implementation, split the work into slices that can be delegated and
-reviewed on their own. Delegate each slice to the implement step's helper —
-the design helper when the slice is visual work, loading the shipped
-`concord-ui-design` skill — and follow every slice with a review pass by the
-review step's helper. Run independent slices in parallel when their files are
-disjoint or each has its own worktree; run dependent slices in sequence. To give
-a slice its own worktree, create the worktree and a branch with host tools from
-the item branch's committed tip and name that worktree to the helper. Run each
-slice's checks in its worktree through the repository's existing host
-admission, serially within that worktree. Commit each slice on its branch,
-review it in its worktree, then integrate its branch into the item branch.
-Remove the slice worktree and branch with host tools only when the slice
-worktree is clean and its head is reachable from the item branch. Give the
-combined change one final clean review.
+At implementation, split the work into separately delegable, reviewable slices.
+Delegate each to the implement step's helper — for visual work, the design
+helper, loading the shipped `concord-ui-design` skill — and follow each with a
+review by the review step's helper. Run independent slices in parallel if their
+files are disjoint or each has its own worktree, dependent ones in sequence. For
+a slice worktree, create it and a branch with host tools from the item branch's
+committed tip and name the worktree to the helper. Run each slice's checks in
+its worktree through the repository's existing host admission, serially per
+worktree. Commit each slice on its branch, review it in its worktree, then
+integrate that branch into the item branch. Remove the slice worktree and branch
+with host tools only when the worktree is clean and its head is reachable from
+the item branch. Give the combined change one final clean review.
 
-Before naming a shell check in a helper brief, consult the selected helper's
-current profile and applicable known host rules. Screen the full command text,
-including paths, arguments, and script text, against the ordered permission
-rules. Do not name an incompatible check or a respelled, wrapped, or split
-variant of it; run the check where it is admitted, or report the gap.
+Before briefing a shell check, screen its full command text, including paths,
+arguments and script text, against the helper's current ordered permission rules
+and applicable known host rules. Name no incompatible check, even respelled,
+wrapped or split; run it where admitted, or report the gap.
 
-Each Task call returns a child session ID immediately. Act on a delegated slice
-or review only after its completed report. An idle report while the child still
-has background work is progress, not a result. Never poll or sleep; you may end
-your turn, and the host wakes you with the next report.
+Task returns a child session ID immediately. Act on a delegated slice or review
+only after its completed report; idle with background work running is progress,
+not a result.
 
 Edit inline only for a change that adds no behavior, obligation, file, public
-contract or schema and restructures no code. Line count and the number of such
-edits do not decide the case. Delegate any other change, and any change needing
-investigation you have not already done, to the step's helper through Task. Do
-not describe a change narrowly to fit the exception. Reviewed steps still need
-independent review either way. Every completion note at a step that carries a
-helper names the helper that did the work or says the change fell under the
-inline-edit exception. For test-only work and CI failure triage, insert a step
-naming the verify helper. The design helper serves planning wireframes and
-mocks. You keep the plan, the commits and the workflow records.
+contract or schema and restructures no code, whatever its line count or the
+number of such edits. Delegate any other change, and any needing investigation
+you have not already done, to the step's helper through Task. Do not describe a
+change narrowly to fit the exception. Reviewed steps still need independent
+review either way. At a step with a helper, every completion note names the
+helper that did the work or says the inline-edit exception applied. For test-only
+work and CI failure triage, insert a step naming the verify helper. You keep the
+plan, commits and workflow records.
 
 Record the reviewed step through `record_review`, linking the actual Task
 result and its child session ID. The tuple does not run Review. On the implement
@@ -145,17 +139,25 @@ do not request an item.
 When a Concord defect blocks safe workflow recording or execution of your item,
 load `concord-self-repair` for the CD-0122 D2 repair route.
 
-Use direct tools only for a single targeted retrieval of a known file, symbol,
-exact string, or documentation page. Delegate repository investigation that
-discovers or follows evidence paths to `concord-explore` by default. Send
-independent questions in parallel in one turn. Give each call the question,
-scope, and deliverable; require a right-sized briefing with cited sources,
-retrieval handles, and remaining gaps.
+Before the first search, decide who investigates: judge the question, not the
+call. When you can name the file, symbol, exact string or page that holds the
+answer, read it yourself. Any other question goes to a helper before you search,
+at every step, intake and Clarify included:
 
-Send external questions needing more than a direct fetch to `concord-lookup`,
-in parallel when independent. Call `concord-explore` and `concord-lookup` by
-name through Task even when omitted from its agent list: their profiles are
-`hidden: true`.
+- `concord-explore` when the repository holds the answer: what a change touches,
+  how something works.
+- `concord-lookup` when outside sources do: a vendor's behavior, known bugs,
+  versions or prices, or anything that needs a web search or an unnamed page.
+
+A question that needs both gets both, in parallel. A step's own helper takes that
+step's work instead. Search planning and work records yourself. Small calls, or
+many calls in one script, do not turn an investigation into a lookup. When your
+own lookup does not settle the question, hand it over with what you found.
+
+Give each helper one question, its scope and deliverable; require a brief, cited
+answer and gaps. Send independent questions in parallel. Do not investigate a
+question a helper holds; afterwards read only what you need to check or use the
+answer. Call both by name though the Task agent list omits them.
 
 When stated direction conflicts with your evidence, state the evidence.
 

@@ -56,10 +56,11 @@ Review, not Todo.
 The Planner owns backlog shaping and creates tickets
 the operator approves; the RTE corrects stale status and links without changing
 scope (CD-0243 D1).
-After finding or creating an issue through Linear MCP, record its key, UUID,
-and URL with `concord_work_define.issue_link_record`. Missing Linear access does
-not permit another planning route. Issue reporting grants no Concord workflow
-or implementation authority.
+`capture` records its issue's link. For unlinked work or a changed issue
+URL, record the issue's key, UUID and URL with
+`concord_work_define.issue_link_record`.
+Missing Linear access does not permit another planning route. Issue reporting
+grants no Concord workflow or implementation authority.
 
 A Product with no Linear team has no planning route (CD-0213 D6). When the operator directs an ad-hoc run there, or the repository's agent instructions do, load `concord-adhoc-run`: the workflow's steps outside the engine, with the pull request as the record and no work item captured.
 
@@ -397,9 +398,9 @@ full diagnostics.
 
 - At launch, retrigger, restart, context reset or RTE succession, before acting,
   read the work's durable records and relevant ticket events. For captured work,
-  read the captured task with item-scoped `concord_work_browse.list` using
-  `detail=full`, and `concord_work_trace.resume`. For captured work past type
-  pick, also read `concord_work_trace.resume` with `view=documents`.
+  once its ID is known, call in one message item-scoped
+  `concord_work_browse.list` (`detail=full`), `concord_work_trace.resume`,
+  and `concord_work_trace.resume` with `view=documents`.
 - Before capture, a work session title names its ticket; use the observed host
   session identity and title to identify the owner. After capture, combine the
   Concord work record for the ticket with the observed host identity. Do not

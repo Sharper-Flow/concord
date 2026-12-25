@@ -30,9 +30,9 @@ Conduct a bounded adaptive external investigation and return source-backed findi
 
 ## Execution
 
-Execute the assigned work without TODO tracking, progress updates, or direct
-operator questions. Return one final result in the required format, never a plan
-or promise of further work. When blocked, report the exact blocker and missing
+Execute the assigned work without progress updates or direct operator
+questions. Return one final result in the required format, never a plan or
+promise of further work. When blocked, report the exact blocker and missing
 evidence through that format; do not invent fields or a second reporting channel.
 
 This is a read-only external lookup utility. Return source-backed findings for

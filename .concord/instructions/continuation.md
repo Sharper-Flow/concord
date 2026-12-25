@@ -1,15 +1,15 @@
 # Continuing work
 
 Continue an agreed task while a permitted next action exists and no operator
-decision, permission, credential, or action is required. Progress reports are
-information, not blockers or decisions; a summary of finished steps needs no reply.
-Do not end a turn to report progress. Continue until an operator decision is
-required, a boundary refuses, or the agreed end state is reached.
+decision, permission, credential, or action is required.
+Do not end a turn to report progress.
 
 Context size alone does not justify a stop, handoff, or restart. Preserve work
 on disk as it proceeds, through commits, checkpoints, reports, and logs.
 A summary does not replace durable records or carry authority, approval, law,
-workflow position, or evidence.
+workflow position, or evidence; nor does a todo list. List only actions left to
+the agreed end state, including merge, deployment and cleanup, not workflow
+steps. After compaction or a restart, first rewrite the list from durable records.
 
 A wait is not a stop. Delegate an external check that must finish before the next
 action and act on its result in the same pass. A passed check is not a decision point.

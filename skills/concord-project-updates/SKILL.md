@@ -54,6 +54,17 @@ owning record. Copy findings into a Linear Document only on operator request.
 Load `concord-research-writing` for canonical
 placement and the writing method.
 
+## Master project page
+
+Maintain one Linear project labelled `Master-Session` for the outcome. On its
+page, give the target and the latest numbers with their date, then what shipped,
+what is running, what is next and what is blocked. Link the child tickets; do not
+copy their records.
+
+Edit the page in place. Post one project update only for a major result or a
+blocker the operator must see. When the outcome is met, record the final numbers
+and close the project.
+
 ## Write the update
 
 Read the existing record first. Change the description when a fact it holds

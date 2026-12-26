@@ -1,6 +1,6 @@
 ---
 name: concord-ticket-frontend
-description: Ask operator questions and resume managed work through a ticket frontend. Use when the item is driven through the ticket frontend — spawned or retriggered there, the operator directs that route, or an RTE directs it after more than 30 minutes of pane idleness — to publish step questions on the linked Linear issue, stop durably, and resume the same work after the operator answers.
+description: Ask operator questions and resume managed work through a ticket frontend. Use when the item is driven through the ticket frontend — spawned or retriggered there, or the operator directs that route — to publish step questions on the linked Linear issue, stop durably, and resume the same work after the operator answers.
 ---
 
 # Ticket frontend
@@ -18,8 +18,7 @@ recommendation, and leaves the affected step incomplete. One comment per step
 may carry that step's independent questions; a question that depends on an
 earlier answer waits for it. The agent may end its process: the published
 comment, incomplete step, and resume read (`concord_work_trace.resume`) are
-the durable wait. The operator's
-answer plus a retrigger resumes the same work, assigned through the RTE.
+the durable wait. The operator's answer and a host retrigger resume the same work.
 
 For Linear question comments, load `concord-ticket-writing` and follow the
 primary profile's conduct, including its screenshot and preview rule for UI/UX
@@ -32,21 +31,27 @@ comment back and confirm each mention resolved to the intended user, not plain
 text. Repair the comment if it did not.
 
 An agent driven directly asks in the pane. An explicit instruction switches the
-route from then on. An RTE may direct a switch after more than 30 minutes of
-pane idleness with no operator activity. A retrigger is not an answer or
-permission to advance.
+route from then on. A retrigger is not an answer or permission to advance.
+
+For a Master-assigned item, send reserved questions to the Master even when the
+ticket frontend drives the item. The Master asks in its own session and records
+the operator's exact answer on the child's ticket. Verify that record before
+relying on the relay (CD-0243 D2); it is not an answer through the frontend.
 
 ## Frontend-started sessions open no dialog
 
 A session the ticket frontend spawns or retriggers with the host question tool
-refused never opens an interactive dialog. It publishes operator questions,
-including reserved-approval questions, as comments on the linked Linear issue
-under the mention rule above. An instruction that switches the asking route
+refused never opens an interactive dialog. Without a Master, the session
+publishes operator questions, including reserved approvals, as comments on the
+linked Linear issue under the mention rule above. An instruction that switches the asking route
 does not lift this mode: the launch configuration that started the session
 decides it. Answer authority still follows the rules below. This section does
 not apply to directly driven sessions.
 
 ## Answer authority and resume
+
+Apply these author rules to answers given through the frontend, not to Master
+relays recorded under CD-0243 D2.
 
 Agents and the operator can share one Linear identity, so a comment's author
 cannot prove the operator answered. When agents post under the operator's

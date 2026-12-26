@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
 """Validate the named primary profiles and the inert intake example.
 
-The generated named profiles `Concord-RTE`, `Concord`, and `Concord-Planner` ship
+The generated named profiles `Concord-Master`, `Concord`, and `Concord-Planner` ship
 as managed agents. scripts/generate-agent-profiles.py --check owns their byte
 equality with the profile contract; this check proves their portable role
 boundaries:
 
-  RTE                keeps Build-level permissions and rejects coordination-issue
-                     wording
   Concord            keeps Build-level permissions
-  Planner            edits only under .planning/, asks before unnamed shell
-                     commands, cannot commit, push, open or merge pull requests,
-                     or release, delegates only to the read-only utilities, and
-                     is denied the Concord tools that write work state; the
-                     probes are evaluated with OpenCode's last-match wildcard
-                     rules, not read as text
+  Master and Planner edit only under .planning/, delegate only to read-only
+                     utilities, and cannot use Concord work-state writers.
+                     Both refuse publication. The host governs unnamed Master
+                     commands; Planner asks. Probes use OpenCode's last-match
+                     wildcard rules (structural under CD-0055 D1).
   all                no host-specific research tool names in frontmatter, no
                      duplicated conduct obligation, and no routing by
                      visible generated agent id in the body
@@ -64,20 +61,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_DIR = Path(".opencode/agents")
 NAMED_PROFILE_FILES = (
-    "Concord-RTE.md",
+    "Concord-Master.md",
     "Concord.md",
     "Concord-Planner.md",
 )
-# The profiles that leave every unnamed shell command to the host (CD-0154 D2).
-FULL_PROFILE_FILES = ("Concord-RTE.md", "Concord.md")
-PLANNER_PROFILE_FILE = "Concord-Planner.md"
+# Only the executing primary has Build-level permissions (CD-0154 D2).
+FULL_PROFILE_FILES = ("Concord.md",)
+MASTER_PROFILE_FILE = "Concord-Master.md"
 # OpenCode 2.4.1 checks its write and patch tools against the edit action.
 PRIMARY_BUILD_TOOLS = ("edit",)
 V2_ACTIONS = {"bash": "shell", "task": "subagent", "write": "edit", "patch": "edit", "apply_patch": "edit"}
-# The RTE holds coordination in a Linear project. An issue used as the
-# coordination record stays open with no deliverable, so any mention of one
-# in the RTE body is a regression, whatever the surrounding sentence says.
-RTE_FORBIDDEN_PATTERN = re.compile(r"coordination\s+issue", re.IGNORECASE)
 PLANNER_WRITERS = (
     "concord_work_define",
     "concord_work_relate",
@@ -147,6 +140,44 @@ PLANNER_TASK_PROBES = (
     ("concord-design", "deny"),
     ("general", "deny"),
     ("build", "deny"),
+)
+MASTER_PR_READ_RULES = {(f"gh pr {verb} *", "allow") for verb in ("view", "list", "checks", "diff")}
+MASTER_BASH_PROBES = (
+    ("git commit -m \"x\"", "deny"),
+    ("git -C /x commit -m x", "deny"),
+    ("git commit-tree tree", "deny"),
+    ("git cherry-pick revision", "deny"),
+    ("git revert revision", "deny"),
+    ("git am patch", "deny"),
+    ("git push", "deny"),
+    ("git push origin x", "deny"),
+    ("git -C /x push", "deny"),
+    ("git merge feature", "deny"),
+    ("git rebase main", "deny"),
+    ("git tag v1.0.0", "deny"),
+    ("sudo true", "deny"),
+    ("rm -rf /", "deny"),
+    ("gh pr create --fill", "deny"),
+    ("gh pr merge 5", "deny"),
+    ("gh -R o/r pr merge 5", "deny"),
+    ("gh release create x", "deny"),
+    ("gh -R o/r release create x", "deny"),
+    ("gh workflow run release.yml", "deny"),
+    ("gh api repos/org/repo -X DELETE", "deny"),
+    ("gh pr view 5", "allow"),
+    ("gh pr list", "allow"),
+    ("gh pr checks 5", "allow"),
+    ("gh pr diff 5", "allow"),
+    ("git status", "ask"),
+    ("git fetch", "ask"),
+    ("git pull --ff-only", "ask"),
+    ("git log --grep merge", "ask"),
+    ("gh run view 5", "ask"),
+    ("hc send term-1 \"do not git push or gh pr merge 5 until through the release; I am waiting\"", "ask"),
+    ("herdr-notify --to term-1 --body \"do not git push or gh pr merge 5 until through the release; I am waiting\"", "ask"),
+    ("hc sessions", "ask"),
+    ("herdr --help", "ask"),
+    ("oc-worktree --help", "ask"),
 )
 PROMPT_DIR = Path("examples/opencode/agents")
 PRIMARY_PROMPT_FILES = (
@@ -238,7 +269,7 @@ def evaluate(rules: list[tuple[str, str]], value: str) -> str:
     return next((action for pattern, action in reversed(rules) if wildcard_match(value, pattern)), "ask")
 
 
-def check_full_profile(name: str, frontmatter: str, flat_body: str) -> list[str]:
+def check_full_profile(name: str, frontmatter: str) -> list[str]:
     rules = v2_rules(frontmatter)
     findings = [
         f"{name} frontmatter lost the Build-level grant '{tool}: allow'"
@@ -254,12 +285,10 @@ def check_full_profile(name: str, frontmatter: str, flat_body: str) -> list[str]
         f"{name} frontmatter denies Concord tool {rule['action']}"
         for rule in rules if rule["action"].startswith("concord_") and rule["effect"] == "deny"
     )
-    if name == "Concord-RTE.md" and (match := RTE_FORBIDDEN_PATTERN.search(flat_body)):
-        findings.append(f"{name} names {match.group(0)!r}; the RTE holds coordination in a Linear project, never an issue")
     return findings
 
 
-def check_planner_profile(name: str, frontmatter: str) -> list[str]:
+def check_restricted_profile(name: str, frontmatter: str) -> list[str]:
     findings = [
         f"{name} frontmatter grants unscoped '{tool}: allow'; edits must stay path-scoped"
         for tool in PRIMARY_BUILD_TOOLS
@@ -269,10 +298,19 @@ def check_planner_profile(name: str, frontmatter: str) -> list[str]:
         rules = {key: permission_rules(frontmatter, key) for key in ("edit", "bash", "task")}
     except ValueError as error:
         return [*findings, f"{name} {error}"]
-    for key, default in (("edit", "deny"), ("bash", "ask"), ("task", "deny")):
+    for key, default in (("edit", "deny"), ("task", "deny")):
         if not rules[key] or rules[key][0] != ("*", default):
             findings.append(f'{name} permission.{key} must open with "*": {default}')
-    for key, probes in (("edit", PLANNER_EDIT_PROBES), ("bash", PLANNER_BASH_PROBES), ("task", PLANNER_TASK_PROBES)):
+    if name == MASTER_PROFILE_FILE:
+        if any(pattern == "*" or (effect != "deny" and (pattern, effect) not in MASTER_PR_READ_RULES)
+               for pattern, effect in rules["bash"]):
+            findings.append(f"{name} bash rules must only deny named commands or allow named pull-request reads")
+        bash_probes = MASTER_BASH_PROBES
+    else:
+        if not rules["bash"] or rules["bash"][0] != ("*", "ask"):
+            findings.append(f'{name} permission.bash must open with "*": ask')
+        bash_probes = PLANNER_BASH_PROBES
+    for key, probes in (("edit", PLANNER_EDIT_PROBES), ("bash", bash_probes), ("task", PLANNER_TASK_PROBES)):
         findings.extend(
             f"{name} permission.{key} resolves {value!r} to {evaluate(rules[key], value)}, not {expected}"
             for value, expected in probes
@@ -353,10 +391,10 @@ def check_named_profiles(root: Path, visible_ids: set[str]) -> list[str]:
         if any(marker in flat_body for marker in LAW_CONTEXT_MARKERS):
             findings.append(f"{name} duplicates the law-context conduct obligation")
         findings.extend(routing_findings(name, flat_body, visible_ids))
-        if name == PLANNER_PROFILE_FILE:
-            findings.extend(check_planner_profile(name, frontmatter))
+        if name in FULL_PROFILE_FILES:
+            findings.extend(check_full_profile(name, frontmatter))
         else:
-            findings.extend(check_full_profile(name, frontmatter, flat_body))
+            findings.extend(check_restricted_profile(name, frontmatter))
     return findings
 
 

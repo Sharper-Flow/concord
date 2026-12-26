@@ -11,7 +11,7 @@ Work outside the workflow is permitted and carries no Concord workflow authority
 
 ## 1. Confirm the route applies
 - The operator directs an ad-hoc run for this request, or the repository's own agent instructions say its work runs this way. Never start it because Linear is unreachable or an issue is missing.
-- The request is a change or a fix. A Product with a Linear team, research, removal, a change to Product law, and work that must pause and resume across sessions or be coordinated by a release train engineer use a Linear issue and the managed workflow.
+- The request is a change or a fix. A Product with a Linear team, research, removal, a change to Product law, and work that must pause and resume across sessions or be assigned by a Concord Master use a Linear issue and the managed workflow.
 
 When the request needs one of those, say so and stop. Planned work for the repository gets a Linear project. This step ends when the request, the affected party and a checkable end state are stated.
 

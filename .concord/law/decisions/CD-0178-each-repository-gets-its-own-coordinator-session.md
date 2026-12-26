@@ -86,14 +86,12 @@ resolver of `internal/agent/authority.go`. Host placement does not substitute
 for current Project membership, authority, or handoff evidence.
 
 Repository-local `Concord` sessions own their item decisions and hold the
-execution authority described by this clause. They need no release train
-engineer (RTE) to complete their work. The user may choose to start `Concord-RTE`
-for concurrent Product or Project work. That optional session sequences the
-independent work-item sessions across authorized Projects. The RTE does not
-claim their worktrees, run their subagents, accept their work, or publish for
-them. Its tool permissions do not transfer their authority. It conveys facts
-and references, not substitute workflow or handoff evidence. Session placement
-and control procedures belong to the host's instructions, not the RTE profile.
+execution authority described by this clause. An optional `Concord-Master`
+directs them across authorized Projects from the main checkout on the default
+branch. It does not claim their worktrees, run their step helpers, accept their
+work, or publish for them. It relays decisions under CD-0243 D2 and conveys
+references, not substitute workflow or handoff evidence. The host owns session
+placement and control procedures.
 
 ### D3. Host tools own worktree lifetime
 

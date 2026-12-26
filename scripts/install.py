@@ -146,7 +146,7 @@ AGENT_FILES = (
     "concord-research.md",
     "concord-design.md",
     # Named primary profiles (CD-0154). Numbered host files stay unmanaged.
-    "Concord-RTE.md",
+    "Concord-Master.md",
     "Concord.md",
     "Concord-Planner.md",
 )

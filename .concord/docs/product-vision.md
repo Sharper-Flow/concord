@@ -31,11 +31,16 @@ The operator approved this wording on 2026-12-22
 - For whom: agents that work separately on the same system, under one installation's operator(s).
 - The User Operator owns product direction and the six approval classes in
   [CD-0243 D2](../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision).
-- The Concord Agent owns its item through delivery. Concord-RTE, the release train engineer (RTE), coordinates concurrent work;
-  Concord-Planner is the operator's assistant Product Owner. Both are optional, not approval gates
-  on a Concord Agent's work (CD-0243 D1).
+- The Concord Agent owns its item through delivery. Concord-Master is a standing session
+  that owns one larger outcome: it directs Concord Agents until that outcome is met.
+  It brings the operator only the decisions reserved to the operator, and never makes
+  those decisions itself. Concord-Planner is the operator's assistant Product Owner.
+  Both are optional, not approval gates on a Concord Agent's work (CD-0243 D1).
 - Agents review and accept work outside the operator's approval classes. A spawned review
   subagent counts as external review; required checks and evidence still apply.
+
+The operator approved the Concord-Master wording, with one requested change applied, on 2026-12-25
+([CON-2130](https://linear.app/sharper-flow/issue/CON-2130)).
 
 ### What hurts now
 - "Agents trying to finish Concord seem to be continually scattered."

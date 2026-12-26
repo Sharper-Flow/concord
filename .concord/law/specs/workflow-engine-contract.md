@@ -571,18 +571,24 @@ requires a decision and quote the answer in the ordinary workflow step record.
 The quotation supplies context, not authentication or mutation authority.
 The core does not interpret it as a grant.
 
+For a child assigned by a Master, CD-0243 D2 governs reserved questions
+regardless of how the item is driven. The Master asks in its own session;
+the child verifies the Master-recorded exact operator answer on its ticket
+before relying on it and quotes it in the ordinary step record. This records a
+decision already made by the operator, not an approval by the ticket frontend.
+
 A host-supplied asynchronous ticket frontend is a second admitted question
 route. The shipped asking guidance selects the route by how the item is
 driven: an agent spawned, retriggered or instructed through the frontend asks
 there; an agent driven directly asks through the host question tool; an
-explicit instruction, or an RTE shift after sustained pane idleness, switches
-the route. Independent questions from one step may share one ticket comment;
-questions that depend on earlier answers stay sequential. Questions are
+explicit operator instruction switches the route. Independent questions from one
+step may share one ticket comment; questions that depend on earlier answers stay
+sequential. Questions are
 published on the work item's linked Linear issue through the frontend's
 tools; the affected step stays incomplete and the agent may end its process,
 because the published comment, the incomplete step and the resume read are
-the durable wait. A retrigger reaches the RTE, which assigns the resuming
-driving session. The resuming session reads everything that changed on
+the durable wait. A retrigger starts a resuming session through the host.
+The resuming session reads everything that changed on
 the linked issue since its questions were posted — comments, including
 discussion among users, and description edits — through the frontend's tools,
 relates answers to the outstanding questions, and records the resulting
@@ -595,8 +601,9 @@ answer to the answering operator's own identity, which requires agents to post u
 their own identity; that identity is host-side work, the core builds no
 author-verification path, and until it lands reserved-approval questions and
 their answers stay with the host question tool whatever route the item uses.
-A host launch configuration may start a session with the host question tool
-refused, the mode a ticket frontend starts its sessions in. There the
+For agents without a Master, a host launch configuration may start a session
+with the host question tool refused, the mode a ticket frontend starts its
+sessions in. There the
 reserved-approval question publishes through the frontend under the same
 author rule: the answer decides it only when the frontend attributes that
 answer to the operator's own identity, and until that attribution exists the

@@ -72,7 +72,7 @@ values. Operator setup commands use these closed values:
 
 ### Authorize the primary agent names before activation
 
-Before installing or activating a release with `Concord` and `Concord-RTE`,
+Before installing or activating a release with `Concord` and `Concord-Master`,
 the operator must authorize the exact agent names on every trusted client
 that will run them. Agent scope matches are case-sensitive. Installing an
 agent definition does not grant its name authority.
@@ -80,7 +80,7 @@ agent definition does not grant its name authority.
 Use the same database selection and data home as the affected adapter. Inspect
 the current policy, add the needed names with the operator CLI, then inspect
 the result. This example uses the default client `opencode` and authorizes
-`Concord` and `Concord-RTE`; replace the client reference when the host
+`Concord` and `Concord-Master`; replace the client reference when the host
 uses another client. A client that will run only Concord needs only `Concord`.
 A client that will run the optional `Concord-Planner` adds that exact name the
 same way.
@@ -90,7 +90,7 @@ concord client-show <<'JSON'
 {"client_ref":"opencode"}
 JSON
 concord client-policy-expand <<'JSON'
-{"client_ref":"opencode","agent_scope":["Concord","Concord-RTE"]}
+{"client_ref":"opencode","agent_scope":["Concord","Concord-Master"]}
 JSON
 concord client-show <<'JSON'
 {"client_ref":"opencode"}
@@ -110,7 +110,7 @@ Removing retired names is a separate operator decision through the
 full-statement `client-policy-update` command; it is not part of this expansion.
 The installer does not modify trusted-client policy. This is an operator
 installation prerequisite, not an automatic installer check or an authority
-transfer to the RTE. If it is skipped, managed calls remain refused.
+transfer to a Master. If it is skipped, managed calls remain refused.
 
 ## Database and host resolution
 
@@ -212,14 +212,15 @@ host qualification script is `scripts/qualify-opencode-host.py`.
 
 ### Recommended host permission and fallback configuration
 
-The generated `Concord` primary agent works end to end without an RTE session.
-`Concord-RTE` is optional coordination for busy Product or Project work. Both
-profiles allow native Task delegation. `Concord-Planner` is optional research and backlog
-refinement: its profile edits only under `.planning/`, asks before any shell
-command it does not name, denies commit, push, pull-request, and release
-commands, delegates only to the read-only utilities, and the adapter refuses
-it every Concord tool that writes work state. The adapter also checks each whole
-shell command, so a redirect on a named command asks too
+The generated `Concord` primary agent works end to end on its own. Optional
+`Concord-Master` directs child sessions from the default branch and relays their
+reserved questions. It edits only under `.planning/`, refuses named Git and
+GitHub writes, and leaves other shell commands to the host. The Master and
+`Concord-Planner` delegate through Task only to read-only utilities and cannot
+write Concord work state. The Planner provides optional research and backlog
+refinement. It edits only under `.planning/`, refuses publication, and asks
+before unnamed shell commands. The adapter checks the Planner's whole shell
+command, so a redirect on a named command asks too
 ([CD-0149 D5](../../.concord/law/decisions/CD-0149-the-registry-gains-a-read-only-exploration-utility.md#d5-the-adapter-checks-the-whole-shell-command));
 the check is not a sandbox. Numbered host examples keep their narrower Task policy;
 hosts own those files and may configure their permissions independently.

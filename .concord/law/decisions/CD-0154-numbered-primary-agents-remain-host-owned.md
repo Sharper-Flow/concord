@@ -77,12 +77,12 @@ Concord generates and installs three named primary profiles from
 `contracts/agent-primary-profiles.v1.json` and its instruction sources.
 `Concord` is the self-sufficient primary agent. It owns design, implementation,
 tests, independent review, law changes, publication, CI follow-through,
-deployment, and planning for its item. It needs no release train engineer (RTE)
-session, assignment, acceptance, or publication service to complete work.
+deployment, and planning for its item. It needs no other primary session's
+assignment, acceptance, or publication service.
 
-The user may choose to start `Concord-RTE` when a Product or Project has many
-simultaneous work streams or needs a coordinated burst of development. This
-session is optional; it is not a required layer above Concord.
+`Concord-Master` is an optional standing session that directs Concord Agents
+toward one larger outcome. It stays in the main checkout on the default branch
+and delegates all repository work to its children. Masters coordinate directly.
 
 The user may also choose to start `Concord-Planner` as an assistant Product
 Owner: it investigates needs, refines proposed product direction, and helps
@@ -100,23 +100,20 @@ It does not edit other files, commit,
 push, open or merge pull requests, deploy, edit live configuration, change
 Product law, start or advance managed work, or approve execution.
 
-Each work-item session decides within its item. It asks the operator directly
-for the six classes in
+Each work-item session decides within its item and keeps its execution
+authority. A Master relays its child's reserved decision under
 [CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision).
-It uses an advisor for a second opinion and a spawned review subagent for
-external review. It needs neither an RTE nor a Planner to finish its item and
-never waits for their acceptance.
+Without a Master the session asks directly. Neither optional session accepts
+work or publishes for an item owner.
 
-The RTE spots shared owners and conflicts, sets merge order for dependent or
-conflicting branches, relays facts, removes impediments, keeps Linear current,
-and reports ship status to the operator. It schedules installation and release
-windows with the operator. It never approves, accepts, or publishes for
-another session's item or decides an operator-reserved choice. The item owner
-keeps technical decisions and coordinates dependencies with the RTE.
-
-`Concord` and `Concord-RTE` grant full editing and delegation permissions, with no
-profile-level Concord-tool denial. Their shell rules only deny named unsafe
-commands; the host's shell rules govern every other command.
+`Concord` grants full editing and delegation permissions without profile-level
+Concord-tool denials. Its shell rules only deny named unsafe commands.
+`Concord-Master` admits edits only under `.planning/`, with the same Git-file
+refusals as the Planner, and Task only for the read-only Concord utilities.
+It denies Concord work definition, relation and transition tools. Its shell
+rules refuse named Git and GitHub writes and unsafe commands, except the named
+read-only pull-request commands. The host governs other shell commands; host
+session and worktree commands have no Master-specific denial.
 `Concord-Planner`'s profile enforces its boundary in configuration: its edit
 rules admit only the `.planning` directory, and there refuse `HEAD` files and
 anything in a directory whose name ends in `.git`, so its edits cannot make a
@@ -128,8 +125,7 @@ utilities; and it
 is denied every Concord tool that writes work state.
 Those capabilities do not transfer another session's workflow authority or the
 human operator's approval.
-The RTE never answers a Concord operator question on the work's behalf; it
-relays it unchanged to the human operator. Utility capability boundaries remain.
+Utility capability boundaries remain.
 The host owns session procedures, model routing, and machine configuration.
 Linear owns planning. Concord adds no session-launch or portfolio API.
 
@@ -237,8 +233,8 @@ The shared conduct corpus owns the source-appropriate evidence rule. A technical
 unknown requires suitable evidence, and an unavailable or inconclusive lookup
 must remain explicit.
 
-Concord shapes and drives its item without a mandatory posture switch or RTE
-session. Both primary agents may use subagents for bounded investigation and advice.
+Concord shapes and drives its item without a mandatory posture switch or Master.
+All three primary profiles may use utilities for bounded investigation and advice.
 Utility results never become managed review or verification evidence.
 
 ## Consequences

@@ -90,14 +90,12 @@ test("per-role no-overlay byte budgets match the complete parameter roots", () =
     expect(Number.isFinite(size) && size > 0, `${tool} must carry a finite positive root size`).toBe(true)
   }
   const EMPTY_BUDGET = { allowed: [] as string[], bytes: 0 }
-  // Neither full primary profile denies a tool, so each no-overlay budget
-  // is the whole registered catalog at the full published total. Planner
-  // loses exactly the work-state writers' roots.
-  expect(projectedBytes("Concord-RTE")).toEqual(PRIMARY_BUDGET)
+  // Only the executing primary sees the whole catalog.
   expect(projectedBytes("Concord")).toEqual(PRIMARY_BUDGET)
   const WRITERS = ["concord_work_define", "concord_work_relate", "concord_work_transition"]
   const writerBytes = WRITERS.reduce((sum, tool) => sum + (registeredBytes.get(tool) ?? Number.NaN), 0)
   expect(projectedBytes("Concord-Planner")).toEqual({ allowed: CATALOG.filter((tool) => !WRITERS.includes(tool)), bytes: PRIMARY_BUDGET.bytes - writerBytes })
+  expect(projectedBytes("Concord-Master")).toEqual(projectedBytes("Concord-Planner"))
   expect(projectedBytes("concord-review")).toEqual(projectedBytes("Concord-Planner"))
   expect(projectedBytes("concord-verify")).toEqual(projectedBytes("Concord-Planner"))
   expect(projectedBytes("concord-implement")).toEqual(projectedBytes("Concord-Planner"))

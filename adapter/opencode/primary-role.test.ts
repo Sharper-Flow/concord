@@ -46,32 +46,28 @@ describe("primary role guard", () => {
     expect(message).toContain("records nothing")
   })
 
-  test("Concord and the release train engineer keep every registered Concord tool", async () => {
-    // Both primary profiles deny no tool, so no primary profile denial
-    // refuses here.
-    for (const agent of ["Concord", "Concord-RTE"]) {
-      for (const toolID of registered) {
-        const { calls, definition } = recording()
-        expect(await guardPrimaryRole(toolID, definition).execute({ id: toolID }, context(agent))).toBe("ran")
-        expect(calls).toEqual([{ id: toolID }])
-      }
+  test("Concord keeps every registered Concord tool", async () => {
+    for (const toolID of registered) {
+      const { calls, definition } = recording()
+      expect(await guardPrimaryRole(toolID, definition).execute({ id: toolID }, context("Concord"))).toBe("ran")
+      expect(calls).toEqual([{ id: toolID }])
     }
   })
 
-  test("Concord-Planner is refused every work-state writer and keeps the reads", async () => {
+  for (const agent of ["Concord-Master", "Concord-Planner"]) test(`${agent} is refused every work-state writer and keeps the reads`, async () => {
     for (const toolID of MUTATING) {
       const { calls, definition } = recording()
-      const refusal = await guardPrimaryRole(toolID, definition).execute({ request: {} }, context("Concord-Planner")).catch((error: unknown) => error)
+      const refusal = await guardPrimaryRole(toolID, definition).execute({ request: {} }, context(agent)).catch((error: unknown) => error)
       expect(refusal).toBeInstanceOf(PrimaryRoleRefusal)
       const message = String((refusal as Error).message)
-      expect(message).toContain(`${toolID} is refused for Concord-Planner`)
+      expect(message).toContain(`${toolID} is refused for ${agent}`)
       expect(message).toContain("writes work state")
       expect(message).toContain("records nothing")
       expect(calls).toEqual([])
     }
     for (const toolID of READS) {
       const { calls, definition } = recording()
-      expect(await guardPrimaryRole(toolID, definition).execute({ id: toolID }, context("Concord-Planner"))).toBe("ran")
+      expect(await guardPrimaryRole(toolID, definition).execute({ id: toolID }, context(agent))).toBe("ran")
       expect(calls).toEqual([{ id: toolID }])
     }
   })
@@ -127,15 +123,13 @@ describe("primary role guard", () => {
 
   test("the guard reads one generated registry covering exactly the registered roles", () => {
     const agents = Object.keys(roleDeniedConcordTools).sort()
-    expect(agents).toEqual(["Concord-RTE", "Concord", "Concord-Planner", "concord-review", "concord-verify", "concord-implement", "concord-research", "concord-design", ...UTILITY_AGENTS].sort())
-    // Neither full primary profile denies a tool; Planner denies exactly the
-    // work-state writers. Every remaining refusal is a helper or utility
-    // boundary.
-    expect([...roleDeniedConcordTools["Concord-Planner"].tools].sort()).toEqual(MUTATING)
-    expect(roleDeniedConcordTools["Concord-Planner"].boundary.length).toBeGreaterThan(0)
-    expect(roleDeniedConcordTools["Concord-RTE"].tools).toEqual([])
+    expect(agents).toEqual(["Concord-Master", "Concord", "Concord-Planner", "concord-review", "concord-verify", "concord-implement", "concord-research", "concord-design", ...UTILITY_AGENTS].sort())
+    // The optional primaries can coordinate or plan but cannot write work state.
+    for (const agent of ["Concord-Master", "Concord-Planner"]) {
+      expect([...roleDeniedConcordTools[agent].tools].sort()).toEqual(MUTATING)
+      expect(roleDeniedConcordTools[agent].boundary.length).toBeGreaterThan(0)
+    }
     expect(roleDeniedConcordTools["Concord"].tools).toEqual([])
-    expect(roleDeniedConcordTools["Concord-RTE"].boundary).toBe("")
     expect(roleDeniedConcordTools["Concord"].boundary).toBe("")
     for (const agent of UTILITY_AGENTS) {
       expect([...roleDeniedConcordTools[agent].tools].sort()).toEqual(CATALOG)

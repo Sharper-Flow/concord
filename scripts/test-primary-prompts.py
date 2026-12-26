@@ -5,10 +5,8 @@ Positive scenarios run the checker against the real profiles and intake example.
 Negative scenarios copy them into a temporary tree, break one invariant on
 purpose, and prove the checker reports it: a host tool name in frontmatter,
 duplicated conduct text, a lost intake boundary, or a retired example. The named
-profiles prove their contract: the Concord-RTE and Concord profiles carry Build-level grants
-with no workflow denial, Concord-Planner keeps
-its path-scoped edits, ask-default shell, utility-only delegation, and
-work-state denials, and the retired concord-coordinator and concord-operator
+profiles prove their contract: Concord carries Build-level grants;
+Master and Planner retain their restricted permissions; retired named
 profiles are rejected on sight.
 """
 from __future__ import annotations
@@ -70,9 +68,9 @@ class PrimaryPromptCheckTests(unittest.TestCase):
             self.assertIn(f'"{name}"', installer)
 
     def test_missing_named_profile_reports(self) -> None:
-        (self.root / check_primary_prompts.PROFILE_DIR / "Concord-RTE.md").unlink()
+        (self.root / check_primary_prompts.PROFILE_DIR / "Concord-Master.md").unlink()
         findings = self.findings()
-        self.assertTrue(any("missing named primary profile" in finding and "Concord-RTE.md" in finding for finding in findings))
+        self.assertTrue(any("missing named primary profile" in finding and "Concord-Master.md" in finding for finding in findings))
         (self.root / check_primary_prompts.PROFILE_DIR / "Concord.md").unlink()
         findings = self.findings()
         self.assertTrue(any("missing named primary profile" in finding and "Concord.md" in finding for finding in findings))
@@ -102,32 +100,6 @@ class PrimaryPromptCheckTests(unittest.TestCase):
         )
         findings = self.findings()
         self.assertTrue(any("Concord.md" in finding and "concord_work_define" in finding for finding in findings))
-
-    def test_rte_lost_build_permission_grants_report(self) -> None:
-        def strip_grants(text: str) -> str:
-            for tool in check_primary_prompts.PRIMARY_BUILD_TOOLS:
-                line = rule(tool, "*", "allow")
-                self.assertIn(line, text, line)
-                text = text.replace(line, "")
-            return text
-
-        self.rewrite("Concord-RTE.md", strip_grants)
-        findings = self.findings()
-        for tool in check_primary_prompts.PRIMARY_BUILD_TOOLS:
-            self.assertTrue(
-                any("Concord-RTE.md" in finding and tool in finding for finding in findings),
-                tool,
-            )
-
-    def test_rte_workflow_denial_reports(self) -> None:
-        # The RTE holds no profile ceiling: a workflow denial in its
-        # frontmatter would strand the job the role exists for.
-        self.rewrite(
-            "Concord-RTE.md",
-            lambda text: text.replace(rule("webfetch", "*", "allow"), rule("webfetch", "*", "allow") + rule("concord_work_define", "*", "deny")),
-        )
-        findings = self.findings()
-        self.assertTrue(any("Concord-RTE.md" in finding and "concord_work_define" in finding for finding in findings))
 
     def test_named_profiles_cannot_reallow_host_bash_denials(self) -> None:
         for name in check_primary_prompts.FULL_PROFILE_FILES:
@@ -219,20 +191,20 @@ class PrimaryPromptCheckTests(unittest.TestCase):
     def test_planner_lost_work_state_denial_reports(self) -> None:
         self.assert_planner_finding(lambda text: text.replace(rule("concord_work_transition", "*", "deny"), "", 1), "does not deny Concord tool concord_work_transition")
 
-    def test_rte_coordination_issue_reports(self) -> None:
-        path = self.root / check_primary_prompts.PROFILE_DIR / "Concord-RTE.md"
-        original = path.read_text(encoding="utf-8")
-        for inserted in (
-            "Create a scoped coordination issue when the assignment needs one.",
-            "Record the directive on the Coordination\n  Issue.",
-            "Reuse the matching coordination issues.",
-        ):
-            with self.subTest(inserted=inserted):
-                self.rewrite("Concord-RTE.md", lambda _: original + f"\n{inserted}\n")
-                findings = self.findings()
-                self.assertEqual(len(findings), 1, findings)
-                self.assertIn("Concord-RTE.md names", findings[0])
-                self.assertIn("never an issue", findings[0])
+    def test_master_reports_edits_outside_planning(self) -> None:
+        name = "Concord-Master.md"
+        self.rewrite(name, lambda text: text.replace(rule("edit", ".planning/*", "allow"), rule("edit", "*", "allow")))
+        self.assertTrue(any(name in finding and "permission.edit" in finding for finding in self.findings()))
+
+    def test_master_reports_lost_publication_refusal(self) -> None:
+        name = "Concord-Master.md"
+        self.rewrite(name, lambda text: text.replace(rule("shell", "git push *", "deny"), ""))
+        self.assertTrue(any(name in finding and "'git push' to ask, not deny" in finding for finding in self.findings()))
+
+    def test_master_reports_refused_host_command(self) -> None:
+        name = "Concord-Master.md"
+        self.rewrite(name, lambda text: text.replace("permissions:\n", "permissions:\n" + rule("shell", "hc *", "deny"), 1))
+        self.assertTrue(any(name in finding and "'hc sessions' to deny, not ask" in finding for finding in self.findings()))
 
     def test_retired_coordinator_profile_reports(self) -> None:
         # Zero tolerance: a checkout that still ships a retired profile

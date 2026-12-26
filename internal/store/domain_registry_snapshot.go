@@ -56,16 +56,3 @@ func lawSnapshotForProduct(ctx context.Context, q queryer, productID, op string)
 	}
 	return lawSnapshotForSource(ctx, home, op)
 }
-
-// EnsureWorkProductKnowledgeFresh verifies the knowledge home of the work's
-// law source set before an approval or supersession reaches its transaction,
-// so an unreachable or invalid home refuses before any other admission work.
-// It carries no proof forward: the owning action establishes the proof its
-// transaction consumes, and a context-free caller cannot hand one on.
-func (s *Store) EnsureWorkProductKnowledgeFresh(ctx context.Context, workID string) error {
-	if s == nil || s.db == nil {
-		return newFailure(KindUnavailable, "domain_registry", "store is not open", false, "open a store before reading the committed Domain registry")
-	}
-	_, err := s.EstablishKnowledgeSourceSetProof(ctx, workID)
-	return err
-}

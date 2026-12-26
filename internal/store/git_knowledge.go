@@ -1,11 +1,13 @@
 package store
 
 import (
+	"bufio"
 	"bytes"
 	"compress/zlib"
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -37,38 +39,131 @@ type treeEntry struct {
 	path string
 }
 
-// gitTreeEntryRunner resolves exactly one tree entry at the declared path
-// through the caller's runner, so the dispatch preparation can inject a test
-// runner and keep one shared deadline. A missing or ambiguous path refuses.
-func gitTreeEntryRunner(ctx context.Context, runner GitRunner, repo, commitOID, notePath string) (treeEntry, error) {
-	out, err := runner.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", notePath)
+// pinnedGitEnv keeps a pinned read from substituting replacement objects or
+// fetching missing promisor objects implicitly.
+var pinnedGitEnv = []string{"GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1"}
+
+// readCommittedBlobs is the shared committed-blob proof primitive. It streams
+// the listed ordinary blobs (100644/100755) through one pinned
+// `cat-file --batch` process and calls visit for each, in order. It requests
+// each as <commit>:<path>, so a path that does not resolve to its listed object
+// is refused. It holds one blob at a time, each at most maxGitOutput bytes. When
+// a blob cannot be read, unread is that entry's path; it is empty when visit
+// refused.
+func readCommittedBlobs(ctx context.Context, repo, commitOID string, entries []treeEntry, visit func(treeEntry, []byte) error) (unread string, err error) {
+	if len(entries) == 0 {
+		return "", nil
+	}
+	unreadable := func(cause error) error {
+		return wrapFailure(KindInvalidNoteProof, "verify_note", "cannot read the committed blob", true, "confirm the commit and path are available", cause)
+	}
+	var request strings.Builder
+	for _, entry := range entries {
+		request.WriteString(commitOID + ":" + entry.path + "\n")
+	}
+	gitCtx, cancel := context.WithTimeout(ctx, gitCommandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(gitCtx, "git", "-C", repo, "cat-file", "--batch") //nolint:gosec // git and its arguments are fixed, the repository is a separate argv value, and no shell is invoked.
+	cmd.Env = append(os.Environ(), pinnedGitEnv...)
+	// os/exec feeds stdin from its own goroutine, so writing the request list
+	// cannot deadlock against reading the replies.
+	cmd.Stdin = strings.NewReader(request.String())
+	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return treeEntry{}, wrapFailure(KindInvalidNoteProof, "verify_note", "cannot inspect the committed tree", true, "confirm the git home and commit are reachable", err)
+		return entries[0].path, unreadable(err)
 	}
-	entries, err := parseTreeEntries(out)
-	if err != nil || len(entries) != 1 || entries[0].path != notePath {
-		return treeEntry{}, newFailure(KindInvalidNoteProof, "verify_note", "note path is missing or ambiguous in the committed tree", false, "use exactly one ordinary blob at the canonical path")
+	if err := cmd.Start(); err != nil {
+		return entries[0].path, unreadable(err)
 	}
-	return entries[0], nil
+	waited := false
+	// A killed git reports only its signal, so wait joins the context cause
+	// that callers classify a timeout or cancellation by.
+	wait := func() error {
+		waited = true
+		if err := cmd.Wait(); err != nil {
+			return errors.Join(gitCtx.Err(), err)
+		}
+		return nil
+	}
+	// Every early return kills git before reaping it; Wait then closes the
+	// pipes and joins the stdin goroutine.
+	defer func() {
+		if !waited {
+			cancel()
+			_ = wait()
+		}
+	}()
+	replies := bufio.NewReader(stdout)
+	// ended explains a reply stream that stopped early with git's own exit
+	// status when git failed.
+	ended := func(cause error) error {
+		if errors.Is(cause, io.EOF) || errors.Is(cause, io.ErrUnexpectedEOF) {
+			if exit := wait(); exit != nil {
+				return exit
+			}
+		}
+		return cause
+	}
+	for _, entry := range entries {
+		if entry.mode != "100644" && entry.mode != "100755" || entry.kind != "blob" {
+			return entry.path, newFailure(KindInvalidNoteProof, "verify_note", "committed blob is not an ordinary blob", false, "commit a regular blob at the declared path")
+		}
+		if err := gitCtx.Err(); err != nil {
+			return entry.path, unreadable(err)
+		}
+		// git ends a request line at a newline and drops a trailing carriage
+		// return, either of which would ask for a different path.
+		if strings.Contains(entry.path, "\n") || strings.HasSuffix(entry.path, "\r") {
+			return entry.path, unreadable(errors.New("path cannot be requested on one line"))
+		}
+		content, err := readBatchBlob(replies, commitOID+":"+entry.path, entry.oid)
+		if err != nil {
+			return entry.path, unreadable(ended(err))
+		}
+		if err := visit(entry, content); err != nil {
+			return "", err
+		}
+	}
+	last := entries[len(entries)-1].path
+	if _, err := replies.ReadByte(); !errors.Is(err, io.EOF) {
+		return last, unreadable(errors.Join(errors.New("git cat-file returned more than was requested"), err))
+	}
+	if err := wait(); err != nil {
+		return last, unreadable(err)
+	}
+	return "", nil
 }
 
-// committedRegularBlobBytes is the shared committed-blob proof primitive: it
-// resolves exactly one ordinary blob (100644/100755) at the declared path and
-// commit through the caller's runner and returns its bytes. Committed law and
-// registry reads prove content through this one owner.
-func committedRegularBlobBytes(ctx context.Context, runner GitRunner, repo, commitOID, path string) ([]byte, error) {
-	entry, err := gitTreeEntryRunner(ctx, runner, repo, commitOID, path)
+// readBatchBlob reads one `cat-file --batch` reply to the request name, which
+// must resolve to the blob oid, and checks the declared size before reading the
+// content.
+func readBatchBlob(replies *bufio.Reader, name, oid string) ([]byte, error) {
+	header, err := replies.ReadSlice('\n')
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read git cat-file header: %w", err)
 	}
-	if entry.mode != "100644" && entry.mode != "100755" || entry.kind != "blob" {
-		return nil, newFailure(KindInvalidNoteProof, "verify_note", "committed blob is not an ordinary blob", false, "commit a regular blob at the declared path")
+	if string(header) == name+" missing\n" {
+		return nil, fmt.Errorf("git object %q is missing", name)
 	}
-	content, err := runner.Run(ctx, repo, "cat-file", "blob", commitOID+":"+path)
+	fields := strings.Fields(string(header))
+	if len(fields) != 3 || fields[0] != oid || fields[1] != "blob" {
+		return nil, fmt.Errorf("unexpected git cat-file header %q for blob %s", header, oid)
+	}
+	size, err := strconv.ParseUint(fields[2], 10, 64)
 	if err != nil {
-		return nil, wrapFailure(KindInvalidNoteProof, "verify_note", "cannot read the committed blob", true, "confirm the commit and path are available", err)
+		return nil, fmt.Errorf("unexpected git cat-file size for blob %s: %w", oid, err)
 	}
-	return content, nil
+	if size > maxGitOutput {
+		return nil, fmt.Errorf("git command output exceeds %d-byte limit", maxGitOutput)
+	}
+	content := make([]byte, size+1)
+	if _, err := io.ReadFull(replies, content); err != nil {
+		return nil, fmt.Errorf("read git blob %s: %w", oid, err)
+	}
+	if content[size] != '\n' {
+		return nil, fmt.Errorf("git blob %s is not newline-terminated", oid)
+	}
+	return content[:size:size], nil
 }
 
 func parseTreeEntries(out []byte) ([]treeEntry, error) {

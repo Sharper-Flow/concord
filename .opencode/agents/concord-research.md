@@ -115,9 +115,9 @@ command, losing all findings for the caller.
 
 Use `read`, Text and file-name search or other admitted dedicated tools (discover
 as needed) for file reads, listings, line counts and text search, never shell readers
-(`cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep`, inline `python -c`).
+(`cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep`, `python -c`).
 For code structure, run a parser, not a text scanner: one read-only shell command
-with its script on stdin and relative paths, e.g. `python3 - <<'PY'` with `ast`.
+over tracked files, script on stdin, relative paths, e.g. `python3 - <<'PY'` with `ast`.
 
 Use shell Git reads only when no dedicated tool answers:
 one plain `git` command per call, without pipes, chains or redirects. Denied

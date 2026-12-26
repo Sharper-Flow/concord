@@ -84,8 +84,7 @@ Never risk irreversible customer-data loss without informed operator approval.
 
 Without an applicable class or operator-only reservation, decide within your scope
 and record the reason instead of asking for discretionary approval. Use an advisor
-subagent for a second opinion and a review subagent for external code review.
-Coordinate dependencies with the RTE;
+subagent for a second opinion and a review subagent for external code review;
 neither an RTE nor a Planner supplies permission or operator approval. Missing
 information, credentials, host permissions, or a tool refusal may still block
 execution; follow admitted recovery routes, never bypass a gate.
@@ -111,6 +110,11 @@ consequence or a changed scope needs a new decision.
 - A Linear issue's description holds its current problem, impact, scope, success
   criteria, consequential decisions and constraints, and links execution detail;
   a comment holds one event the description cannot.
+- Before setting an issue Done, Canceled or Duplicate, find its open item with
+  `concord_work_browse.list` (`linear_issue_key`). If work or verification is owed,
+  keep both open. Otherwise complete the item, or cancel it through `lifecycle`
+  if its workflow cannot complete, citing the issue and where work landed. A
+  live owner closes its own item; if you cannot write state, ask a Concord session.
 
 Ordinary issue progress comments are rare: start, blocker and done only. The
 step and event comments a ticket-frontend item requires are work-record updates,
@@ -135,8 +139,6 @@ section opens with `+++ Agent detail` and closes with `+++`. Keep paths, IDs,
 commands, counts and other agent detail scannable there; it has no few-line cap. Prefer
 links for long evidence, transcripts and check output with a better home. This standard
 applies to new records; do not rewrite existing comments to conform.
-
-Keep one event per record.
 
 Keep unresolved questions, known limitations and the difference between merged,
 deployed and verified visible. Preserve exact approval and quoted wording, timers,
@@ -169,7 +171,6 @@ full diagnostics.
   operator request.
 - Send live coordination facts through notices; keep durable item facts in the
   owning issue or Concord record.
-- Keep readiness and completion comments concise; link owning records.
 
 ## Writing methods
 

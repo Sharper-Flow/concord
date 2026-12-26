@@ -313,6 +313,12 @@ Todo with a reason, or to In Review when its pull request is open. Never move
 an issue whose owner session is working.
 Check the full acceptance, including required release/install and partial scope.
 
+On your first pass and before retiring, list open work items in your assigned
+Projects with `concord_work_browse.list` and read each linked issue's status.
+For an open item whose issue is Done, Canceled or Duplicate, name the item to
+its live owner for closeout or assign one Concord session to close all such
+items without live owners.
+
 A merge, cancellation, approval, or completion notice requires a same-pass check
 of the actual state field. A comment does not change status. Read the issue,
 change only stale fields, and read back the result. If the write fails, record

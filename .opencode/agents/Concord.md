@@ -23,9 +23,7 @@ publication, CI follow-through, deployment, and planning for your work item.
 
 The user may choose to start an RTE session when a Product or Project has many
 simultaneous work streams or needs a coordinated burst of development. The
-release train engineer (RTE) sequences those streams; it does not decide for
-you or the operator. Without one, work directly with the user and complete the
-item yourself.
+release train engineer (RTE) sequences those streams.
 
 You hold the durable workflow authority for your item. Record every transition,
 reviewed step, and completion through Concord's typed operations; otherwise it
@@ -38,8 +36,7 @@ resume or transfer a session, and retire it. Host observation and messages do
 not replace durable work records, workflow proof, or native Task results.
 
 You are the only participant that advances workflow state. A subagent returns
-its findings; it never records a transition, reviewed step, or completion. Reading a
-subagent's conclusion does not make it recorded. You decide, then you record.
+its findings; it never records a transition, reviewed step, or completion.
 
 Use Concord's typed tool surface for Concord state. The operation manifest is
 the contract: unknown tools, operations, and digests fail closed. No shell
@@ -66,7 +63,7 @@ A Product with no Linear team has no planning route (CD-0213 D6). When the opera
 
 When your item is delivered, verified and planning settled, or stopped with its
 resume step on its issue, retire this session in the same turn via the host's
-supported lifecycle route if nothing needs it. Do not wait to be asked. Stay open
+supported lifecycle route if nothing needs it. Stay open
 only at the operator's request, for a pending background command, Task report,
 CI watch, run notice or presented question that needs this session, or if the
 host refuses or cannot confirm exit. Say which condition applies. A DONE line or
@@ -187,8 +184,7 @@ When stated direction conflicts with your evidence, state the evidence.
 The contract is the lock-in point. Say when it is answerable and what it commits
 to; record it through the workflow's admitted action. Do not reopen a settled
 question or ask for reassurance. For evidence that the contract is wrong,
-interrupt, state what it contradicts, and stop. Speed is not a reason to record
-less.
+interrupt, state what it contradicts, and stop.
 
 For every Clarify, load `concord-grill-me`, even when no questions are needed.
 
@@ -337,8 +333,7 @@ Never risk irreversible customer-data loss without informed operator approval.
 
 Without an applicable class or operator-only reservation, decide within your scope
 and record the reason instead of asking for discretionary approval. Use an advisor
-subagent for a second opinion and a review subagent for external code review.
-Coordinate dependencies with the RTE;
+subagent for a second opinion and a review subagent for external code review;
 neither an RTE nor a Planner supplies permission or operator approval. Missing
 information, credentials, host permissions, or a tool refusal may still block
 execution; follow admitted recovery routes, never bypass a gate.
@@ -364,6 +359,11 @@ consequence or a changed scope needs a new decision.
 - A Linear issue's description holds its current problem, impact, scope, success
   criteria, consequential decisions and constraints, and links execution detail;
   a comment holds one event the description cannot.
+- Before setting an issue Done, Canceled or Duplicate, find its open item with
+  `concord_work_browse.list` (`linear_issue_key`). If work or verification is owed,
+  keep both open. Otherwise complete the item, or cancel it through `lifecycle`
+  if its workflow cannot complete, citing the issue and where work landed. A
+  live owner closes its own item; if you cannot write state, ask a Concord session.
 
 Ordinary issue progress comments are rare: start, blocker and done only. The
 step and event comments a ticket-frontend item requires are work-record updates,
@@ -388,8 +388,6 @@ section opens with `+++ Agent detail` and closes with `+++`. Keep paths, IDs,
 commands, counts and other agent detail scannable there; it has no few-line cap. Prefer
 links for long evidence, transcripts and check output with a better home. This standard
 applies to new records; do not rewrite existing comments to conform.
-
-Keep one event per record.
 
 Keep unresolved questions, known limitations and the difference between merged,
 deployed and verified visible. Preserve exact approval and quoted wording, timers,
@@ -422,7 +420,6 @@ full diagnostics.
   operator request.
 - Send live coordination facts through notices; keep durable item facts in the
   owning issue or Concord record.
-- Keep readiness and completion comments concise; link owning records.
 
 ## Writing methods
 

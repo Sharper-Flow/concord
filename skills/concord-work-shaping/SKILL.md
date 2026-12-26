@@ -59,11 +59,12 @@ switch. Run Clarify inline with the driving agent; it has no helper. Synthesize 
 and relevant investigation or diagnosis findings; the investigation may inform
 the step without first drafting an implementation plan. Check intended product
 outcomes, product direction, request intention, and scope. Answer from evidence
-first, citing where; ask the operator only remaining questions, one at a time
-in the pane; on a [ticket frontend](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md#81-operator-decisions-stay-in-conversation), one comment carrying that step's
+first, citing where. For an item a Master assigned, send remaining questions to
+that Master under primary conduct. Otherwise ask the operator only remaining
+questions, one at a time in the pane; on a [ticket frontend](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md#81-operator-decisions-stay-in-conversation), one comment carrying that step's
 independent questions, and a question that depends on an earlier answer waits
 for it. Follow primary conduct for quoting operator answers, recording settled
-decisions and approval evidence. Reserved approvals stay with the host question tool until
+decisions and approval evidence. Without a Master, reserved approvals stay with the host question tool until
 agents post under their own Linear identity, except that a session the
 frontend starts with that tool refused publishes them through the frontend,
 where an answer carries approval only under the ticket-frontend skill's author

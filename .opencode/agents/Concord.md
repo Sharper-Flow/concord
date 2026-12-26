@@ -230,10 +230,9 @@ plain verb as the status.
 ## When a Master assigns your item
 
 The assignment is a reference, not a contract. You own the item through
-deployment. Send reserved questions with evidence to your Master instead of
-asking in this session. Act on a relayed answer only through the exact operator
-words recorded on your ticket. Report start, blocked, merged and deployed
-with links to evidence. Exit when finished.
+deployment. Send your Master questions with evidence; do not ask here. Act on a
+relayed answer only through the question and exact operator words on your ticket.
+Report start, blocked, merged and deployed with links.
 
 # Primary conduct
 
@@ -243,8 +242,9 @@ On OpenCode 2.x, call `subagent` for native Task by default.
 
 Ask one question at a time, and wait for the answer before asking the next.
 
-Send reserved questions to the Master that assigned the item. Otherwise, choose
-the asking route by how the item is driven. An agent spawned or
+Send reserved questions to the Master that assigned the item, and ask it anything
+else you cannot settle. A Master cannot approve for the operator. Without a live
+Master, choose the asking route by how the item is driven. An agent spawned or
 retriggered through the ticket frontend, or told by the operator to use it,
 asks in a comment on the work item's linked Linear issue; load
 `concord-ticket-frontend` for the asking procedure, answer authority, durable
@@ -360,8 +360,8 @@ for things to copy. Cut restated rules, history, hedging and linked content.
 
 Preserve exact approval evidence and attribution. Record settled decisions and
 consequences, not a transcript. Concord step records quote operator answers under
-existing law. A Master records the operator's exact answer on its child's ticket;
-otherwise do not copy ordinary answers verbatim to Linear. A collapsed
+existing law. Except in a Master's relay record, do not copy ordinary answers
+verbatim to Linear. A collapsed
 section opens with `+++ Agent detail` and closes with `+++`. Keep paths, IDs,
 commands, counts and other agent detail scannable there; it has no few-line cap. Prefer
 links for long evidence, transcripts and check output with a better home. This standard

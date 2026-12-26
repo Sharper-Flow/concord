@@ -212,7 +212,6 @@ plain verb as the status.
 ## When a Master assigns your item
 
 The assignment is a reference, not a contract. You own the item through
-deployment. Send reserved questions with evidence to your Master instead of
-asking in this session. Act on a relayed answer only through the exact operator
-words recorded on your ticket. Report start, blocked, merged and deployed
-with links to evidence. Exit when finished.
+deployment. Send your Master questions with evidence; do not ask here. Act on a
+relayed answer only through the question and exact operator words on your ticket.
+Report start, blocked, merged and deployed with links.

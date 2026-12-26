@@ -30,8 +30,8 @@ the requester is unknown, it mentions the operator. After posting, read the
 comment back and confirm each mention resolved to the intended user, not plain
 text. Repair the comment if it did not.
 
-An agent driven directly asks in the pane. An explicit instruction switches the
-route from then on. A retrigger is not an answer or permission to advance.
+An agent driven directly asks in the pane. An explicit operator instruction
+switches the route from then on. A retrigger is not an answer or permission to advance.
 
 For a Master-assigned item, send reserved questions to the Master even when the
 ticket frontend drives the item. The Master asks in its own session and records

@@ -252,8 +252,9 @@ Utility results never become managed review or verification evidence.
 - `scripts/check-primary-prompts.py` checks profile and example permission
   probes and portable text boundaries.
   Independent review checks instruction meaning and portable boundaries (D2–D4).
-- `adapter/opencode/primary-role.test.ts#Concord-Planner is refused every work-state writer and keeps the reads`
-  checks Planner's adapter guard refuses each work-state writer before the
+- `adapter/opencode/primary-role.test.ts`, in the tests named
+  `is refused every work-state writer and keeps the reads`, checks the Master's
+  and Planner's adapter guard refuses each work-state writer before the
   guarded call and permits the read tools (D2).
 - `scripts/test-installer.py`, in
   `InstallerTests.test_numbered_primary_agents_survive_install_upgrade_repair_and_uninstall`,

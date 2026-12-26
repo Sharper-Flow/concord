@@ -102,7 +102,7 @@ class PrimaryPromptCheckTests(unittest.TestCase):
         self.assertTrue(any("Concord.md" in finding and "concord_work_define" in finding for finding in findings))
 
     def test_named_profiles_cannot_reallow_host_bash_denials(self) -> None:
-        for name in check_primary_prompts.FULL_PROFILE_FILES:
+        for name in (*check_primary_prompts.FULL_PROFILE_FILES, check_primary_prompts.MASTER_PROFILE_FILE):
             for effect in ("allow", "ask"):
                 self.setUp()
                 self.rewrite(name, lambda text: text.replace("permissions:\n", "permissions:\n" + rule("shell", "git *", effect), 1))

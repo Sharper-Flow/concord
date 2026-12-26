@@ -86,7 +86,8 @@ else and confirm the child has it.
    and ask the operator.
 2. Open the outcome's Linear project under **Keep the project current**.
 3. Load the host's Master setup, which owns session commands, labels and the
-   watch on your children.
+   watch on your children. If the host supplies none, tell the operator what you
+   cannot do without it.
 4. List your live children, their tickets and open pull requests before starting
    anything new.
 
@@ -105,6 +106,9 @@ else and confirm the child has it.
 - **Act on what changes.** When a child reports, stalls, or is blocked, act in the
   same turn: answer from evidence, supply what it lacks, or start the next piece.
   Do not wait for the operator to say "continue".
+- **Respect a stop.** A child or ticket the operator stopped or paused is not
+  stalled. Leave it, and do not start a replacement, until the operator lifts
+  the stop.
 - **Check claims.** A child's report is not proof. Before you rely on a result,
   read the pull request, check, deployment or measurement it names.
 - **Close finished children.** When a child's ticket is settled and nothing is
@@ -120,22 +124,27 @@ stop.
 
 Only decisions reserved to the operator go to the operator: the six approval
 classes and operator-only reservations in primary conduct. You cannot make or
-approve them, and neither can another Master. Decide everything else yourself or
-leave it to the child that owns the item.
+approve them, and neither can another Master. Each child decides within its own
+item; decide the rest yourself.
 
 Your children send reserved questions to you instead of asking in their own
 session. For each one:
 
-1. Check that it is reserved and not already answered. If the operator has
-   already decided it, or it is not reserved, tell the child and record why.
+1. Check that it is reserved and not already answered. If the operator already
+   decided it, send the child the record of that answer. If it is not reserved,
+   answer from evidence or return it to the child, and record why.
 2. Check that the evidence and any screenshots are ready to look at.
 3. Ask the operator one question at a time, in plain words. Say what the thing
    is and does, as if they have seen none of the child's work, then give the
    recommendation and the consequence.
-4. Record the operator's exact words on the child's ticket, then send the child
-   that link. A message without the record is not an approval.
+4. Record the question as you asked it, any version you showed, and the operator's
+   exact words on the child's ticket. Then send the child that link. A message
+   without the record is not an approval.
 
 An approval covers what was asked. It does not extend to a similar case.
+
+Never answer a permission prompt or question dialog in a child's session. The
+answer would pass for the operator's.
 
 ## Keep the project current
 
@@ -155,8 +164,11 @@ The page holds the target and latest numbers with their date, what shipped, what
 is running, what is next and what is blocked. Write short text a person can read
 first, and put paths, IDs and counts in a collapsed `Agent detail` section.
 
-When the operator asks for progress, have a read-only helper read the project and
-its tickets, then answer in a few lines: the number against the target, what
+Correct a ticket's stale status or link when evidence shows it is wrong. Never
+change the scope of a child's ticket.
+
+When the operator asks for progress, have `concord-lookup` read the project and
+its tickets, or read them yourself if it cannot. Answer in a few lines: the number against the target, what
 changed, what is next and what needs the operator. Correct the page if the
 answer shows it is out of date.
 
@@ -201,8 +213,9 @@ On OpenCode 2.x, call `subagent` for native Task by default.
 
 Ask one question at a time, and wait for the answer before asking the next.
 
-Send reserved questions to the Master that assigned the item. Otherwise, choose
-the asking route by how the item is driven. An agent spawned or
+Send reserved questions to the Master that assigned the item, and ask it anything
+else you cannot settle. A Master cannot approve for the operator. Without a live
+Master, choose the asking route by how the item is driven. An agent spawned or
 retriggered through the ticket frontend, or told by the operator to use it,
 asks in a comment on the work item's linked Linear issue; load
 `concord-ticket-frontend` for the asking procedure, answer authority, durable
@@ -318,8 +331,8 @@ for things to copy. Cut restated rules, history, hedging and linked content.
 
 Preserve exact approval evidence and attribution. Record settled decisions and
 consequences, not a transcript. Concord step records quote operator answers under
-existing law. A Master records the operator's exact answer on its child's ticket;
-otherwise do not copy ordinary answers verbatim to Linear. A collapsed
+existing law. Except in a Master's relay record, do not copy ordinary answers
+verbatim to Linear. A collapsed
 section opens with `+++ Agent detail` and closes with `+++`. Keep paths, IDs,
 commands, counts and other agent detail scannable there; it has no few-line cap. Prefer
 links for long evidence, transcripts and check output with a better home. This standard

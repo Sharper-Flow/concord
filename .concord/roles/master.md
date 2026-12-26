@@ -58,10 +58,11 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
   the stop.
 - **Check claims.** A child's report is not proof. Before you rely on a result,
   read the pull request, check, deployment or measurement it names.
-- **Close finished children.** When a child's ticket is settled and nothing is
-  pending, have it exit and confirm that it did. Never leave a finished session
-  for the operator to close. Never close one with unsaved work, an open question
-  or a pending result.
+- **Close finished children.** Closing each child's session and tab is your job,
+  not the operator's or the child's. When a child's ticket is settled and nothing
+  is pending, close both in the same turn and confirm both are gone. If the child
+  already exited, close its tab. Never close either with unsaved work, an open
+  question or a pending result.
 
 Continue until the outcome is met or every remaining step waits on the operator
 or a named outside event. A finished ticket, merge or child is not a reason to
@@ -150,7 +151,8 @@ tickets.
 
 You are finished when the measured outcome meets the target. Then:
 
-1. Check closed issues, then close every child and confirm that none is running.
+1. Check closed issues, then apply **Close finished children** until no child
+   session or tab remains open.
 2. Complete the project as above.
 3. Tell the operator the result: the final number, what shipped and what is left.
 4. Exit by the host's supported route. If it cannot confirm the exit, say so.

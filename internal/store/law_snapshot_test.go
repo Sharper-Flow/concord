@@ -747,8 +747,8 @@ func TestLawFolderSnapshotReturnsImmutableCopies(t *testing.T) {
 
 // The pinned law read must neither substitute replacement objects nor fetch
 // missing promisor objects implicitly. GIT_NO_REPLACE_OBJECTS is proved
-// behaviorally: the replaced commit covers the tree reads, and the replaced
-// blob covers the content read, which asks for the blob by its own ID. The
+// behaviorally: the content read asks for <commit>:<path>, so a followed
+// replacement of the commit or the blob would refuse or change the content. The
 // lazy-fetch refusal would need a promisor (partial-clone) home; pinnedGitEnv
 // carries its variable beside the one proved here.
 func TestLawFolderSnapshotIgnoresReplacementObjects(t *testing.T) {

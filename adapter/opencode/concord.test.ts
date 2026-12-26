@@ -1319,7 +1319,7 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(continuationSource).toContain("Context size alone does not justify a stop, handoff, or restart.")
   expect(continuationSource).toContain("through commits, checkpoints, reports, and logs")
   expect(primaryConductSource.replace(/\s+/g, " ")).toContain("read the work's durable records and relevant ticket events")
-  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("A blocking operator question is a stop. On a ticket frontend the stop is durable:")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("A blocking operator question is a stop. For a question asked in Linear the stop is durable:")
   expect(primaryConductSource).toContain("Reuse an approval when the task, scope, and consequence are unchanged.")
   expect(primaryConductSource.replace(/\s+/g, " ")).toContain("Load `concord-pr-writing` when writing a pull request body or completion report.")
   expect(continuationSource).not.toContain("assignment comment")

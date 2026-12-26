@@ -27,9 +27,9 @@ const changes = {
 
 // The Linear exchange is a stub: no client, credential or network module
 // exists in this fixture, so no Linear call can occur (CD-0213 D7). The
-// changed set below stands in for what the frontend hands the resuming
-// session; every entry carries the same author, as agent and operator
-// comments do while agents post under the operator's identity.
+// changed set below stands in for what the resuming session reads from the
+// linked issue. Every entry carries the same author, as comments do when
+// agents post under the operator's identity.
 function ticketStub(path: string) {
   return {
     async publish() {

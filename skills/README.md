@@ -25,12 +25,10 @@ repository: inventory its documents, classify each as binding rule, reference or
 history, route them through the skills above, bootstrap the Domain registry,
 co-author the product vision with the operator, and confirm repository mode.
 
-Load [Ticket frontend](concord-ticket-frontend/SKILL.md) when work is driven
-through the ticket frontend and an operator question or resume arises.
-
-Load [Ticket writing](concord-ticket-writing/SKILL.md) to write a Linear issue,
-a Linear comment or a captured work item, including the step and event comments
-a ticket-frontend item posts on its linked issue.
+Load [Ticket writing](concord-ticket-writing/SKILL.md) to write a Linear
+issue, a Linear comment or a captured work item, and when the operator
+directs you to ask in Linear: it covers asking, stopping, resuming from the
+answer, and the item's step and event comments.
 
 Load [Project updates](concord-project-updates/SKILL.md) to write or edit a
 Linear project description or status update.

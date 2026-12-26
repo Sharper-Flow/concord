@@ -55,8 +55,8 @@ host context responsibilities.
 Every recorded write is one current-row mutation; no event append exists
 ([CD-0242](../decisions/CD-0242-knowledge-first-workflows-keep-current-state-not-history.md) D2).
 
-Operator questions use the host question tool under CD-0243, or the
-host-supplied asynchronous ticket frontend
+Operator questions use the host question tool under CD-0243 or, when the
+operator directs it, a comment on the work item's linked Linear issue, as
 [workflow-engine-contract §8.1](workflow-engine-contract.md#81-operator-decisions-stay-in-conversation)
 admits; neither is a Concord projection or selection envelope. Missing
 required context transport still fails closed.

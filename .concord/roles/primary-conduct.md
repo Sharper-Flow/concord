@@ -111,10 +111,10 @@ consequence or a changed scope needs a new decision.
   criteria, consequential decisions and constraints, and links execution detail;
   a comment holds one event the description cannot.
 - Before setting an issue Done, Canceled or Duplicate, find its open item with
-  `concord_work_browse.list` (`linear_issue_key`). If work or verification is owed,
-  keep both open. Otherwise complete the item, or cancel it through `lifecycle`
-  if its workflow cannot complete, citing the issue and where work landed. A
-  live owner closes its own item; if you cannot write state, ask a Concord session.
+  `concord_work_browse.list` (`product_id`, `linear_issue_key`). If work or
+  verification is owed, keep both open. Otherwise complete the item, or if its
+  workflow cannot, cancel it through `lifecycle`, citing the issue and any delivery.
+  A live owner closes its own item; if you cannot write state, ask a Concord session.
 
 Ordinary issue progress comments are rare: start, blocker and done only. The
 step and event comments a ticket-frontend item requires are work-record updates,

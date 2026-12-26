@@ -331,11 +331,13 @@ Todo with a reason, or to In Review when its pull request is open. Never move
 an issue whose owner session is working.
 Check the full acceptance, including required release/install and partial scope.
 
-On your first pass and before retiring, list open work items in your assigned
-Projects with `concord_work_browse.list` and read each linked issue's status.
-For an open item whose issue is Done, Canceled or Duplicate, name the item to
-its live owner for closeout or assign one Concord session to close all such
-items without live owners.
+On your first pass and before you exit, list open work items in your assigned
+Projects with `concord_work_browse.list`: for each `product_id`, read every page
+of `lifecycle` `needed` and `in_progress`. Read each linked issue's status. When
+it is Done, Canceled or Duplicate, name the item to its live owner, or assign one
+Concord session all such items without live owners. That session closes each item
+under primary conduct, or reopens its issue while work or verification is owed.
+Route an item the same way before you end its issue; do not close it yourself.
 
 A merge, cancellation, approval, or completion notice requires a same-pass check
 of the actual state field. A comment does not change status. Read the issue,
@@ -529,10 +531,10 @@ consequence or a changed scope needs a new decision.
   criteria, consequential decisions and constraints, and links execution detail;
   a comment holds one event the description cannot.
 - Before setting an issue Done, Canceled or Duplicate, find its open item with
-  `concord_work_browse.list` (`linear_issue_key`). If work or verification is owed,
-  keep both open. Otherwise complete the item, or cancel it through `lifecycle`
-  if its workflow cannot complete, citing the issue and where work landed. A
-  live owner closes its own item; if you cannot write state, ask a Concord session.
+  `concord_work_browse.list` (`product_id`, `linear_issue_key`). If work or
+  verification is owed, keep both open. Otherwise complete the item, or if its
+  workflow cannot, cancel it through `lifecycle`, citing the issue and any delivery.
+  A live owner closes its own item; if you cannot write state, ask a Concord session.
 
 Ordinary issue progress comments are rare: start, blocker and done only. The
 step and event comments a ticket-frontend item requires are work-record updates,

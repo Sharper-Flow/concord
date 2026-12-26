@@ -29,7 +29,7 @@
     },
     {
       "id": "Concord",
-      "standing_load_budget_bytes": 94743,
+      "standing_load_budget_bytes": 94919,
       "description": "Concord — self-sufficient primary agent; owns design, engineering, tests, review, law, publication, CI, deployment, and planning for its item. No RTE session required.",
       "role_source": ".concord/roles/concord.md",
       "tools": {

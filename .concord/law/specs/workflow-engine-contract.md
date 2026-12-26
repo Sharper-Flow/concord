@@ -735,6 +735,14 @@ and leaves the step open on the frontier with its declared actions; the final
 review step is ready once implement has an attempt. The step closes when the
 final review step records its first attempt.
 
+One review may serve as both the implementation review and the final review
+when the change has one slice, the reviewer was assigned the whole change as
+its final review, the review passed without edits, and nobody edits the change
+afterwards. The agent records that review on both steps. If the reviewer
+edited anything, the change has more than one slice, or the change is edited
+afterwards, a fresh reviewer performs a separate final review. A conflict-free
+update from the default branch is not an edit.
+
 **Contract steps.** The step that declares `approve_contract` passes only
 through the approval it hosts: while the item holds no active workflow
 contract, `complete_step` on that step is refused and the remedy names the

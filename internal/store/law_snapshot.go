@@ -112,7 +112,7 @@ func loadLawFolderSnapshot(ctx context.Context, repo, commitOID string) (*lawFol
 		blobs[i] = placement.entry
 	}
 	next := 0
-	unread, err := readCommittedBlobs(ctx, repo, blobs, func(entry treeEntry, content []byte) error {
+	unread, err := readCommittedBlobs(ctx, repo, commitOID, blobs, func(entry treeEntry, content []byte) error {
 		record, err := loadLawFolderRecord(*registry, placements[next], content)
 		if err != nil {
 			return err
@@ -243,7 +243,7 @@ func copyLawFolderSlice[T any](values []T) []T {
 // loadLawFolderRegistry reads and validates the independent registry at the
 // frozen commit. It returns nil when the commit carries no registry file.
 func loadLawFolderRegistry(ctx context.Context, repo, commitOID string) (*KnowledgeDomainRegistry, error) {
-	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-t", "-z", commitOID, "--", knowledgeRegistryPath)
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", knowledgeRegistryPath)
 	if err != nil {
 		return nil, wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the committed Domain registry", true, "confirm the git home and commit are reachable", err)
@@ -253,16 +253,14 @@ func loadLawFolderRegistry(ctx context.Context, repo, commitOID string) (*Knowle
 		return nil, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"committed Domain registry tree entry is malformed", false, "repair the committed registry file", err)
 	}
-	if err := refuseRepeatedTreePath(entries); err != nil {
-		return nil, err
-	}
-	// The listing also names the parent directories, which are not a registry.
-	entries = slices.DeleteFunc(entries, func(entry treeEntry) bool { return entry.path != knowledgeRegistryPath })
 	if len(entries) == 0 {
 		return nil, nil
 	}
+	if len(entries) != 1 || entries[0].path != knowledgeRegistryPath {
+		return nil, ambiguousTreePath(knowledgeRegistryPath)
+	}
 	var content []byte
-	if _, err := readCommittedBlobs(ctx, repo, entries, func(_ treeEntry, blob []byte) error {
+	if _, err := readCommittedBlobs(ctx, repo, commitOID, entries, func(_ treeEntry, blob []byte) error {
 		content = blob
 		return nil
 	}); err != nil {
@@ -306,11 +304,11 @@ func scanLawFolderTree(ctx context.Context, repo, commitOID string) ([]lawFolder
 		return nil, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"committed law tree is malformed", false, "repair the committed law tree", err)
 	}
-	if err := refuseRepeatedTreePath(entries); err != nil {
-		return nil, err
-	}
 	placements := make([]lawFolderPlacement, 0, len(entries))
+	named := make(map[string]int, len(entries))
 	for _, entry := range entries {
+		named[entry.path]++
+		// Directories are listed only so that a file sharing its name shows.
 		if entry.kind == "tree" {
 			continue
 		}
@@ -326,20 +324,18 @@ func scanLawFolderTree(ctx context.Context, repo, commitOID string) ([]lawFolder
 		}
 	}
 	sort.Slice(placements, func(i, j int) bool { return placements[i].entry.path < placements[j].entry.path })
+	// Git can hold one path twice, which then has no single committed content.
+	for _, placement := range placements {
+		if path := placement.entry.path; named[path] > 1 {
+			return nil, ambiguousTreePath(path)
+		}
+	}
 	return placements, nil
 }
 
-// refuseRepeatedTreePath refuses a listing that names one path twice. Git can
-// hold such a tree, but the path then has no single committed content.
-func refuseRepeatedTreePath(entries []treeEntry) error {
-	seen := make(map[string]bool, len(entries))
-	for _, entry := range entries {
-		if seen[entry.path] {
-			return lawFileFailure(entry.path, newFailure(KindInvalidNoteProof, "verify_note", "note path is missing or ambiguous in the committed tree", false, "use exactly one ordinary blob at the canonical path"))
-		}
-		seen[entry.path] = true
-	}
-	return nil
+// ambiguousTreePath refuses a path the committed tree names more than once.
+func ambiguousTreePath(path string) error {
+	return lawFileFailure(path, newFailure(KindInvalidNoteProof, "verify_note", "note path is missing or ambiguous in the committed tree", false, "use exactly one ordinary blob at the canonical path"))
 }
 
 func lawFolderEntryPlacement(entry treeEntry) (lawFolderPlacement, error) {

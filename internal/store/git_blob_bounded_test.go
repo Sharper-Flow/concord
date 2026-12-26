@@ -59,6 +59,7 @@ func TestCommittedBlobBatchKeepsTheCancellationCause(t *testing.T) {
 	first := treeEntry{mode: "100644", kind: "blob", oid: strings.Repeat("a", 40), path: "first.md"}
 	second := treeEntry{mode: "100644", kind: "blob", oid: strings.Repeat("b", 40), path: "second.md"}
 	bin := t.TempDir()
+	commit := strings.Repeat("c", 40)
 	shim := "#!/bin/sh\nprintf '" + first.oid + " blob 3\\nabc\\n'\nexec sleep 30\n"
 	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700); err != nil {
 		t.Fatal(err)
@@ -67,7 +68,7 @@ func TestCommittedBlobBatchKeepsTheCancellationCause(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	var visited []string
-	unread, err := readCommittedBlobs(ctx, t.TempDir(), []treeEntry{first, second}, func(entry treeEntry, content []byte) error {
+	unread, err := readCommittedBlobs(ctx, t.TempDir(), commit, []treeEntry{first, second}, func(entry treeEntry, content []byte) error {
 		visited = append(visited, entry.path+"="+string(content))
 		time.AfterFunc(100*time.Millisecond, cancel)
 		return nil

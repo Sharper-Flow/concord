@@ -44,11 +44,13 @@ type treeEntry struct {
 var pinnedGitEnv = []string{"GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1"}
 
 // readCommittedBlobs is the shared committed-blob proof primitive. It streams
-// the listed ordinary blobs (100644/100755) by object ID through one pinned
-// `cat-file --batch` process and calls visit for each, in order. It holds one
-// blob at a time, each at most maxGitOutput bytes. When a blob cannot be read,
-// unread is that entry's path; it is empty when visit refused.
-func readCommittedBlobs(ctx context.Context, repo string, entries []treeEntry, visit func(treeEntry, []byte) error) (unread string, err error) {
+// the listed ordinary blobs (100644/100755) through one pinned
+// `cat-file --batch` process and calls visit for each, in order. It requests
+// each as <commit>:<path>, so a path that does not resolve to its listed object
+// is refused. It holds one blob at a time, each at most maxGitOutput bytes. When
+// a blob cannot be read, unread is that entry's path; it is empty when visit
+// refused.
+func readCommittedBlobs(ctx context.Context, repo, commitOID string, entries []treeEntry, visit func(treeEntry, []byte) error) (unread string, err error) {
 	if len(entries) == 0 {
 		return "", nil
 	}
@@ -57,7 +59,7 @@ func readCommittedBlobs(ctx context.Context, repo string, entries []treeEntry, v
 	}
 	var request strings.Builder
 	for _, entry := range entries {
-		request.WriteString(entry.oid + "\n")
+		request.WriteString(commitOID + ":" + entry.path + "\n")
 	}
 	gitCtx, cancel := context.WithTimeout(ctx, gitCommandTimeout)
 	defer cancel()
@@ -109,7 +111,12 @@ func readCommittedBlobs(ctx context.Context, repo string, entries []treeEntry, v
 		if err := gitCtx.Err(); err != nil {
 			return entry.path, unreadable(err)
 		}
-		content, err := readBatchBlob(replies, entry.oid)
+		// git ends a request line at a newline and drops a trailing carriage
+		// return, either of which would ask for a different path.
+		if strings.Contains(entry.path, "\n") || strings.HasSuffix(entry.path, "\r") {
+			return entry.path, unreadable(errors.New("path cannot be requested on one line"))
+		}
+		content, err := readBatchBlob(replies, commitOID+":"+entry.path, entry.oid)
 		if err != nil {
 			return entry.path, unreadable(ended(err))
 		}
@@ -127,17 +134,18 @@ func readCommittedBlobs(ctx context.Context, repo string, entries []treeEntry, v
 	return "", nil
 }
 
-// readBatchBlob reads one `cat-file --batch` reply for oid and checks the
-// declared size before reading the content.
-func readBatchBlob(replies *bufio.Reader, oid string) ([]byte, error) {
+// readBatchBlob reads one `cat-file --batch` reply to the request name, which
+// must resolve to the blob oid, and checks the declared size before reading the
+// content.
+func readBatchBlob(replies *bufio.Reader, name, oid string) ([]byte, error) {
 	header, err := replies.ReadSlice('\n')
 	if err != nil {
 		return nil, fmt.Errorf("read git cat-file header: %w", err)
 	}
-	fields := strings.Fields(string(header))
-	if len(fields) == 2 && fields[0] == oid && fields[1] == "missing" {
-		return nil, fmt.Errorf("git object %s is missing", oid)
+	if string(header) == name+" missing\n" {
+		return nil, fmt.Errorf("git object %q is missing", name)
 	}
+	fields := strings.Fields(string(header))
 	if len(fields) != 3 || fields[0] != oid || fields[1] != "blob" {
 		return nil, fmt.Errorf("unexpected git cat-file header %q for blob %s", header, oid)
 	}

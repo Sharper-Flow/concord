@@ -47,7 +47,12 @@ study set no numerical minimum sample size.
 
 The 14 one-slice items in other states were too few to judge. The helpers
 confirmed 56 of the 61 items in the deciding case. The other five had several
-slices or could not be settled.
+slices or could not be settled. One of those five had a medium finding: browser
+evidence was missing. The missing test then passed without a code change.
+
+The case is set by the last review before the final one. In six of the 56
+items, an earlier implementation review had blocked or repaired the change. Both
+items with a material new finding are among those six. The other 50 had none.
 
 The helpers judged that a new finding should have blocked delivery in six of
 the 19 comparison items. The earlier reviewer had made repairs in all six.
@@ -55,20 +60,22 @@ Fisher's exact test, one-sided, comparing 2 of 56 with 16 of 90: p = 0.008.
 
 In one of the two cases, the final reviewer found an architecture reference
 page that contradicted the amended law. Checking that page is a duty only a
-review briefed as final carries. In the other case, the material finding was a
-medium test-fixture failure caused by a commit made after the final review
-first passed. The narrowed rule would send that edited change to a fresh
-reviewer. The final reviews of that item also found defects in the original
-change and rated them low. The helper judged that two of those should have
-blocked delivery: a command that fails on older releases during a rollout, and
-three test fixtures that fail on a reused database.
+review briefed as final carries. An earlier reviewer had repaired that change,
+so the narrowed rule would still require a later review briefed as final. In the other case,
+the material finding was a medium test-fixture failure caused by a commit made
+after the final review first passed. The narrowed rule would send that edited
+change to a fresh reviewer. The final reviews of that item also found defects
+in the original change and rated them low. The helper judged that two of those
+should have blocked delivery: a command that fails on older releases during a
+rollout, and three test fixtures that fail on a reused database.
 
-Under the decision limit's definition, which counts wrong law or instructions
-as behaviour, one of the 56 items had a defect of medium severity or higher
-(2%, interval 0.3 to 9%). None had a runtime defect that its reviewer rated
-medium or higher (interval up to 6%). Two further items had medium findings
-about a pull request body and a planned verification step. The material count
-excludes those kinds.
+The decision limit counts wrong law or instructions as behaviour and sets no
+minimum severity. On that definition, the same two of the 56 items had a new
+defect (4%, interval 1 to 12%). Only one had such a defect rated medium or
+higher (2%, interval 0.3 to 9%). None had a runtime defect that its reviewer
+rated medium or higher (interval up to 6%). Two further items had medium
+findings about a pull request body and a planned verification step. The
+material count excludes those kinds.
 
 Final reviews caught these defects elsewhere:
 
@@ -83,15 +90,15 @@ the final review of the whole change may serve both steps if it passes without
 edits and nobody edits the change afterwards. A final review in this case took
 a median of 0.8 minutes, so the saving is small.
 
-The observed rates, 2% on the limit's definition and 4% for all material
-findings, are under the 5% limit. The intervals reach 9% and 12%, so the sample
-is too small to show that the true rates are under it, and that half of the
-decision limit is not met. Narrowing the rule is therefore a judgement call, not
-a result the study proves. Its grounds are that few final reviews in this case
+The observed rate, 4% both on the limit's definition and for all material
+findings, is under the 5% limit. The interval reaches 12%, so the sample is too
+small to show that the true rate is under it, and that half of the decision
+limit is not met. Narrowing the rule is therefore a judgement call, not a
+result the study proves. Its grounds are that few final reviews in this case
 found anything material, that the narrowing is easy to reverse, and that every
 change still gets one independent review. The decision relies on briefing that
-review with the final duties. The study did not measure that arrangement.
-The 56 items were reviewed at an unchanged commit, so the study did not measure
+review with the final duties. The study did not measure that arrangement. The
+56 items were reviewed at an unchanged commit, so the study did not measure
 updates from the default branch after review separately.
 
 Only the deciding case was reread in full. The other rows rely on model

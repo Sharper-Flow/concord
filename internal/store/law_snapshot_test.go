@@ -387,6 +387,11 @@ func TestLawFolderSnapshotRefusesInvalidLawFiles(t *testing.T) {
 		detail string
 	}{
 		{
+			name:   "empty file",
+			files:  map[string]string{lawPath: ""},
+			detail: "closed --- JSON frontmatter block: " + lawPath,
+		},
+		{
 			name:   "frontmatter is not JSON",
 			files:  map[string]string{lawPath: "---\nnot json\n---\n\nSynthetic body.\n"},
 			detail: "frontmatter",
@@ -801,5 +806,66 @@ func TestRunGitEnvReachesTheGitProcess(t *testing.T) {
 	}
 	if _, err := runGit(t.Context(), repo, "config", "--get", "lawfolder.testkey"); err == nil {
 		t.Fatal("the unguarded runner saw the guarded runner's environment")
+	}
+}
+
+// gitProcessesStarted counts the git processes one load starts, as git's own
+// trace reports them.
+func gitProcessesStarted(t *testing.T, repo, commit string) int {
+	t.Helper()
+	traces := t.TempDir()
+	t.Setenv("GIT_TRACE2_EVENT", traces)
+	lawSnapshotMustLoad(t, repo, commit)
+	t.Setenv("GIT_TRACE2_EVENT", "0")
+	files, err := os.ReadDir(traces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := 0
+	for _, file := range files {
+		trace, err := os.ReadFile(filepath.Join(traces, file.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		started += strings.Count(string(trace), `"event":"start"`)
+	}
+	return started
+}
+
+func TestLawFolderSnapshotStartsAFixedNumberOfGitProcesses(t *testing.T) {
+	processes := func(laws int) int {
+		files := map[string]string{".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON}
+		for i := range laws {
+			id := fmt.Sprintf("CD-%d", 9200+i)
+			files[".concord/law/decisions/"+id+".md"] = lawSnapshotDecisionContent(id, "")
+		}
+		repo, commit := lawSnapshotFixture(t, files)
+		return gitProcessesStarted(t, repo, commit)
+	}
+	small, large := processes(2), processes(20)
+	if small == 0 {
+		t.Fatal("git wrote no process trace")
+	}
+	if small != large {
+		t.Fatalf("git processes grow with the law folder: %d for 2 laws, %d for 20 laws", small, large)
+	}
+}
+
+func TestLawFolderSnapshotNamesTheUnreadableLawFile(t *testing.T) {
+	t.Parallel()
+	const unreadable = ".concord/law/decisions/CD-9202.md"
+	files := map[string]string{".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON}
+	for _, id := range []string{"CD-9201", "CD-9202", "CD-9203"} {
+		files[".concord/law/decisions/"+id+".md"] = lawSnapshotDecisionContent(id, "")
+	}
+	repo, commit := lawSnapshotFixture(t, files)
+	oid := strings.TrimSpace(runBlobFixtureGit(t, repo, "rev-parse", commit+":"+unreadable))
+	if err := os.Remove(filepath.Join(repo, ".git", "objects", oid[:2], oid[2:])); err != nil {
+		t.Fatal(err)
+	}
+	_, err := loadLawFolderSnapshot(t.Context(), repo, commit)
+	assertFailureKind(t, err, KindInvalidNoteProof)
+	if !strings.Contains(err.Error(), unreadable+": cannot read the committed blob") {
+		t.Fatalf("refusal = %v, want the unreadable law file named", err)
 	}
 }

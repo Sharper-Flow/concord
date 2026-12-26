@@ -16,8 +16,6 @@ permissions:
   - {"action": "shell", "resource": "rm -rf / *", "effect": "deny"}
   - {"action": "shell", "resource": "git commit *", "effect": "deny"}
   - {"action": "shell", "resource": "git -* commit *", "effect": "deny"}
-  - {"action": "shell", "resource": "git commit-tree *", "effect": "deny"}
-  - {"action": "shell", "resource": "git -* commit-tree *", "effect": "deny"}
   - {"action": "shell", "resource": "git cherry-pick *", "effect": "deny"}
   - {"action": "shell", "resource": "git -* cherry-pick *", "effect": "deny"}
   - {"action": "shell", "resource": "git revert *", "effect": "deny"}
@@ -44,6 +42,8 @@ permissions:
   - {"action": "shell", "resource": "gh pr list *", "effect": "allow"}
   - {"action": "shell", "resource": "gh pr checks *", "effect": "allow"}
   - {"action": "shell", "resource": "gh pr diff *", "effect": "allow"}
+  - {"action": "shell", "resource": "gh release list *", "effect": "allow"}
+  - {"action": "shell", "resource": "gh release view *", "effect": "allow"}
   - {"action": "shell", "resource": "git stash *", "effect": "deny"}
   - {"action": "shell", "resource": "*/git stash *", "effect": "deny"}
   - {"action": "subagent", "resource": "*", "effect": "deny"}

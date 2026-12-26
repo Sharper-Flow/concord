@@ -113,7 +113,7 @@ Concord-tool denials. Its shell rules only deny named unsafe commands.
 refusals as the Planner, and Task only for the read-only Concord utilities.
 It denies Concord work definition, relation and transition tools. Its shell
 rules refuse named Git and GitHub writes and unsafe commands, except the named
-read-only pull-request commands. The host governs other shell commands; host
+read-only pull-request and release commands. The host governs other shell commands; host
 session and worktree commands have no Master-specific denial.
 `Concord-Planner`'s profile enforces its boundary in configuration: its edit
 rules admit only the `.planning` directory, and there refuse `HEAD` files and

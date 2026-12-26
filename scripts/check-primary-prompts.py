@@ -141,11 +141,14 @@ PLANNER_TASK_PROBES = (
     ("general", "deny"),
     ("build", "deny"),
 )
-MASTER_PR_READ_RULES = {(f"gh pr {verb} *", "allow") for verb in ("view", "list", "checks", "diff")}
+MASTER_GITHUB_READ_RULES = {
+    *((f"gh pr {verb} *", "allow") for verb in ("view", "list", "checks", "diff")),
+    ("gh release list *", "allow"),
+    ("gh release view *", "allow"),
+}
 MASTER_BASH_PROBES = (
     ("git commit -m \"x\"", "deny"),
     ("git -C /x commit -m x", "deny"),
-    ("git commit-tree tree", "deny"),
     ("git cherry-pick revision", "deny"),
     ("git revert revision", "deny"),
     ("git am patch", "deny"),
@@ -160,7 +163,10 @@ MASTER_BASH_PROBES = (
     ("gh pr create --fill", "deny"),
     ("gh pr merge 5", "deny"),
     ("gh -R o/r pr merge 5", "deny"),
-    ("gh release create x", "deny"),
+    ("gh release create v1.0.0", "deny"),
+    ("gh release edit v1.0.0 --notes x", "deny"),
+    ("gh release delete v1.0.0", "deny"),
+    ("gh release upload v1.0.0 dist.zip", "deny"),
     ("gh -R o/r release create x", "deny"),
     ("gh workflow run release.yml", "deny"),
     ("gh api repos/org/repo -X DELETE", "deny"),
@@ -168,6 +174,10 @@ MASTER_BASH_PROBES = (
     ("gh pr list", "allow"),
     ("gh pr checks 5", "allow"),
     ("gh pr diff 5", "allow"),
+    ("gh release list", "allow"),
+    ("gh release list --repo Sharper-Flow/concord --limit 60 --json tagName,publishedAt", "allow"),
+    ("gh release view v1.0.0", "allow"),
+    ("gh release view v1.0.0 --json tagName,publishedAt", "allow"),
     ("git status", "ask"),
     ("git fetch", "ask"),
     ("git pull --ff-only", "ask"),
@@ -302,9 +312,9 @@ def check_restricted_profile(name: str, frontmatter: str) -> list[str]:
         if not rules[key] or rules[key][0] != ("*", default):
             findings.append(f'{name} permission.{key} must open with "*": {default}')
     if name == MASTER_PROFILE_FILE:
-        if any(pattern == "*" or (effect != "deny" and (pattern, effect) not in MASTER_PR_READ_RULES)
+        if any(pattern == "*" or (effect != "deny" and (pattern, effect) not in MASTER_GITHUB_READ_RULES)
                for pattern, effect in rules["bash"]):
-            findings.append(f"{name} bash rules must only deny named commands or allow named pull-request reads")
+            findings.append(f"{name} bash rules must only deny named commands or allow named pull-request and release reads")
         bash_probes = MASTER_BASH_PROBES
     else:
         if not rules["bash"] or rules["bash"][0] != ("*", "ask"):

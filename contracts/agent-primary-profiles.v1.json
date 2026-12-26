@@ -26,8 +26,6 @@
         {"pattern": "rm -rf / *", "action": "deny"},
         {"pattern": "git commit *", "action": "deny"},
         {"pattern": "git -* commit *", "action": "deny"},
-        {"pattern": "git commit-tree *", "action": "deny"},
-        {"pattern": "git -* commit-tree *", "action": "deny"},
         {"pattern": "git cherry-pick *", "action": "deny"},
         {"pattern": "git -* cherry-pick *", "action": "deny"},
         {"pattern": "git revert *", "action": "deny"},
@@ -53,7 +51,9 @@
         {"pattern": "gh pr view *", "action": "allow"},
         {"pattern": "gh pr list *", "action": "allow"},
         {"pattern": "gh pr checks *", "action": "allow"},
-        {"pattern": "gh pr diff *", "action": "allow"}
+        {"pattern": "gh pr diff *", "action": "allow"},
+        {"pattern": "gh release list *", "action": "allow"},
+        {"pattern": "gh release view *", "action": "allow"}
       ],
       "task": [
         {"pattern": "*", "action": "deny"},

@@ -18,9 +18,9 @@ import (
 
 // The committed law folder is the authority carrier for Product law: a file's
 // tier placement supplies kind and acceptance, and its JSON frontmatter carries
-// the retained metadata. The loader reads one explicit caller-resolved commit
-// through the committed-read Git runner; it holds no SQL, no Store state, no
-// body text, and no cache.
+// the retained metadata. The loader reads one explicit caller-resolved commit:
+// lawFolderGitRunner lists its trees and readCommittedBlobs reads the content.
+// It holds no SQL, no Store state, no body text, and no cache.
 const lawSnapshotOp = "load_law_snapshot"
 
 const lawFolderRoot = ".concord/law/"
@@ -83,21 +83,17 @@ type lawFolderSnapshot struct {
 // empty inventory. Law needs its Domain homes, so law without a registry
 // refuses, as does a malformed registry; a home with neither holds no law.
 func loadLawFolderSnapshot(ctx context.Context, repo, commitOID string) (*lawFolderSnapshot, error) {
-	return loadLawFolderSnapshotWith(ctx, lawFolderGitRunner{}, repo, commitOID)
-}
-
-func loadLawFolderSnapshotWith(ctx context.Context, runner GitRunner, repo, commitOID string) (*lawFolderSnapshot, error) {
 	if err := validateCommitOID(commitOID); err != nil {
 		return nil, err
 	}
-	if err := verifyLawFolderCommitObject(ctx, runner, repo, commitOID); err != nil {
+	if err := verifyLawFolderCommitObject(ctx, repo, commitOID); err != nil {
 		return nil, err
 	}
-	registry, err := loadLawFolderRegistry(ctx, runner, repo, commitOID)
+	registry, err := loadLawFolderRegistry(ctx, repo, commitOID)
 	if err != nil {
 		return nil, err
 	}
-	placements, err := scanLawFolderTree(ctx, runner, repo, commitOID)
+	placements, err := scanLawFolderTree(ctx, repo, commitOID)
 	if err != nil {
 		return nil, err
 	}
@@ -111,20 +107,33 @@ func loadLawFolderSnapshotWith(ctx context.Context, runner GitRunner, repo, comm
 	records := make([]KnowledgeRecord, 0, len(placements))
 	order := make([]string, 0, len(placements))
 	firstPath := map[string]string{}
-	for _, placement := range placements {
-		record, err := loadLawFolderRecord(ctx, runner, repo, commitOID, *registry, placement)
+	blobs := make([]treeEntry, len(placements))
+	for i, placement := range placements {
+		blobs[i] = placement.entry
+	}
+	next := 0
+	unread, err := readCommittedBlobs(ctx, repo, commitOID, blobs, func(entry treeEntry, content []byte) error {
+		record, err := loadLawFolderRecord(*registry, placements[next], content)
 		if err != nil {
-			return nil, err
+			return err
 		}
+		next++
 		if _, duplicate := laws[record.ID]; duplicate {
-			return nil, newFailure(KindKnowledgeAmbiguous, lawSnapshotOp,
-				"law folder carries duplicate stable ID "+record.ID+" in "+firstPath[record.ID]+" and "+placement.path,
+			return newFailure(KindKnowledgeAmbiguous, lawSnapshotOp,
+				"law folder carries duplicate stable ID "+record.ID+" in "+firstPath[record.ID]+" and "+entry.path,
 				false, "assign one stable ID to one law file")
 		}
 		laws[record.ID] = record
 		records = append(records, record)
 		order = append(order, record.ID)
-		firstPath[record.ID] = placement.path
+		firstPath[record.ID] = entry.path
+		return nil
+	})
+	if unread != "" {
+		return nil, lawFileFailure(unread, err)
+	}
+	if err != nil {
+		return nil, err
 	}
 	seen := map[string]bool{}
 	graph := map[string][]string{}
@@ -143,21 +152,19 @@ func loadLawFolderSnapshotWith(ctx context.Context, runner GitRunner, repo, comm
 	return &lawFolderSnapshot{commitOID: commitOID, registry: registry, laws: laws, order: order}, nil
 }
 
-// A pinned law read must neither substitute replacement objects nor fetch
-// missing promisor objects implicitly.
 type lawFolderGitRunner struct{}
 
 func (lawFolderGitRunner) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	return runGitEnv(ctx, dir, []string{"GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1"}, args...)
+	return runGitEnv(ctx, dir, pinnedGitEnv, args...)
 }
 
 // Tree reads accept tree and tag OIDs too; neither is a committed revision.
-func verifyLawFolderCommitObject(ctx context.Context, runner GitRunner, repo, commitOID string) error {
+func verifyLawFolderCommitObject(ctx context.Context, repo, commitOID string) error {
 	if strings.ToLower(commitOID) != commitOID {
 		return newFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"law snapshot commit OID is not lowercase hexadecimal", false, "supply the resolved commit OID as Git prints it")
 	}
-	out, err := runner.Run(ctx, repo, "cat-file", "-t", commitOID)
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "cat-file", "-t", commitOID)
 	if err != nil {
 		return wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the explicit law snapshot commit", true, "confirm the git home and commit are reachable", err)
@@ -235,8 +242,8 @@ func copyLawFolderSlice[T any](values []T) []T {
 
 // loadLawFolderRegistry reads and validates the independent registry at the
 // frozen commit. It returns nil when the commit carries no registry file.
-func loadLawFolderRegistry(ctx context.Context, runner GitRunner, repo, commitOID string) (*KnowledgeDomainRegistry, error) {
-	out, err := runner.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", knowledgeRegistryPath)
+func loadLawFolderRegistry(ctx context.Context, repo, commitOID string) (*KnowledgeDomainRegistry, error) {
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", knowledgeRegistryPath)
 	if err != nil {
 		return nil, wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the committed Domain registry", true, "confirm the git home and commit are reachable", err)
@@ -249,8 +256,14 @@ func loadLawFolderRegistry(ctx context.Context, runner GitRunner, repo, commitOI
 	if len(entries) == 0 {
 		return nil, nil
 	}
-	content, err := committedRegularBlobBytes(ctx, runner, repo, commitOID, knowledgeRegistryPath)
-	if err != nil {
+	if len(entries) != 1 || entries[0].path != knowledgeRegistryPath {
+		return nil, ambiguousTreePath(knowledgeRegistryPath)
+	}
+	var content []byte
+	if _, err := readCommittedBlobs(ctx, repo, commitOID, entries, func(_ treeEntry, blob []byte) error {
+		content = blob
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	if err := payloadschema.ValidateUniqueJSON(content); err != nil {
@@ -268,11 +281,11 @@ func loadLawFolderRegistry(ctx context.Context, runner GitRunner, repo, commitOI
 	return &registry, nil
 }
 
-// lawFolderPlacement is one admitted law file: its committed path and the kind
-// its tier directory supplies.
+// lawFolderPlacement is one admitted law file: its committed tree entry and the
+// kind its tier directory supplies.
 type lawFolderPlacement struct {
-	path string
-	kind string
+	entry treeEntry
+	kind  string
 }
 
 // scanLawFolderTree enumerates the committed law tree. Nothing under the law
@@ -280,8 +293,8 @@ type lawFolderPlacement struct {
 // whole load, so a broken entry can never read as absent law. Files sit under
 // any descendant of a recognized tier with a clean Git-relative path; the
 // stable metadata ID is independent of the file name.
-func scanLawFolderTree(ctx context.Context, runner GitRunner, repo, commitOID string) ([]lawFolderPlacement, error) {
-	out, err := runner.Run(ctx, repo, "ls-tree", "-r", "-z", commitOID, "--", strings.TrimSuffix(lawFolderRoot, "/"))
+func scanLawFolderTree(ctx context.Context, repo, commitOID string) ([]lawFolderPlacement, error) {
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-r", "-t", "-z", commitOID, "--", strings.TrimSuffix(lawFolderRoot, "/"))
 	if err != nil {
 		return nil, wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the committed law tree", true, "confirm the git home and commit are reachable", err)
@@ -292,7 +305,13 @@ func scanLawFolderTree(ctx context.Context, runner GitRunner, repo, commitOID st
 			"committed law tree is malformed", false, "repair the committed law tree", err)
 	}
 	placements := make([]lawFolderPlacement, 0, len(entries))
+	named := make(map[string]int, len(entries))
 	for _, entry := range entries {
+		named[entry.path]++
+		// Directories are listed only so that a file sharing its name shows.
+		if entry.kind == "tree" {
+			continue
+		}
 		placement, err := lawFolderEntryPlacement(entry)
 		if err != nil {
 			return nil, err
@@ -304,8 +323,19 @@ func scanLawFolderTree(ctx context.Context, runner GitRunner, repo, commitOID st
 				"retire superseded law so the folder stays bounded")
 		}
 	}
-	sort.Slice(placements, func(i, j int) bool { return placements[i].path < placements[j].path })
+	sort.Slice(placements, func(i, j int) bool { return placements[i].entry.path < placements[j].entry.path })
+	// Git can hold one path twice, which then has no single committed content.
+	for _, placement := range placements {
+		if path := placement.entry.path; named[path] > 1 {
+			return nil, ambiguousTreePath(path)
+		}
+	}
 	return placements, nil
+}
+
+// ambiguousTreePath refuses a path the committed tree names more than once.
+func ambiguousTreePath(path string) error {
+	return lawFileFailure(path, newFailure(KindInvalidNoteProof, "verify_note", "note path is missing or ambiguous in the committed tree", false, "use exactly one ordinary blob at the canonical path"))
 }
 
 func lawFolderEntryPlacement(entry treeEntry) (lawFolderPlacement, error) {
@@ -338,7 +368,7 @@ func lawFolderEntryPlacement(entry treeEntry) (lawFolderPlacement, error) {
 			"law file path is not clean: "+entry.path,
 			false, "use clean relative paths without . or .. segments")
 	}
-	return lawFolderPlacement{path: entry.path, kind: kind}, nil
+	return lawFolderPlacement{entry: entry, kind: kind}, nil
 }
 
 func lawFolderRelPathClean(segments []string) bool {
@@ -354,46 +384,41 @@ func lawFolderRelPathClean(segments []string) bool {
 // folder-classified record and runs the retained per-record validators,
 // including the law home and its applicability rules against the registry.
 // The SHA-256 covers the whole raw file including the frontmatter, so any
-// metadata or body change moves the digest. Body size rides the
-// committed-read runner's maxGitOutput bound.
-func loadLawFolderRecord(ctx context.Context, runner GitRunner, repo, commitOID string, registry KnowledgeDomainRegistry, placement lawFolderPlacement) (KnowledgeRecord, error) {
-	content, err := committedRegularBlobBytes(ctx, runner, repo, commitOID, placement.path)
-	if err != nil {
-		return KnowledgeRecord{}, lawFileFailure(placement.path, err)
-	}
+// metadata or body change moves the digest.
+func loadLawFolderRecord(registry KnowledgeDomainRegistry, placement lawFolderPlacement, content []byte) (KnowledgeRecord, error) {
 	front, ok := splitLawFolderFrontMatter(content)
 	if !ok {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"law file does not open with a closed --- JSON frontmatter block: "+placement.path,
+			"law file does not open with a closed --- JSON frontmatter block: "+placement.entry.path,
 			false, "author one JSON frontmatter block between --- lines")
 	}
 	if err := payloadschema.ValidateUniqueJSON(front); err != nil {
 		return KnowledgeRecord{}, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"law frontmatter contains duplicate or malformed JSON keys: "+placement.path,
+			"law frontmatter contains duplicate or malformed JSON keys: "+placement.entry.path,
 			false, "author each frontmatter key exactly once", err)
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(front, &fields); err != nil {
 		return KnowledgeRecord{}, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"law frontmatter is not one JSON object: "+placement.path,
+			"law frontmatter is not one JSON object: "+placement.entry.path,
 			false, "author the frontmatter as one JSON object", err)
 	}
 	for key := range fields {
 		if lawFolderShadowKey(key) {
 			return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
-				"law frontmatter authors the folder-derived field "+key+": "+placement.path,
+				"law frontmatter authors the folder-derived field "+key+": "+placement.entry.path,
 				false, "remove "+key+"; the folder placement and the committed bytes supply it")
 		}
 		if !lawFolderFrontMatterKey(key) {
 			return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
-				"law frontmatter carries an unmodeled field "+key+": "+placement.path,
+				"law frontmatter carries an unmodeled field "+key+": "+placement.entry.path,
 				false, "author only the retained law metadata fields")
 		}
 	}
 	var record KnowledgeRecord
 	if err := json.Unmarshal(front, &record); err != nil {
 		return KnowledgeRecord{}, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"law frontmatter does not decode into the retained record fields: "+placement.path,
+			"law frontmatter does not decode into the retained record fields: "+placement.entry.path,
 			false, "author bounded retained law metadata", err)
 	}
 	// The record's custom unmarshaler drops unknown nested fields silently, so
@@ -411,43 +436,43 @@ func loadLawFolderRecord(ctx context.Context, runner GitRunner, repo, commitOID 
 		if raw, ok := fields[nested.key]; ok {
 			if err := lawFolderStrictDecode(nested.target, raw, nested.members); err != nil {
 				return KnowledgeRecord{}, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
-					"law frontmatter field "+nested.key+" holds unknown or malformed fields: "+placement.path,
+					"law frontmatter field "+nested.key+" holds unknown or malformed fields: "+placement.entry.path,
 					false, "author only the retained "+nested.key+" fields", err)
 			}
 		}
 	}
 	if len(record.LawRelations) > maxKnowledgeRelations {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"law_relations exceed the bounded relation count: "+placement.path,
+			"law_relations exceed the bounded relation count: "+placement.entry.path,
 			false, fmt.Sprintf("declare at most %d typed law relations", maxKnowledgeRelations))
 	}
 	record.Kind = placement.kind
 	record.Status = "accepted"
-	record.Path = placement.path
+	record.Path = placement.entry.path
 	sum := sha256.Sum256(content)
 	record.SHA256 = "sha256:" + hex.EncodeToString(sum[:])
 	if !validKnowledgeID(record.ID) || strings.ContainsAny(record.ID, "/\r\n\u2028\u2029") {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"law ID is empty, oversized, unclean, or uses the reserved qualified form: "+placement.path,
+			"law ID is empty, oversized, unclean, or uses the reserved qualified form: "+placement.entry.path,
 			false, "author one bounded stable law ID without '/'")
 	}
 	if record.Title == "" || utf8.RuneCountInString(record.Title) > maxKnowledgeTitle || strings.TrimSpace(record.Title) != record.Title {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"law title is empty, oversized, or not clean: "+placement.path, false, "author one bounded trimmed title")
+			"law title is empty, oversized, or not clean: "+placement.entry.path, false, "author one bounded trimmed title")
 	}
 	if err := validateKnowledgeRecordAuthority(record); err != nil {
-		return KnowledgeRecord{}, lawFileFailure(placement.path, err)
+		return KnowledgeRecord{}, lawFileFailure(placement.entry.path, err)
 	}
 	if record.Authority.ContractVersion > 2147483647 {
 		return KnowledgeRecord{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
-			"authority contract_version exceeds the bounded version: "+placement.path,
+			"authority contract_version exceeds the bounded version: "+placement.entry.path,
 			false, "declare a positive contract_version no larger than 2147483647")
 	}
 	if err := validateKnowledgeCriterionBindings(record); err != nil {
-		return KnowledgeRecord{}, lawFileFailure(placement.path, err)
+		return KnowledgeRecord{}, lawFileFailure(placement.entry.path, err)
 	}
 	if err := validateLawHome(record, registry); err != nil {
-		return KnowledgeRecord{}, lawFileFailure(placement.path, err)
+		return KnowledgeRecord{}, lawFileFailure(placement.entry.path, err)
 	}
 	return record, nil
 }

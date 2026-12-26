@@ -91,8 +91,10 @@ tip and name the worktree to the helper. Run each slice's checks in its worktree
 through the repository's host admission, serially per worktree. Commit each
 slice on its branch, review it in its worktree, then integrate it into the item
 branch. Remove the slice worktree and branch with host tools only when the
-worktree is clean and its head is reachable from the item branch. Give the
-combined change one final clean review.
+worktree is clean and its head is reachable from the item branch.
+For one slice, brief the review as final for the whole change. Record a pass
+without edits on `implement` and the final step. Multiple slices, reviewer
+edits or later edits need a fresh final reviewer for the combined change.
 
 Before briefing a shell check, screen its full text, including paths, arguments
 and script text, against the helper's current ordered permission rules and known

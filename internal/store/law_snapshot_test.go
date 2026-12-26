@@ -387,6 +387,11 @@ func TestLawFolderSnapshotRefusesInvalidLawFiles(t *testing.T) {
 		detail string
 	}{
 		{
+			name:   "empty file",
+			files:  map[string]string{lawPath: ""},
+			detail: "closed --- JSON frontmatter block: " + lawPath,
+		},
+		{
 			name:   "frontmatter is not JSON",
 			files:  map[string]string{lawPath: "---\nnot json\n---\n\nSynthetic body.\n"},
 			detail: "frontmatter",
@@ -742,10 +747,10 @@ func TestLawFolderSnapshotReturnsImmutableCopies(t *testing.T) {
 
 // The pinned law read must neither substitute replacement objects nor fetch
 // missing promisor objects implicitly. GIT_NO_REPLACE_OBJECTS is proved
-// behaviorally against a real replacement ref; both variables are proved to
-// reach the git process through the environment contract. The lazy-fetch
-// refusal's own behavioral fixture would need a promisor (partial-clone)
-// home; the environment contract here is its runner-level proof.
+// behaviorally: the content read asks for <commit>:<path>, so a followed
+// replacement of the commit or the blob would refuse or change the content. The
+// lazy-fetch refusal would need a promisor (partial-clone) home; pinnedGitEnv
+// carries its variable beside the one proved here.
 func TestLawFolderSnapshotIgnoresReplacementObjects(t *testing.T) {
 	t.Parallel()
 	repo := initKnowledgeRepo(t)
@@ -762,16 +767,22 @@ func TestLawFolderSnapshotIgnoresReplacementObjects(t *testing.T) {
 	}
 	writeKnowledgeFile(t, repo, ".concord/law/decisions/CD-9301-original.md", replacement)
 	replacementCommit := commitKnowledgeRepo(t, repo, "replacement commit")
+	const lawPath = ":.concord/law/decisions/CD-9301-original.md"
+	originalBlob := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", commit+lawPath))
+	replacementBlob := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", replacementCommit+lawPath))
 	runKnowledgeGit(t, repo, "replace", commit, replacementCommit)
+	runKnowledgeGit(t, repo, "replace", originalBlob, replacementBlob)
 
-	// Control: an unguarded git read at the same OID answers from the
-	// replacement, so the pinned read's answer proves the environment held.
-	replaced, err := runGit(t.Context(), repo, "cat-file", "blob", commit+":.concord/law/decisions/CD-9301-original.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(replaced) != replacement {
-		t.Fatal("the replacement ref did not take effect for the unguarded control read")
+	// Control: unguarded git reads at the same OIDs answer from the
+	// replacements, so the pinned read's answer proves the environment held.
+	for _, object := range []string{commit + lawPath, originalBlob} {
+		replaced, err := runGit(t.Context(), repo, "cat-file", "blob", object)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(replaced) != replacement {
+			t.Fatalf("the replacement ref did not take effect for the unguarded control read of %s", object)
+		}
 	}
 
 	snapshot, err := loadLawFolderSnapshot(t.Context(), repo, commit)
@@ -802,4 +813,180 @@ func TestRunGitEnvReachesTheGitProcess(t *testing.T) {
 	if _, err := runGit(t.Context(), repo, "config", "--get", "lawfolder.testkey"); err == nil {
 		t.Fatal("the unguarded runner saw the guarded runner's environment")
 	}
+}
+
+// gitProcessesStarted counts the git processes one load starts, as git's own
+// trace reports them.
+func gitProcessesStarted(t *testing.T, repo, commit string) int {
+	t.Helper()
+	traces := t.TempDir()
+	t.Setenv("GIT_TRACE2_EVENT", traces)
+	lawSnapshotMustLoad(t, repo, commit)
+	t.Setenv("GIT_TRACE2_EVENT", "0")
+	files, err := os.ReadDir(traces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := 0
+	for _, file := range files {
+		trace, err := os.ReadFile(filepath.Join(traces, file.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		started += strings.Count(string(trace), `"event":"start"`)
+	}
+	return started
+}
+
+func TestLawFolderSnapshotStartsAFixedNumberOfGitProcesses(t *testing.T) {
+	processes := func(laws int) int {
+		files := map[string]string{".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON}
+		for i := range laws {
+			id := fmt.Sprintf("CD-%d", 9200+i)
+			files[".concord/law/decisions/"+id+".md"] = lawSnapshotDecisionContent(id, "")
+		}
+		repo, commit := lawSnapshotFixture(t, files)
+		return gitProcessesStarted(t, repo, commit)
+	}
+	small, large := processes(2), processes(20)
+	if small == 0 {
+		t.Fatal("git wrote no process trace")
+	}
+	if small != large {
+		t.Fatalf("git processes grow with the law folder: %d for 2 laws, %d for 20 laws", small, large)
+	}
+}
+
+func TestLawFolderSnapshotNamesTheUnreadableLawFile(t *testing.T) {
+	t.Parallel()
+	const unreadable = ".concord/law/decisions/CD-9202.md"
+	files := map[string]string{".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON}
+	for _, id := range []string{"CD-9201", "CD-9202", "CD-9203"} {
+		files[".concord/law/decisions/"+id+".md"] = lawSnapshotDecisionContent(id, "")
+	}
+	repo, commit := lawSnapshotFixture(t, files)
+	oid := strings.TrimSpace(runBlobFixtureGit(t, repo, "rev-parse", commit+":"+unreadable))
+	if err := os.Remove(filepath.Join(repo, ".git", "objects", oid[:2], oid[2:])); err != nil {
+		t.Fatal(err)
+	}
+	_, err := loadLawFolderSnapshot(t.Context(), repo, commit)
+	assertFailureKind(t, err, KindInvalidNoteProof)
+	if !strings.Contains(err.Error(), unreadable+": cannot read the committed blob") {
+		t.Fatalf("refusal = %v, want the unreadable law file named", err)
+	}
+}
+
+// mktreeRaw builds a tree object from raw mktree records, including trees git
+// porcelain would never write.
+func mktreeRaw(t *testing.T, repo string, records ...string) string {
+	t.Helper()
+	cmd, err := newTestGitCommand(repo, "mktree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd.Stdin = strings.NewReader(strings.Join(records, "\n") + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git mktree: %v", err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestLawFolderSnapshotRefusesRepeatedTreePaths(t *testing.T) {
+	t.Parallel()
+	const lawDir = ".concord/law/decisions"
+	const ambiguous = "note path is missing or ambiguous in the committed tree"
+	const unreadable = "cannot read the committed blob"
+	repo, commit := lawSnapshotFixture(t, map[string]string{
+		".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON,
+		lawDir + "/a.md": lawSnapshotDecisionContent("CD-9401", ""),
+		lawDir + "/b.md": lawSnapshotDecisionContent("CD-9402", ""),
+	})
+	record := func(mode, kind, path, name string) string {
+		oid := strings.TrimSpace(runBlobFixtureGit(t, repo, "rev-parse", commit+":"+path))
+		return mode + " " + kind + " " + oid + "\t" + name
+	}
+	dir := func(name string, records ...string) string {
+		return "040000 tree " + mktreeRaw(t, repo, records...) + "\t" + name
+	}
+	file := func(path, name string) string { return record("100644", "blob", path, name) }
+	a := file(lawDir+"/a.md", "a.md")
+	// mktree with no input writes the empty tree.
+	emptyTree := "040000 tree " + strings.TrimSpace(runBlobFixtureGit(t, repo, "mktree")) + "\t"
+	docs := record("040000", "tree", ".concord/docs", "docs")
+	law := record("040000", "tree", ".concord/law", "law")
+	knowledge := record("040000", "tree", ".concord/docs/knowledge", "knowledge")
+	registry := file(knowledgeRegistryPath, "domain-registry.json")
+	concord := dir(".concord", docs, law)
+	lawOf := func(decisions ...string) []string {
+		return []string{dir(".concord", docs, dir("law", decisions...))}
+	}
+	for _, tc := range []struct {
+		name string
+		root []string
+		want string
+	}{
+		{"file twice", lawOf(dir("decisions", a, file(lawDir+"/b.md", "a.md"))), lawDir + "/a.md: " + ambiguous},
+		{"file twice with one content", lawOf(dir("decisions", a, a)), lawDir + "/a.md: " + ambiguous},
+		{"law directory twice", lawOf(dir("decisions", a), dir("decisions", file(lawDir+"/b.md", "b.md"))), lawDir + "/b.md: " + unreadable},
+		{"registry directory twice", []string{dir(".concord", dir("docs", dir("knowledge", file(lawDir+"/a.md", "a.md")), dir("knowledge", registry)), law)}, unreadable},
+		{"law file name also a directory", lawOf(dir("decisions", a, dir("a.md", file(lawDir+"/b.md", "c.md")))), lawDir + "/a.md: " + ambiguous},
+		{"law file name also an empty directory", lawOf(dir("decisions", a, emptyTree+"a.md")), lawDir + "/a.md: " + ambiguous},
+		// git reaches the first of two equal names, so the law resolves here.
+		{"law directory repeated empty", lawOf(dir("decisions", a), emptyTree+"decisions"), ""},
+		{".concord also a file", []string{concord, file(lawDir+"/a.md", ".concord")}, unreadable},
+		{"docs also a file", []string{dir(".concord", docs, file(lawDir+"/a.md", "docs"), law)}, unreadable},
+		{"knowledge also a file", []string{dir(".concord", dir("docs", knowledge, file(lawDir+"/a.md", "knowledge")), law)}, unreadable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := mktreeRaw(t, repo, tc.root...)
+			malformed := strings.TrimSpace(runBlobFixtureGit(t, repo, "commit-tree", root, "-m", "malformed tree"))
+			_, err := loadLawFolderSnapshot(t.Context(), repo, malformed)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused a tree whose law paths each resolve once: %v", err)
+				}
+				return
+			}
+			assertFailureKind(t, err, KindInvalidNoteProof)
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("refusal = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestLawFolderSnapshotReadsLawFileNamesAsListed(t *testing.T) {
+	t.Parallel()
+	const spaced = ".concord/law/decisions/review policy.md"
+	repo, commit := lawSnapshotFixture(t, map[string]string{
+		".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON,
+		spaced: lawSnapshotDecisionContent("CD-9411", ""),
+	})
+	record, ok := lawSnapshotMustLoad(t, repo, commit).Law("CD-9411")
+	if !ok || record.Path != spaced {
+		t.Fatalf("law file with a spaced name not read: ok=%v path=%q", ok, record.Path)
+	}
+	// A name the line-delimited blob request cannot carry is refused, even
+	// beside a file that the truncated request would reach.
+	for _, unrequestable := range []string{spaced + "\nrest", spaced + "\r"} {
+		writeKnowledgeFile(t, repo, unrequestable, lawSnapshotDecisionContent("CD-9411", ""))
+		commit := commitKnowledgeRepo(t, repo, "unrequestable law file name")
+		_, err := loadLawFolderSnapshot(t.Context(), repo, commit)
+		assertFailureKind(t, err, KindInvalidNoteProof)
+		if want := unrequestable + ": cannot read the committed blob"; !strings.Contains(err.Error(), want) {
+			t.Fatalf("refusal = %v, want %q", err, want)
+		}
+		if err := os.Remove(filepath.Join(repo, unrequestable)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestLawFolderSnapshotReadsNoRegistryFromItsParentDirectory(t *testing.T) {
+	t.Parallel()
+	repo, commit := lawSnapshotFixture(t, map[string]string{".concord/docs/knowledge/notes.md": "Synthetic note.\n"})
+	snapshot := lawSnapshotMustLoad(t, repo, commit)
+	_, err := snapshot.Registry()
+	assertFailureKind(t, err, KindDomainRegistryAbsent)
 }

@@ -4,7 +4,7 @@
   "profiles": [
     {
       "id": "Concord-Master",
-      "standing_load_budget_bytes": 46648,
+      "standing_load_budget_bytes": 46843,
       "description": "Concord-Master — optional standing session; directs child Concord Agents toward one outcome and relays their reserved questions to the operator. Does not do repository work.",
       "role_source": ".concord/roles/master.md",
       "tools": {

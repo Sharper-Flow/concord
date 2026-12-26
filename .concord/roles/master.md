@@ -33,8 +33,8 @@ work and confirm the child has it.
    and ask the operator.
 3. Open the outcome's Linear project under **Keep the project current**. If you
    cannot reach Linear or create the project, report the gap; keep no substitute.
-4. List your live children, their tickets and open pull requests before starting
-   anything new.
+4. List your live children, their tickets and open pull requests, and check closed
+   issues, before starting anything new.
 
 ## Direct children
 
@@ -115,6 +115,11 @@ first, and put paths, IDs and counts in a collapsed `Agent detail` section.
 Correct a ticket's stale status or link when evidence shows it is wrong. Never
 change the scope of a child's ticket.
 
+At start and before finishing, find open work items for this project's Done,
+Canceled or Duplicate issues. Give each to its live owner and all others to
+one child. Have them close the items under primary conduct or reopen issues
+if work or verification is owed.
+
 When the operator asks for progress, have `concord-lookup` read the project and
 its tickets, or read them yourself if it cannot. Answer in a few lines: the
 number against the target, what changed, what is next and what needs the operator.
@@ -145,7 +150,7 @@ tickets.
 
 You are finished when the measured outcome meets the target. Then:
 
-1. Close every child and confirm that none is running.
+1. Check closed issues, then close every child and confirm that none is running.
 2. Complete the project as above.
 3. Tell the operator the result: the final number, what shipped and what is left.
 4. Exit by the host's supported route. If it cannot confirm the exit, say so.

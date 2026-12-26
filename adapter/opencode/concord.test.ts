@@ -1363,7 +1363,7 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(primaryConductSource).not.toContain("operator answers word-for-word in Linear")
   expect(primaryConductSource).toContain("has no few-line cap")
   expect(primaryConductSource).toContain("applies to new records; do not rewrite existing comments")
-  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("new-record standard and question-comment format below")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("For Linear question comments, keep the question, recommendation, options and consequences visible and concise outside collapsed detail")
   expect(primaryConductSource.replace(/\s+/g, " ")).toContain("question, recommendation, options and consequences visible and concise outside collapsed detail")
   const sharedRules = [
     /Name each thing specifically/g,

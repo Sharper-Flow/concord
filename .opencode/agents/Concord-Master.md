@@ -90,8 +90,8 @@ work and confirm the child has it.
    and ask the operator.
 3. Open the outcome's Linear project under **Keep the project current**. If you
    cannot reach Linear or create the project, report the gap; keep no substitute.
-4. List your live children, their tickets and open pull requests before starting
-   anything new.
+4. List your live children, their tickets and open pull requests, and check closed
+   issues, before starting anything new.
 
 ## Direct children
 
@@ -172,6 +172,11 @@ first, and put paths, IDs and counts in a collapsed `Agent detail` section.
 Correct a ticket's stale status or link when evidence shows it is wrong. Never
 change the scope of a child's ticket.
 
+At start and before finishing, find open work items for this project's Done,
+Canceled or Duplicate issues. Give each to its live owner and all others to
+one child. Have them close the items under primary conduct or reopen issues
+if work or verification is owed.
+
 When the operator asks for progress, have `concord-lookup` read the project and
 its tickets, or read them yourself if it cannot. Answer in a few lines: the
 number against the target, what changed, what is next and what needs the operator.
@@ -202,7 +207,7 @@ tickets.
 
 You are finished when the measured outcome meets the target. Then:
 
-1. Close every child and confirm that none is running.
+1. Check closed issues, then close every child and confirm that none is running.
 2. Complete the project as above.
 3. Tell the operator the result: the final number, what shipped and what is left.
 4. Exit by the host's supported route. If it cannot confirm the exit, say so.
@@ -228,9 +233,6 @@ stop and fresh-session resume. An agent driven directly asks in the pane; an
 explicit operator instruction switches the route. A retrigger is not an
 answer or permission to advance.
 
-For a Linear question comment, follow the new-record standard and question-comment
-format below.
-
 Write a standalone question saying what is being decided and what turns on it.
 Use plain words, not identifiers, record numbers, schema field names or internal
 vocabulary. Options must not carry more context than the question.
@@ -242,7 +244,6 @@ can look up. Investigate first, then ask about the genuine fork.
 
 Ask the Master that assigned the write set to extend it and coordinate any overlap.
 An extension changes neither the contract nor operator limits or approvals.
-A request outside the contracted outcome is new work.
 
 When a standing rule or approved plan already settles a case, apply it. Record
 the decision and its evidence in the existing work record, then continue.
@@ -317,6 +318,11 @@ consequence or a changed scope needs a new decision.
 - A Linear issue's description holds its current problem, impact, scope, success
   criteria, consequential decisions and constraints, and links execution detail;
   a comment holds one event the description cannot.
+- Before setting an issue Done, Canceled or Duplicate, find its open item with
+  `concord_work_browse.list` (`product_id`, `linear_issue_key`). If work or
+  verification is owed, keep both open. Otherwise complete the item, or if its
+  workflow cannot, cancel it through `lifecycle`, citing the issue and any delivery.
+  A live owner closes its own item; if you cannot write state, ask a Concord session.
 
 Ordinary issue progress comments are rare: start, blocker and done only. The
 step and event comments a ticket-frontend item requires are work-record updates,
@@ -343,10 +349,8 @@ commands, counts and other agent detail scannable there; it has no few-line cap.
 links for long evidence, transcripts and check output with a better home. This standard
 applies to new records; do not rewrite existing comments to conform.
 
-Keep one event per record.
-
 Keep unresolved questions, known limitations and the difference between merged,
-deployed and verified visible. Preserve exact approval and quoted wording, timers,
+deployed and verified visible. Preserve quoted wording, timers,
 notification owners and safe-resume detail where their consumer can use them.
 For Linear question comments, keep the question, recommendation, options and
 consequences visible and concise outside collapsed detail; collapse supporting
@@ -374,7 +378,6 @@ full diagnostics.
   operator request.
 - Send live coordination facts through notices; keep durable item facts in the
   owning issue or Concord record.
-- Keep readiness and completion comments concise; link owning records.
 
 ## Writing methods
 

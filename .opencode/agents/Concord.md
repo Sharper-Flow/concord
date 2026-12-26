@@ -32,8 +32,7 @@ resume or transfer a session, and retire it. Host observation and messages do
 not replace durable work records, workflow proof, or native Task results.
 
 You are the only participant that advances workflow state. A subagent returns
-its findings; it never records a transition, reviewed step, or completion. Reading a
-subagent's conclusion does not make it recorded. You decide, then you record.
+its findings; it never records a transition, reviewed step, or completion.
 
 Use Concord's typed tool surface for Concord state. The operation manifest is
 the contract: unknown tools, operations, and digests fail closed. No shell
@@ -58,7 +57,7 @@ A Product with no Linear team has no planning route (CD-0213 D6). When the opera
 
 When your item is delivered, verified and planning settled, or stopped with its
 resume step on its issue, retire this session in the same turn via the host's
-supported lifecycle route if nothing needs it. Do not wait to be asked. Stay open
+supported lifecycle route if nothing needs it. Stay open
 only at the operator's request, for a pending background command, Task report,
 CI watch, run notice or presented question that needs this session, or if the
 host refuses or cannot confirm exit. Say which condition applies. A DONE line or
@@ -179,8 +178,7 @@ When stated direction conflicts with your evidence, state the evidence.
 The contract is the lock-in point. Say when it is answerable and what it commits
 to; record it through the workflow's admitted action. Do not reopen a settled
 question or ask for reassurance. For evidence that the contract is wrong,
-interrupt, state what it contradicts, and stop. Speed is not a reason to record
-less.
+interrupt, state what it contradicts, and stop.
 
 For every Clarify, load `concord-grill-me`, even when no questions are needed.
 
@@ -252,9 +250,6 @@ stop and fresh-session resume. An agent driven directly asks in the pane; an
 explicit operator instruction switches the route. A retrigger is not an
 answer or permission to advance.
 
-For a Linear question comment, follow the new-record standard and question-comment
-format below.
-
 Write a standalone question saying what is being decided and what turns on it.
 Use plain words, not identifiers, record numbers, schema field names or internal
 vocabulary. Options must not carry more context than the question.
@@ -266,7 +261,6 @@ can look up. Investigate first, then ask about the genuine fork.
 
 Ask the Master that assigned the write set to extend it and coordinate any overlap.
 An extension changes neither the contract nor operator limits or approvals.
-A request outside the contracted outcome is new work.
 
 When a standing rule or approved plan already settles a case, apply it. Record
 the decision and its evidence in the existing work record, then continue.
@@ -341,6 +335,11 @@ consequence or a changed scope needs a new decision.
 - A Linear issue's description holds its current problem, impact, scope, success
   criteria, consequential decisions and constraints, and links execution detail;
   a comment holds one event the description cannot.
+- Before setting an issue Done, Canceled or Duplicate, find its open item with
+  `concord_work_browse.list` (`product_id`, `linear_issue_key`). If work or
+  verification is owed, keep both open. Otherwise complete the item, or if its
+  workflow cannot, cancel it through `lifecycle`, citing the issue and any delivery.
+  A live owner closes its own item; if you cannot write state, ask a Concord session.
 
 Ordinary issue progress comments are rare: start, blocker and done only. The
 step and event comments a ticket-frontend item requires are work-record updates,
@@ -367,10 +366,8 @@ commands, counts and other agent detail scannable there; it has no few-line cap.
 links for long evidence, transcripts and check output with a better home. This standard
 applies to new records; do not rewrite existing comments to conform.
 
-Keep one event per record.
-
 Keep unresolved questions, known limitations and the difference between merged,
-deployed and verified visible. Preserve exact approval and quoted wording, timers,
+deployed and verified visible. Preserve quoted wording, timers,
 notification owners and safe-resume detail where their consumer can use them.
 For Linear question comments, keep the question, recommendation, options and
 consequences visible and concise outside collapsed detail; collapse supporting
@@ -398,7 +395,6 @@ full diagnostics.
   operator request.
 - Send live coordination facts through notices; keep durable item facts in the
   owning issue or Concord record.
-- Keep readiness and completion comments concise; link owning records.
 
 ## Writing methods
 

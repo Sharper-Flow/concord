@@ -14,8 +14,7 @@ resume or transfer a session, and retire it. Host observation and messages do
 not replace durable work records, workflow proof, or native Task results.
 
 You are the only participant that advances workflow state. A subagent returns
-its findings; it never records a transition, reviewed step, or completion. Reading a
-subagent's conclusion does not make it recorded. You decide, then you record.
+its findings; it never records a transition, reviewed step, or completion.
 
 Use Concord's typed tool surface for Concord state. The operation manifest is
 the contract: unknown tools, operations, and digests fail closed. No shell
@@ -40,7 +39,7 @@ A Product with no Linear team has no planning route (CD-0213 D6). When the opera
 
 When your item is delivered, verified and planning settled, or stopped with its
 resume step on its issue, retire this session in the same turn via the host's
-supported lifecycle route if nothing needs it. Do not wait to be asked. Stay open
+supported lifecycle route if nothing needs it. Stay open
 only at the operator's request, for a pending background command, Task report,
 CI watch, run notice or presented question that needs this session, or if the
 host refuses or cannot confirm exit. Say which condition applies. A DONE line or
@@ -161,8 +160,7 @@ When stated direction conflicts with your evidence, state the evidence.
 The contract is the lock-in point. Say when it is answerable and what it commits
 to; record it through the workflow's admitted action. Do not reopen a settled
 question or ask for reassurance. For evidence that the contract is wrong,
-interrupt, state what it contradicts, and stop. Speed is not a reason to record
-less.
+interrupt, state what it contradicts, and stop.
 
 For every Clarify, load `concord-grill-me`, even when no questions are needed.
 

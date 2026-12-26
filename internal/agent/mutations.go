@@ -423,36 +423,36 @@ func mutationStateAdmission(op agentcontract.ContractOperation) stateAdmissionHo
 }
 
 func admitWorkflowAction(ctx context.Context, r runtime, base agentcontract.Envelope, raw []byte, actor Authority, op agentcontract.ContractOperation) (*workflowActionAdmission, *agentcontract.Envelope) {
-	refuse := func(err error) (*workflowActionAdmission, *agentcontract.Envelope) {
+	refuse := func(err error) *agentcontract.Envelope {
 		out := failureEnvelope(base, err)
-		return nil, &out
+		return &out
 	}
 	var in actionMutationInput
 	if err := decodeOperationInput(raw, &in); err != nil {
-		return refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
+		return nil, refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
 	}
 	if len(in.WorkID) < 2 || len(in.WorkID) > 128 {
-		return refuse(newRuntimeFailure("invalid_input", "workflow action work_id is malformed", "", false))
+		return nil, refuse(newRuntimeFailure("invalid_input", "workflow action work_id is malformed", "", false))
 	}
 	if err := r.Store.RequireActionableWork(ctx, in.WorkID, "workflow_action"); err != nil {
-		return refuse(err)
+		return nil, refuse(err)
 	}
 	payload, err := workflowActionFields(in.Fields)
 	if err != nil {
-		return refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
+		return nil, refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
 	}
 	payload = withEvidenceKindDefault(in.ActionID, payload, in.Evidence)
 	if err := validateEvidenceKindBinding(in.ActionID, payload, in.Evidence); err != nil {
-		return refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
+		return nil, refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
 	}
 	preflight := store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID, Payload: payload, Actor: store.WorkflowActor{PrincipalRef: actor.PrincipalRef, ClientRef: actor.ClientRef, AgentRef: actor.AgentRef, SessionRef: actor.SessionRef, ActorClass: store.ActorAgent}, SessionProjectID: r.Envelope.AmbientProjectID}
 	// A concurrent identical request can commit after the pre-scope replay
 	// lookup and close this state-derived action; recheck the receipt once.
-	refuseUnlessReplayed := func(err error) (*workflowActionAdmission, *agentcontract.Envelope) {
+	refuseUnlessReplayed := func(err error) *agentcontract.Envelope {
 		if replay, handled, replayErr := r.replayMutationBeforeScope(ctx, base, raw, actor, op); replayErr != nil {
 			return refuse(replayErr)
 		} else if handled {
-			return nil, &replay
+			return &replay
 		}
 		return refuse(err)
 	}
@@ -462,11 +462,11 @@ func admitWorkflowAction(ctx context.Context, r runtime, base agentcontract.Enve
 	// one connection.
 	proofCtx, err := r.Store.PrepareWorkflowActionProof(ctx, in.ActionID, in.WorkID, payload)
 	if err != nil {
-		return refuseUnlessReplayed(err)
+		return nil, refuseUnlessReplayed(err)
 	}
 	action, err := store.WorkflowActionDefinitionFor(proofCtx, r.Store, preflight)
 	if err != nil {
-		return refuseUnlessReplayed(err)
+		return nil, refuseUnlessReplayed(err)
 	}
 	return &workflowActionAdmission{in: in, preflight: preflight, action: action, proofCtx: proofCtx}, nil
 }

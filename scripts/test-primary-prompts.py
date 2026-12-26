@@ -305,11 +305,6 @@ class PrimaryPromptCheckTests(unittest.TestCase):
         findings = self.findings()
         self.assertTrue(any("github_'" in finding and "frontmatter" in finding for finding in findings))
 
-    def test_host_mutation_tool_permission_in_coordinator_frontmatter_reports(self) -> None:
-        self.rewrite("Concord.md", lambda text: text.replace(rule("edit", "*", "allow"), rule("edit", "*", "allow") + rule("morph_edit", "*", "allow")))
-        findings = self.findings()
-        self.assertTrue(any("morph_edit" in finding and "frontmatter" in finding for finding in findings))
-
     def test_unclosed_frontmatter_reports_without_traceback(self) -> None:
         self.rewrite("concord-0.md", lambda text: text.replace("\n---\n", "\n", 1))
         findings = self.findings()
@@ -365,7 +360,6 @@ description: <description>
 mode: primary
 permissions:
   - {"action": "edit", "resource": "*", "effect": "deny"}
-  - {"action": "morph_edit", "resource": "*", "effect": "deny"}
   - {"action": "shell", "resource": "*", "effect": "deny"}
   - {"action": "shell", "resource": "gh issue list *", "effect": "allow"}
   - {"action": "shell", "resource": "gh issue view *", "effect": "allow"}
@@ -383,7 +377,7 @@ permissions:
 
     def test_intake_later_grant_overrides_denial(self) -> None:
         original = check_primary_prompts.read_prompt(self.root, "concord-0.md")
-        for action in ("edit", "morph_edit", "concord_work_transition", "subagent"):
+        for action in ("edit", "concord_work_transition", "subagent"):
             with self.subTest(action=action):
                 self.rewrite("concord-0.md", lambda _: original.replace(
                     "\n---\n", "\n" + rule(action, "*", "allow").rstrip() + "\n---\n", 1,

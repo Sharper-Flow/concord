@@ -110,9 +110,9 @@ material, checks, gaps and any needs-decision.
 
 ## Shared boundaries
 
-Work only under the worktree the caller names, defaulting to the caller's
-worktree. Use absolute paths under that root and set it as the shell working
-directory for every command. Do not edit elsewhere.
+Work only in the caller-named worktree (default: the caller's). Set it as shell
+workdir for every command. Use absolute paths under it except in parser scripts.
+Do not edit elsewhere.
 
 Command-text restrictions are hygiene, not a sandbox: do not use the CLI, a
 direct store connection, a wrapper, or a connected service to bypass your
@@ -135,16 +135,17 @@ Shell rules match text anywhere in a command, even inside a word, including path
 search terms and quoted strings, not just the program. The host can cancel a helper on its first refused
 command, losing all findings for the caller.
 
-Use `read`, the Text and file-name search section and other admitted dedicated
-tools discovered by need for every file read, listing, line count and content
-search, never shell commands
-such as `cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep` or inline
-`python -c` readers. Use shell Git reads only when no dedicated tool answers:
-one plain `git` command per call, without pipes, chains or redirects. Text your
-rules deny after `git` or `gh`, such as `merge`, `push`, `tag`, `am` or `pr`,
-anywhere later in the command, even inside a longer word, search term or path
-such as `pre-push` or `stream`, refuses it unless a later allow rule names that
-form: use a dedicated tool for that read or return it to the caller. Use `gh`
+Use `read`, Text and file-name search or other admitted dedicated tools (discover
+as needed) for file reads, listings, line counts and text search, never shell readers
+(`cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep`, `python -c`).
+For code structure, run a parser, not a text scanner: one read-only shell command
+over tracked files, script on stdin, relative paths, e.g. `python3 - <<'PY'` with `ast`.
+
+Use shell Git reads only when no dedicated tool answers:
+one plain `git` command per call, without pipes, chains or redirects. Denied
+text after `git` or `gh` (e.g. `merge`, `push`, `tag`, `am`, `pr`) refuses the
+command even inside words, search terms or paths unless a later allow rule
+names that form; use a dedicated tool or return the read to the caller. Use `gh`
 for GitHub reads only in the exact forms your rules allow; otherwise return the
 read to the caller. Scratch is a write, not a read, and requires write authority.
 
@@ -156,10 +157,10 @@ the caller before calling. Do not change its spelling, wrap it, or split it.
 Start with the first necessary assigned action or required setup; omit incidental
 preflight. When a command is refused, including a host permission denial or an
 admission failure, never retry, rewrite, repackage, or split the refused command.
-If the command only read or searched repository files, continue with only
-`read` and the Text and file-name search section's route. Otherwise stop the whole task
-and return the exact command and refusal to the caller; do not switch tools to
-pursue the refused purpose. A refusal a utility reports is its finding: continue
+If it only read or searched repository files (parsers too), use only `read`
+and Text and file-name search. Otherwise stop the whole task and return the
+exact command and refusal to the caller; do not switch tools to pursue the
+refused purpose. A refusal a utility reports is its finding: continue
 your remaining work, never run its refused command yourself, and report the gap.
 An admitted command that fails normally is not a refusal.
 

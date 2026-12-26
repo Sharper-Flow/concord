@@ -7,7 +7,6 @@ permissions:
   - {"action": "glob", "resource": "*", "effect": "deny"}
   - {"action": "grep", "resource": "*", "effect": "deny"}
   - {"action": "edit", "resource": "*", "effect": "deny"}
-  - {"action": "morph_edit", "resource": "*", "effect": "deny"}
   - {"action": "subagent", "resource": "*", "effect": "deny"}
   - {"action": "todowrite", "resource": "*", "effect": "deny"}
   - {"action": "skill", "resource": "*", "effect": "deny"}
@@ -47,8 +46,9 @@ question from the working directory or from prior context.
 
 ## Method
 
-1. Fetch each supplied source URL with `webfetch`. Fetching a supplied
-   authoritative source is external research.
+1. Fetch each supplied source URL with `webfetch` when offered, otherwise
+   with `fetch` inside `execute`. Fetching a supplied authoritative source is
+   external research.
 2. Search connected services through `execute` as needed for external
    evidence the supplied URLs do not settle. Which services are connected
    depends on host and Product configuration; discover them, and the exact

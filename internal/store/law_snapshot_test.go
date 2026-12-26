@@ -875,3 +875,68 @@ func TestLawFolderSnapshotNamesTheUnreadableLawFile(t *testing.T) {
 		t.Fatalf("refusal = %v, want the unreadable law file named", err)
 	}
 }
+
+// mktreeRaw builds a tree object from raw mktree records, including trees git
+// porcelain would never write.
+func mktreeRaw(t *testing.T, repo string, records ...string) string {
+	t.Helper()
+	cmd, err := newTestGitCommand(repo, "mktree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd.Stdin = strings.NewReader(strings.Join(records, "\n") + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git mktree: %v", err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func TestLawFolderSnapshotRefusesRepeatedTreePaths(t *testing.T) {
+	t.Parallel()
+	const lawDir = ".concord/law/decisions"
+	repo, commit := lawSnapshotFixture(t, map[string]string{
+		".concord/docs/knowledge/domain-registry.json": lawSnapshotRegistryJSON,
+		lawDir + "/a.md": lawSnapshotDecisionContent("CD-9401", ""),
+		lawDir + "/b.md": lawSnapshotDecisionContent("CD-9402", ""),
+	})
+	record := func(mode, kind, path, name string) string {
+		oid := strings.TrimSpace(runBlobFixtureGit(t, repo, "rev-parse", commit+":"+path))
+		return mode + " " + kind + " " + oid + "\t" + name
+	}
+	dir := func(name string, records ...string) string {
+		return "040000 tree " + mktreeRaw(t, repo, records...) + "\t" + name
+	}
+	a := record("100644", "blob", lawDir+"/a.md", "a.md")
+	b := record("100644", "blob", lawDir+"/b.md", "a.md")
+	docs := record("040000", "tree", ".concord/docs", "docs")
+	law := record("040000", "tree", ".concord/law", "law")
+	knowledge := record("040000", "tree", ".concord/docs/knowledge", "knowledge")
+	for _, tc := range []struct {
+		name     string
+		concord  []string
+		repeated string
+	}{
+		{"file", []string{docs, dir("law", dir("decisions", a, b))}, lawDir + "/a.md"},
+		{"law directory", []string{docs, dir("law", dir("decisions", a), dir("decisions", record("100644", "blob", lawDir+"/b.md", "b.md")))}, lawDir},
+		{"registry parent", []string{dir("docs", knowledge, dir("knowledge", a)), law}, ".concord/docs/knowledge"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := mktreeRaw(t, repo, dir(".concord", tc.concord...))
+			malformed := strings.TrimSpace(runBlobFixtureGit(t, repo, "commit-tree", root, "-m", "malformed tree"))
+			_, err := loadLawFolderSnapshot(t.Context(), repo, malformed)
+			assertFailureKind(t, err, KindInvalidNoteProof)
+			if want := tc.repeated + ": note path is missing or ambiguous in the committed tree"; !strings.Contains(err.Error(), want) {
+				t.Fatalf("refusal = %v, want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestLawFolderSnapshotReadsNoRegistryFromItsParentDirectory(t *testing.T) {
+	t.Parallel()
+	repo, commit := lawSnapshotFixture(t, map[string]string{".concord/docs/knowledge/notes.md": "Synthetic note.\n"})
+	snapshot := lawSnapshotMustLoad(t, repo, commit)
+	_, err := snapshot.Registry()
+	assertFailureKind(t, err, KindDomainRegistryAbsent)
+}

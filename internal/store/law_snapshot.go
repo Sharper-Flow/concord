@@ -243,7 +243,7 @@ func copyLawFolderSlice[T any](values []T) []T {
 // loadLawFolderRegistry reads and validates the independent registry at the
 // frozen commit. It returns nil when the commit carries no registry file.
 func loadLawFolderRegistry(ctx context.Context, repo, commitOID string) (*KnowledgeDomainRegistry, error) {
-	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", knowledgeRegistryPath)
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-t", "-z", commitOID, "--", knowledgeRegistryPath)
 	if err != nil {
 		return nil, wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the committed Domain registry", true, "confirm the git home and commit are reachable", err)
@@ -253,11 +253,13 @@ func loadLawFolderRegistry(ctx context.Context, repo, commitOID string) (*Knowle
 		return nil, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"committed Domain registry tree entry is malformed", false, "repair the committed registry file", err)
 	}
+	if err := refuseRepeatedTreePath(entries); err != nil {
+		return nil, err
+	}
+	// The listing also names the parent directories, which are not a registry.
+	entries = slices.DeleteFunc(entries, func(entry treeEntry) bool { return entry.path != knowledgeRegistryPath })
 	if len(entries) == 0 {
 		return nil, nil
-	}
-	if len(entries) != 1 || entries[0].path != knowledgeRegistryPath {
-		return nil, newFailure(KindInvalidNoteProof, "verify_note", "note path is missing or ambiguous in the committed tree", false, "use exactly one ordinary blob at the canonical path")
 	}
 	var content []byte
 	if _, err := readCommittedBlobs(ctx, repo, entries, func(_ treeEntry, blob []byte) error {
@@ -294,7 +296,7 @@ type lawFolderPlacement struct {
 // any descendant of a recognized tier with a clean Git-relative path; the
 // stable metadata ID is independent of the file name.
 func scanLawFolderTree(ctx context.Context, repo, commitOID string) ([]lawFolderPlacement, error) {
-	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-r", "-z", commitOID, "--", strings.TrimSuffix(lawFolderRoot, "/"))
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-r", "-t", "-z", commitOID, "--", strings.TrimSuffix(lawFolderRoot, "/"))
 	if err != nil {
 		return nil, wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the committed law tree", true, "confirm the git home and commit are reachable", err)
@@ -304,8 +306,14 @@ func scanLawFolderTree(ctx context.Context, repo, commitOID string) ([]lawFolder
 		return nil, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"committed law tree is malformed", false, "repair the committed law tree", err)
 	}
+	if err := refuseRepeatedTreePath(entries); err != nil {
+		return nil, err
+	}
 	placements := make([]lawFolderPlacement, 0, len(entries))
 	for _, entry := range entries {
+		if entry.kind == "tree" {
+			continue
+		}
 		placement, err := lawFolderEntryPlacement(entry)
 		if err != nil {
 			return nil, err
@@ -319,6 +327,19 @@ func scanLawFolderTree(ctx context.Context, repo, commitOID string) ([]lawFolder
 	}
 	sort.Slice(placements, func(i, j int) bool { return placements[i].entry.path < placements[j].entry.path })
 	return placements, nil
+}
+
+// refuseRepeatedTreePath refuses a listing that names one path twice. Git can
+// hold such a tree, but the path then has no single committed content.
+func refuseRepeatedTreePath(entries []treeEntry) error {
+	seen := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		if seen[entry.path] {
+			return lawFileFailure(entry.path, newFailure(KindInvalidNoteProof, "verify_note", "note path is missing or ambiguous in the committed tree", false, "use exactly one ordinary blob at the canonical path"))
+		}
+		seen[entry.path] = true
+	}
+	return nil
 }
 
 func lawFolderEntryPlacement(entry treeEntry) (lawFolderPlacement, error) {

@@ -747,10 +747,10 @@ func TestLawFolderSnapshotReturnsImmutableCopies(t *testing.T) {
 
 // The pinned law read must neither substitute replacement objects nor fetch
 // missing promisor objects implicitly. GIT_NO_REPLACE_OBJECTS is proved
-// behaviorally against a real replacement ref; both variables are proved to
-// reach the git process through the environment contract. The lazy-fetch
-// refusal's own behavioral fixture would need a promisor (partial-clone)
-// home; the environment contract here is its runner-level proof.
+// behaviorally: the replaced commit covers the tree reads, and the replaced
+// blob covers the content read, which asks for the blob by its own ID. The
+// lazy-fetch refusal would need a promisor (partial-clone) home; pinnedGitEnv
+// carries its variable beside the one proved here.
 func TestLawFolderSnapshotIgnoresReplacementObjects(t *testing.T) {
 	t.Parallel()
 	repo := initKnowledgeRepo(t)
@@ -767,16 +767,22 @@ func TestLawFolderSnapshotIgnoresReplacementObjects(t *testing.T) {
 	}
 	writeKnowledgeFile(t, repo, ".concord/law/decisions/CD-9301-original.md", replacement)
 	replacementCommit := commitKnowledgeRepo(t, repo, "replacement commit")
+	const lawPath = ":.concord/law/decisions/CD-9301-original.md"
+	originalBlob := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", commit+lawPath))
+	replacementBlob := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", replacementCommit+lawPath))
 	runKnowledgeGit(t, repo, "replace", commit, replacementCommit)
+	runKnowledgeGit(t, repo, "replace", originalBlob, replacementBlob)
 
-	// Control: an unguarded git read at the same OID answers from the
-	// replacement, so the pinned read's answer proves the environment held.
-	replaced, err := runGit(t.Context(), repo, "cat-file", "blob", commit+":.concord/law/decisions/CD-9301-original.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(replaced) != replacement {
-		t.Fatal("the replacement ref did not take effect for the unguarded control read")
+	// Control: unguarded git reads at the same OIDs answer from the
+	// replacements, so the pinned read's answer proves the environment held.
+	for _, object := range []string{commit + lawPath, originalBlob} {
+		replaced, err := runGit(t.Context(), repo, "cat-file", "blob", object)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(replaced) != replacement {
+			t.Fatalf("the replacement ref did not take effect for the unguarded control read of %s", object)
+		}
 	}
 
 	snapshot, err := loadLawFolderSnapshot(t.Context(), repo, commit)

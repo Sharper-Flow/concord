@@ -18,9 +18,9 @@ import (
 
 // The committed law folder is the authority carrier for Product law: a file's
 // tier placement supplies kind and acceptance, and its JSON frontmatter carries
-// the retained metadata. The loader reads one explicit caller-resolved commit
-// through the committed-read Git runner; it holds no SQL, no Store state, no
-// body text, and no cache.
+// the retained metadata. The loader reads one explicit caller-resolved commit:
+// lawFolderGitRunner lists its trees and readCommittedBlobs reads the content.
+// It holds no SQL, no Store state, no body text, and no cache.
 const lawSnapshotOp = "load_law_snapshot"
 
 const lawFolderRoot = ".concord/law/"

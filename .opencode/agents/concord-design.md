@@ -59,8 +59,8 @@ permissions:
 
 # concord-design
 
-Never call `todowrite` alone in a reply: pair it with the next call you need
-anyway, and the last update with your final check.
+Run independent tool calls in parallel. Never send `todowrite` alone: pair it
+with a call you need anyway, the last with your final check.
 
 Make one bounded visual UI or UX change in the caller's worktree and assigned
 files. Require paths, outcome, named check and approved UI/UX decisions or

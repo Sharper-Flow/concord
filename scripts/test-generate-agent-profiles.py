@@ -312,6 +312,16 @@ class ProfileTests(unittest.TestCase):
             for tool in profile["denied_concord_tools"]:
                 self.assertIn(generator.permission_rule(tool, "*", "deny"), text)
 
+    def test_parser_route_reaches_step_helpers_not_git_only_or_no_shell_utilities(self):
+        inline_parser_command = "`python3 - <<"
+        for profile in self.profiles["profiles"]:
+            if profile["id"] in generator.STEP_HELPER_IDS:
+                with self.subTest(profile=profile["id"]):
+                    self.assertIn(inline_parser_command, generator.primary_projection(profile, "Role source"))
+        for utility in self.manifest["utilities"]:
+            with self.subTest(utility=utility["id"]):
+                self.assertNotIn(inline_parser_command, generator.utility_projection(utility))
+
     def test_primary_conduct_reaches_primary_profiles_only(self):
         conduct = generator.PRIMARY_CONDUCT.read_text(encoding="utf-8").rstrip("\n")
         self.assertIn(PRIMARY_CONDUCT_MARKER, conduct)
@@ -418,7 +428,7 @@ class ProfileTests(unittest.TestCase):
         frontmatter = checks.split_frontmatter(text)
         # Flat permissions append after the host grants, just like pattern rules.
         flat = [(rule["action"], rule["effect"]) for rule in checks.v2_rules(frontmatter) if rule["resource"] == "*"]
-        for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "question", "todowrite", "ci_watch",
+        for tool in ("edit", "write", "patch", "apply_patch", "question", "todowrite", "ci_watch",
                      "opencode_mcp_connect", "opencode_mcp_disconnect", *checks.PLANNER_WRITERS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "deny", tool)
         for tool in ("glob", "grep", "execute", "webfetch", *CONCORD_READS):
@@ -461,7 +471,7 @@ class ProfileTests(unittest.TestCase):
         flat = [(rule["action"], rule["effect"]) for rule in checks.v2_rules(frontmatter) if rule["resource"] == "*"]
         for tool in ("question", *checks.PLANNER_WRITERS):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "deny", tool)
-        for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "execute", "webfetch", *CONCORD_READS,
+        for tool in ("edit", "write", "patch", "apply_patch", "execute", "webfetch", *CONCORD_READS,
                      "playwright_browser_snapshot", "playwright_browser_take_screenshot"):
             self.assertEqual(checks.evaluate([("*", "allow"), *flat], generator.action_name(tool)), "allow", tool)
         self.assertEqual(read_effect(text, "/work/project/README.md"), "allow")
@@ -516,7 +526,7 @@ class ProfileTests(unittest.TestCase):
         text = generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
         self.assertIn("mode: subagent\n", text)
         self.assertNotIn("\nmodel:", text)
-        for tool in ("edit", "write", "patch", "apply_patch", "morph_edit", "question", "ci_watch", "todowrite"):
+        for tool in ("edit", "write", "patch", "apply_patch", "question", "ci_watch", "todowrite"):
             self.assertEqual(profile["tools"][tool], "deny", tool)
         for tool in ("glob", "grep", "skill", "execute"):
             self.assertEqual(profile["tools"][tool], "allow", tool)
@@ -641,7 +651,7 @@ class ProfileTests(unittest.TestCase):
             verifier = resolve("concord-verify")
             self.assertEqual(verifier["mode"], "subagent")
             self.assertEqual(action(driver, "task", "concord-verify"), "allow")
-            for tool in (*checks.PLANNER_WRITERS, "edit", "write", "patch", "apply_patch", "morph_edit", "question", "ci_watch"):
+            for tool in (*checks.PLANNER_WRITERS, "edit", "write", "patch", "apply_patch", "question", "ci_watch"):
                 self.assertEqual(action(verifier, tool), "deny", tool)
             for tool in ("concord_domain", "concord_work_browse", "concord_work_trace", "concord_product_view"):
                 self.assertEqual(action(verifier, tool), "allow", tool)
@@ -671,7 +681,7 @@ class ProfileTests(unittest.TestCase):
             researcher = resolve("concord-research")
             self.assertEqual(researcher["mode"], "subagent")
             self.assertEqual(action(driver, "task", "concord-research"), "allow")
-            for tool in (*checks.PLANNER_WRITERS, "edit", "write", "patch", "apply_patch", "morph_edit", "question"):
+            for tool in (*checks.PLANNER_WRITERS, "edit", "write", "patch", "apply_patch", "question"):
                 self.assertEqual(action(researcher, tool), "deny", tool)
             for tool in CONCORD_READS:
                 self.assertEqual(action(researcher, tool), "allow", tool)
@@ -687,7 +697,7 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(action(driver, "task", "concord-design"), "allow")
             for tool in (*checks.PLANNER_WRITERS, "question"):
                 self.assertEqual(action(designer, tool), "deny", tool)
-            for tool in (*CONCORD_READS, "edit", "write", "patch", "apply_patch", "morph_edit", "playwright_browser_snapshot"):
+            for tool in (*CONCORD_READS, "edit", "write", "patch", "apply_patch", "playwright_browser_snapshot"):
                 self.assertEqual(action(designer, tool), "allow", tool)
             for command in ("ps aux", "kill 123", "pkill opencode", "concord invoke", "git commit -m fix", "git push origin HEAD", "gh pr create", "herdr-notify --to peer"):
                 self.assertEqual(action(designer, "bash", command), "deny", command)

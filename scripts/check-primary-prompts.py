@@ -343,7 +343,7 @@ def check_named_profiles(root: Path, visible_ids: set[str]) -> list[str]:
             continue
         findings.extend(
             f"{name} frontmatter names host tool fragment {fragment!r}"
-            for fragment in (*HOST_TOOL_FRAGMENTS, "morph_edit")
+            for fragment in HOST_TOOL_FRAGMENTS
             if fragment in frontmatter
         )
         if "mode: primary" not in frontmatter:
@@ -414,7 +414,7 @@ def check_primary_prompts(root: Path) -> list[str]:
     try:
         findings.extend(
             f"concord-0.md frontmatter lost its intake boundary {action!r}"
-            for action in ("edit", "morph_edit", "concord_work_transition", "subagent")
+            for action in ("edit", "concord_work_transition", "subagent")
             if evaluate(permission_rules(intake_frontmatter, action), "*") != "deny"
         )
         intake_bash = permission_rules(intake_frontmatter, "bash")

@@ -135,7 +135,7 @@ an existing one's characteristics change.
 |---|---|---|
 | CI/CD policy / branch protection | External native authority (GitHub) | Enforced by the provider; Concord records intent and links to evidence. |
 | Database schema / migrations | External native authority (database) | Constraints and migrations enforce correctness; Concord reads the state. |
-| `morph_edit` vs `edit` routing | Instruction (always-on) | Behavioral policy every agent needs. |
+| [Evidence](../instructions/evidence.md) | Instruction (always-on) | Every agent must verify claims against the source. |
 | `oc-test-gate`, `oc-fresh` | Host scripts | Standalone executables, cross-tool. |
 | `concord-explore` | Generated utility agent | The registry pins its read-only repository tools, Git command set, and wall-time cap. |
 | `concord-advisor` | Generated utility agent | The registry pins its read-only repository tools, Git command set, and wall-time cap; the generated body owns the collaborative posture (CD-0157). |

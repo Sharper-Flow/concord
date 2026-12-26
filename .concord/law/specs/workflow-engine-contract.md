@@ -571,10 +571,11 @@ requires a decision and quote the answer in the ordinary workflow step record.
 The quotation supplies context, not authentication or mutation authority.
 The core does not interpret it as a grant.
 
-For a child assigned by a Master, CD-0243 D2 governs reserved questions
-regardless of how the item is driven. The Master asks in its own session;
-the child verifies the Master-recorded exact operator answer on its ticket
-before relying on it and quotes it in the ordinary step record. This records a
+While the Master that assigned a child is live, CD-0243 D2 routes the child's
+reserved questions to it regardless of how the item is driven. The Master asks in
+its own session. Before relying on a relayed answer, the child verifies the
+Master-recorded question and exact operator answer on its ticket, then quotes the
+answer in the ordinary step record. This records a
 decision already made by the operator, not an approval by the ticket frontend.
 
 A host-supplied asynchronous ticket frontend is a second admitted question
@@ -601,7 +602,7 @@ answer to the answering operator's own identity, which requires agents to post u
 their own identity; that identity is host-side work, the core builds no
 author-verification path, and until it lands reserved-approval questions and
 their answers stay with the host question tool whatever route the item uses.
-For agents without a Master, a host launch configuration may start a session
+For agents without a live Master, a host launch configuration may start a session
 with the host question tool refused, the mode a ticket frontend starts its
 sessions in. There the
 reserved-approval question publishes through the frontend under the same

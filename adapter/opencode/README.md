@@ -216,8 +216,8 @@ The generated `Concord` primary agent works end to end on its own. Optional
 `Concord-Master` directs child sessions from the default branch and relays their
 reserved questions. It edits only under `.planning/`, refuses named Git and
 GitHub writes, and leaves other shell commands to the host. The Master and
-`Concord-Planner` delegate through Task only to read-only utilities and cannot
-write Concord work state. The Planner provides optional research and backlog
+`Concord-Planner` delegate through Task only to read-only utilities and are
+refused the Concord tools that write work state. The Planner provides optional research and backlog
 refinement. It edits only under `.planning/`, refuses publication, and asks
 before unnamed shell commands. The adapter checks the Planner's whole shell
 command, so a redirect on a named command asks too

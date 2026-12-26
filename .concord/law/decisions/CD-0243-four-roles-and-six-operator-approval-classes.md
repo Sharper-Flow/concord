@@ -137,10 +137,11 @@ still apply.
 
 Every applicable class counts. An exemption from one class does not waive
 another. An agent brings its recommendation, evidence and material risks
-with a reserved question. Without a Master it asks the operator directly.
-A child sends the question to its assigning Master, which asks in its own
-session, one question at a time, and records the operator's exact words on
-the child's ticket. A relayed answer binds the child only through that record.
+with a reserved question. Without a live assigning Master it asks the operator
+directly. A child sends the question to its live assigning Master, which asks in
+its own session, one question at a time, and records the question, any version
+shown and the operator's exact words on the child's ticket. A relayed answer
+binds the child only through that record.
 Neither a Master, a Planner, an advisor, nor a reviewer can supply the operator's
 approval.
 

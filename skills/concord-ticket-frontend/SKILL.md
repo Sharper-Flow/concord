@@ -33,15 +33,15 @@ text. Repair the comment if it did not.
 An agent driven directly asks in the pane. An explicit operator instruction
 switches the route from then on. A retrigger is not an answer or permission to advance.
 
-For a Master-assigned item, send reserved questions to the Master even when the
-ticket frontend drives the item. The Master asks in its own session and records
-the operator's exact answer on the child's ticket. Verify that record before
+While the Master that assigned the item is live, send it reserved questions even
+when the ticket frontend drives the item. The Master asks in its own session and
+records the question and the operator's exact answer on the child's ticket. Verify that record before
 relying on the relay (CD-0243 D2); it is not an answer through the frontend.
 
 ## Frontend-started sessions open no dialog
 
 A session the ticket frontend spawns or retriggers with the host question tool
-refused never opens an interactive dialog. Without a Master, the session
+refused never opens an interactive dialog. Without a live Master, the session
 publishes operator questions, including reserved approvals, as comments on the
 linked Linear issue under the mention rule above. An instruction that switches the asking route
 does not lift this mode: the launch configuration that started the session

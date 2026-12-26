@@ -229,9 +229,9 @@ plain verb as the status.
 
 ## When a Master assigns your item
 
-The assignment is a reference, not a contract. You own the item through
-deployment. Send your Master questions with evidence; do not ask here. Act on a
-relayed answer only through the question and exact operator words on your ticket.
+The assignment is a reference, not a contract; you own the item. While your Master is
+live, send it questions with evidence; do not ask here. Act on a relayed answer
+only through the question and exact operator words on your ticket.
 Report start, blocked, merged and deployed with links.
 
 # Primary conduct

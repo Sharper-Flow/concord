@@ -168,8 +168,8 @@ belong to agents under CD-0243 D3.
 The UI/UX class includes approval of a development preview of the final candidate before it is pushed to a shared remote or merged ([CD-0242 D9](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d9-verification-owns-proof-completion-records-delivery)).
 
 The agent sends its recommendation and material risks with each reserved question.
-A Master assigned to direct the agent routes it under CD-0243 D2; without a
-Master, the agent asks the operator directly.
+The live Master that assigned the agent routes it under CD-0243 D2; without one,
+the agent asks the operator directly.
 An advisor supplies a second opinion, not operator approval. A spawned review
 subagent counts as external review, with required checks and evidence intact.
 

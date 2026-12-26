@@ -14,8 +14,8 @@ __pycache__/
 .idea/
 .vscode/
 
-# Concord-Planner writes research notes and prototypes here; they are never
-# repository content.
+# Concord-Planner and Concord-Master write notes and prototypes here; they are
+# never repository content.
 /.planning/
 
 # Host agent tooling writes package manifests, dependencies, and plugin

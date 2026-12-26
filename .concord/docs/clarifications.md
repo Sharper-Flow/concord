@@ -146,7 +146,7 @@ re-litigate them silently.
   record stores a vendor documentation locator, never vendor content.
 - **Effect:** the outside-tool boundary is
   [CD-0250](../law/decisions/CD-0250-outside-tools-stay-in-host-or-product-configuration.md);
-  lgrep and vision stay in host or Product configuration.
+  outside tools stay in host or Product configuration.
 
 ---
 
@@ -276,13 +276,13 @@ re-litigate them silently.
 
 ## Medium — resolve as they come up
 
-### C8. lgrep / vision (Accepted 2026-11-03)
+### C8. Outside tools (Accepted 2026-11-03)
 - **Decision:** [CD-0250](../law/decisions/CD-0250-outside-tools-stay-in-host-or-product-configuration.md)
   governs: outside tools reach Concord agents only through host or Product
   configuration, and Concord adds no tool-specific code, store state, CLI
   verb, contract, generated-profile rule, shipped skill or helper
   integration for them. Concord never owns, swallows, or product-scopes
-  lgrep or vision.
+  an outside tool.
 
 ### C9. Capability-placement rubric enforcement
 - **Question:** Structural (blocks misplaced capabilities) or advisory + recorded?

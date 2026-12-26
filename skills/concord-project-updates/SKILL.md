@@ -35,12 +35,12 @@ After:
 
 ## Put each fact with its owner
 
-The coordination project's description holds the current assigned scope,
-cross-stream dependencies, sequencing, directives and drain summary. Project
+A project's description holds its current scope, cross-stream dependencies and
+sequencing. Project
 status updates cover only progress, major completions, operator-facing blockers
 and achievements of the project as a whole, not the owner's completion report.
 Do not use status updates for routine
-assignments, acknowledgements, drain records, approval quotes, per-item status
+assignments, acknowledgements, approval quotes, per-item status
 or coordination directives. Link owning delivery records instead of copying
 their requirements, evidence or status lists.
 

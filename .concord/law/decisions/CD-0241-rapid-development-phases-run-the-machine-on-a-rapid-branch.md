@@ -36,7 +36,6 @@
 Per-change full CI cycles bottleneck rapid development. This decision records
 the operator-approved staged gate for a declared rapid-development phase.
 Git's current commit (HEAD) identifies its current branch tip.
-The release train engineer (RTE) checks the approved text before merge.
 
 ## Decision
 
@@ -75,6 +74,6 @@ selection.
 
 ## Verification
 
-- The operator approved the title wording and D1–D5 as written. RTE review
+- The operator approved the title wording and D1–D5 as written. Independent review
   compares those bytes with the approved text and checks that the surrounding
   sections add no normative text.

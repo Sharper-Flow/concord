@@ -74,10 +74,9 @@
 
 ## Context
 
-Concord's approval rules stop routine engineering and work management, route
-operator decisions to the release train engineer (RTE), and treat the Planner as a research assistant
-rather than an assistant Product Owner. The operator wants self-sufficient
-agents and a defined set of decisions reserved to the operator.
+Concord separates item delivery, coordination, backlog shaping and reserved
+operator decisions. The approvals above refer to the original text and Linear
+write split, not the Master revision.
 
 ## Decision
 
@@ -87,10 +86,11 @@ agents and a defined set of decisions reserved to the operator.
 - **Concord Agent:** the agent session that owns an assigned item from
   investigation through delivery, including design, implementation, tests,
   review, law, publication, CI follow-through, and planning records.
-- **Concord-RTE:** the optional release train engineer. Coordinates concurrent
-  agents and work, resolves sequencing conflicts, relays facts, and reports
-  delivery status. It does not approve or accept another agent's work or decide
-  an operator-reserved choice.
+- **Concord-Master:** an optional standing session that owns one larger outcome.
+  It stays in the main checkout on the default branch and directs child Concord
+  Agents, which do all repository work. It keeps one Linear project labelled
+  `Master-Session`. Masters coordinate directly and never approve or accept
+  another agent's work.
 - **Concord-Planner:** the optional assistant Product Owner. Helps the operator
   investigate needs, refine product direction, and maintain an actionable
   backlog. Proposals are not operator decisions. The Planner does not approve
@@ -100,12 +100,14 @@ Linear writes follow this split:
 
 - The Concord agent owns its own item's issue.
 - The Planner owns backlog shaping and creates tickets the operator approves.
-- The RTE corrects stale status and links, and never changes scope.
+- The Master keeps its project current, files tickets within its outcome, and
+  corrects stale status and links without changing child item scope. D2 governs
+  recording relayed decisions.
 
-A Concord Agent needs neither an RTE nor a Planner to complete its work. It
-contacts the RTE for coordination, not permission. It uses an advisor subagent
-for a second opinion. A spawned review subagent counts as external review;
-required checks, review scope, and evidence binding still apply.
+A Concord Agent needs neither a Master nor a Planner to complete its work.
+It uses an advisor subagent for a second opinion. A spawned review subagent
+counts as external review; required checks, review scope, and evidence binding
+still apply.
 
 ### D2. The operator approves six classes of decision
 
@@ -134,9 +136,14 @@ required checks, review scope, and evidence binding still apply.
    commitments on the operator's behalf.
 
 Every applicable class counts. An exemption from one class does not waive
-another. The agent brings these decisions directly to the operator, with its
-recommendation and material risks. Neither an RTE, a Planner, an advisor, nor a
-reviewer can supply the operator's approval.
+another. An agent brings its recommendation, evidence and material risks
+with a reserved question. Without a live assigning Master it asks the operator
+directly. A child sends the question to its live assigning Master, which asks in
+its own session, one question at a time, and records the question, any version
+shown and the operator's exact words on the child's ticket. A relayed answer
+binds the child only through that record.
+Neither a Master, a Planner, an advisor, nor a reviewer can supply the operator's
+approval.
 
 ### D3. Decisions outside those classes belong to agents
 
@@ -204,7 +211,7 @@ required-review checks.
 | CD-0013 D11 | Conversational operator decisions and routine actions |
 | CD-0006 D5, D10; CD-0159 D4; CD-0218 D1; CD-0222 D1, D4, D5 | Law mandates and enactment require approval only under D2 |
 | CD-0122; CD-0198; CD-0217; CD-0222 D6; CD-0229 | Operator consent for their operations applies only under D2; D5 governs recovery |
-| CD-0154 D2 | Four roles, optional RTE and Planner, direct operator routing |
+| CD-0154 D2 | Four roles, optional Master and Planner, reserved-question routing |
 | TS1, TS4, TS9 contracts; TS5 §5; clarifications TS1–TS9 binding; PM9 contract | Retained approval gaps for overlap, cancellation, removal, repair, and reconciliation apply only under D2 |
 
 An operation that grants access
@@ -261,7 +268,7 @@ requirements.
 
 - Keep serious law, routine preferences, and irreversible loss as separate
   approval classes. The operator reserved the six classes in D2 instead.
-- Let the RTE decide operator choices. Coordination is not operator authority.
+- Let a Master decide operator choices. Coordination is not operator authority.
 - Require approval for every paid request or ordinary Concord write. That
   would make normal execution depend on repeated operator intervention.
 - Keep an absolute data-safety veto. The operator may approve an explained

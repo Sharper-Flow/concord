@@ -2991,10 +2991,10 @@ esac''',
         generated = {path.name for path in (SCRIPT.parents[1] / ".opencode" / "agents").glob(installer.AGENT_GLOB)}
         self.assertEqual(set(installer.AGENT_FILES), generated)
         # The glob admits both named primary files: the prefix-free
-        # Concord.md as well as the hyphenated Concord-RTE.md.
-        for name in ("Concord.md", "Concord-RTE.md", "Concord-Planner.md", "concord-design.md"):
+        # Concord.md as well as the hyphenated Concord-Master.md.
+        for name in ("Concord.md", "Concord-Master.md", "Concord-Planner.md", "concord-design.md"):
             self.assertTrue(fnmatch.fnmatch(name, installer.AGENT_GLOB), name)
-        self.assertIn("Concord-RTE.md", installer.AGENT_FILES)
+        self.assertIn("Concord-Master.md", installer.AGENT_FILES)
         self.assertIn("Concord.md", installer.AGENT_FILES)
         self.assertIn("Concord-Planner.md", installer.AGENT_FILES)
         self.assertIn("concord-review.md", installer.AGENT_FILES)
@@ -3004,8 +3004,8 @@ esac''',
         self.assertIn("concord-design.md", installer.AGENT_FILES)
         self.assertNotIn("concord-coordinator.md", installer.AGENT_FILES)
         self.assertNotIn("concord-operator.md", installer.AGENT_FILES)
-        self.assertNotIn("concord-rte.md", installer.AGENT_FILES)
-        self.assertNotIn("concord-RTE.md", installer.AGENT_FILES)
+        self.assertNotIn("concord-master.md", installer.AGENT_FILES)
+        self.assertNotIn("concord-Master.md", installer.AGENT_FILES)
 
     def test_planner_is_placed_and_removed_as_managed_beside_user_profiles(self) -> None:
         # Planner joins through the managed-agent path: an upgrade places it,
@@ -3127,14 +3127,14 @@ esac''',
 
     # The old and new agent names swap in one installer transaction: both
     # retired files (concord-coordinator.md and concord-operator.md) are
-    # removed exactly when Concord-RTE.md and Concord.md are placed, the
+    # removed exactly when Concord-Master.md and Concord.md are placed, the
     # rollback restores both retired files and removes both introduced ones,
     # and host-authored copies of either new name still refuse the upgrade
     # whole (the collision tests above).
 
     def test_upgrade_replaces_both_retired_profiles_with_both_new_names(self) -> None:
         previous = (
-            tuple(name for name in installer.AGENT_FILES if name not in ("Concord-RTE.md", "Concord.md"))
+            tuple(name for name in installer.AGENT_FILES if name not in ("Concord-Master.md", "Concord.md"))
             + ("concord-coordinator.md", "concord-operator.md")
         )
         agents_dir = self.root / "config" / "opencode" / "agents"
@@ -3143,11 +3143,11 @@ esac''',
         self.assertEqual(installed.returncode, 0, installed.stderr)
         retired_coordinator = agents_dir / "concord-coordinator.md"
         retired_operator = agents_dir / "concord-operator.md"
-        introduced_rte = agents_dir / "Concord-RTE.md"
+        introduced_master = agents_dir / "Concord-Master.md"
         introduced_concord = agents_dir / "Concord.md"
         self.assertEqual(retired_coordinator.read_text(encoding="utf-8"), "agent:concord-coordinator.md:old\n")
         self.assertEqual(retired_operator.read_text(encoding="utf-8"), "agent:concord-operator.md:old\n")
-        self.assertFalse(introduced_rte.exists())
+        self.assertFalse(introduced_master.exists())
         self.assertFalse(introduced_concord.exists())
 
         self.make_release("v2.0.0", marker="new")
@@ -3155,25 +3155,25 @@ esac''',
         self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
         self.assertFalse(retired_coordinator.exists())
         self.assertFalse(retired_operator.exists())
-        self.assertEqual(introduced_rte.read_text(encoding="utf-8"), "agent:Concord-RTE.md:new\n")
+        self.assertEqual(introduced_master.read_text(encoding="utf-8"), "agent:Concord-Master.md:new\n")
         self.assertEqual(introduced_concord.read_text(encoding="utf-8"), "agent:Concord.md:new\n")
         # The shipped names have no aliases: neither a lowercase nor a
         # wrong-case spelling of either new name is placed centrally.
-        self.assertFalse((agents_dir / "concord-rte.md").exists())
-        self.assertFalse((agents_dir / "concord-RTE.md").exists())
+        self.assertFalse((agents_dir / "concord-master.md").exists())
+        self.assertFalse((agents_dir / "concord-Master.md").exists())
         self.assertFalse((agents_dir / "concord.md").exists())
         manifest = json.loads((self.root / "data" / "concord" / installer.MANIFEST_NAME).read_text(encoding="utf-8"))
         self.assertNotIn("concord-coordinator.md", manifest["agent_files"])
         self.assertNotIn("concord-operator.md", manifest["agent_files"])
-        self.assertIn("Concord-RTE.md", manifest["agent_files"])
+        self.assertIn("Concord-Master.md", manifest["agent_files"])
         self.assertIn("Concord.md", manifest["agent_files"])
-        self.assertNotIn("concord-rte.md", manifest["agent_files"])
-        self.assertNotIn("concord-RTE.md", manifest["agent_files"])
+        self.assertNotIn("concord-master.md", manifest["agent_files"])
+        self.assertNotIn("concord-Master.md", manifest["agent_files"])
         self.assertNotIn("concord.md", manifest["agent_files"])
 
     def test_upgrade_rollback_restores_both_retired_files_and_removes_both_new_names(self) -> None:
         previous = (
-            tuple(name for name in installer.AGENT_FILES if name not in ("Concord-RTE.md", "Concord.md"))
+            tuple(name for name in installer.AGENT_FILES if name not in ("Concord-Master.md", "Concord.md"))
             + ("concord-coordinator.md", "concord-operator.md")
         )
         agents_dir = self.root / "config" / "opencode" / "agents"
@@ -3182,7 +3182,7 @@ esac''',
         self.assertEqual(installed.returncode, 0, installed.stderr)
         retired_coordinator = agents_dir / "concord-coordinator.md"
         retired_operator = agents_dir / "concord-operator.md"
-        introduced_rte = agents_dir / "Concord-RTE.md"
+        introduced_master = agents_dir / "Concord-Master.md"
         introduced_concord = agents_dir / "Concord.md"
         old_coordinator = retired_coordinator.read_bytes()
         old_operator = retired_operator.read_bytes()
@@ -3197,7 +3197,7 @@ esac''',
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
         self.assertEqual(retired_coordinator.read_bytes(), old_coordinator)
         self.assertEqual(retired_operator.read_bytes(), old_operator)
-        self.assertFalse(introduced_rte.exists())
+        self.assertFalse(introduced_master.exists())
         self.assertFalse(introduced_concord.exists())
         self.assertIn('"version": "v1.0.0"', recovered.stdout)
 

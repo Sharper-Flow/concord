@@ -17,7 +17,7 @@ WORKFLOW_TEMPLATES = ROOT / "contracts/workflow-step-templates.v1.json"
 # Conduct only primary sessions perform ships inside the generated primary
 # profiles, never in the shared corpus every agent loads (CD-0063 D2).
 PRIMARY_CONDUCT = ROOT / ".concord/roles/primary-conduct.md"
-PRIMARY_PROFILE_IDS = ("Concord-RTE", "Concord", "Concord-Planner")
+PRIMARY_PROFILE_IDS = ("Concord-Master", "Concord", "Concord-Planner")
 STEP_HELPER_IDS = ("concord-review", "concord-verify", "concord-implement", "concord-design", "concord-research")
 STEP_HELPER_TASKS = {
     "concord-review": {"concord-review"},
@@ -457,6 +457,7 @@ def primary_projection(profile: dict, role_source: str) -> str:
 
 
 PRIMARY_PROFILE_REFUSAL_BOUNDARIES = {
+    "Concord-Master": "this coordination profile holds no Concord tool that writes work state; the child Concord agent owns managed work",
     "Concord-Planner": "this research and planning profile holds no Concord tool that writes work state; start or advance managed work from Concord",
     "concord-review": "this native review helper holds no Concord tool that writes work state; return findings and uncommitted repairs to the caller",
     "concord-verify": "this native test-only helper holds no Concord tool that writes work state; return test results and completed-CI findings to the caller",

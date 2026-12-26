@@ -167,8 +167,9 @@ belong to agents under CD-0243 D3.
 
 The UI/UX class includes approval of a development preview of the final candidate before it is pushed to a shared remote or merged ([CD-0242 D9](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d9-verification-owns-proof-completion-records-delivery)).
 
-The agent asks the operator directly, with its recommendation and material
-risks. The release train engineer (RTE) coordinates dependencies; it does not decide operator choices.
+The agent sends its recommendation and material risks with each reserved question.
+The live Master that assigned the agent routes it under CD-0243 D2; without one,
+the agent asks the operator directly.
 An advisor supplies a second opinion, not operator approval. A spawned review
 subagent counts as external review, with required checks and evidence intact.
 
@@ -224,13 +225,13 @@ Work outside the workflow has no Concord workflow authority or evidence under
 CD-0122 D1. Its pull request's independent review and required CI carry D4's
 judgments.
 
-P5 uses the existing operator boundary: the agent asks the operator directly
-when the choice falls within a CD-0243 D2 class. Whether a class applies
+P5 uses the existing operator boundary: a choice within a CD-0243 D2 class
+reaches the operator by D5's route. Whether a class applies
 remains a review judgment.
 
-U and A2 row 7 use the existing operator boundary. The agent asks the operator
-directly for preview and early visual-design approval under CD-0242 D9 and
-records the answer in the existing work record. They do not prove approval of a final
+U and A2 row 7 use the existing operator boundary. Preview and early
+visual-design approval under CD-0242 D9 reaches the operator by D5's route, and
+the agent records the answer in the existing work record. They do not prove approval of a final
 preview or mockup, renewed approval of a changed experience, or interception of
 a Git push or merge.
 

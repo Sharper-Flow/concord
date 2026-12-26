@@ -74,7 +74,7 @@ those choices in OpenCode; Concord does not select models automatically.
 | Role or helper | Workflow stage | Responsibility |
 |---|---|---|
 | `Concord` | End to end | Primary coordinator; drives one work item with the operator |
-| `Concord-RTE` | Coordination | Optional; sequences multi-session dependencies |
+| `Concord-Master` | Coordination | Optional; directs Concord Agents toward one outcome from the default branch and relays reserved questions |
 | `Concord-Planner` | Planning (outside the managed workflow) | Optional; structures requirements and backlog refinement |
 | `concord-research` | Diagnose (Fix) · investigate (Research) | Investigates root causes and framed research questions |
 | `concord-design` | Implement (visual slices) · planning mocks | Builds UI changes, wireframes, and versioned previews; UI/UX approval stays with the operator |

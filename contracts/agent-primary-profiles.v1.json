@@ -3,14 +3,11 @@
   "registry": "agent_primary_profiles",
   "profiles": [
     {
-      "id": "Concord-RTE",
-      "standing_load_budget_bytes": 107531,
-      "description": "Concord-RTE — optional delivery coordination; sequences concrete conflicts, keeps planning current, and reports ship status. Item owners deliver; the operator decides reserved matters.",
-      "role_source": ".concord/roles/rte.md",
+      "id": "Concord-Master",
+      "standing_load_budget_bytes": 46965,
+      "description": "Concord-Master — optional standing session; directs child Concord Agents toward one outcome and relays their reserved questions to the operator. Does not do repository work.",
+      "role_source": ".concord/roles/master.md",
       "tools": {
-        "edit": "allow",
-        "write": "allow",
-        "patch": "allow",
         "glob": "allow",
         "grep": "allow",
         "question": "allow",
@@ -18,19 +15,62 @@
         "skill": "allow",
         "webfetch": "allow"
       },
+      "edit": [
+        {"pattern": "*", "action": "deny"},
+        {"pattern": ".planning/*", "action": "allow"},
+        {"pattern": "*/HEAD", "action": "deny"},
+        {"pattern": "*.git/*", "action": "deny"}
+      ],
       "bash": [
         {"pattern": "sudo *", "action": "deny"},
-        {"pattern": "rm -rf / *", "action": "deny"}
+        {"pattern": "rm -rf / *", "action": "deny"},
+        {"pattern": "git commit *", "action": "deny"},
+        {"pattern": "git -* commit *", "action": "deny"},
+        {"pattern": "git cherry-pick *", "action": "deny"},
+        {"pattern": "git -* cherry-pick *", "action": "deny"},
+        {"pattern": "git revert *", "action": "deny"},
+        {"pattern": "git -* revert *", "action": "deny"},
+        {"pattern": "git am *", "action": "deny"},
+        {"pattern": "git -* am *", "action": "deny"},
+        {"pattern": "git push *", "action": "deny"},
+        {"pattern": "git -* push *", "action": "deny"},
+        {"pattern": "git merge *", "action": "deny"},
+        {"pattern": "git -* merge *", "action": "deny"},
+        {"pattern": "git rebase *", "action": "deny"},
+        {"pattern": "git -* rebase *", "action": "deny"},
+        {"pattern": "git tag *", "action": "deny"},
+        {"pattern": "git -* tag *", "action": "deny"},
+        {"pattern": "gh pr *", "action": "deny"},
+        {"pattern": "gh -* pr *", "action": "deny"},
+        {"pattern": "gh release *", "action": "deny"},
+        {"pattern": "gh -* release *", "action": "deny"},
+        {"pattern": "gh api *", "action": "deny"},
+        {"pattern": "gh -* api *", "action": "deny"},
+        {"pattern": "gh workflow run *", "action": "deny"},
+        {"pattern": "gh -* workflow run *", "action": "deny"},
+        {"pattern": "gh pr view *", "action": "allow"},
+        {"pattern": "gh pr list *", "action": "allow"},
+        {"pattern": "gh pr checks *", "action": "allow"},
+        {"pattern": "gh pr diff *", "action": "allow"},
+        {"pattern": "gh release list *", "action": "allow"},
+        {"pattern": "gh release view *", "action": "allow"}
       ],
       "task": [
-        {"pattern": "*", "action": "allow"}
+        {"pattern": "*", "action": "deny"},
+        {"pattern": "concord-explore", "action": "allow"},
+        {"pattern": "concord-lookup", "action": "allow"},
+        {"pattern": "concord-advisor", "action": "allow"}
       ],
-      "denied_concord_tools": []
+      "denied_concord_tools": [
+        "concord_work_define",
+        "concord_work_relate",
+        "concord_work_transition"
+      ]
     },
     {
       "id": "Concord",
       "standing_load_budget_bytes": 94919,
-      "description": "Concord — self-sufficient primary agent; owns design, engineering, tests, review, law, publication, CI, deployment, and planning for its item. No RTE session required.",
+      "description": "Concord — self-sufficient primary agent; owns design, engineering, tests, review, law, publication, CI, deployment, and planning for its item.",
       "role_source": ".concord/roles/concord.md",
       "tools": {
         "edit": "allow",
@@ -54,7 +94,7 @@
     },
     {
       "id": "Concord-Planner",
-      "standing_load_budget_bytes": 46286,
+      "standing_load_budget_bytes": 44907,
       "description": "Concord-Planner — optional research and backlog refinement; reads code and law, writes only under .planning/, and updates Linear within approved scope. Never edits other files, publishes, or advances managed work.",
       "role_source": ".concord/roles/planner.md",
       "tools": {

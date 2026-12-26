@@ -370,7 +370,7 @@ class ProfileTests(unittest.TestCase):
     def test_primary_role_map_has_exact_population(self):
         text = generator.primary_ts_projection(self.profiles, self.manifest)
         data = json.JSONDecoder().raw_decode(text.split(" = ", 1)[1])[0]
-        self.assertEqual(set(data), {"Concord", "Concord-RTE", "Concord-Planner", "concord-explore", "concord-lookup", "concord-advisor", "concord-review", "concord-verify", "concord-implement", "concord-research", "concord-design"})
+        self.assertEqual(set(data), {"Concord", "Concord-Master", "Concord-Planner", "concord-explore", "concord-lookup", "concord-advisor", "concord-review", "concord-verify", "concord-implement", "concord-research", "concord-design"})
         for utility in self.manifest["utilities"]:
             self.assertEqual(data[f"concord-{utility['id']}"]["tools"], generator.concord_tool_ids())
 
@@ -455,7 +455,7 @@ class ProfileTests(unittest.TestCase):
         driver_tasks = checks.permission_rules(checks.split_frontmatter(generator.primary_projection(driver, "Role\n")), "task")
         self.assertEqual(checks.evaluate(driver_tasks, "concord-research"), "allow")
         for other in self.profiles["profiles"]:
-            if other["id"] in (*generator.STEP_HELPER_IDS, "Concord-Planner"):
+            if other["id"] in (*generator.STEP_HELPER_IDS, "Concord-Master", "Concord-Planner"):
                 rules = [(rule["pattern"], rule["action"]) for rule in other["task"]]
                 self.assertEqual(checks.evaluate(rules, "concord-research"), "allow" if other["id"] == "concord-research" else "deny", other["id"])
 
@@ -494,7 +494,7 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(checks.evaluate(tasks, agent), "deny", agent)
         for other in self.profiles["profiles"]:
             rules = [(rule["pattern"], rule["action"]) for rule in other["task"]]
-            expected = "allow" if other["id"] in ("Concord", "Concord-RTE", "concord-implement", "concord-design") else "deny"
+            expected = "allow" if other["id"] in ("Concord", "concord-implement", "concord-design") else "deny"
             self.assertEqual(checks.evaluate(rules, "concord-design"), expected, other["id"])
 
     def test_implementer_effective_permissions(self):

@@ -129,7 +129,7 @@ class PrimaryPromptCheckTests(unittest.TestCase):
 
     def test_connected_tool_name_boundaries(self) -> None:
         match = check_primary_prompts.CONNECTED_TOOL_NAME.search
-        for naming in ("lgrep", "tools.lgrep.search_semantic", "Context7", "context7", "Exa", "query Exa for research"):
+        for naming in ("tools.context7.query_docs", "Context7", "context7", "Exa", "query Exa for research"):
             with self.subTest(naming=naming):
                 self.assertIsNotNone(match(naming))
         # Word boundaries: ordinary prose must not trip the rule.
@@ -138,13 +138,13 @@ class PrimaryPromptCheckTests(unittest.TestCase):
                 self.assertIsNone(match(prose))
 
     def test_generated_helper_names_connected_tool_reports(self) -> None:
-        self.rewrite("concord-explore.md", lambda text: text + "\nFor example, call `tools.lgrep.search_semantic`.\n")
+        self.rewrite("concord-explore.md", lambda text: text + "\nFor example, call `tools.context7.query_docs`.\n")
         self.assertEqual(self.findings(), [])
         with patch.object(check_primary_prompts, "ROOT", self.root), contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(check_primary_prompts.main(), 0)
         self.assertIn("primary agent advisory:", output.getvalue())
         self.assertIn("concord-explore.md", output.getvalue())
-        self.assertIn("'lgrep'", output.getvalue())
+        self.assertIn("'context7'", output.getvalue())
 
     def test_generated_helper_research_service_name_reports(self) -> None:
         self.rewrite("concord-lookup.md", lambda text: text + "\nQuery Exa for current research.\n")

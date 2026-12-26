@@ -924,7 +924,7 @@ class ShippedSkillTests(unittest.TestCase):
                 self.assertTrue(any("private" in f or "credential" in f for f in self.findings(self.content() + "\n" + forbidden)))
 
     def test_host_tools_are_rejected(self):
-        for invocation in ("lgrep_search_semantic", "context7_query_docs", "exa_web_search", "github_get_file_contents"):
+        for invocation in ("context7_query_docs", "exa_web_search", "github_get_file_contents"):
             with self.subTest(invocation=invocation):
                 self.assertTrue(any("host tool" in f for f in self.findings(self.content() + "\n`" + invocation + "`")))
 

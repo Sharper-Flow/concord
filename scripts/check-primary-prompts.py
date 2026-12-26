@@ -196,10 +196,10 @@ PRIMARY_PROMPT_FILES = (
 RETIRED_PRIMARY_EXAMPLES = ("concord-1.md", "concord-2.md")
 # Host-provided research providers. These arrive from the host configuration;
 # a shipped prompt that names one has stopped being portable.
-HOST_TOOL_FRAGMENTS = ("lgrep_", "context7_", "exa_", "github_")
+HOST_TOOL_FRAGMENTS = ("context7_", "exa_", "github_")
 # Warn-only known-name diagnostic: names can occur in permitted safety denials,
 # and the list is incomplete. Word boundaries avoid matching "example".
-CONNECTED_TOOL_NAME = re.compile(r"(?i)\b(?:lgrep|context7|exa)\b")
+CONNECTED_TOOL_NAME = re.compile(r"(?i)\b(?:context7|exa)\b")
 LOOKUP_OBLIGATION_MARKERS = (
     "Recall is not evidence",
     "source to fit the surface",

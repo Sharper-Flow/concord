@@ -573,49 +573,42 @@ requires a decision and quote the answer in the ordinary workflow step record.
 The quotation supplies context, not authentication or mutation authority.
 The core does not interpret it as a grant.
 
-While the Master that assigned a child is live, CD-0243 D2 routes the child's
-reserved questions to it regardless of how the item is driven. The Master asks in
-its own session. Before relying on a relayed answer, the child verifies the
-Master-recorded question and exact operator answer on its ticket, then quotes the
-answer in the ordinary step record. This records a
-decision already made by the operator, not an approval by the ticket frontend.
+While the Master that assigned a child is live, CD-0243 D2 routes the
+child's reserved questions to it, whichever route the operator directed for
+the item. The Master asks in its own session. Before relying on a relayed
+answer, the child verifies the Master-recorded question and exact operator
+answer on its ticket, then quotes the answer in the ordinary step record.
+This records a decision already made by the operator, not an approval
+through the Linear route.
 
-A host-supplied asynchronous ticket frontend is a second admitted question
-route. The shipped asking guidance selects the route by how the item is
-driven: an agent spawned, retriggered or instructed through the frontend asks
-there; an agent driven directly asks through the host question tool; an
-explicit operator instruction switches the route. Independent questions from one
-step may share one ticket comment; questions that depend on earlier answers stay
-sequential. Questions are
-published on the work item's linked Linear issue through the frontend's
-tools; the affected step stays incomplete and the agent may end its process,
-because the published comment, the incomplete step and the resume read are
-the durable wait. A retrigger starts a resuming session through the host.
-The resuming session reads everything that changed on
-the linked issue since its questions were posted — comments, including
-discussion among users, and description edits — through the frontend's tools,
-relates answers to the outstanding questions, and records the resulting
-decisions in the ordinary step record. The retrigger itself is not an answer
+A comment on the work item's linked Linear issue is the second admitted
+question route. An agent uses it when the operator explicitly directs it;
+otherwise the agent asks through the host question tool. A later explicit
+operator instruction switches the route. Independent questions from one step
+may share one comment; questions that depend on earlier answers stay
+sequential. The affected step stays incomplete and the agent may end its
+process, because the published comment, the incomplete step and the resume
+read are the durable wait. An answer in Linear starts no session: the
+operator or the Master that assigned the work reopens one. The resuming
+session reads everything that changed on the linked issue since its
+questions were posted — comments, including discussion among users, and
+description edits — through the Linear MCP server
+([CD-0213](../decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md)
+D1), relates answers to the outstanding questions, and records the resulting
+decisions in the ordinary step record. Reopening a session is not an answer
 and not permission to advance, and missing or ambiguous answers leave the
-decision unresolved. An answer's authority comes from its author, not its
-text: a reserved approval (CD-0243 D2 classes and operator-only reservations)
-may be decided through the frontend only when the frontend attributes the
-answer to the answering operator's own identity, which requires agents to post under
-their own identity; that identity is host-side work, the core builds no
-author-verification path, and until it lands reserved-approval questions and
-their answers stay with the host question tool whatever route the item uses.
-For agents without a live Master, a host launch configuration may start a session
-with the host question tool refused, the mode a ticket frontend starts its
-sessions in. There the
-reserved-approval question publishes through the frontend under the same
-author rule: the answer decides it only when the frontend attributes that
-answer to the operator's own identity, and until that attribution exists the
-answer is context and the approval stays undecided until the operator decides
-it through a route that carries the decision. The clause above binds every
-session whose host question tool it can open.
-No adapter or store question route substitutes for either admitted route, and
-the core adds
-no question projection, pause state or selection envelope for either.
+decision unresolved.
+
+An answer's authority comes from its author, not its text: a reserved
+approval (CD-0243 D2 classes and operator-only reservations) may be decided
+in Linear only when Linear attributes the answer to the answering operator's
+own identity, which requires agents to post under their own identity.
+Otherwise the answer is context and the approval stays undecided. That
+identity is host-side work, the core builds no author-verification path, and
+until it lands reserved-approval questions and their answers stay with the
+host question tool whatever route the item uses. No adapter or store
+question route substitutes for either admitted route, and the core adds no
+question projection, pause state or selection envelope for either.
 
 An upgrade that removes a step kind first takes the existing verified snapshot.
 It preserves ordinary checkpoint rows and their constraints, mapping the retired

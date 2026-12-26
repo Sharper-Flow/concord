@@ -113,10 +113,6 @@ SKILL_REFERENCES = {
         "admission": ".concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md",
         "approval": ".concord/law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md",
     },
-    "concord-ticket-frontend": {
-        "admission": ".concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md",
-        "questions": ".concord/law/specs/workflow-engine-contract.md",
-    },
     "concord-multi-repository": {
         "admission": ".concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md",
         "sessions": ".concord/law/decisions/CD-0178-each-repository-gets-its-own-coordinator-session.md",
@@ -136,6 +132,7 @@ SKILL_REFERENCES = {
     "concord-ticket-writing": {
         "admission": ".concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md",
         "planning": ".concord/law/decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md",
+        "questions": ".concord/law/specs/workflow-engine-contract.md",
     },
     "concord-project-updates": {
         "admission": ".concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md",

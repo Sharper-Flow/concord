@@ -8,7 +8,7 @@ routeDeclaration("resumes clarification after a ticket exchange", async () => {
   const previous = process.env.TEST_CONCORD_TICKET_CASE
   process.env.TEST_CONCORD_TICKET_CASE = "^resumes clarification after a ticket exchange$"
   try {
-    const result = await runOwnedSuite(join(import.meta.dir, "ticket_frontend_clarification_end_to_end.case.ts"))
+    const result = await runOwnedSuite(join(import.meta.dir, "linear_clarification_end_to_end.case.ts"))
     expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(0)
   } finally {
     if (previous === undefined) delete process.env.TEST_CONCORD_TICKET_CASE

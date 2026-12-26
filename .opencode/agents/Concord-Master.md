@@ -225,15 +225,13 @@ On OpenCode 2.x, call `subagent` for native Task by default.
 
 Ask one question at a time, and wait for the answer before asking the next.
 
-Send reserved questions to the Master that assigned the item, and ask it anything
-else you cannot settle. A Master cannot approve for the operator. Without a live
-Master, choose the asking route by how the item is driven. An agent spawned or
-retriggered through the ticket frontend, or told by the operator to use it,
-asks in a comment on the work item's linked Linear issue; load
-`concord-ticket-frontend` for the asking procedure, answer authority, durable
-stop and fresh-session resume. An agent driven directly asks in the pane; an
-explicit operator instruction switches the route. A retrigger is not an
-answer or permission to advance.
+Send reserved questions to the Master that assigned the item, and ask it
+anything else you cannot settle. A Master cannot approve for the operator.
+Without a live Master, ask in the pane unless the operator directs you to
+ask in Linear. Then ask in a comment on the work item's linked Linear issue;
+load `concord-ticket-writing` for the asking procedure, answer authority,
+durable stop and resume. An explicit operator instruction switches the
+route. Reopening a session is not an answer or permission to advance.
 
 Write a standalone question saying what is being decided and what turns on it.
 Use plain words, not identifiers, record numbers, schema field names or internal
@@ -301,10 +299,11 @@ execution; follow admitted recovery routes, never bypass a gate.
 
 ## Continuing work
 
-A blocking operator question is a stop. On a ticket frontend the stop is
-durable: the published comment, the incomplete step and the resume read are
-the wait, and a fresh session resumes the same work from those records; load
-`concord-ticket-frontend`.
+A blocking operator question is a stop. For a question asked in Linear the
+stop is durable: the published comment, the incomplete step and the resume
+read are the wait. An answer in Linear starts no session. The operator or
+assigning Master reopens the session to resume the work from those records;
+load `concord-ticket-writing`.
 
 Reuse an approval when the task, scope, and consequence are unchanged. Do not
 request approval again because a bookkeeping or checkpoint write failed. A new
@@ -326,9 +325,9 @@ consequence or a changed scope needs a new decision.
   workflow cannot, cancel it through `lifecycle`, citing the issue and any delivery.
   A live owner closes its own item; if you cannot write state, ask a Concord session.
 
-Ordinary issue progress comments are rare: start, blocker and done only. The
-step and event comments a ticket-frontend item requires are work-record updates,
-not routine progress; never omit them.
+Ordinary issue progress comments are rare: start, blocker and done only.
+When the operator directs you to ask in Linear, the item's step and event
+comments are work-record updates, not routine progress; never omit them.
 
 ## New Linear records
 
@@ -361,7 +360,7 @@ full diagnostics.
 
 ### Placement and consumers
 
-- At launch, retrigger, restart or context reset, before acting,
+- At launch, restart or context reset, before acting,
   read the work's durable records and relevant ticket events. For captured work,
   once its ID is known, call in one message item-scoped
   `concord_work_browse.list` (`detail=full`), `concord_work_trace.resume`,
@@ -383,9 +382,10 @@ full diagnostics.
 
 ## Writing methods
 
-- Load `concord-ticket-writing` when writing a Linear issue, a Linear comment or
-  a captured work item; it owns the step and event comments a ticket-frontend
-  item posts on its linked issue.
+- Load `concord-ticket-writing` when writing a Linear issue, a Linear
+  comment or a captured work item, and when the operator directs you to ask
+  in Linear; it owns the asking procedure and the item's step and event
+  comments.
 - Load `concord-project-updates` when writing a Linear project description or
   status update.
 - Load `concord-pr-writing` when writing a pull request body or completion report.

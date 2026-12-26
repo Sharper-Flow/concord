@@ -1078,7 +1078,7 @@ class MethodSkillTests(unittest.TestCase):
     # concord-project-updates, concord-adhoc-run and other original Concord skills carry the
     # repository license.
     UPSTREAM_ADAPTED_SKILLS = (frozenset(NAMES) | {"concord-law-writing"}) - {"concord-project-updates", "concord-diagram-writing", "concord-adhoc-run"}
-    OPERATIONS = {"concord_domain.list", "concord_domain.detail", "concord_product_view.resolve"}
+    OPERATIONS = {"concord_domain.list", "concord_domain.detail", "concord_product_view.resolve", "concord_work_trace.resume"}
 
     def content(self, name):
         return (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")

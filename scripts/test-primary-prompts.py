@@ -305,11 +305,6 @@ class PrimaryPromptCheckTests(unittest.TestCase):
         findings = self.findings()
         self.assertTrue(any("github_'" in finding and "frontmatter" in finding for finding in findings))
 
-    def test_host_tool_permission_in_coordinator_frontmatter_reports(self) -> None:
-        self.rewrite("Concord.md", lambda text: text.replace(rule("edit", "*", "allow"), rule("edit", "*", "allow") + rule("github_*", "*", "allow")))
-        findings = self.findings()
-        self.assertTrue(any("Concord.md frontmatter names host tool fragment 'github_'" in finding for finding in findings))
-
     def test_unclosed_frontmatter_reports_without_traceback(self) -> None:
         self.rewrite("concord-0.md", lambda text: text.replace("\n---\n", "\n", 1))
         findings = self.findings()

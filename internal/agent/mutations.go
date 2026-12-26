@@ -405,23 +405,12 @@ func (r runtime) recordedMutationResultTx(ctx context.Context, tx *store.Transac
 	return r.recordedMutationResult(base, prior), nil
 }
 
-// knowledgeSourceProofForAction prepares the knowledge-source proof the
-// action verifies inside its transaction (store.PrepareWorkflowActionProof).
-// It runs after replay and approval admission, with
-// no transaction open. A non-nil envelope carries the refusal.
-func (r runtime) knowledgeSourceProofForAction(ctx context.Context, base agentcontract.Envelope, actionID, workID string, payload json.RawMessage) (context.Context, *agentcontract.Envelope) {
-	verifiedCtx, proofErr := r.Store.PrepareWorkflowActionProof(ctx, actionID, workID, payload)
-	if proofErr != nil {
-		refusal := failureEnvelope(base, proofErr)
-		return ctx, &refusal
-	}
-	return verifiedCtx, nil
-}
-
 type workflowActionAdmission struct {
 	in        actionMutationInput
 	preflight store.WorkflowActionPreflightRequest
 	action    store.WorkflowActionDefinition
+	// proofCtx carries the knowledge-source proof the request prepared.
+	proofCtx context.Context
 }
 
 type stateAdmissionHook func(context.Context, runtime, agentcontract.Envelope, []byte, Authority, agentcontract.ContractOperation) (*workflowActionAdmission, *agentcontract.Envelope)
@@ -456,19 +445,10 @@ func admitWorkflowAction(ctx context.Context, r runtime, base agentcontract.Enve
 	if err := validateEvidenceKindBinding(in.ActionID, payload, in.Evidence); err != nil {
 		return refuse(newRuntimeFailure("invalid_input", err.Error(), "", false))
 	}
-	if in.ActionID == "approve_contract" {
-		// The approval's architecture binding is verified inside the mutation
-		// transaction, so a registry rebuild must happen here: the store pools one
-		// connection, which that transaction would hold.
-		if err := r.Store.EnsureWorkProductKnowledgeFresh(ctx, in.WorkID); err != nil {
-			return refuse(err)
-		}
-	}
 	preflight := store.WorkflowActionPreflightRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID, Payload: payload, Actor: store.WorkflowActor{PrincipalRef: actor.PrincipalRef, ClientRef: actor.ClientRef, AgentRef: actor.AgentRef, SessionRef: actor.SessionRef, ActorClass: store.ActorAgent}, SessionProjectID: r.Envelope.AmbientProjectID}
-	action, err := store.WorkflowActionDefinitionFor(ctx, r.Store, preflight)
-	if err != nil {
-		// A concurrent identical request can commit after the pre-scope replay
-		// lookup and close this state-derived action; recheck the receipt once.
+	// A concurrent identical request can commit after the pre-scope replay
+	// lookup and close this state-derived action; recheck the receipt once.
+	refuseUnlessReplayed := func(err error) (*workflowActionAdmission, *agentcontract.Envelope) {
 		if replay, handled, replayErr := r.replayMutationBeforeScope(ctx, base, raw, actor, op); replayErr != nil {
 			return refuse(replayErr)
 		} else if handled {
@@ -476,7 +456,19 @@ func admitWorkflowAction(ctx context.Context, r runtime, base agentcontract.Enve
 		}
 		return refuse(err)
 	}
-	return &workflowActionAdmission{in: in, preflight: preflight, action: action}, nil
+	// The request's one knowledge-source proof: the preflight and the owning
+	// transaction both consume it (store.PrepareWorkflowActionProof). It is
+	// prepared after replay, with no transaction open, because the store pools
+	// one connection.
+	proofCtx, err := r.Store.PrepareWorkflowActionProof(ctx, in.ActionID, in.WorkID, payload)
+	if err != nil {
+		return refuseUnlessReplayed(err)
+	}
+	action, err := store.WorkflowActionDefinitionFor(proofCtx, r.Store, preflight)
+	if err != nil {
+		return refuseUnlessReplayed(err)
+	}
+	return &workflowActionAdmission{in: in, preflight: preflight, action: action, proofCtx: proofCtx}, nil
 }
 
 func workKindMutationRefusal(kind string, allowed bool, fallback string) (string, bool) {
@@ -625,19 +617,15 @@ func (r runtime) planReviseIntent(ctx context.Context, base agentcontract.Envelo
 		return coreError(base, "invalid_input", message, "reread_entities", false), nil, true
 	}
 	plan.scope["work_ids"] = []string{in.WorkID}
-	verifiedCtx := ctx
 	if in.Contract != nil {
-		if err := r.Store.EnsureWorkProductKnowledgeFresh(ctx, in.WorkID); err != nil {
-			return failureEnvelope(base, err), nil, true
-		}
-		var proofErr error
-		verifiedCtx, proofErr = r.Store.EstablishKnowledgeSourceSetProof(ctx, in.WorkID)
+		verifiedCtx, proofErr := r.Store.EstablishKnowledgeSourceSetProof(ctx, in.WorkID)
 		if proofErr != nil {
 			return failureEnvelope(base, proofErr), nil, true
 		}
+		plan.proofCtx = verifiedCtx
 	}
 	plan.effect = func(ctx context.Context, tx *store.Transaction, grant Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
-		return r.applyReviseIntentTx(verifiedCtx, tx, grant, in, digest)
+		return r.applyReviseIntentTx(ctx, tx, grant, in, digest)
 	}
 	return agentcontract.Envelope{}, nil, false
 }
@@ -998,11 +986,7 @@ func (r runtime) planWorkflowAction(ctx context.Context, base agentcontract.Enve
 			return failureEnvelope(base, err), true
 		}
 	}
-	verified, refusal := r.knowledgeSourceProofForAction(ctx, base, in.ActionID, in.WorkID, preflight.Payload)
-	if refusal != nil {
-		return *refusal, true
-	}
-	plan.proofCtx = verified
+	plan.proofCtx = r.workflowAdmission.proofCtx
 	scopeJSON, _ := json.Marshal(plan.scope)
 	plan.effect = func(ctx context.Context, tx *store.Transaction, authorized Authority) (json.RawMessage, []string, []agentcontract.ChangedRef, error) {
 		request := store.WorkflowActionExecutionRequest{WorkID: in.WorkID, ExpectedVersion: in.ExpectedVersion, ActionID: in.ActionID, Payload: preflight.Payload, EvidenceRefs: evidenceLocators(in.Evidence), EvidenceKinds: evidenceKinds(in.Evidence), Actor: store.WorkflowActor{PrincipalRef: authorized.PrincipalRef, ClientRef: authorized.ClientRef, AgentRef: authorized.AgentRef, SessionRef: authorized.SessionRef, ActorClass: store.ActorAgent}, ExpectedTakeover: takeover, AcceptedInputsDigest: digest, IdempotencyIdentity: in.IdempotencyKey, OperationID: plan.operationID, PrincipalRef: authorized.PrincipalRef, Tool: r.Tool, IdempotencyKey: in.IdempotencyKey, RequestID: r.Envelope.RequestID, AcceptedScope: string(scopeJSON), ContractDigest: agentcontract.ManifestDigest, Now: r.Authority.now()}

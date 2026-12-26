@@ -204,7 +204,9 @@ Independent slices may run in parallel when their files are disjoint or each
 has its own worktree; dependent slices run in sequence. Each slice runs its
 checks in its worktree through the repository's existing host admission; checks
 within one worktree run serially. After integration, the combined change gets
-one final clean `concord-review` in the item worktree before completion.
+one final clean `concord-review` in the item worktree before completion, unless
+one review serves both steps under
+[section 12](#12-workflow-types-prelude-and-step-admission).
 
 The driving session may use host tools to create a worktree and branch for each
 slice from the item branch's committed tip. The helper works only in the
@@ -739,9 +741,9 @@ One review may serve as both the implementation review and the final review
 when the change has one slice, the reviewer was assigned the whole change as
 its final review, the review passed without edits, and nobody edits the change
 afterwards. The agent records that review on both steps. If the reviewer
-edited anything, the change has more than one slice, or the change is edited
-afterwards, a fresh reviewer performs a separate final review. A conflict-free
-update from the default branch is not an edit.
+edited anything, the change has more than one slice, or anyone edits the change
+afterwards, the combined change keeps the separate final review of
+[section 2.4](#24-step-helpers-are-the-default-delegates).
 
 **Contract steps.** The step that declares `approve_contract` passes only
 through the approval it hosts: while the item holds no active workflow

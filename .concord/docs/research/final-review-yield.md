@@ -16,7 +16,7 @@ session and time. For 19 items no review transcript was readable, so the study
 relied on recorded notes. The raw extraction is kept outside Git with the
 owning work item.
 
-The recorded results show that 25 of 378 final reviews (7%) made a fix. Those
+The recorded results show that 34 of 394 final reviews (9%) made a fix. Those
 records do not isolate what a separate final review adds. For 82 of 286 items,
 one session was linked to both the implementation and final steps. In 34 of
 those items, one clean review of one slice at one commit served both steps.
@@ -49,18 +49,26 @@ The 14 one-slice items in other states were too few to judge. The helpers
 confirmed 56 of the 61 items in the deciding case. The other five had several
 slices or could not be settled.
 
-The helpers found a new finding that should have blocked delivery in five of
-the 19 comparison items. The earlier reviewer had made repairs in all five.
+The helpers judged that a new finding should have blocked delivery in six of
+the 19 comparison items. The earlier reviewer had made repairs in all six.
 Fisher's exact test, one-sided, comparing 2 of 56 with 16 of 90: p = 0.008.
 
 In one of the two cases, the final reviewer found an architecture reference
 page that contradicted the amended law. Checking that page is a duty only a
-review briefed as final carries. In the other case, the reviewer noted a
-command that fails on older releases during a rollout and rated it low. Later
-turns in the same session found two test-fixture failures after a further
-commit. Those were the material findings in the second case. The narrowed rule
-would send the edited change to a fresh reviewer. No final review in the 56
-found a behaviour defect of medium severity or higher (interval up to 6%).
+review briefed as final carries. In the other case, the material finding was a
+medium test-fixture failure caused by a commit made after the final review
+first passed. The narrowed rule would send that edited change to a fresh
+reviewer. The final reviews of that item also found defects in the original
+change and rated them low. The helper judged that two of those should have
+blocked delivery: a command that fails on older releases during a rollout, and
+three test fixtures that fail on a reused database.
+
+Under the decision limit's definition, which counts wrong law or instructions
+as behaviour, one of the 56 items had a defect of medium severity or higher
+(2%, interval 0.3 to 9%). None had a runtime defect that its reviewer rated
+medium or higher (interval up to 6%). Two further items had medium findings
+about a pull request body and a planned verification step. The material count
+excludes those kinds.
 
 Final reviews caught these defects elsewhere:
 
@@ -75,9 +83,12 @@ the final review of the whole change may serve both steps if it passes without
 edits and nobody edits the change afterwards. A final review in this case took
 a median of 0.8 minutes, so the saving is small.
 
-The material-finding rate was 4%. With 56 items and an interval reaching 12%,
-narrowing the rule is a judgement call. No behaviour defect of medium severity
-or higher appeared, the time saved and the exposure are both small, and every
+The observed rates, 2% on the limit's definition and 4% for all material
+findings, are under the 5% limit. The intervals reach 9% and 12%, so the sample
+is too small to show that the true rates are under it, and that half of the
+decision limit is not met. Narrowing the rule is therefore a judgement call, not
+a result the study proves. Its grounds are that few final reviews in this case
+found anything material, that the narrowing is easy to reverse, and that every
 change still gets one independent review. The decision relies on briefing that
 review with the final duties. The study did not measure that arrangement.
 The 56 items were reviewed at an unchanged commit, so the study did not measure

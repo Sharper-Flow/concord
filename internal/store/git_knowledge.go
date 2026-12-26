@@ -74,9 +74,14 @@ func readCommittedBlobs(ctx context.Context, repo string, entries []treeEntry, v
 		return entries[0].path, unreadable(err)
 	}
 	waited := false
+	// A killed git reports only its signal, so wait joins the context cause
+	// that callers classify a timeout or cancellation by.
 	wait := func() error {
 		waited = true
-		return cmd.Wait()
+		if err := cmd.Wait(); err != nil {
+			return errors.Join(gitCtx.Err(), err)
+		}
+		return nil
 	}
 	// Every early return kills git before reaping it; Wait then closes the
 	// pipes and joins the stdin goroutine.
@@ -99,7 +104,7 @@ func readCommittedBlobs(ctx context.Context, repo string, entries []treeEntry, v
 	}
 	for _, entry := range entries {
 		if entry.mode != "100644" && entry.mode != "100755" || entry.kind != "blob" {
-			return "", newFailure(KindInvalidNoteProof, "verify_note", "committed blob is not an ordinary blob", false, "commit a regular blob at the declared path")
+			return entry.path, newFailure(KindInvalidNoteProof, "verify_note", "committed blob is not an ordinary blob", false, "commit a regular blob at the declared path")
 		}
 		if err := gitCtx.Err(); err != nil {
 			return entry.path, unreadable(err)

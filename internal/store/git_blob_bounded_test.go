@@ -3,10 +3,12 @@ package store
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestCommittedLawBlobReadStaysBounded proves a committed law file larger than
@@ -47,6 +49,35 @@ func TestCommittedLawBlobReadStaysBounded(t *testing.T) {
 	assertFailureKind(t, err, KindInvalidNoteProof)
 	if !strings.Contains(err.Error(), ".concord/law/decisions/CD-9000-oversized.md: cannot read the committed blob") {
 		t.Fatalf("refusal = %v, want the oversized file named", err)
+	}
+}
+
+// TestCommittedBlobBatchKeepsTheCancellationCause proves a cancellation that
+// arrives while git owes a reply ends the read, names the unread entry and
+// keeps the context cause the agent boundary classifies.
+func TestCommittedBlobBatchKeepsTheCancellationCause(t *testing.T) {
+	first := treeEntry{mode: "100644", kind: "blob", oid: strings.Repeat("a", 40), path: "first.md"}
+	second := treeEntry{mode: "100644", kind: "blob", oid: strings.Repeat("b", 40), path: "second.md"}
+	bin := t.TempDir()
+	shim := "#!/bin/sh\nprintf '" + first.oid + " blob 3\\nabc\\n'\nexec sleep 30\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var visited []string
+	unread, err := readCommittedBlobs(ctx, t.TempDir(), []treeEntry{first, second}, func(entry treeEntry, content []byte) error {
+		visited = append(visited, entry.path+"="+string(content))
+		time.AfterFunc(100*time.Millisecond, cancel)
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("mid-batch cancellation = %v, want context.Canceled in the chain", err)
+	}
+	assertFailureKind(t, err, KindInvalidNoteProof)
+	if unread != second.path || len(visited) != 1 || visited[0] != "first.md=abc" {
+		t.Fatalf("unread = %q, visited = %v; want second.md unread after first.md", unread, visited)
 	}
 }
 

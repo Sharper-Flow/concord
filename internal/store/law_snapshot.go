@@ -83,21 +83,17 @@ type lawFolderSnapshot struct {
 // empty inventory. Law needs its Domain homes, so law without a registry
 // refuses, as does a malformed registry; a home with neither holds no law.
 func loadLawFolderSnapshot(ctx context.Context, repo, commitOID string) (*lawFolderSnapshot, error) {
-	return loadLawFolderSnapshotWith(ctx, lawFolderGitRunner{}, repo, commitOID)
-}
-
-func loadLawFolderSnapshotWith(ctx context.Context, runner GitRunner, repo, commitOID string) (*lawFolderSnapshot, error) {
 	if err := validateCommitOID(commitOID); err != nil {
 		return nil, err
 	}
-	if err := verifyLawFolderCommitObject(ctx, runner, repo, commitOID); err != nil {
+	if err := verifyLawFolderCommitObject(ctx, repo, commitOID); err != nil {
 		return nil, err
 	}
-	registry, err := loadLawFolderRegistry(ctx, runner, repo, commitOID)
+	registry, err := loadLawFolderRegistry(ctx, repo, commitOID)
 	if err != nil {
 		return nil, err
 	}
-	placements, err := scanLawFolderTree(ctx, runner, repo, commitOID)
+	placements, err := scanLawFolderTree(ctx, repo, commitOID)
 	if err != nil {
 		return nil, err
 	}
@@ -163,12 +159,12 @@ func (lawFolderGitRunner) Run(ctx context.Context, dir string, args ...string) (
 }
 
 // Tree reads accept tree and tag OIDs too; neither is a committed revision.
-func verifyLawFolderCommitObject(ctx context.Context, runner GitRunner, repo, commitOID string) error {
+func verifyLawFolderCommitObject(ctx context.Context, repo, commitOID string) error {
 	if strings.ToLower(commitOID) != commitOID {
 		return newFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"law snapshot commit OID is not lowercase hexadecimal", false, "supply the resolved commit OID as Git prints it")
 	}
-	out, err := runner.Run(ctx, repo, "cat-file", "-t", commitOID)
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "cat-file", "-t", commitOID)
 	if err != nil {
 		return wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the explicit law snapshot commit", true, "confirm the git home and commit are reachable", err)
@@ -246,8 +242,8 @@ func copyLawFolderSlice[T any](values []T) []T {
 
 // loadLawFolderRegistry reads and validates the independent registry at the
 // frozen commit. It returns nil when the commit carries no registry file.
-func loadLawFolderRegistry(ctx context.Context, runner GitRunner, repo, commitOID string) (*KnowledgeDomainRegistry, error) {
-	out, err := runner.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", knowledgeRegistryPath)
+func loadLawFolderRegistry(ctx context.Context, repo, commitOID string) (*KnowledgeDomainRegistry, error) {
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", knowledgeRegistryPath)
 	if err != nil {
 		return nil, wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the committed Domain registry", true, "confirm the git home and commit are reachable", err)
@@ -297,8 +293,8 @@ type lawFolderPlacement struct {
 // whole load, so a broken entry can never read as absent law. Files sit under
 // any descendant of a recognized tier with a clean Git-relative path; the
 // stable metadata ID is independent of the file name.
-func scanLawFolderTree(ctx context.Context, runner GitRunner, repo, commitOID string) ([]lawFolderPlacement, error) {
-	out, err := runner.Run(ctx, repo, "ls-tree", "-r", "-z", commitOID, "--", strings.TrimSuffix(lawFolderRoot, "/"))
+func scanLawFolderTree(ctx context.Context, repo, commitOID string) ([]lawFolderPlacement, error) {
+	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-r", "-z", commitOID, "--", strings.TrimSuffix(lawFolderRoot, "/"))
 	if err != nil {
 		return nil, wrapFailure(KindGitUnreachable, lawSnapshotOp,
 			"cannot inspect the committed law tree", true, "confirm the git home and commit are reachable", err)

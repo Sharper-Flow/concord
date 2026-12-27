@@ -59,13 +59,13 @@ CD-0013 D11 determines which overlap answers require consent; all retain exact w
 The binding contract is sections 1 through 3: the canonical manifest as the
 only source of agent-visible surface, the change rule before go-live with its
 four required evidence elements and the named domain-overlap proof, and
-digest failure with static loading. Section 4 records the first-go-live
+digest failure and exposure. Section 4 records the first-go-live
 trigger that must define the future compatibility law; section 5 records
 evidence and falsifiers, and carries no obligation.
 ## 1. Current contract
 
 The canonical manifest is the only source for agent-visible tools, operations,
-strict schemas, capabilities, consequences, bounds, and generation. It generates
+strict schemas, capabilities, consequences, bounds, exposure, and generation. It generates
 the Go and TypeScript contracts, JSON schemas, fixtures, tests, and documentation
 fragments. Generated outputs are checked for drift; hand-maintained copies are not
 authoritative.
@@ -77,10 +77,11 @@ fallback meaning. Schema, record, workflow, session, and release versions remain
 where they identify real current formats or builds; they are not agent-surface
 compatibility identities.
 
-The surface is statically registered in the OpenCode adapter. Agents do not search
-for or progressively load Concord tools. The current tool and operation names are
-those generated from the manifest, including
-`concord_work_relate.resolve_overlap`. The adapter owns host context and
+The manifest defines seven tools and their operations. Its `exposure` determines
+which tools are always visible. Agents load the on-demand operations and actions
+through OpenCode’s own discovery. Concord adds no search or catalog tool; one
+entry presents one existing operation or action, not a new tool or alias. Roles
+denied a tool cannot find or call its entries. The adapter owns host context and
 transport; the Go core owns authority, transactions, and consequences.
 
 ## 2. Change rule before go-live
@@ -118,9 +119,10 @@ produce a typed fail-closed result before any domain call. The adapter also
 reports a transport failure when a core envelope carries a different manifest
 digest; it never guesses a contract or accepts unknown variants.
 
-OpenCode loads the generated static exports when a session starts. A changed
-manifest therefore requires regenerating the adapter and starting a session with
-the matching digest. This is a build/session fact, not a compatibility window.
+OpenCode registers the generated exports when a session starts. Only direct tool
+schemas enter the standing request; on-demand entry schemas load on lookup.
+A changed manifest requires regenerating the adapter and starting a session
+with the matching digest. This is a build/session fact, not a compatibility window.
 
 ## 4. First-go-live trigger
 
@@ -148,7 +150,7 @@ the authority for Product-consequence changes.
 
 Reopen TS8 only when one generated manifest cannot express the current surface
 without lossy exceptions, a concrete accepted client requires a different identity,
-or static loading cannot safely support a current operation. Any amendment keeps
+or the declared exposure cannot safely support a current operation. Any amendment keeps
 one generated source, exact digest binding, strict unknown-input rejection, and
 fail-closed authority.
 

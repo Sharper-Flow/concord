@@ -19,16 +19,8 @@ export function envelopeFailurePath(value: unknown): string | null {
   return validateSchema(envelopeSchema, value, envelopeSchema as Record<string, unknown>).path;
 }
 
-// expandedPublishedRequestSchema resolves the passed document's local
-// references and returns the legacy-effective branch view for structural
-// inspection only: one fully resolved closed branch per operation, and for
-// workflow_action one branch per action variant, with each factored union
-// parent's type, required set, property constraints, and closure merged back
-// into its branches. The argument is the compact published request document,
-// or the final hooked argument root whose root carries the request
-// definitions beside properties.request. Validation never runs on this view:
-// the published compact document and the final hooked root stay the admitted
-// inputs.
+// Expand a direct request's local references and factored unions for structural
+// inspection. Validation still runs on the registered argument root.
 export function expandedPublishedRequestSchema(published: unknown): unknown {
   const doc: Record<string, any> = published !== null && typeof published === "object" && !Array.isArray(published) ? published : {};
   const candidate: unknown = (doc.properties ?? {}).request;
@@ -90,51 +82,7 @@ export function expandedPublishedRequestSchema(published: unknown): unknown {
     }
     return result;
   };
-  const root: any = resolve(request);
-  if (!Array.isArray(root.oneOf)) return expandValue(root);
-  const branches: any[] = [];
-  for (const member of root.oneOf) {
-    const branch = conjunction(root, resolve(member));
-    const input = resolve(branch.properties?.input);
-    if (branch.properties?.operation?.const === "workflow_action" && input !== null && typeof input === "object" && Array.isArray(input.oneOf)) {
-      // The workflow_action union groups the action variants under one
-      // operation branch; the legacy view flattens it back to one request
-      // branch per action, restoring the branch description the factored
-      // form carries on each grouped variant.
-      for (const variant of input.oneOf) {
-        const mergedInput = expandValue(conjunction(input, resolve(variant)));
-        const flattened: Record<string, any> = { ...branch, properties: { ...branch.properties, input: mergedInput } };
-        if (flattened.description === undefined && typeof mergedInput.description === "string") {
-          flattened.description = mergedInput.description;
-          delete flattened.properties.input.description;
-        }
-        branches.push(flattened);
-      }
-      continue;
-    }
-    branches.push(expandValue(branch));
-  }
-  const body: Record<string, any> = {};
-  for (const [key, entry] of Object.entries(root)) {
-    if (key === "oneOf" || key === "$defs") continue;
-    body[key] = expandValue(entry);
-  }
-  body.oneOf = branches;
-  return body;
-}
-// actionFieldsBranches returns the expanded branch list of one action
-// variant's fields surface: every oneOf/anyOf branch when publication
-// factored the fields union, or the single flat object when the action
-// declares one closed shape. Structural inspection reads fields through this
-// helper so a branch-only field is checked where it lives, never through
-// the factored parent view that carries only the shared constraints.
-// Inspection only: the published compact document stays the admitted input.
-export function actionFieldsBranches(actionInput: unknown, fieldName: string = "fields"): any[] {
-  const fields = (actionInput as any)?.properties?.[fieldName];
-  if (fields === null || typeof fields !== "object" || Array.isArray(fields)) return [];
-  if (Array.isArray((fields as any).oneOf)) return (fields as any).oneOf;
-  if (Array.isArray((fields as any).anyOf)) return (fields as any).anyOf;
-  return [fields];
+  return expandValue(request);
 }
 
 function pass(evaluated: Iterable<string> = []): Validation { return { valid: true, evaluated: new Set(evaluated), path: null }; }
@@ -206,4 +154,4 @@ function validateSchema(schema: any, value: unknown, root: Record<string, unknow
   return pass(evaluated);
 }
 
-export const PINNED_PUBLISHED_TOTAL_BYTES = 50491;
+export const PINNED_PUBLISHED_TOTAL_BYTES = 9188;

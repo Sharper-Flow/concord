@@ -109,7 +109,9 @@ schema_validate = module.schema_validate
 
 
 def concord_tool_ids() -> list[str]:
-    return sorted(module.publication_tool_names(json.loads(module.MANIFEST.read_text()), json.loads(module.HOST_MANIFEST.read_text())))
+    surface = json.loads(module.MANIFEST.read_text())
+    host_surface = json.loads(module.HOST_MANIFEST.read_text())
+    return sorted({tool["id"] for tool in surface["tools"]} | {tool["name"] for tool in host_surface["tools"]})
 
 
 UTILITY_TOOL_KEYS = ("bash", "read", "glob", "grep", "edit", "write", "patch", "task",
@@ -508,22 +510,28 @@ def validate_agent_inventory(agents: Path, outputs: dict[Path, str]) -> None:
 # Budgets are the measured standing bytes plus 3% headroom, rounded up.
 def standing_loads(profiles: dict, manifest: dict, outputs: dict[Path, str]) -> dict:
     table = json.loads(module.PUBLICATION_BYTES.read_text(encoding="utf-8"))
-    module.validate_publication_bytes(table, set(concord_tool_ids()))
+    surface = json.loads(module.MANIFEST.read_text())
+    host_surface = json.loads(module.HOST_MANIFEST.read_text())
+    direct = module.publication_tool_names(surface, host_surface)
+    on_demand = {tool["id"] for tool in surface["tools"] if tool["exposure"] == "on_demand"}
+    module.validate_publication_bytes(table, direct)
     tools = table["tools"]
     shared = {"AGENTS.md": len((ROOT / "AGENTS.md").read_bytes())}
     for name in install.INSTRUCTION_FILES:
         path = ROOT / ".concord/instructions" / name
         shared[f"instructions/{name}"] = len(path.read_bytes())
     loads = {}
-    entries = [(profile["id"], profile, set(tools) - set(profile["denied_concord_tools"]))
+    entries = [(profile["id"], profile, (direct | on_demand) - set(profile["denied_concord_tools"]))
                for profile in profiles["profiles"]]
-    entries += [(f"concord-{utility['id']}", utility, set(utility["allowed_tools"]) & set(tools))
+    entries += [(f"concord-{utility['id']}", utility, set(utility["allowed_tools"]) & (direct | on_demand))
                 for utility in manifest["utilities"]]
     for name, entry, exposed in entries:
         text = outputs[ROOT / f".opencode/agents/{name}.md"]
         body = text.split("\n---\n", 1)[1].strip()
         parts = {"profile": len(body.encode("utf-8")), **shared,
-                 **{f"tool/{tool}": tools[tool] for tool in sorted(exposed)}}
+                 **{f"tool/{tool}": tools[tool] for tool in sorted(exposed & direct)}}
+        if exposed & on_demand:
+            parts["namespace/concord"] = table["on_demand_namespace_bytes"]
         loads[name] = {"bytes": sum(parts.values()), "budget": entry["standing_load_budget_bytes"],
                        "contributors": parts}
     return loads

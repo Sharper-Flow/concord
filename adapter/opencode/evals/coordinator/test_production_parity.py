@@ -334,17 +334,19 @@ class ProductionCoreBoundaryTests(unittest.TestCase):
 DOUBLE_DRIVER = """
 import plugin from {plugin_import};
 // The V2 plugin registers its tools through ctx.tool.transform; capture
-// the editor's adds, then drive the registered work_transition execute
+// the editor's adds, then drive the registered record_review entry
 // exactly as the host's schema-cleared call path would.
 const registered = new Map();
-const editor = { add: (tool) => { registered.set(tool.name, tool); } };
+const editor = { add: (tool) => { registered.set(tool.name, tool); }, namespace() {} };
 const setupContext = { tool: { transform: async (apply) => { apply(editor); } } };
 await plugin.setup(setupContext);
-const work_transition = registered.get("concord_work_transition");
+const review = registered.get("record_review");
 const context = { sessionID: "parity-session", messageID: "m1", agent: "coordinator-probe",
   signal: new AbortController().signal };
-async function call(name, tool, args) {
-  const result = await tool.execute(args, context);
+async function call(name, args) {
+  const { action_id, ...input } = args.request.input;
+  if (action_id !== review.name) throw new Error("parity corpus targets the wrong workflow action");
+  const result = await review.execute(input, context);
   const output = typeof result === "string" ? result : result.content;
   const newline = output.indexOf("\\n");
   console.log(JSON.stringify({ tool: name, envelope: JSON.parse(newline === -1 ? output : output.slice(0, newline)),
@@ -381,7 +383,7 @@ class RecordingDoubleParityTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content)
         workflow_calls = "\n".join(
-            f'await call({json.dumps(label)}, work_transition, {json.dumps(args)});'
+            f'await call({json.dumps(label)}, {json.dumps(args)});'
             for label, args in workflow_corpus_args().items())
         driver = (DOUBLE_DRIVER
                   .replace("{plugin_import}", json.dumps(str(root / ".opencode/plugins/coordinator/index.ts")))

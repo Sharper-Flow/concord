@@ -4,6 +4,8 @@ import ConcordAdapterPlugin from "./concord-plugin"
 import { guardPrimaryRole, PrimaryRoleRefusal } from "./primary-role"
 import { roleDeniedConcordTools } from "./generated-primary-profiles"
 import { fakeV2Context } from "./v2-context.fixture"
+import { configureConcordAdapter } from "./concord"
+import { configureCoreBinary } from "./core-runtime"
 
 
 const MUTATING = ["concord_work_define", "concord_work_relate", "concord_work_transition"]
@@ -27,7 +29,7 @@ function recording() {
 
 beforeAll(async () => {
   await ConcordAdapterPlugin.setup(host.context)
-  registered = host.tools.map(tool => tool.name).sort()
+  registered = [...new Set<string>(host.tools.map(tool => tool.options.permission ?? tool.name))].sort()
 })
 
 describe("primary role guard", () => {
@@ -137,10 +139,31 @@ describe("primary role guard", () => {
     }
   })
 
-  test("the plugin registers every Concord tool behind the guard", async () => {
-    for (const toolID of WORKFLOW_CATALOG) {
-      const definition = host.tools.find(tool => tool.name === toolID)
-      await expect(definition.execute({ request: { operation: "lifecycle", input: {} } }, context("concord-explore"))).rejects.toBeInstanceOf(PrimaryRoleRefusal)
+  test("every entry guards the canonical tool before any process starts", async () => {
+    let starts = 0
+    configureCoreBinary("concord")
+    configureConcordAdapter({ runner: { run: async () => { starts++; throw new Error("synthetic transport stop") } } })
+    try {
+      for (const definition of host.tools) {
+        const toolID = definition.options.permission ?? definition.name
+        const args = definition.options.codemode === false ? {
+          request: { operation: definition.input.properties.request.properties.operation.enum[0], input: {} },
+        } : {}
+        for (const [role, denied] of Object.entries(roleDeniedConcordTools)) {
+          if ((denied.tools as readonly string[]).includes(toolID)) {
+            await expect(definition.execute(args, context(role))).rejects.toBeInstanceOf(PrimaryRoleRefusal)
+          }
+        }
+        await expect(definition.execute(args, context(undefined))).rejects.toBeInstanceOf(PrimaryRoleRefusal)
+        expect(starts, definition.name).toBe(0)
+        const { content } = await definition.execute(args, context("Concord"))
+        expect(JSON.parse(content).tool, definition.name).toBe(toolID)
+        expect(starts, definition.name).toBeGreaterThan(0)
+        starts = 0
+      }
+    } finally {
+      configureConcordAdapter({})
+      configureCoreBinary(null)
     }
   })
 })

@@ -1,17 +1,8 @@
-// Role publication conformance. The generated denial map projects each
-// registered role's no-overlay parameter-schema budget out of the complete
-// registered catalog: host visibility and execution denial derive from one
-// registry population, so the published byte totals a role's session can
-// reach are a test-owned consequence of the generated grants, not a prose
-// claim. Every number here is a projection from resolved host permission
-// semantics (catalog minus generated denials, selected by whole tool), not a
-// captured provider request, and not an immutable ceiling: a later allow
-// rule can re-expose a denied tool, so the no-overlay budget bounds the
-// generated configuration only.
+// Canonical permissions select a tool's direct definition or every on-demand entry.
 import { expect, test } from "bun:test"
 import fs from "node:fs"
 import path from "node:path"
-import { contractOperations, hostToolSchemas, workflowActionPublicVariants } from "./generated-contracts"
+import { contractOperations, contractToolExposure, hostToolSchemas } from "./generated-contracts"
 import { expandedPublishedRequestSchema } from "./generated-contract-tests"
 import { guardPrimaryRole, PrimaryRoleRefusal } from "./primary-role"
 import { roleDeniedConcordTools } from "./generated-primary-profiles"
@@ -26,27 +17,18 @@ const utilities = JSON.parse(
 const UTILITY_AGENTS = utilities.utilities.map((utility) => `concord-${utility.id}`)
 const READS = ["concord_product_view", "concord_work_browse", "concord_work_trace", "concord_domain"]
 
-// Every registered parameter root, measured through the production input schema.
-const registeredBytes = new Map<string, number>()
-for (const tool of [...new Set(contractOperations.map((operation: any) => operation.tool))]) {
-  const input = adapter.registeredInputSchema(tool)
-  expect(input, tool).toBeObject()
-  registeredBytes.set(tool, Buffer.byteLength(JSON.stringify(input), "utf8"))
-}
+const direct = [adapter.product_view, adapter.work_browse, adapter.work_trace, adapter.domain]
+const registeredBytes = new Map(direct.map(tool => [tool.name,
+  Buffer.byteLength(tool.description, "utf8") + Buffer.byteLength(JSON.stringify(tool.input), "utf8")
+]))
+const namespaceBytes = Buffer.byteLength(adapter.concordNamespace.description, "utf8")
 
 function projectedBytes(role: string): { allowed: string[]; bytes: number } {
-  const denied = new Set(roleDeniedConcordTools[role].tools)
-  const allowed = CATALOG.filter((tool) => !denied.has(tool))
-  // No fallback-zero accounting: a projection may only sum roots the
-  // registration loop measured, so a missing entry fails the test instead
-  // of silently contributing zero bytes.
-  let bytes = 0
-  for (const tool of allowed) {
-    const size = registeredBytes.get(tool)
-    if (size === undefined) throw new Error(`${tool}: the projection summed a tool with no registered root`)
-    bytes += size
-  }
-  return { allowed, bytes }
+  const denied = new Set<string>(roleDeniedConcordTools[role].tools)
+  const allowed = CATALOG.filter(tool => !denied.has(tool))
+  const reads = allowed.filter(tool => registeredBytes.has(tool))
+  return { allowed, bytes: reads.reduce((total, tool) => total + registeredBytes.get(tool)!, 0)
+    + (reads.length < allowed.length ? namespaceBytes : 0) }
 }
 
 test("every registered role's denial set stays inside the complete catalog", () => {
@@ -77,60 +59,27 @@ test("the authored registries carry exactly the generated role population and gr
   }
 })
 
-test("per-role no-overlay byte budgets match the complete parameter roots", () => {
-  // Pinned measured budgets at this head. A catalog or schema change moves
-  // these numbers, which is a visible test change, never silent drift.
-  // Exact catalog coverage and positive root sizes distinguish an empty
-  // allowed list from a missing root.
-  const PRIMARY_BUDGET = { allowed: CATALOG, bytes: 50_953 }
-  const registeredTotal = [...registeredBytes.values()].reduce((sum, size) => sum + size, 0)
-  expect(registeredTotal).toBe(PRIMARY_BUDGET.bytes)
-  expect([...registeredBytes.keys()].sort(), "registered byte accounting must cover the catalog exactly").toEqual(CATALOG)
-  for (const [tool, size] of registeredBytes) {
-    expect(Number.isFinite(size) && size > 0, `${tool} must carry a finite positive root size`).toBe(true)
-  }
-  const EMPTY_BUDGET = { allowed: [] as string[], bytes: 0 }
-  // Only the executing primary sees the whole catalog.
-  expect(projectedBytes("Concord")).toEqual(PRIMARY_BUDGET)
-  const WRITERS = ["concord_work_define", "concord_work_relate", "concord_work_transition"]
-  const writerBytes = WRITERS.reduce((sum, tool) => sum + (registeredBytes.get(tool) ?? Number.NaN), 0)
-  expect(projectedBytes("Concord-Planner")).toEqual({ allowed: CATALOG.filter((tool) => !WRITERS.includes(tool)), bytes: PRIMARY_BUDGET.bytes - writerBytes })
-  expect(projectedBytes("Concord-Master")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-review")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-verify")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-implement")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-research")).toEqual(projectedBytes("Concord-Planner"))
-  expect(projectedBytes("concord-design")).toEqual(projectedBytes("Concord-Planner"))
-  for (const role of UTILITY_AGENTS) {
-    expect(projectedBytes(role), role).toEqual(EMPTY_BUDGET)
+test("standing tool load excludes the mutation input schemas", () => {
+  const published = JSON.parse(fs.readFileSync(path.resolve(import.meta.dir,
+    "../../contracts/agent-tool-publication-bytes.v1.json"), "utf8"))
+  expect(published.tools).toEqual(Object.fromEntries(registeredBytes))
+  expect(published.on_demand_namespace_bytes).toBe(namespaceBytes)
+  const readBudget = { allowed: [...READS].sort(), bytes: [...registeredBytes.values()].reduce((a, b) => a + b, 0) }
+  expect(projectedBytes("Concord")).toEqual({ allowed: CATALOG, bytes: readBudget.bytes + namespaceBytes })
+  for (const role of Object.keys(roleDeniedConcordTools).filter(role => role !== "Concord")) {
+    expect(projectedBytes(role), role).toEqual(UTILITY_AGENTS.includes(role) ? { allowed: [], bytes: 0 } : readBudget)
   }
 })
 
 test("grants select whole tools and never trim a published schema", () => {
-  // Each allowed tool keeps its complete per-operation branch list; the
-  // primary profiles keep the full transition root with every registry
-  // action variant. Role authority never rewrites publication: it can only
-  // withhold a whole tool.
   for (const tool of READS) {
     const expanded: any = expandedPublishedRequestSchema(adapter.registeredInputSchema(tool))
     const operations = contractOperations.filter((operation: any) => operation.tool === tool)
     expect(expanded.oneOf, tool).toHaveLength(operations.length)
   }
-  expect(registeredBytes.get("concord_work_transition")).toBe(28_650)
-  expect(workflowActionPublicVariants.length).toBe(21)
-})
-
-test("publication is role-blind, so a denied role's budget is not an immutable ceiling", () => {
-  // Registration publishes the complete root for every tool regardless of
-  // any role's denial: the registered schema depends only on the tool ID. The
-  // role projection is therefore host visibility, not schema removal. A
-  // later session or agent allow can re-expose a denied tool. This test
-  // pins that structural precondition.
-  for (const tool of CATALOG) {
-    const input = adapter.registeredInputSchema(tool)
-    const rootBytes = registeredBytes.get(tool)
-    expect(rootBytes, tool).toBeNumber()
-    expect(Buffer.byteLength(JSON.stringify(input), "utf8"), tool).toBe(rootBytes!)
+  for (const entry of adapter.onDemandToolEntries()) {
+    expect((contractToolExposure as Record<string, string>)[entry.options.permission]).toBe("on_demand")
+    expect(registeredBytes.has(entry.options.permission)).toBe(false)
   }
 })
 

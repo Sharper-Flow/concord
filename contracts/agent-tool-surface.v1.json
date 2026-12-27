@@ -21,6 +21,7 @@
   "tools": [
     {
       "id": "concord_product_view",
+      "exposure": "direct",
       "description": "Resolve Product context and bounded Product snapshots.",
       "operations": [
         "concord_product_view.resolve",
@@ -29,6 +30,7 @@
     },
     {
       "id": "concord_work_browse",
+      "exposure": "direct",
       "description": "Browse current work.",
       "operations": [
         "concord_work_browse.list"
@@ -36,6 +38,7 @@
     },
     {
       "id": "concord_work_trace",
+      "exposure": "direct",
       "description": "Trace work history and relations.",
       "operations": [
         "concord_work_trace.history",
@@ -47,6 +50,7 @@
     },
     {
       "id": "concord_work_define",
+      "exposure": "on_demand",
       "description": "Capture or revise one work intent.",
       "operations": [
         "concord_work_define.capture",
@@ -56,6 +60,7 @@
     },
     {
       "id": "concord_work_transition",
+      "exposure": "on_demand",
       "description": "Apply lifecycle or workflow-defined transitions.",
       "operations": [
         "concord_work_transition.lifecycle",
@@ -67,6 +72,7 @@
     },
     {
       "id": "concord_work_relate",
+      "exposure": "on_demand",
       "description": "Change memberships and typed work relations.",
       "operations": [
         "concord_work_relate.set_memberships",
@@ -75,6 +81,7 @@
     },
     {
       "id": "concord_domain",
+      "exposure": "direct",
       "description": "Navigate Product architecture: current Domains and current law.",
       "operations": [
         "concord_domain.list",
@@ -681,5 +688,5 @@
     ]
   },
   "payload_digest": "sha256:5fe2491a1a48596ce4d2f87111ab3ba8cdfab73bf2b7466750e31f712423ff2d",
-  "digest": "sha256:ff684c610cb783ac53def1dac4f060921a20048adadab9f765b40de5ad89ca66"
+  "digest": "sha256:4037d993ac66e980620fe00730b5c72ddfe91ab9ffe71a29ebe3f4a7ece4775b"
 }

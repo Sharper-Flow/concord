@@ -3,9 +3,9 @@ import { chmod, mkdtemp as createDirectory, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { createHash } from "node:crypto"
-import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
+import { contractOnDemandEntries, contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas } from "./generated-contracts"
 import { configureCoreBinary } from "./core-runtime"
-import { validateGeneratedEnvelope, envelopeFailurePath, expandedPublishedRequestSchema, actionFieldsBranches } from "./generated-contract-tests"
+import { validateGeneratedEnvelope, envelopeFailurePath, expandedPublishedRequestSchema } from "./generated-contract-tests"
 import { mutationProjectionFixture } from "./mutation-projection.fixture"
 const testDirectories: string[] = []
 async function mkdtemp(prefix: string): Promise<string> {
@@ -41,28 +41,13 @@ afterEach(async () => {
 })
 const hostCall = (operation: string, input: Record<string, unknown>) => ({ request: { operation, input } })
 
-test("exports exactly the generated tool names", () => {
-  const names = [...source.matchAll(/export const ([A-Za-z_][A-Za-z0-9_]*) = tool\(/g)].map((match) => match[1])
-  expect(names).toEqual(["product_view", "work_browse", "work_trace", "work_define", "domain", "work_transition", "work_relate"])
-  expect(new Set(contractOperations.map((operation: any) => operation.tool))).toEqual(new Set(names.map((name) => `concord_${name}`)))
-})
-
 test("published tool arguments expose a host-safe request shape", async () => {
   const tools = {
     concord_product_view: adapter.product_view,
     concord_work_browse: adapter.work_browse,
     concord_work_trace: adapter.work_trace,
-    concord_work_define: adapter.work_define,
     concord_domain: adapter.domain,
-    concord_work_transition: adapter.work_transition,
-    concord_work_relate: adapter.work_relate,
   } as const
-  const actionInput = (schema: any, actionId: string) => {
-    const expanded: any = expandedPublishedRequestSchema(schema)
-    const branch = expanded.oneOf.find((candidate: any) => candidate.properties.operation.const === "workflow_action" && candidate.properties.input.properties.action_id.const === actionId)
-    if (branch === undefined) throw new Error(`published schema carries no closed ${actionId} variant branch`)
-    return branch.properties.input
-  }
   for (const [toolName, exportedTool] of Object.entries(tools)) {
     const registration: any = exportedTool.input
     expect(registration.required, toolName).toEqual(["request"])
@@ -76,26 +61,9 @@ test("published tool arguments expose a host-safe request shape", async () => {
     expect(published.properties.input.type, toolName).toBe("object")
     expect(published.$defs, toolName).toBeObject()
     expect(() => expandedPublishedRequestSchema(published), toolName).not.toThrow()
-    // One compact branch per operation; the expanded view restores one
-    // closed branch per operation and per action variant, in contract order
-    // then registry action order. No branch carries a sibling operation's
-    // or action's fields.
     expect(published.oneOf, toolName).toHaveLength(expected.length)
     const branches = (expandedPublishedRequestSchema(published) as any).oneOf
-    const variantActionIds = workflowActionPublicVariants.map((variant) => variant.action_id)
-    const expectedBranchDiscriminators = expected.flatMap((operation: string) =>
-      operation === "workflow_action" && toolName === "concord_work_transition"
-        ? variantActionIds.map((actionId: string) => `${operation}:${actionId}`)
-        : [operation],
-    )
-    expect(
-      branches.map((branch: any) =>
-        branch.properties.operation.const === "workflow_action" && branch.properties.input.properties.action_id?.const
-          ? `workflow_action:${branch.properties.input.properties.action_id.const}`
-          : branch.properties.operation.const,
-      ),
-      toolName,
-    ).toEqual(expectedBranchDiscriminators)
+    expect(branches.map((branch: any) => branch.properties.operation.const), toolName).toEqual(expected)
     for (const branch of branches) {
       expect(branch.type, toolName).toBe("object")
       expect(branch.additionalProperties, toolName).toBe(false)
@@ -122,38 +90,97 @@ test("published tool arguments expose a host-safe request shape", async () => {
       expect(inputJson, toolName).not.toContain('"if"')
     }
   }
-  const published = adapter.publishedRequestSchema("concord_work_define") as any
-  const expandedDefine: any = expandedPublishedRequestSchema(published)
-  const captureBranch = expandedDefine.oneOf.find((candidate: any) => candidate.properties.operation.const === "capture")
-  const captureInput = captureBranch.properties.input
-  expect(captureInput.required).toEqual(["title", "kind", "project_ids", "human_key", "remote_issue_uuid", "url", "idempotency_key"])
-  expect(captureInput.properties.kind.enum).toContain("task")
-  const transition = adapter.publishedRequestSchema("concord_work_transition") as any
-  // Select the approve_contract variant by its action_id const.
-  const actionBranch = actionInput(transition, "approve_contract")
-  const fieldsBranches = actionFieldsBranches(actionBranch)
-  expect(fieldsBranches, "approve_contract fields branches").toHaveLength(1)
-  expect(fieldsBranches[0].additionalProperties).toBe(false)
-  expect(fieldsBranches[0].properties.legislative_subjects.maxItems).toBe(800)
-  // The branch names the conditional action fields, so a calling agent can
-  // read them before calling.
-  for (const field of ["action_id"]) {
-    expect(actionBranch.properties[field], field).toBeObject()
-  }
 })
 
+const entries = adapter.onDemandToolEntries()
+function mutationEntry(name: string) {
+  const entry = entries.find(item => item.name === name)
+  if (!entry) throw new Error(`missing Concord entry ${name}`)
+  return entry
+}
+
+function mutationCall({ request }: ReturnType<typeof hostCall>, context: ReturnType<typeof contextFor>) {
+  if (request.operation !== "workflow_action") return mutationEntry(request.operation).execute(request.input, context)
+  const { action_id, ...input } = request.input
+  return mutationEntry(String(action_id)).execute(input, context)
+}
+
 test("work define publishes the record-only issue identity contract", () => {
-  const published = adapter.publishedRequestSchema("concord_work_define") as any
-  expect(published.properties.operation.enum).toContain("issue_link_record")
-  expect(published.properties.operation.enum).not.toContain("issue_adopt")
-  const expanded: any = expandedPublishedRequestSchema(published)
-  const branch = expanded.oneOf.find((item: any) => item.properties.operation.const === "issue_link_record")
-  const input = branch.properties.input
+  const input = mutationEntry("issue_link_record").input as any
   expect(input.required).toEqual(["work_id", "human_key", "remote_issue_uuid", "url", "idempotency_key"])
   expect(input.additionalProperties).toBe(false)
   expect(Object.keys(input.properties).sort()).toEqual(["human_key", "idempotency_key", "remote_issue_uuid", "requested_budget_seconds", "url", "work_id"])
-  expect(input.properties.human_key).toEqual(payloadSchemas.work_define_issue_link_record_input.properties.human_key)
-  expect(input.properties.url).toEqual(payloadSchemas.work_define_issue_link_record_input.properties.url)
+  const validation = ({ description: _description, examples: _examples, ...schema }: Record<string, unknown>) => schema
+  for (const name of ["human_key", "url"] as const) {
+    expect(validation(input.properties[name])).toEqual(validation(payloadSchemas.work_define_issue_link_record_input.properties[name]))
+  }
+})
+
+for (const scenario of ["success", "invalid input", "version conflict", "unknown effect"]) {
+  test(`Code Mode entry preserves the canonical transport and envelope for ${scenario}`, async () => {
+    const tool = "concord_work_transition"
+    const operation = "workflow_action"
+    const input = { work_id: "work-1", expected_version: 2, idempotency_key: "idem-entry", action_id: "start_execution" }
+    const success = { changed_refs: [], next_valid_intents: [] }
+    const answer = scenario === "success" ? coreEnvelope(tool, operation, "ok", { ...success, result: success })
+      : scenario === "unknown effect" ? { exitCode: 0, stdout: "{", stderr: "" }
+      : coreEnvelope(tool, operation, "error", { error: {
+        kind: scenario === "invalid input" ? "invalid_input" : "version_conflict",
+        retry_safe: false, effect_state: "none", message: "Synthetic core refusal",
+        recovery_action: { kind: scenario === "invalid input" ? "correct_request" : "reread_entities" },
+        ...(scenario === "version conflict" ? { current_versions: [{ entity_kind: "work", id: "work-1", version: "3" }] } : {}),
+      } })
+    const run = async (invoke: () => Promise<unknown>) => {
+      const calls: unknown[] = []
+      adapter.configureConcordAdapter({ runner: runnerWithContext((_argv: string[], stdin: string) => {
+        calls.push(JSON.parse(stdin))
+        return answer
+      }) })
+      return { result: await invoke(), calls }
+    }
+    const expected = await run(() => adapter.invokeConcordOperation(tool, { operation, input }, contextFor()))
+    const { action_id: name, ...args } = input
+    const actual = await run(async () => {
+      const result = await mutationEntry(name).execute(args, contextFor())
+      const envelope = JSON.parse(result.content)
+      const { tool, operation, outcome, error } = envelope
+      expect(result.metadata).toEqual({ tool, operation, outcome, ...(error ? { error: {
+        kind: error.kind, message: error.message, effect_state: error.effect_state,
+      } } : {}) })
+      return envelope
+    })
+    expect(actual).toEqual(expected)
+    expect(actual.calls[0]).toMatchObject({ tool, operation, input, call_envelope: {
+      request_id: "session-1-message-1", session_ref: "session-1", agent_ref: "agent-1",
+      directory: "/worktree", manifest_digest: manifestDigest,
+    } })
+    expect(validateGeneratedEnvelope(actual.result)).toBe(true)
+    const classified = actual.result as any
+    if (scenario === "success") expect(classified.outcome).toBe("ok")
+    else expect(classified.error.kind).toBe({
+      "invalid input": "invalid_input", "version conflict": "version_conflict", "unknown effect": "operation_conflict",
+    }[scenario])
+  })
+}
+
+test("an action entry refuses a supplied selector without spawning the core", async () => {
+  let starts = 0
+  adapter.configureConcordAdapter({ runner: { run: async () => {
+    starts++
+    throw new Error("must not start")
+  } } })
+  const { content, metadata } = await mutationEntry("record_review").execute({ action_id: "complete" }, contextFor())
+  const envelope = JSON.parse(content)
+  expect(validateGeneratedEnvelope(envelope)).toBe(true)
+  expect(envelope).toMatchObject({
+    tool: "concord_work_transition", operation: "workflow_action", outcome: "error",
+    error: { kind: "invalid_input", effect_state: "none" },
+  })
+  expect(metadata).toEqual({
+    tool: envelope.tool, operation: envelope.operation, outcome: envelope.outcome,
+    error: { kind: envelope.error.kind, effect_state: envelope.error.effect_state, message: envelope.error.message },
+  })
+  expect(starts).toBe(0)
 })
 
 test("issue link record forwards the recorded key UUID and URL unchanged", async () => {
@@ -172,7 +199,7 @@ test("issue link record forwards the recorded key UUID and URL unchanged", async
       result: { changed_refs: [], next_valid_intents: [] },
     })
   }) })
-  const result: any = await rawHostResult(adapter.work_define.execute(hostCall("issue_link_record", input), contextFor()))
+  const result: any = await rawHostResult(mutationEntry("issue_link_record").execute(input, contextFor()))
   expect(validateGeneratedEnvelope(result), JSON.stringify(result)).toBe(true)
   expect(result.outcome).toBe("ok")
   expect(result.origin).toBe("core")
@@ -197,42 +224,43 @@ test("published tool schemas type every enum node", () => {
     }
   }
   for (const toolName of ["concord_product_view", "concord_work_browse", "concord_work_trace", "concord_work_define", "concord_domain", "concord_work_transition", "concord_work_relate"]) {
+    if (entries.some(entry => entry.options.permission === toolName)) continue
     walk(adapter.publishedRequestSchema(toolName), toolName, new Set())
   }
+  for (const entry of entries) walk(entry.input, entry.name, new Set())
   expect(untyped).toEqual([])
 })
 
-test("all exported tools return one serialized Concord envelope", async () => {
-  const tools = [
-    ["concord_product_view", adapter.product_view],
-    ["concord_work_browse", adapter.work_browse],
-    ["concord_work_trace", adapter.work_trace],
-    ["concord_work_define", adapter.work_define],
-    ["concord_domain", adapter.domain],
-    ["concord_work_transition", adapter.work_transition],
-    ["concord_work_relate", adapter.work_relate],
-  ] as const
-  for (const [toolName, exportedTool] of tools) {
-    const operation = contractOperations.find((candidate: any) => candidate.tool === toolName)!.id.split(".")[1]
-    const core = coreEnvelope(toolName, operation, "error", {
-      error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
+test("every direct tool and Code Mode entry returns one serialized Concord envelope", async () => {
+  const direct = [adapter.product_view, adapter.work_browse, adapter.work_trace, adapter.domain]
+    .map(tool => {
+      const operation = contractOperations.find(candidate => candidate.tool === tool.name)!.id.split(".")[1]
+      return { toolName: tool.name, operation, call: () => tool.execute(hostCall(operation, {}), contextFor()) }
     })
+  const mutations = contractOnDemandEntries.map(({ tool: toolName, operation, name }) => ({
+    toolName, operation, call: () => mutationEntry(name).execute({}, contextFor()),
+  }))
+  for (const { toolName, operation, call } of [...direct, ...mutations]) {
+    const error = { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" }
+    const core = coreEnvelope(toolName, operation, "error", { error })
     expect(validateGeneratedEnvelope(core), `${toolName} core fixture`).toBe(true)
     adapter.configureConcordAdapter({ runner: runnerWithContext(core) })
-    const hostResult: any = await exportedTool.execute(hostCall(operation, {}), contextFor())
-    expect(hostResult.metadata).toEqual({})
+    const hostResult = await call()
+    expect(hostResult.metadata).toEqual({
+      tool: toolName, operation, outcome: "error", error: { kind: error.kind, effect_state: error.effect_state },
+    })
     expect(typeof hostResult.content).toBe("string")
     expect(hostResult).not.toHaveProperty("output")
-    expect(hostResult.metadata).not.toHaveProperty("truncated")
     const envelope = JSON.parse(hostResult.content)
     expect(hostResult.content).toBe(JSON.stringify(envelope))
     expect(validateGeneratedEnvelope(envelope), `${toolName} returned invalid envelope: ${hostResult.content}`).toBe(true)
     expect(envelope.tool).toBe(toolName)
+    expect(envelope.operation).toBe(operation)
   }
 })
 
 test("request-wrapped tools refuse a missing request wrapper before any host effect", async () => {
-  const tools = { product_view: adapter.product_view, work_browse: adapter.work_browse, work_trace: adapter.work_trace, work_define: adapter.work_define, domain: adapter.domain, work_transition: adapter.work_transition, work_relate: adapter.work_relate }
+  const tools = { product_view: adapter.product_view, work_browse: adapter.work_browse, work_trace: adapter.work_trace, domain: adapter.domain }
   let calls = 0
   adapter.configureConcordAdapter({ runner: { run: async () => { calls++; throw new Error("must not run") } } })
   for (const [name, exportedTool] of Object.entries(tools)) {
@@ -243,6 +271,8 @@ test("request-wrapped tools refuse a missing request wrapper before any host eff
       const envelope = JSON.parse(result.content)
       expect(envelope.error).toMatchObject({ kind: "invalid_input", effect_state: "none", retry_safe: false, recovery_action: { kind: "correct_request" } })
       expect(envelope.error.message).toContain("request wrapper")
+      const { kind, message, effect_state } = envelope.error
+      expect(result.metadata).toEqual({ tool: envelope.tool, operation: envelope.operation, outcome: envelope.outcome, error: { kind, message, effect_state } })
       expect(envelope.tool).toBe(toolName)
       expect(envelope.operation).toBe("operation" in args && args.operation === operation ? operation : "")
       expect(validateGeneratedEnvelope(envelope), result.content).toBe(true)
@@ -279,7 +309,6 @@ for (const [name, args, expected] of [
 }
 
 for (const [toolName, exportedTool, operations] of [
-  ["concord_work_transition", adapter.work_transition, "lifecycle, remove, workflow_action, project_handoff_record, project_handoff_consume"],
   ["concord_product_view", adapter.product_view, "resolve, snapshot"],
 ] as const) {
   for (const [label, request, fault] of [
@@ -327,26 +356,26 @@ for relative, content in run.double_sources(root, {}, sdk_tool="unused", product
 
 test("coordinator recording double matches production wrapper diagnostics", async () => {
   const double = await coordinatorDouble()
-  const cases: unknown[] = [null, "not-an-object", [], { operation: "workflow_action", input: {} }, {}, { request: null }, { request: 2 }, { request: "private-value" }, { request: [] }, { ["a".repeat(500)]: 1, last: 2 }, { ["a".repeat(501)]: 1, last: 2 }, { request: { input: {} } }, { request: { operation: undefined, input: {} } }, { request: { operation: "", input: {} } }, { request: { operation: 1, input: {} } }, { request: { operation: null, input: {} } }, { request: { operation: [], input: {} } }, { request: { operation: "private-value", input: {} } }]
+  const cases: unknown[] = [null, "not-an-object", [], { operation: "resume", input: {} }, {}, { request: null }, { request: 2 }, { request: "private-value" }, { request: [] }, { ["a".repeat(500)]: 1, last: 2 }, { ["a".repeat(501)]: 1, last: 2 }, { request: { input: {} } }, { request: { operation: undefined, input: {} } }, { request: { operation: "", input: {} } }, { request: { operation: 1, input: {} } }, { request: { operation: null, input: {} } }, { request: { operation: [], input: {} } }, { request: { operation: "private-value", input: {} } }]
   for (const args of cases) {
-    const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
-    const expected = JSON.parse((await adapter.work_transition.execute(args, contextFor())).content)
+    const actual = JSON.parse((await double.work_trace.execute(args, contextFor())).content)
+    const expected = JSON.parse((await adapter.work_trace.execute(args, contextFor())).content)
     expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }, JSON.stringify(args)).toEqual({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
   }
 })
 
 for (const [name, args] of [
-  ["string input", { request: { operation: "workflow_action", input: "invalid" } }],
-  ["array input", { request: { operation: "workflow_action", input: [] } }],
+  ["string input", "invalid"],
+  ["array input", []],
 ] as const) {
   test(`coordinator double and production differ for ${name}`, async () => {
     const double = await coordinatorDouble()
-    const actual = JSON.parse((await double.work_transition.execute(args, contextFor())).content)
-    expect(actual.error.message).toBe("Missing or invalid request wrapper: submit {request: {operation, input}}.")
+    const actual = JSON.parse((await double.mutationEntries.find((entry: any) => entry.name === "record_review").execute(args, contextFor())).content)
+    expect(actual.error.message).toBe("Missing or invalid request input: submit the entry's input object.")
     const observations = []
     for (const message of ["synthetic host failure one", "synthetic host failure two"]) {
       adapter.configureConcordAdapter({ runner: { run: async () => { throw new Error(message) } } })
-      const expected = JSON.parse((await adapter.work_transition.execute(args as any, contextFor())).content)
+      const expected = JSON.parse((await mutationEntry("record_review").execute(args, contextFor())).content)
       observations.push({ message: expected.error.message, kind: expected.error.kind, adapter_reason: expected.error.adapter_reason })
       expect({ message: actual.error.message, kind: actual.error.kind, adapter_reason: actual.error.adapter_reason }).not.toEqual(observations.at(-1))
     }
@@ -354,7 +383,7 @@ for (const [name, args] of [
   })
 }
 
-test("wrapped record_delivery with commit evidence passes the wrapper guard", async () => {
+test("record_delivery sends commit evidence through the entry", async () => {
   const input = {
     work_id: "work-1", expected_version: 1, action_id: "record_delivery", idempotency_key: "delivery-1",
     fields: { delivery_artifact: "artifact:example", delivery_state: "asserted" },
@@ -367,7 +396,7 @@ test("wrapped record_delivery with commit evidence passes the wrapper guard", as
       error: { kind: "internal_error", retry_safe: false, recovery_action: { kind: "contact_operator" }, effect_state: "none" },
     })
   }) })
-  const result = await adapter.work_transition.execute(hostCall("workflow_action", input), contextFor())
+  const result = await mutationCall(hostCall("workflow_action", input), contextFor())
   const envelope = JSON.parse(result.content)
   expect(envelope.error?.adapter_reason).not.toBe("invalid_request_wrapper")
   expect(invoked).toBe(true)
@@ -486,7 +515,7 @@ test("a read answered by a newer core contract is typed as version skew", async 
 test("a mutation answered by a newer core contract refuses without retry", async () => {
   const runner = runnerWithContext(foreignDigest(coreEnvelope("concord_work_define", "capture", "ok", { changed_refs: [] })))
   adapter.configureConcordAdapter({ runner })
-  const result: any = await rawHostResult(adapter.work_define.execute(hostCall("capture", { title: "t", kind: "task", project_ids: ["p"], human_key: "ZZ-1", remote_issue_uuid: "u", url: "https://linear.app/example/issue/ZZ-1", idempotency_key: "k" }), contextFor()))
+  const result: any = await rawHostResult(mutationCall(hostCall("capture", { title: "t", kind: "task", project_ids: ["p"], human_key: "ZZ-1", remote_issue_uuid: "u", url: "https://linear.app/example/issue/ZZ-1", idempotency_key: "k" }), contextFor()))
   assertAdapterEnvelope(result)
   expect(result.error.kind).toBe("transport_failure")
   expect(result.error.adapter_reason).toBe("manifest_mismatch")
@@ -522,9 +551,10 @@ test("a failed domain list read never reports a possible effect", async () => {
 })
 
 test("typed CLI input refusals report invalid_input and no effect", async () => {
-  for (const [tool, operation] of [[adapter.work_define, "capture"], [adapter.domain, "list"]] as const) {
+  for (const call of [() => mutationEntry("capture").execute({}, contextFor()),
+    () => adapter.domain.execute(hostCall("list", {}), contextFor())]) {
     adapter.configureConcordAdapter({ runner: runnerWithContext({ exitCode: 64, stdout: "", stderr: "concord invoke: missing required field input" }) })
-    const result: any = await rawHostResult(tool.execute(hostCall(operation, {}), contextFor()))
+    const result: any = await rawHostResult(call())
     assertAdapterEnvelope(result)
     expect(result.error).toMatchObject({ kind: "invalid_input", effect_state: "none", retry_safe: false, recovery_action: { kind: "correct_request" } })
     expect(result.error.message).toContain("missing required field input")
@@ -534,7 +564,7 @@ test("typed CLI input refusals report invalid_input and no effect", async () => 
 test("validation text without the typed CLI signal cannot erase a possible effect", async () => {
   for (const response of [{ exitCode: 1, stdout: "", stderr: "missing required field input" }, ...["not-json", "\n", " \t"].map((stdout) => ({ exitCode: 64, stdout, stderr: "missing required field input" }))]) {
     adapter.configureConcordAdapter({ runner: runnerWithContext(response) })
-    const result: any = await rawHostResult(adapter.work_define.execute(hostCall("capture", {}), contextFor()))
+    const result: any = await rawHostResult(mutationCall(hostCall("capture", {}), contextFor()))
     expect(result.error.effect_state).toBe("possible")
     expect(result.error.kind).not.toBe("invalid_input")
   }
@@ -712,7 +742,7 @@ test("an aborted signal does not mask a missing binary on a mutation", async () 
     if (calls === 1) return { exitCode: 0, stdout: JSON.stringify(contextResponse()), stderr: "" }
     throw Object.assign(new Error("spawn concord ENOENT"), { code: "ENOENT" })
   } } })
-  const missing: any = await rawHostResult(adapter.work_transition.execute(
+  const missing: any = await rawHostResult(mutationCall(
     hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-1" }),
     contextFor(controller),
   ))
@@ -937,12 +967,12 @@ test("I/O, malformed, timeout, and cancellation outcomes remain schema-valid", a
 
 const runTransition = (runner: any) => {
   adapter.configureConcordAdapter({ runner })
-  return rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-1" }), contextFor()))
+  return rawHostResult(mutationCall(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "idem-1" }), contextFor()))
 }
 
 const runWorkflowAction = (runner: any, input: Record<string, unknown>) => {
   adapter.configureConcordAdapter({ runner })
-  return rawHostResult(adapter.work_transition.execute(hostCall("workflow_action", input), contextFor()))
+  return rawHostResult(mutationCall(hostCall("workflow_action", input), contextFor()))
 }
 test("host publication round-trips legislative subjects unchanged", async () => {
   const input = {
@@ -955,7 +985,7 @@ test("host publication round-trips legislative subjects unchanged", async () => 
     sentInput = JSON.parse(raw).input
     return success
   }) })
-  const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("workflow_action", input), contextFor()))
+  const result: any = await rawHostResult(mutationCall(hostCall("workflow_action", input), contextFor()))
   expect(result.outcome).toBe("ok")
   expect(sentInput).toEqual(input)
 })
@@ -997,7 +1027,7 @@ for (const tampered of [false, true]) {
       const page = fixture.pages[reads++]
       return { exitCode: 0, stdout: JSON.stringify(coreEnvelope(request.tool, request.operation, "ok", page)), stderr: "" }
     } } })
-    const raw = await adapter.work_transition.execute(hostCall("workflow_action", { work_id: "work-projection-0", action_id: "start_execution", expected_version: 2, idempotency_key: "projection-key" }), contextFor())
+    const raw = await mutationCall(hostCall("workflow_action", { work_id: "work-projection-0", action_id: "start_execution", expected_version: 2, idempotency_key: "projection-key" }), contextFor())
     const output = raw.content
     const result = JSON.parse(output.split("\n")[0])
     expect(result.outcome).toBe("ok")
@@ -1047,7 +1077,7 @@ for (const capacity of ["room", "warnings-full", "bytes-full"] as const) {
       reads++
       return { exitCode: 0, stdout: JSON.stringify(coreEnvelope(request.tool, request.operation, "ok", fixture.pages[0])), stderr: "" }
     } } })
-    const raw = await adapter.work_transition.execute(hostCall("workflow_action", { work_id: "work-projection-0", action_id: "start_execution", expected_version: 2, idempotency_key: "projection-key" }), contextFor())
+    const raw = await mutationCall(hostCall("workflow_action", { work_id: "work-projection-0", action_id: "start_execution", expected_version: 2, idempotency_key: "projection-key" }), contextFor())
     const output = raw.content
     const result = JSON.parse(output)
     expect(writes).toBe(1)
@@ -1091,7 +1121,7 @@ for (const blockedVerb of ["project-resolve", "invoke"] as const) {
       } } })
       const started = performance.now()
       try {
-        const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", {
+        const result: any = await rawHostResult(mutationCall(hostCall("lifecycle", {
           work_id: "work-1", expected_version: 2, target: "in_progress", reason: "Start work",
           idempotency_key: "recover-interruption", requested_budget_seconds: 1,
         }), contextFor(controller)))
@@ -1149,7 +1179,7 @@ for (const blockedVerb of ["project-resolve", "invoke"] as const) {
       } } })
       const started = performance.now()
       try {
-        const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", {
+        const result: any = await rawHostResult(mutationCall(hostCall("lifecycle", {
           work_id: "work-1", expected_version: 2, target: "in_progress", reason: "Start work",
           idempotency_key: "recover-context-read", requested_budget_seconds: 1,
         }), contextFor(controller)))
@@ -1178,7 +1208,7 @@ test("mutation cancellation kills the default runner's context child", async () 
   const timer = setTimeout(() => controller.abort(), 100)
   const started = performance.now()
   try {
-    const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", {
+    const result: any = await rawHostResult(mutationCall(hostCall("lifecycle", {
       work_id: "work-1", expected_version: 2, target: "in_progress", reason: "Start work",
       idempotency_key: "recover-default-runner", requested_budget_seconds: 1,
     }), contextFor(controller)))
@@ -1203,7 +1233,7 @@ test("overlap resolution passes the generated adapter boundary", async () => {
   })
   expect(validateGeneratedEnvelope(success)).toBe(true)
   adapter.configureConcordAdapter({ runner: runnerWithContext(success) })
-  const resolved: any = await rawHostResult(adapter.work_relate.execute(hostCall("resolve_overlap", {
+  const resolved: any = await rawHostResult(mutationCall(hostCall("resolve_overlap", {
     from_work_id: "work-1", to_work_id: "work-2",
     from_expected_version: 2, to_expected_version: 2,
     from_contract_version: 1, to_contract_version: 1,
@@ -1217,7 +1247,7 @@ test("overlap resolution passes the generated adapter boundary", async () => {
 test("generated and adapter validators reject unknown top-level fields for every outcome", async () => {
   const variants: Array<[string, any, any, any]> = [
     ["ok", coreEnvelope("concord_product_view", "resolve", "ok", { items: [{}] }), adapter.product_view, hostCall("resolve", {})],
-    ["error", coreEnvelope("concord_work_transition", "lifecycle", "error", { error: { kind: "invalid_input", retry_safe: false, recovery_action: { kind: "reread_entities" }, effect_state: "none" } }), adapter.work_transition, hostCall("lifecycle", {})],
+    ["error", coreEnvelope("concord_work_transition", "lifecycle", "error", { error: { kind: "invalid_input", retry_safe: false, recovery_action: { kind: "reread_entities" }, effect_state: "none" } }), mutationEntry("lifecycle"), {}],
   ]
   for (const [name, original, tool, args] of variants) {
     const unknown = { ...original, unknown_top_level: true }
@@ -1238,7 +1268,7 @@ test("a mutation error preserves committed refs through the adapter boundary", a
   })
   expect(validateGeneratedEnvelope(response)).toBe(true)
   adapter.configureConcordAdapter({ runner: runnerWithContext(response) })
-  const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", {
+  const result: any = await rawHostResult(mutationCall(hostCall("lifecycle", {
     work_id: "work-2", expected_version: 4, target: "completed", reason: "done", idempotency_key: "mutation-refs-1",
   }), contextFor()))
   expect(validateGeneratedEnvelope(result)).toBe(true)
@@ -1386,7 +1416,7 @@ test("tools forward the coordinator's reviewed step without launch authorization
     })
   })
   adapter.configureConcordAdapter({ runner })
-  const result: any = await rawHostResult(adapter.work_transition.execute(hostCall("workflow_action", {
+  const result: any = await rawHostResult(mutationCall(hostCall("workflow_action", {
     work_id: "work-1", expected_version: 3, action_id: "record_review", idempotency_key: "record-native-review", fields: review,
   }), contextFor()))
   expect(result.outcome, JSON.stringify(result)).toBe("ok")
@@ -1460,7 +1490,7 @@ test("CON-913 defect propagation: a defect thrown by the reconcile readback runn
   } } })
   let caught: unknown = null
   try {
-    await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "defect-readback-913" }), contextFor()))
+    await rawHostResult(mutationCall(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "defect-readback-913" }), contextFor()))
   } catch (error) {
     caught = error
   }
@@ -1478,7 +1508,7 @@ test("CON-913 defect propagation: a defect thrown by a mutation invoke escapes u
   })
   let caught: unknown = null
   try {
-    await rawHostResult(adapter.work_transition.execute(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "defect-invoke-913" }), contextFor()))
+    await rawHostResult(mutationCall(hostCall("lifecycle", { work_id: "work-1", expected_version: 2, target: "completed", reason: "done", idempotency_key: "defect-invoke-913" }), contextFor()))
   } catch (error) {
     caught = error
   }

@@ -52,7 +52,9 @@ Binding: [`../specs/agent-tool-surface-jobs.md`](../specs/agent-tool-surface-job
 
 [TS2 §1](../specs/agent-tool-surface-budget.md#1-decision) caps the number of always-visible domain tools. Merge/split follows intent, authority,
 consequence, transaction, result, and recovery boundaries—not entities or CRUD.
-Static v1 exposure; no discovery meta-tool.
+The manifest defines seven tools and their operations. Its `exposure` determines
+which tools are always visible. OpenCode’s discovery loads on-demand entries;
+Concord adds no search or catalog tool.
 
 Binding: [`../specs/agent-tool-surface-budget.md`](../specs/agent-tool-surface-budget.md).
 
@@ -101,8 +103,9 @@ host hooks that accepted decisions require, such as the shell command check in
 CD-0149 D5. It has no MCP daemon, FFI, TypeScript domain logic, or provider
 proxy. Signed client bootstrap protects grant issuance.
 
-The current adapter exposes the generated current tool set, including the accepted
-`concord_work_relate.resolve_overlap` operation, and binds the exact manifest digest.
+The adapter binds the exact manifest digest. An on-demand entry presents one
+existing operation or action, not a new tool or alias. A role denied a canonical
+tool cannot find or call its entries.
 Pre-go-live clients do not negotiate a surface version or range.
 
 Binding: [`../specs/agent-adapter-transport-contract.md`](../specs/agent-adapter-transport-contract.md).
@@ -143,7 +146,7 @@ Binding: [`../specs/agent-tool-surface-measurement.md`](../specs/agent-tool-surf
 
 ## Invariants
 
-1. The generated current manifest defines one static tool surface; [TS2 §1](../specs/agent-tool-surface-budget.md#1-decision) sets the hard cap.
+1. The generated manifest defines one tool surface and its exposure; [TS2 §1](../specs/agent-tool-surface-budget.md#1-decision) sets the hard cap.
 2. Agent surface derives from accepted jobs, never storage/CLI inventory.
 3. Go core owns all domain semantics and authorization.
 4. Adapter owns only host context, transport, and schema registration.

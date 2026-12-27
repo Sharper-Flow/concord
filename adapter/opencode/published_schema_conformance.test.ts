@@ -6,28 +6,12 @@ import { validateAgainstSchema } from "./core-runtime"
 
 const adapter = await import("./concord")
 
-test("publication compacts only recognized complete guidance", () => {
-  const compact = adapter.compactPublicationGuidance
-  expect(compact('Purpose. Accepted shape: string matching ^a+$; Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive; example: "a"', { minLength: 1 })).toBe('Purpose. string matching ^a+$; 1..128 cp; 2..128 B; ex "a"')
-  expect(compact('Accepted shape: one of "a", "b"; example: "a"')).toBe('one of "a","b"; ex "a"')
-  const pattern = 'Accepted shape: string matching ^Bounds: <=3 items inclusive$; example: "Bounds: <=3 items inclusive"'
-  expect(compact(pattern)).toBe(pattern)
-  const unknown = 'Accepted shape: string; Bounds: up to 4 widgets; example: "a"'
-  expect(compact(unknown)).toBe(unknown)
-  expect(compact('Authored prose.')).toBe('Authored prose.')
-  const trimmed = '^\\S(?:[\\s\\S]*\\S)?$'
-  expect(compact(`Accepted shape: string matching ${trimmed}; Bounds: 2..256 code points inclusive; example: "aa"`, { pattern: trimmed, minLength: 2, maxLength: 256 })).toBe('P2; 2..256 cp; ex "aa"')
-})
-
 // The published schema is the only contract a calling agent reads before the
 // first call. This conformance suite proves, per operation, that the schema
 // the host publishes admits the same minimal calls the generated fixture
 // corpus proves the core admits, and refuses the fields the core refuses.
-// Publication is compact: local references and factored unions,
-// so branch selection runs on the legacy-effective view the expansion
-// helper resolves from the actual published document, and every verdict
-// below is taken on the raw compact document and on the registered
-// argument root, never on the expanded inspection view.
+// Direct inputs use self-contained compact schemas. Code Mode entries present
+// one closed input without the direct request wrapper.
 const fixtures = JSON.parse(readFileSync(new URL("../../contracts/agent-tool-surface.fixtures.json", import.meta.url), "utf8")) as {
   fixtures: { input_schema: string; input_valid: Record<string, unknown> }[]
 }
@@ -46,17 +30,23 @@ async function finalRoot(toolName: string): Promise<any> {
   return finalRoots.get(toolName)
 }
 
-// workflow_action publishes its action variants grouped under one operation
-// branch; the expanded view restores one closed branch per action. Select
-// the branch by its action_id const, never by list position.
-function actionVariantInput(schema: any, actionId: string): any {
-  const expanded: any = expandedPublishedRequestSchema(schema)
-  const branch = expanded.oneOf.find(
-    (candidate: any) => candidate.properties.operation.const === "workflow_action"
-      && candidate.properties.input.properties.action_id.const === actionId,
-  )
-  if (branch === undefined) throw new Error(`published schema carries no closed ${actionId} variant branch`)
-  return branch.properties.input
+const entries = adapter.onDemandToolEntries()
+const findEntry = (tool: string, name: unknown) =>
+  entries.find(entry => entry.options.permission === tool && entry.name === name)
+
+function actionVariantInput(actionId: string): any {
+  const entry = findEntry("concord_work_transition", actionId)
+  if (!entry) throw new Error(`no Code Mode entry for ${actionId}`)
+  return entry.input
+}
+
+function entryCall(toolName: string, call: any) {
+  const action = call.operation === "workflow_action"
+  const entry = findEntry(toolName, action ? call.input?.action_id : call.operation)
+  const input = action && call.input && typeof call.input === "object"
+    ? Object.fromEntries(Object.entries(call.input).filter(([key]) => key !== "action_id"))
+    : call.input
+  return { entry, input }
 }
 
 function operationInput(schema: any, operation: string): any {
@@ -71,21 +61,19 @@ function operationInput(schema: any, operation: string): any {
 test("published removal handoff matches Unicode nonblank semantics", async () => {
   const fixture = fixtures.fixtures.find((entry) => entry.input_schema === "work_transition_remove_input")
   if (!fixture) throw new Error("missing removal fixture")
-  const schemas = [publishedSchema("concord_work_transition"), await finalRoot("concord_work_transition")]
+  const schema = findEntry("concord_work_transition", "remove")!.input
   const whitespace = "\u0009\u000a\u000b\u000c\u000d \u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
   for (const section of ["findings", "remaining_scope", "blockers", "artifacts", "renewal_conditions"]) {
     for (const value of [...whitespace, whitespace]) {
       const input: any = structuredClone(fixture.input_valid)
       input.handoff[section] = [value]
-      for (const [index, schema] of schemas.entries()) expect(validateAgainstSchema(schema, index ? { request: { operation: "remove", input } } : { operation: "remove", input }, [])).toBe(false)
+      expect(validateAgainstSchema(schema, input, [])).toBe(false)
     }
     for (const value of ["\u200b", "\ufeff", "\u180e", "\u001c", " \u3000first\nsecond\t"]) {
       const input: any = structuredClone(fixture.input_valid)
       input.handoff[section] = [value]
-      for (const [index, schema] of schemas.entries()) {
-        const failures: string[] = []
-        expect(validateAgainstSchema(schema, index ? { request: { operation: "remove", input } } : { operation: "remove", input }, failures), `${section} ${JSON.stringify(value)}: ${failures.join("; ")}`).toBe(true)
-      }
+      const failures: string[] = []
+      expect(validateAgainstSchema(schema, input, failures), `${section} ${JSON.stringify(value)}: ${failures.join("; ")}`).toBe(true)
     }
   }
 })
@@ -95,17 +83,9 @@ test("the published schema refuses the forbidden field of every operation", () =
   for (const fixture of fixtures.fixtures) {
     const operation = bySchema.get(fixture.input_schema)
     if (operation === undefined) throw new Error(`fixture schema ${fixture.input_schema} names no contract operation`)
-    const schema = publishedSchema(operation.tool)
-    // Select the exact closed branch the fixture's call targets: the
-    // operation branch, or for workflow_action the variant branch whose
-    // action_id const names the fixture's action.
-    const actionId = fixture.input_valid.action_id
-    if (fixture.input_schema === "work_transition_action_input" && typeof actionId !== "string") {
-      throw new Error("workflow_action fixture must name a string action_id")
-    }
-    const branch = fixture.input_schema === "work_transition_action_input" && typeof actionId === "string"
-      ? actionVariantInput(schema, actionId)
-      : operationInput(schema, operation.id.slice(operation.id.indexOf(".") + 1))
+    const operationName = operation.id.split(".")[1]
+    const { entry } = entryCall(operation.tool, { operation: operationName, input: fixture.input_valid })
+    const branch = entry?.input as any ?? operationInput(publishedSchema(operation.tool), operationName)
     const properties = Object.keys(branch.properties)
     const forbidden = properties.includes("forbidden_probe") ? "forbidden_probe" : "zz_forbidden_probe"
     // The core-admitted minimal call plus one field the branch does not name:
@@ -113,8 +93,7 @@ test("the published schema refuses the forbidden field of every operation", () =
     // admission refuses an undeclared field.
     const input: Record<string, unknown> = structuredClone(fixture.input_valid)
     input[forbidden] = true
-    const failures: string[] = []
-    const admitted = validateAgainstSchema(schema, { operation: operation.id.slice(operation.id.indexOf(".") + 1), input }, failures)
+    const { ok: admitted, failures } = compactVerdict(operation.tool, { operation: operationName, input })
     expect(admitted, `${operation.id} admitted the forbidden field ${forbidden}`).toBe(false)
     const refusal = failures.join("; ")
     expect(refusal.includes(forbidden) || refusal.includes("exactly one is required"), `${operation.id}: ${refusal}`).toBe(true)
@@ -122,72 +101,50 @@ test("the published schema refuses the forbidden field of every operation", () =
 })
 
 test("the published workflow_action variants state each action's exact required set", () => {
-  const schema = publishedSchema("concord_work_transition") as any
-  const variants = workflowActionPublicVariants.map((variant: any) => actionVariantInput(schema, variant.action_id))
-  // One closed variant per registry action, in registry order: the expanded
-  // branch list is the registry projection, not a merged union.
-  expect(variants.map((branch: any) => branch.properties.action_id.const)).toEqual(
-    workflowActionPublicVariants.map((variant: any) => variant.action_id),
-  )
-  for (const input of variants) {
-    for (const field of ["work_id", "expected_version", "action_id", "idempotency_key"]) {
-      expect(input.required, `${input.properties.action_id.const} must require ${field}`).toContain(field)
+  for (const { action_id: actionId } of workflowActionPublicVariants) {
+    const input = actionVariantInput(actionId)
+    for (const field of ["work_id", "expected_version", "idempotency_key"]) {
+      expect(input.required, `${actionId} must require ${field}`).toContain(field)
     }
-    for (const field of ["requested_budget_seconds"]) {
-      expect(input.properties[field], `${input.properties.action_id.const} names ${field}`).toBeObject()
-    }
-    for (const field of ["selected_choice", "decision_context_digest"]) {
+    expect(input.properties.requested_budget_seconds, actionId).toBeObject()
+    for (const field of ["action_id", "selected_choice", "decision_context_digest"]) {
       expect(input.properties[field]).toBeUndefined()
       expect(input.required).not.toContain(field)
     }
+    for (const retired of ['"budget"', "max_bytes", "max_items", "max_millis"]) {
+      expect(JSON.stringify(input)).not.toContain(retired)
+    }
   }
-  const approve = actionVariantInput(schema, "approve_contract")
-  expect(approve.required).toEqual(["work_id", "expected_version", "action_id", "idempotency_key"])
-  // The retired result-size budget object is named nowhere on the published
-  // surface; time is bounded only by requested_budget_seconds.
-  expect(JSON.stringify(schema)).not.toContain('"budget"')
-  expect(JSON.stringify(schema)).not.toContain("max_bytes")
-  expect(JSON.stringify(schema)).not.toContain("max_items")
-  expect(JSON.stringify(schema)).not.toContain("max_millis")
+  expect(actionVariantInput("approve_contract").required).toEqual(["work_id", "expected_version", "idempotency_key"])
 })
 
 test("field-free workflow actions teach their empty payload and step note", () => {
-  const schema = publishedSchema("concord_work_transition")
-  expect((schema as any).description).toBe("Shared notation and action rules are in this tool's description.")
-  const shared = adapter.work_transition.description
-  expect(shared).toContain("endpoints are inclusive")
-  expect(shared).toContain("cp = Unicode code points")
-  expect(shared).toContain("B = UTF-8 bytes")
-  const note = shared.split("\n").find((line: string) => line.includes("Omit fields or send {}"))
-  expect(note).toContain("complete_step.fields.note")
-  const noteActions = note!.slice(0, note!.indexOf(": ")).split(", ")
   for (const actionId of ["checkpoint_execution", "frame_research", "record_conclusion", "record_finding", "start_execution"]) {
-    const input = actionVariantInput(schema, actionId)
-    expect(noteActions, actionId).toContain(actionId)
-    expect(input.properties.fields.description).toContain("<=32 properties")
-    const minimal = { work_id: "work-test", expected_version: 1, action_id: actionId, idempotency_key: "idem-test" }
+    const input = actionVariantInput(actionId)
+    expect(findEntry("concord_work_transition", actionId)!.description).toContain("complete_step.fields.note")
+    expect(input.properties.fields.maxProperties).toBe(32)
+    const minimal = { work_id: "work-test", expected_version: 1, idempotency_key: "idem-test" }
     expect(validateAgainstSchema(input, minimal, []), actionId).toBe(true)
     expect(validateAgainstSchema(input, { ...minimal, fields: {} }, []), actionId).toBe(true)
     expect(validateAgainstSchema(input, { ...minimal, fields: { note: "prose" } }, []), actionId).toBe(false)
   }
-  const premise = actionVariantInput(schema, "confirm_premise")
+  const premise = actionVariantInput("confirm_premise")
   expect(premise.properties.fields).toBeUndefined()
 })
 
-test("shared evidence teaching is visible for both actions", () => {
-  const schema: any = publishedSchema("concord_work_transition")
-  const note = adapter.work_transition.description.split("\n").find((line: string) => line.startsWith("bind_evidence, record_report:"))
-  expect(note).toContain("every evidence entry must name the same locator")
-  expect(note).toContain("fields.evidence_kind")
-  expect(note).toContain("separate calls")
-  expect(schema.description).toContain("this tool's description")
-  expect(adapter.work_transition.input).toEqual(adapter.registeredInputSchema("concord_work_transition"))
-  const expanded: any = expandedPublishedRequestSchema(schema)
-  const bound = expanded.oneOf.find((branch: any) => branch.properties?.input?.properties?.action_id?.const === "bind_evidence")
-  const remainder = bound.description ?? bound.properties.input.description
-  expect(remainder).toContain("fields.immutable_subject_ref")
-  expect(remainder).toContain("observation_id")
-  expect(remainder).toContain("ordinary command results as verification")
+test("entries teach guard-owned evidence, completion and reviewed-step requirements", () => {
+  expect(findEntry("concord_work_transition", "complete_step")!.description).toContain("step_reviewed")
+  expect(findEntry("concord_work_transition", "complete")!.description).toContain("confirm_premise")
+  for (const name of ["bind_evidence", "record_report"]) {
+    const { description } = findEntry("concord_work_transition", name)!
+    for (const rule of ["every evidence entry must name the same locator", "fields.evidence_kind", "separate calls"]) {
+      expect(description, name).toContain(rule)
+    }
+  }
+  const { description } = findEntry("concord_work_transition", "bind_evidence")!
+  for (const rule of ["fields.immutable_subject_ref", "observation_id", "ordinary command results as verification"]) {
+    expect(description).toContain(rule)
+  }
 })
 
 // Multibyte parity, both directions, at the published boundary. The
@@ -198,8 +155,7 @@ test("shared evidence teaching is visible for both actions", () => {
 // bounds this adapter's schema validator applies. These cases run through
 // the same validateAgainstSchema the request conformance suite uses.
 test("published string bounds admit and refuse with the core in both directions on multibyte boundaries", () => {
-  const schema = publishedSchema("concord_work_transition")
-  const variant = actionVariantInput(schema, "record_diagnosis")
+  const variant = actionVariantInput("record_diagnosis")
   const reproduction = variant.properties.fields.properties.reproduction
   expect(reproduction).toBeObject()
   expect(reproduction["x-maxBytes"]).toBe(4096)
@@ -209,7 +165,6 @@ test("published string bounds admit and refuse with the core in both directions 
   const diagnosisInput = (value: string) => ({
     work_id: "work-multibyte-parity",
     expected_version: 4,
-    action_id: "record_diagnosis",
     idempotency_key: "idem-multibyte-parity",
     fields: {
       reproduction: value,
@@ -217,25 +172,23 @@ test("published string bounds admit and refuse with the core in both directions 
       note: "Recorded.",
     },
   })
-  const diagnosisCall = (value: string) => ({ operation: "workflow_action", input: diagnosisInput(value) })
   // One code point of two bytes: the core byte floor admits it, so the
   // published bounds must admit it too; the same holds for the ASCII
   // maximum the byte ceiling admits.
   const failures: string[] = []
-  expect(validateAgainstSchema(schema, diagnosisCall("é"), failures), failures.join("; ")).toBe(true)
-  expect(validateAgainstSchema(schema, diagnosisCall("v".repeat(4096)), failures), failures.join("; ")).toBe(true)
+  expect(validateAgainstSchema(variant, diagnosisInput("é"), failures), failures.join("; ")).toBe(true)
+  expect(validateAgainstSchema(variant, diagnosisInput("v".repeat(4096)), failures), failures.join("; ")).toBe(true)
   // One byte under the two-byte floor: the core refuses it and
   // x-minBytes refuses it, though the derived code-point minLength is 1.
-  // The whole-tool union reports the refusal as a branch mismatch, so the
-  // enforcing byte message is asserted against the matched variant branch.
-  expect(validateAgainstSchema(schema, diagnosisCall("v"), failures), failures.join("; ")).toBe(false)
+  // The entry reports the enforcing byte constraint at the failing field.
+  expect(validateAgainstSchema(variant, diagnosisInput("v"), failures), failures.join("; ")).toBe(false)
   const branchFailures: string[] = []
   expect(validateAgainstSchema(variant, diagnosisInput("v"), branchFailures), branchFailures.join("; ")).toBe(false)
   expect(branchFailures.join("; ")).toContain("carries 1 UTF-8 bytes against a minimum of 2")
   // The other direction at the max bound: 4096 code points of two-byte
   // characters are 8192 bytes — the core refuses them and the byte bound
   // refuses them, where the code-point-equal maxLength admits them.
-  expect(validateAgainstSchema(schema, diagnosisCall("é".repeat(4096)), failures), failures.join("; ")).toBe(false)
+  expect(validateAgainstSchema(variant, diagnosisInput("é".repeat(4096)), failures), failures.join("; ")).toBe(false)
   branchFailures.length = 0
   expect(validateAgainstSchema(variant, diagnosisInput("é".repeat(4096)), branchFailures), branchFailures.join("; ")).toBe(false)
   expect(branchFailures.join("; ")).toContain("carries 8192 UTF-8 bytes against a limit of 4096")
@@ -299,36 +252,10 @@ function deepInline(value: any, resolving = new Set<string>()): any {
 // the constraint keywords each authored branch carries must survive
 // factoring's hoist-and-inherit round trip; scalar keywords, descriptions,
 // and bounds must be equal everywhere.
-function expectStructureLossless(authored: any, actual: any, label: string, field = true): void {
+function expectStructureLossless(authored: any, actual: any, label: string): void {
   const inlined = deepInline(authored)
   for (const [keyword, value] of Object.entries(inlined)) {
-    const description = inlined.description
-    const guided = typeof description === "string" && description.includes("Accepted shape:")
-    if (guided && keyword === "examples") {
-      expect(actual?.examples, `${label} does not duplicate its illustrative example`).toBeUndefined()
-      if (field || inlined.type !== "object") {
-        for (const example of value as unknown[]) {
-          const rendered = actual?.description as string
-          expect(rendered.includes(`ex ${JSON.stringify(example)}`) || rendered.includes(`example: ${JSON.stringify(example)}`), `${label} preserves the complete validated example`).toBe(true)
-        }
-      }
-      continue
-    }
-    if (guided && keyword === "description" && !field && inlined.type === "object") {
-      const original = description.slice(0, description.indexOf("Accepted shape:")).trimEnd()
-      const bounds = description.indexOf("Bounds:")
-      const end = description.indexOf("; example:", bounds)
-      const teaching = bounds >= 0 ? description.slice(bounds, end >= 0 ? end : undefined) : ""
-      const expected = [original, teaching].filter(Boolean).join(" ")
-      expect(actual?.description, `${label} keeps its authored description and own bounds`).toBe(expected ? adapter.compactPublicationGuidance(expected, inlined) : undefined)
-      continue
-    }
-    if (keyword === "description" && typeof value === "string") {
-      const fieldFree = "Omit fields or send {}; this action accepts no fields. Put prose in complete_step.fields.note when completing that step."
-      const original = value.startsWith(`${fieldFree} Bounds:`) ? value.slice(fieldFree.length + 1) : value
-      expect(actual?.description, `${label} keeps its canonical guidance`).toEqual(adapter.compactPublicationGuidance(original, inlined))
-      continue
-    }
+    if (keyword === "description" || keyword === "examples") continue
     if (keyword === "properties") {
       for (const [name, property] of Object.entries(value as Record<string, unknown>)) {
         expectStructureLossless(property, (actual?.properties as Record<string, unknown> | undefined)?.[name], `${label}.${name}`)
@@ -348,7 +275,7 @@ function expectStructureLossless(authored: any, actual: any, label: string, fiel
         const expectedBranch = inlined.required?.length
           ? { ...(branch as any), required: [...new Set([...inlined.required, ...((branch as any).required ?? [])])] }
           : branch
-        expectStructureLossless(expectedBranch, (actualBranches as unknown[])[index], `${label} ${keyword}[${index}]`, false)
+        expectStructureLossless(expectedBranch, (actualBranches as unknown[])[index], `${label} ${keyword}[${index}]`)
       }
       continue
     }
@@ -461,12 +388,17 @@ function wrongValues(property: any): unknown[] {
 
 type Verdict = { ok: boolean; failures: string[] }
 
-function compactVerdict(toolName: string, call: unknown): Verdict {
+function compactVerdict(toolName: string, call: { operation: string; input: unknown }): Verdict {
   const failures: string[] = []
+  if (entries.some(entry => entry.options.permission === toolName)) {
+    const { entry, input } = entryCall(toolName, call)
+    return { ok: entry !== undefined && validateAgainstSchema(entry.input, input, failures), failures }
+  }
   return { ok: validateAgainstSchema(publishedSchema(toolName), call, failures), failures }
 }
 
-async function rootVerdict(toolName: string, call: unknown): Promise<Verdict> {
+async function rootVerdict(toolName: string, call: { operation: string; input: unknown }): Promise<Verdict> {
+  if (entries.some(entry => entry.options.permission === toolName)) return compactVerdict(toolName, call)
   const failures: string[] = []
   return { ok: validateAgainstSchema(await finalRoot(toolName), { request: call }, failures), failures }
 }
@@ -557,24 +489,62 @@ function payloadAt(payload: unknown, path: string[]): Record<string, unknown> | 
   return holder as Record<string, unknown>
 }
 
-test("every workflow action's effective branch is structurally equal to its authored variant", () => {
-  const schema = publishedSchema("concord_work_transition")
-  expect(JSON.stringify(schema)).toContain("workflow_action: closed variants selected by action_id.")
-  for (const variant of workflowActionPublicVariants) {
-    const authored = authoredInput(variant.schema)
-    const effective = actionVariantInput(schema, variant.action_id)
-    // Factoring hoists shared constraints to the grouped input parent; the
-    // expansion inherits them back. Nothing may be lost: the effective
-    // branch carries the authored required set, the authored field set, and
-    // every authored keyword value, descriptions included.
-    expect(effective.required, `${variant.action_id} effective required set`).toEqual(authored.required)
-    expect(Object.keys(effective.properties).sort(), `${variant.action_id} effective field set`).toEqual(Object.keys(authored.properties).sort())
-    expect(effective.additionalProperties, `${variant.action_id} stays closed`).toBe(false)
-    expect(effective.type, `${variant.action_id} stays an object`).toBe("object")
-    for (const [field, authoredProperty] of Object.entries(authored.properties)) {
-      expectStructureLossless(authoredProperty, effective.properties[field], `${variant.action_id}.${field}`)
+test("every Code Mode entry preserves authored admission, rules and UTF-8 bounds", () => {
+  function compare(expected: any, actual: any, label: string, description?: string): void {
+    const { description: authored = "", examples: _examples, ...constraints } = expected
+    const { description: annotation = description ?? "", ...observed } = actual
+    const prefix = authored.split(/(?:^| +)(?:Accepted shape|Bounds): /, 1)[0].trim()
+    if (prefix) expect(annotation, label).toContain(prefix)
+    for (const [keyword, value] of Object.entries(constraints)) {
+      if (keyword === "x-minBytes") expect(annotation, label).toContain(`At least ${value} UTF-8 bytes.`)
+      if (keyword === "x-maxBytes") expect(annotation, label).toContain(`At most ${value} UTF-8 bytes.`)
+      if (keyword === "minProperties") expect(annotation, label).toContain(`At least ${value} properties.`)
+      if (keyword === "maxProperties") expect(annotation, label).toContain(`At most ${value} properties.`)
+      if (keyword === "x-maxArrayBytes") expect(annotation, label).toContain(`At most ${value} UTF-8 bytes when encoded as a JSON array.`)
+      if (keyword === "properties") {
+        expect(Object.keys(observed.properties).sort(), label).toEqual(Object.keys(value as object).sort())
+        for (const [field, child] of Object.entries(value as object)) compare(child, observed.properties[field], `${label}.${field}`)
+      } else if (["allOf", "anyOf", "oneOf"].includes(keyword)) {
+        expect(observed[keyword], label).toHaveLength((value as object[]).length)
+        for (const [index, child] of (value as object[]).entries()) compare(child, observed[keyword][index], `${label}.${keyword}[${index}]`)
+      } else if (value && typeof value === "object" && !Array.isArray(value)) {
+        compare(value, observed[keyword], `${label}.${keyword}`)
+      } else {
+        expect(observed[keyword], `${label}.${keyword}`).toEqual(value)
+      }
     }
+    expect(Object.keys(observed).sort(), label).toEqual(Object.keys(constraints).sort())
   }
+  for (const entry of entries) {
+    const operation = contractOperations.find(op => op.tool === entry.options.permission && (
+      op.id.endsWith(`.${entry.name}`) || op.id.endsWith(".workflow_action") && workflowActionPublicVariants.some(variant => variant.action_id === entry.name)
+    ))!
+    const action = operation.id.endsWith(".workflow_action")
+    const authored = deepInline(authoredInput(action
+      ? workflowActionPublicVariants.find(variant => variant.action_id === entry.name)!.schema
+      : operation.input_schema.split("/").at(-1)!))
+    if (action) {
+      delete authored.properties.action_id
+      authored.required = authored.required.filter((field: string) => field !== "action_id")
+    }
+    compare(authored, entry.input, entry.name, entry.description)
+  }
+})
+
+test("Code Mode input signatures have typed fields within the host depth limit", () => {
+  function renderable(schema: any, label: string, depth = 0): void {
+    expect(depth, label).toBeLessThanOrEqual(8)
+    expect(schema, label).not.toHaveProperty("$ref")
+    expect(schema, label).not.toHaveProperty("$defs")
+    expect(schema.type || schema.properties || schema.oneOf || schema.anyOf || schema.enum || Object.hasOwn(schema, "const"), label).toBeTruthy()
+    for (const [field, child] of Object.entries(schema.properties ?? {})) renderable(child, `${label}.${field}`, depth + 1)
+    for (const union of ["oneOf", "anyOf"]) for (const branch of schema[union] ?? []) {
+      if (branch.required?.length) expect(branch.properties, label).toBeObject()
+      renderable(branch, `${label}.${union}`, depth + 1)
+    }
+    if (schema.items) renderable(schema.items, `${label}[]`, depth + 1)
+  }
+  for (const entry of entries) renderable(entry.input, entry.name)
 })
 
 test("every workflow action admits its minimal call and refuses the broken ones on both published surfaces", async () => {
@@ -640,8 +610,8 @@ test("every operation's minimal call and forbidden field agree across the author
     // Missing requireds, per published surface, against the effective
     // branch's required set.
     const input = operationName === "workflow_action"
-      ? actionVariantInput(publishedSchema(operation.tool), String((fixture.input_valid as Record<string, unknown>).action_id))
-      : operationInput(publishedSchema(operation.tool), operationName)
+      ? actionVariantInput(String(fixture.input_valid.action_id))
+      : (entryCall(operation.tool, call).entry?.input as any) ?? operationInput(publishedSchema(operation.tool), operationName)
     for (const field of input.required ?? []) {
       const broken: Record<string, unknown> = structuredClone(fixture.input_valid)
       delete broken[field]
@@ -684,7 +654,7 @@ test("nested oneOf selectors keep their exactly-one exclusions on both published
 })
 
 test("published references refuse missing, external, and cyclic definitions", () => {
-  const schema = structuredClone(publishedSchema("concord_work_transition"))
+  const schema = structuredClone(publishedSchema("concord_work_browse"))
   // A reference naming a definition the document does not carry is a
   // publication fault: the traversal throws, and the host validator fails
   // closed for the same document.

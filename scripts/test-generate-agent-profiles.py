@@ -69,10 +69,18 @@ class ProfileTests(unittest.TestCase):
         table = json.loads(generator.module.PUBLICATION_BYTES.read_text())["tools"]
         self.assertEqual(before["contributors"]["tool/concord_domain"], table["concord_domain"])
         self.assertNotIn("tool/concord_work_transition", before["contributors"])
+        self.assertNotIn("namespace/concord", before["contributors"])
         profile["denied_concord_tools"].append("concord_domain")
         after = generator.standing_loads(profiles, self.manifest, outputs)["concord-implement"]
         self.assertNotIn("tool/concord_domain", after["contributors"])
         self.assertEqual(before["bytes"] - after["bytes"], table["concord_domain"])
+
+        profile["denied_concord_tools"].remove("concord_work_transition")
+        with_entries = generator.standing_loads(profiles, self.manifest, outputs)["concord-implement"]
+        namespace_bytes = json.loads(generator.module.PUBLICATION_BYTES.read_text())["on_demand_namespace_bytes"]
+        self.assertEqual(with_entries["bytes"] - after["bytes"], namespace_bytes)
+        self.assertEqual(with_entries["contributors"]["namespace/concord"], namespace_bytes)
+        self.assertNotIn("tool/concord_work_transition", with_entries["contributors"])
 
     def test_v2_permissions_are_ordered_and_deny_unlisted_children(self):
         profile = next(p for p in self.profiles["profiles"] if p["id"] == "concord-implement")

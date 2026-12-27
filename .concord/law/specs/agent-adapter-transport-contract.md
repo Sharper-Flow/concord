@@ -74,14 +74,14 @@ falsifiers, and carry no obligation.
 Concord's primary OpenCode integration is a **thin TypeScript adapter**. The
 `concord.ts` module defines the generated current tools and adapts calls to
 CD-0003's short-lived Go CLI. The `concord-plugin.ts` entry module registers
-those definitions under their `concord_*` names through OpenCode's plugin API.
+that surface through OpenCode’s plugin API, following each tool’s manifest `exposure`.
 The directory plugin's default export is a plain `{id, setup}` object, and it
 imports `@opencode/plugin` only for types. Setup location is never session authority.
 
 The adapter's domain-tool interface has two host-specific responsibilities:
 
-1. register the seven accepted direct tools through `ctx.tool.transform`, with
-   `codemode: false`, no namespace, and their generated request-wrapped JSON Schemas; and
+1. register the four direct tools and the on-demand entries through
+   `ctx.tool.transform`; and
 2. inject session and agent context and the session's current directory into
    TS5's hidden envelope; core resolves the worktree and scope.
 
@@ -132,16 +132,19 @@ that account/process is outside Concord's authority model.
 
 ## 3. Registration and schemas
 
-The plugin entry registers custom-tool definitions from `concord.ts`, including:
+The adapter registers each tool marked `direct` under its canonical
+`concord_*` name, with `codemode: false`, no namespace, and its
+request-wrapped schema. For each tool marked `on_demand`, it registers one
+entry per operation, except `workflow_action`, which has one entry per action.
+The entry uses the operation name or action ID in the `concord` namespace.
+OpenCode owns discovery; Concord adds no search or catalog tool.
 
-```text
-product_view      → concord_product_view
-work_browse       → concord_work_browse
-work_trace        → concord_work_trace
-work_define       → concord_work_define
-work_transition   → concord_work_transition
-work_relate       → concord_work_relate
-```
+An entry is not an additional tool or alias. It presents the existing closed
+input schema without the request wrapper, operation selector, or fixed action
+selector. The adapter restores the fixed selectors and dispatches the canonical
+tool and operation through the same transport. OpenCode filters the entries
+by the canonical tool’s permission; the adapter enforces the canonical role
+guard before transport. A role denied a tool cannot find or call its entries.
 
 Descriptions and strict discriminated schemas are generated or verified from one
 canonical contract shared with Go validators. TypeScript may perform structural
@@ -153,9 +156,9 @@ declaration typecheck own schema verification, and each stays required. The
 contract checker runs no separate host schema probe or host permission-merge
 probe.
 
-Contract-request authoring descriptions expose the accepted shape and a minimal illustrative example for each constrained field. The generator derives both from the canonical schema, including referenced and composed constraints, and validates each example against that field's effective schema. Examples are not defaults, real entity identities, approvals, or evidence, and do not promise admission by a pinned workflow or a live registry. No separately maintained field-specific format or example table owns this guidance.
+Direct contract-request authoring descriptions expose the accepted shape and a minimal illustrative example for each constrained field. The generator derives both from the canonical schema, including referenced and composed constraints, and validates each example against that field's effective schema. Examples are not defaults, real entity identities, approvals, or evidence, and do not promise admission by a pinned workflow or a live registry. No separately maintained field-specific format or example table owns this guidance.
 
-Every model-visible Concord tool input exposes its enforced numeric, string-length, byte-length, collection-cardinality, and object-property-count minima and maxima in authoring descriptions before the first call. Guidance states each bound's value, count unit, and endpoint inclusion. It derives from the effective canonical contract, including references and composed constraints; branch-specific bounds remain labeled by branch. A host signature's omission of a schema keyword does not waive this obligation. The same schema-derived guidance mechanism serves contract requests and other tool inputs; no separately maintained field-specific bound table owns the descriptions. Publication and enforcing validators must agree on values and count units. Descriptions introduce no defaults, authority, evidence, or workflow admission.
+Every model-visible Concord tool input exposes its enforced numeric, string-length, byte-length, collection-cardinality, and object-property-count minima and maxima before the first call. On-demand entries use the host’s signature for rendered constraints and attach guidance for constraints the signature omits, including UTF-8 byte bounds. They preserve authored guidance without duplicating generated shape text or examples. Guidance states each bound's value, count unit, and endpoint inclusion. It derives from the effective canonical contract, including references and composed constraints; branch-specific bounds remain labeled by branch. A host signature's omission of a schema keyword does not waive this obligation. The same schema-derived guidance mechanism serves contract requests and other tool inputs; no separately maintained field-specific bound table owns the descriptions. Publication and enforcing validators must agree on values and count units. Descriptions introduce no defaults, authority, evidence, or workflow admission.
 
 The TS5 envelope is not model-visible. Execute receives `agent`, `sessionID`,
 `messageID`, and `signal`. On every call the adapter reads
@@ -191,7 +194,7 @@ approval prose or `approved: true`.
 
 ### Allowed
 
-- register the generated current static tool set and strict schemas;
+- register the generated tool surface and strict schemas according to manifest exposure;
 - capture documented OpenCode execution context;
 - serialize one canonical request and parse one canonical response;
 - propagate cancellation and caller budget;

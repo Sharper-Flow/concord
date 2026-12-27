@@ -6,9 +6,19 @@ prerequisites, upgrade, and uninstall behavior.
 
 The release installer registers the real `adapter-entry` directory under the
 Concord data root in the host `plugins` array. Its `index.ts` pins and exports
-the release plugin, which registers
-the typed tools directly with `codemode: false`. Each result carries one JSON
-envelope string in `content`.
+the release plugin. The manifest’s `exposure` selects which definitions enter
+the first provider request. The four read tools register directly with
+`codemode: false` and keep the `request` wrapper. The three mutation tools
+register in the `concord` Code Mode namespace as individual operations, or
+actions for `workflow_action`. Each entry takes the operation input directly;
+the adapter restores the canonical operation and any fixed action ID. OpenCode
+uses the canonical permission to filter the catalog, and the adapter checks the
+same permission boundary before transport. Each result carries one JSON envelope
+string in `content`. OpenCode metadata carries the settled tool, operation, and
+outcome, plus the kind, message (when present), and effect state of a typed error.
+The metadata does not carry the full envelope. The standing-load budget assumes
+Code Mode is available, as it is in the generated profiles. If host policy
+denies `execute`, OpenCode offers otherwise permitted entries directly.
 
 The adapter presents the registered client reference selected by
 `CONCORD_CLIENT_REF`, defaulting to `opencode`. It reads no private signing key.
@@ -22,9 +32,9 @@ owns managed execution, not an issue or Project mirror. Its binary makes no
 Linear API call and holds no Linear credential.
 
 The agent reads the issue key, UUID, and URL through Linear MCP.
-`concord_work_define.capture` records them in the same transaction as the work
+The `capture` entry records them in the same transaction as the work
 item. For a work item with no recorded link, or after the issue's URL changes,
-the agent records them with `concord_work_define.issue_link_record`.
+the agent records them with the `issue_link_record` entry.
 Concord stores that reported identity without remote confirmation. One issue
 identity belongs to one work unit; a second claim refuses. Resume reports the
 recorded key and URL. Read current issue state through Linear MCP.
@@ -184,8 +194,8 @@ prompted afterwards. The host asks for the schema result as soon as the child's
 turn ends, without waiting for subagents the child started, so a child that needs
 helpers belongs on the `subagent` route.
 
-The coordinator obtains independent review through native Task, then records
-`record_review` through `concord_work_transition.workflow_action` with
+The coordinator obtains independent review through native Task, then calls
+the `record_review` entry of `concord_work_transition.workflow_action` with
 `fields` containing `step_id`, `note`, `reviewer`, `result`, `commit`, and
 `link`. The link points to the native Task review result. Concord does not
 attest which subagent produced it; the coordinator owns that independence claim.

@@ -87,6 +87,7 @@
         "additionalProperties": false,
         "required": [
           "id",
+          "exposure",
           "description",
           "operations"
         ],
@@ -94,6 +95,10 @@
           "id": {
             "type": "string",
             "pattern": "^concord_[a-z0-9_]+$"
+          },
+          "exposure": {
+            "type": "string",
+            "enum": ["direct", "on_demand"]
           },
           "description": {
             "type": "string",

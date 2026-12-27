@@ -168,50 +168,51 @@ func ruleTargets(layout layout) map[string]string {
 }
 
 func sameRuleBody(old, updated rule, oldTargets, newTargets map[string]string) bool {
-	// A literal NUL must never compare equal to a generated link marker.
-	if strings.ContainsRune(old.body, 0) || strings.ContainsRune(updated.body, 0) {
-		return old.body == updated.body
-	}
 	return normalizeRuleBody(old, oldTargets) == normalizeRuleBody(updated, newTargets)
 }
 
-var inlineRuleLink = regexp.MustCompile(`\]\(([^[:space:]\p{Z}\x{85}()\\<>&]+)\)`)
+var (
+	inlineRuleLink = regexp.MustCompile(`\[[\pL\pN _-]+\]\(((?:\.{1,2}/)*(?:[a-zA-Z0-9_:-][a-zA-Z0-9_.:-]*/)*[a-zA-Z0-9_:-][a-zA-Z0-9_.:-]*)(#[a-zA-Z0-9_.:-]*)?\)`)
+	plainRuleProse = regexp.MustCompile(`^[\pL\pM\pN \n.,;:'"!?/()_#=*-]*$`)
+	indentedLine   = regexp.MustCompile(`(?m)^[ \t]`)
+)
 
-// Recognize plain inline destinations even in code; leave reference, titled,
-// escaped, entity-encoded and other unusual forms verbatim so repairs require
-// approval.
+// Only waive edits in plain, unindented prose with standalone inline links.
+// If any part of the body falls outside that subset, compare every byte.
 func normalizeRuleBody(r rule, targets map[string]string) string {
-	var normalized strings.Builder
-	copied := 0
-	for _, match := range inlineRuleLink.FindAllStringSubmatchIndex(r.body, -1) {
-		if match[0] > 0 && r.body[match[0]-1] == '\\' {
-			continue
-		}
-		start, end := match[2], match[3]
-		destination := r.body[start:end]
-		rawPath, _, _ := strings.Cut(destination, "#")
-		firstSegment, _, _ := strings.Cut(rawPath, "/")
-		if rawPath == "" || strings.Contains(firstSegment, ":") || strings.Contains(rawPath, "?") {
-			continue
-		}
-		relative, err := url.PathUnescape(rawPath)
-		if err != nil || path.IsAbs(relative) {
-			continue
-		}
-		id, ok := targets[path.Join(path.Dir(r.file), relative)]
-		if !ok {
-			continue
-		}
-		normalized.WriteString(r.body[copied:start])
-		normalized.WriteByte(0)
-		normalized.WriteString(id)
-		normalized.WriteByte(0)
-		normalized.WriteString(destination[len(rawPath):])
-		copied = end
-	}
-	if copied == 0 {
+	if indentedLine.MatchString(r.body) {
 		return r.body
 	}
-	normalized.WriteString(r.body[copied:])
+	var normalized strings.Builder
+	previous := 0
+	for _, match := range inlineRuleLink.FindAllStringSubmatchIndex(r.body, -1) {
+		if !plainRuleProse.MatchString(r.body[previous:match[0]]) ||
+			(match[0] > 0 && !strings.ContainsRune(" \n", rune(r.body[match[0]-1]))) {
+			return r.body
+		}
+		normalized.WriteString(r.body[previous:match[2]])
+		start, end := match[2], match[3]
+		if id := inlineTarget(r.file, r.body[start:end], targets); id != "" {
+			normalized.WriteByte(0)
+			normalized.WriteString(id)
+			normalized.WriteByte(0)
+		} else {
+			normalized.WriteString(r.body[start:end])
+		}
+		normalized.WriteString(r.body[end:match[1]])
+		previous = match[1]
+	}
+	if previous == 0 || !plainRuleProse.MatchString(r.body[previous:]) {
+		return r.body
+	}
+	normalized.WriteString(r.body[previous:])
 	return normalized.String()
+}
+
+func inlineTarget(file, relative string, targets map[string]string) string {
+	firstSegment, _, _ := strings.Cut(relative, "/")
+	if strings.Contains(firstSegment, ":") {
+		return ""
+	}
+	return targets[path.Join(path.Dir(file), relative)]
 }

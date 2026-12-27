@@ -39,6 +39,8 @@ import re
 import sys
 from pathlib import Path
 
+from rule_layout import has_docs_rules
+
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = Path(".concord/docs/knowledge/domain-registry.json")
 LAW_ROOT = Path(".concord/law")
@@ -190,7 +192,7 @@ def main() -> int:
     args = parser.parse_args()
 
     root = args.root.resolve()
-    if (root / "docs/rules/subjects.json").exists():
+    if has_docs_rules(root):
         print("Docs layout: scripts/check-rules owns the Domain checks")
         return 0
     findings = validate(root)

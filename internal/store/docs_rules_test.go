@@ -14,6 +14,48 @@ const testSubjects = "docs/rules/subjects.json"
 const testRule = "docs/rules/product:reviews/check.md"
 const agentHeader = `{"id":"r-abc123","title":"Review the changes","kind":"current","change-by":"agent"}`
 
+func TestWorkingRuleLayoutIgnoresNonDirectoryParents(t *testing.T) {
+	t.Parallel()
+	for _, parent := range []string{"docs", "docs/rules"} {
+		for _, symlink := range []bool{false, true} {
+			kind := "file"
+			if symlink {
+				kind = "symlink"
+			}
+			t.Run(parent+"/"+kind, func(t *testing.T) {
+				repo := t.TempDir()
+				name := filepath.Join(repo, parent)
+				if err := os.MkdirAll(filepath.Dir(name), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if symlink {
+					target := filepath.Join(repo, "ordinary")
+					marker := filepath.Join(target, strings.TrimPrefix(testSubjects, parent+"/"))
+					if err := os.MkdirAll(filepath.Dir(marker), 0755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(marker, []byte(lawSnapshotRegistryJSON), 0644); err != nil {
+						t.Fatal(err)
+					}
+					relative, err := filepath.Rel(filepath.Dir(name), target)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Symlink(relative, name); err != nil {
+						t.Fatal(err)
+					}
+				} else if err := os.WriteFile(name, []byte("ordinary file"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				registry, sources, err := RuleLayout(t.Context(), repo, "")
+				if registry != nil || sources != nil || err != nil {
+					t.Fatalf("expected old layout, got registry=%v sources=%v err=%v", registry, sources, err)
+				}
+			})
+		}
+	}
+}
+
 func ruleFixtureText(header string) string {
 	return "---\n" + header + "\n---\n\nSynthetic rule body.\n"
 }

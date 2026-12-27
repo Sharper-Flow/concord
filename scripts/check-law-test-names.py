@@ -43,6 +43,7 @@ import sys
 from pathlib import Path
 
 from evidence_anchors import GoTestProjectionError, go_test_declarations
+from rule_layout import has_docs_rules
 
 ROOT = Path(__file__).resolve().parents[1]
 SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?)\1(?!`)", re.DOTALL)
@@ -155,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     law_dir = args.law_dir if args.law_dir is not None else args.root / ".concord/law"
     texts = {str(path): path.read_text(encoding="utf-8") for path in law_dir.rglob("*.md")}
-    if args.law_dir is None:
+    if args.law_dir is None and has_docs_rules(args.root):
         docs_rules = args.root / "docs/rules"
         # Keep blank lines so citation findings retain the rule file's line numbers.
         texts.update({

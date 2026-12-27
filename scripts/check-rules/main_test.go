@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/sharper-flow/concord/internal/gittest"
+	"github.com/sharper-flow/concord/internal/testenv"
 )
 
 const (
@@ -25,7 +26,9 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	gittest.DisableBackgroundMaintenance()
-	os.Exit(m.Run())
+	dir := testenv.ScrubEnv()
+	code := m.Run()
+	os.Exit(testenv.Cleanup(dir, code))
 }
 
 func ruleText(id, title, kind, owner, extra, body string) string {
@@ -233,6 +236,24 @@ func TestOperatorRuleApproval(t *testing.T) {
 			f.move(child, "docs/rules/product:reviews/new.md")
 			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
 		}},
+		{name: "code span needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\nRead `[review](../product:reviews/check.md)`.\n")
+		}, edit: renameReviewTarget},
+		{name: "backtick fence needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\n```markdown\n[review](../product:reviews/check.md)\n```\n")
+		}, edit: renameReviewTarget},
+		{name: "tilde fence needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\n~~~markdown\n[review](../product:reviews/check.md)\n~~~\n")
+		}, edit: renameReviewTarget},
+		{name: "indented code needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\n    [review](../product:reviews/check.md)\n")
+		}, edit: renameReviewTarget},
+		{name: "HTML block needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\n<div>\n[review](../product:reviews/check.md)\n</div>\n")
+		}, edit: renameReviewTarget},
+		{name: "link destination without label needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\nRead ](../product:reviews/check.md).\n")
+		}, edit: renameReviewTarget},
 		{name: "reference link repair needs approval", want: "body changed", before: func(f fixture) {
 			f.put(operator, f.text(operator)+"\nRead [review][check].\n\n[check]: ../product:reviews/check.md\n")
 		}, edit: func(f fixture) {
@@ -305,6 +326,11 @@ func TestOperatorRuleApproval(t *testing.T) {
 			}
 		})
 	}
+}
+
+func renameReviewTarget(f fixture) {
+	f.move(child, "docs/rules/product:reviews/new.md")
+	f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
 }
 
 func TestOldLayoutIgnoresApprovalText(t *testing.T) {

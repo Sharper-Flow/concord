@@ -43,6 +43,18 @@ func workingRuleLayout(repo string) (*KnowledgeDomainRegistry, map[string][]byte
 		return nil, nil, err
 	}
 	defer func() { _ = root.Close() }()
+	// Git cannot contain the marker below a file or a symlink.
+	for _, parent := range []string{"docs", strings.TrimSuffix(docsRulesRoot, "/")} {
+		info, err := root.Lstat(parent)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return nil, nil, nil
+		case err != nil:
+			return nil, nil, err
+		case !info.IsDir():
+			return nil, nil, nil
+		}
+	}
 	if _, err := root.Lstat(docsRuleRegistryPath); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, nil
@@ -60,10 +72,6 @@ func workingRuleLayout(repo string) (*KnowledgeDomainRegistry, map[string][]byte
 	layout, err := lawLayoutForPaths(paths)
 	if err != nil || layout != docsRuleLayout {
 		return nil, nil, err
-	}
-	docs, err := root.Lstat("docs")
-	if err != nil || !docs.IsDir() {
-		return nil, nil, fmt.Errorf("docs: use a real directory for %s", docsRuleRegistryPath)
 	}
 	registryBytes, err := workingRuleBlob(root, docsRuleRegistryPath)
 	if err != nil {

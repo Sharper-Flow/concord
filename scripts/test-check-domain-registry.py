@@ -84,6 +84,21 @@ class DomainRegistryReferentialTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("scripts/check-rules owns the Domain checks", result.stdout)
 
+    def test_symlinked_docs_rules_do_not_skip_legacy_validation(self) -> None:
+        self.write_registry({"root_domain_id": "root", "domains": []})
+        ordinary = self.root / "ordinary"
+        ordinary.mkdir()
+        (ordinary / "subjects.json").write_text("{}\n", encoding="utf-8")
+        docs = self.root / "docs"
+        docs.mkdir()
+        (docs / "rules").symlink_to(ordinary, target_is_directory=True)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--root", str(self.root)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(".concord/law: law folder is missing", result.stdout + result.stderr)
+
     def test_a_clean_multi_domain_registry_passes(self) -> None:
         self.tree(["root", "child"], {"root": ["child"]})
 

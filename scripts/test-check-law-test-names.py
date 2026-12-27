@@ -63,6 +63,9 @@ class CitationTests(unittest.TestCase):
             (domain / "README.md").write_text("**Verified by:** TestGenerated\n")
             with patch.object(check, "go_test_declarations", return_value={"cmd/concord": {"TestGood"}}):
                 with contextlib.redirect_stdout(io.StringIO()) as output:
+                    self.assertEqual(check.main(["--root", folder]), 0, output.getvalue())
+                (domain.parent / "subjects.json").write_text("{}\n")
+                with contextlib.redirect_stdout(io.StringIO()) as output:
                     self.assertEqual(check.main(["--root", folder]), 1)
                 self.assertIn("rule.md:2: anchor cmd/concord.TestMissing", output.getvalue())
                 self.assertNotIn("TestProse", output.getvalue())

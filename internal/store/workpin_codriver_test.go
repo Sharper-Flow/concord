@@ -12,7 +12,7 @@ import (
 // live incident exposed: two coordinator sessions drove one work item, each
 // recorded workflow state, and neither pin ever named the other. Concord
 // admits the second coordinator by design: session preparation records no
-// identity that could make one coordinator exclusive (CD-0061 D4). Admission
+// identity that could make one coordinator exclusive (CD-0049 D3). Admission
 // is not the defect. Silence is: a coordinator reads a pin on every response
 // and cannot learn that another session is driving the same item.
 func TestReadWorkPinReportsEveryCoordinatorSessionDrivingTheItem(t *testing.T) {
@@ -55,7 +55,7 @@ func TestReadWorkPinReportsEveryCoordinatorSessionDrivingTheItem(t *testing.T) {
 	plan["reason"] = "second coordinator revision"
 	version, err = applyTestAction(t, s, workID, version, "record_plan", "codriver-plan", plan, second)
 	if err != nil {
-		t.Fatalf("second coordinator was refused: %v, want admission per CD-0061 D4", err)
+		t.Fatalf("second coordinator was refused: %v, want admission per CD-0049 D3", err)
 	}
 
 	pin, err := ReadWorkPin(context.Background(), s, "workpin-codriver")

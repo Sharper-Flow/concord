@@ -24,8 +24,7 @@
 - **Approval:** Operator accepted the drafted decision on 2026-08-21; the public
   record is [issue #257](https://github.com/Sharper-Flow/concord/issues/257)
 - **Related:** CD-0016 (context continuity),
-  CD-0252 (core-derived session boot), CD-0061 (orchestrator identity),
-  CD-0154 (host-owned numbered agents)
+  CD-0252 (core-derived session boot), CD-0154 (host-owned numbered agents)
 
 ## Context
 
@@ -53,13 +52,19 @@ worktree. Identity assertion is never delegated to the host: passing
 host's failure mode for an unknown agent is a silent substitution with a
 success exit code.
 
-A missing or unexpected identity is a typed failure naming what was required and
-what was found.
+Preparation verifies that the active agent definition resolves, its invocation
+handle matches the selected agent, and the calling host registers that handle.
+Preparation verifies the coordinator identity without a lane-identity check.
+A missing or unexpected identity produces a typed refusal naming the required
+identity, the observed identity, and the paths searched.
 
 ### D3. The orchestrator is constrained, not owned
 
-Concord verifies the orchestrator identity a session requires without recording
-an identity assertion (CD-0061 D4).
+Preparation creates no session identity assertion, source manifest, or ruleset
+digest and performs no identity write. Existing assertion receipts remain
+untouched and confer no authority. Concurrent preparations do not contend on an
+identity write or fail because an identity assertion ID already exists.
+
 Concord does not author, ship, or version an orchestrator persona. CD-0016
 excludes an `agent_definitions` table, so a Concord-owned orchestrator
 definition would have nowhere to record what it pinned. Ownership stays at the
@@ -84,25 +89,21 @@ authorizes none, because a default-open scope on an identity field is
 indistinguishable from having no scope at all.
 
 The reference bounded here is the agent name the host presents, which is not
-necessarily its definition file name. Binding a definition digest instead is
-refused by CD-0061 D4. Authenticating the invocation itself remains
-unsolved and is not settled here.
+necessarily its definition file name. Concord does not bind a definition digest.
+Authenticating the invocation itself remains unsolved and is not settled here.
 
 ## Invariants
 
 2. No Concord code path treats the presence of an `--agent` argument as evidence
    that the named agent ran.
 3. A managed session either verifies the agent identity during session preparation,
-   or refuses with a typed failure naming the required and observed
-   identity.
+   or refuses with a typed failure naming the required identity, the observed
+   identity, and the paths searched.
 4. Concord holds no durable definition of an orchestrator persona.
 5. An authorized invocation carries an agent reference its trusted client policy
    names.
 
 ## Consequences
-
-Session preparation verifies the selected agent before managed action. It
-writes no identity assertion (CD-0061 D4).
 
 D5 gives every client registered before it an empty agent scope, which
 authorizes nothing. Each such client must be re-registered with the agents it
@@ -111,3 +112,16 @@ accepted here rather than avoided by trusting existing rows.
 
 Native Task identity is not attested by this managed-session identity check
 ([CD-0242 D6](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d6-native-task-belongs-to-the-host)).
+
+## Verification
+
+- `cmd/concord.TestSessionPrepareRunsIdentityBeforeBoot` checks that identity
+  verification precedes boot, a failed registry probe prevents verification
+  and boot, and both paths leave the effect-receipt count unchanged (D2, D3).
+- `cmd/concord.TestConcurrentSessionPreparationsDoNotWriteIdentity` checks that
+  two concurrent preparations succeed without changing the effect-receipt count
+  or the store revision (D3).
+- `cmd/concord.TestOrchestratorIdentityRefusalRecordsNothing` checks that a
+  missing definition reports the required agent definition and searched
+  directories, and that an unregistered handle is refused. Neither refusal
+  creates a database (D2, D3).

@@ -52,6 +52,13 @@ func (l lawLayout) lawRoot() string {
 	return lawFolderRoot
 }
 
+func (l lawLayout) maxRecords() int {
+	if l == docsRuleLayout {
+		return 3000
+	}
+	return 1000
+}
+
 func (l lawLayout) registryPath() string {
 	if l == docsRuleLayout {
 		return docsRuleRegistryPath
@@ -493,7 +500,7 @@ func placeLawTree(entries []treeEntry, layout lawLayout, registry *KnowledgeDoma
 			continue
 		}
 		placements = append(placements, placement)
-		if len(placements) > maxLawRecords {
+		if len(placements) > layout.maxRecords() {
 			return nil, newFailure(KindLawFolderIncomplete, lawSnapshotOp,
 				lawRecordLimitDetail(layout), true,
 				"retire superseded law so the folder stays bounded")

@@ -23,9 +23,7 @@ import (
 const (
 	validateDomainRegistryOp = "validate_domain_registry"
 	validateLawRecordOp      = "validate_law_record"
-	// maxLawRecords bounds the committed law folder's file count, and the
-	// other caps bound each authored record field the validators read.
-	maxLawRecords       = 3000
+
 	maxKnowledgeArray   = 64
 	maxKnowledgeID      = 256
 	maxKnowledgeTitle   = rulefile.MaxTitleLength

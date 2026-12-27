@@ -196,6 +196,38 @@ func TestDocsRulesRepositorySize(t *testing.T) {
 	})
 }
 
+func TestLawFolderPlacementLimitsByLayout(t *testing.T) {
+	t.Parallel()
+	registry := KnowledgeDomainRegistry{
+		RootDomainID: "product-root:product",
+		Domains:      []KnowledgeDomain{{DomainID: "product:reviews"}},
+	}
+	for _, tc := range []struct {
+		name, folder, detail string
+		layout               lawLayout
+		limit                int
+	}{
+		{"legacy", ".concord/law/specs/", "committed law folder exceeds the bounded file count", legacyLawLayout, 1000},
+		{"docs", "docs/rules/product:reviews/", "docs/rules/: committed law folder exceeds the bounded file count", docsRuleLayout, 3000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entries := make([]treeEntry, tc.limit+1)
+			for i := range entries {
+				entries[i] = treeEntry{mode: "100644", kind: "blob", path: fmt.Sprintf("%s%04d.md", tc.folder, i)}
+			}
+			placements, err := placeLawTree(entries[:tc.limit], tc.layout, &registry)
+			if err != nil || len(placements) != tc.limit {
+				t.Fatalf("at limit: placed %d of %d, error %v", len(placements), tc.limit, err)
+			}
+			_, err = placeLawTree(entries, tc.layout, &registry)
+			var failure *Failure
+			if !failureAs(err, &failure) || failure.Kind != KindLawFolderIncomplete || failure.Detail != tc.detail ||
+				!failure.RetrySafe || failure.RecoveryAction != "retire superseded law so the folder stays bounded" {
+				t.Fatalf("over limit %d: refusal = %v, want %q and original recovery", tc.limit, err, tc.detail)
+			}
+		})
+	}
+}
 func TestDocsRulesHeadMove(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

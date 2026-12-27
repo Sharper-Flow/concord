@@ -574,124 +574,80 @@ test("every Code Mode entry preserves authored admission, rules and UTF-8 bounds
   }
 })
 
-// OpenCode emits these keywords as JSDoc, not as part of the input type.
-const signatureCommentKeywords = [
-  "description", "deprecated", "default", "format", "minimum", "maximum", "exclusiveMinimum",
-  "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "pattern", "minItems", "maxItems", "uniqueItems",
-]
-const signatureBoundsInDescription = ["minProperties", "maxProperties", "x-minBytes", "x-maxBytes", "x-maxArrayBytes"]
-const signatureCompositions = ["oneOf", "anyOf", "allOf"]
-
-test("Code Mode signatures do not leave rules in comments", () => {
-  function commentFree(schema: any, label: string): void {
-    for (const key of signatureCommentKeywords) expect(schema, label).not.toHaveProperty(key)
+test("Code Mode signatures hold only keywords OpenCode renders as types", () => {
+  // Any other keyword becomes JSDoc or disappears from the signature.
+  const typeKeywords = ["type", "properties", "required", "additionalProperties", "items", "enum", "const"]
+  function typed(schema: any, label: string): void {
+    expect(Object.keys(schema).filter(key => !typeKeywords.includes(key)), label).toEqual([])
     expect(schema.type, label).not.toBe("integer")
-    for (const [name, field] of Object.entries(schema.properties ?? {})) commentFree(field, `${label}.${name}`)
-    for (const key of signatureCompositions) {
-      for (const [index, branch] of (schema[key] ?? []).entries()) commentFree(branch, `${label}.${key}[${index}]`)
-    }
-    for (const key of ["items", "additionalProperties"]) {
-      if (typeof schema[key] === "object") commentFree(schema[key], `${label}.${key}`)
-    }
+    expect(schema.additionalProperties ?? false, label).toBe(false)
+    for (const [name, field] of Object.entries(schema.properties ?? {})) typed(field, `${label}.${name}`)
+    if (schema.items) typed(schema.items, `${label}[]`)
   }
   for (const entry of entries) {
     const display = entry.options.codemode?.input
     expect(display, `${entry.name} has a Code Mode input override`).toBeObject()
-    commentFree(display, entry.name)
+    typed(display, entry.name)
   }
 })
 
-test("Code Mode signatures preserve fields and put every input rule in an adjacent optional never property", () => {
-  const checkRules = (schema: any, rule: string, label: string): void => {
-    const generatedCount = signatureBoundsInDescription.filter(key => typeof schema[key] === "number").length
-    let authored = schema.description ?? ""
-    for (let i = 0; i < generatedCount; i++) {
-      expect(authored, label).toMatch(/(?:^| )At (?:least|most) \d+ (?:properties|UTF-8 bytes(?: when encoded as a JSON array)?)\.$/)
-      authored = authored.replace(/(?:^| )At (?:least|most) \d+ (?:properties|UTF-8 bytes(?: when encoded as a JSON array)?)\.$/, "")
-    }
-    if (authored) expect(rule, label).toContain(authored)
-    if (schema.type === "integer") expect(rule, label).toContain("Integer.")
-    if (schema.pattern) {
-      const noWhitespace = "^[^\\x09-\\x0d \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$"
-      expect(rule, label).toContain(schema.pattern === noWhitespace ? "No whitespace." : schema.pattern)
-    }
-    for (const [low, high, unit] of [
-      ["minimum", "maximum", ""], ["minLength", "maxLength", " characters"], ["minItems", "maxItems", " items"],
-      ["minProperties", "maxProperties", " properties"], ["x-minBytes", "x-maxBytes", " UTF-8 bytes"],
-    ]) {
-      const lower = schema[low]
-      const upper = schema[high]
-      if (lower !== undefined && upper !== undefined) expect(rule, label).toContain(`[${lower},${upper}]${unit}.`)
-      else if (lower !== undefined) expect(rule, label).toContain(`≥${lower}${unit}.`)
-      else if (upper !== undefined) expect(rule, label).toContain(`≤${upper}${unit}.`)
-    }
-    for (const [keyword, wording] of [
-      ["exclusiveMinimum", "Greater than %."], ["exclusiveMaximum", "Less than %."],
-      ["multipleOf", "Multiple of %."],
-      ["x-maxArrayBytes", "At most % UTF-8 bytes when encoded as a JSON array."],
-    ]) {
-      if (schema[keyword] !== undefined) expect(rule, label).toContain(wording.replace("%", String(schema[keyword])))
-    }
-    if (schema.uniqueItems) expect(rule, label).toContain("Unique items.")
-    if (schema.deprecated) expect(rule, label).toContain("Deprecated.")
-    if (schema.format !== undefined) expect(rule, label).toContain(`Format: ${schema.format}.`)
-    if (schema.default !== undefined) expect(rule, label).toContain(`Default: ${JSON.stringify(schema.default)}.`)
-  }
+test("Code Mode signatures preserve every field and put its exact rules in the next optional never property", () => {
+  const noWhitespace = "^[^\\x09-\\x0d \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$"
 
-  function hasRules(schema: any): boolean {
-    return schema.type === "integer" ||
-      [...signatureCommentKeywords, ...signatureBoundsInDescription].some(key => Object.hasOwn(schema, key)) ||
-      ["items", "additionalProperties"].some(key => schema[key] && typeof schema[key] === "object" && hasRules(schema[key])) ||
-      signatureCompositions.some(key => (schema[key] ?? []).some(hasRules))
+  function bounds(schema: any): string[] {
+    const ranges = [
+      [schema.minimum, schema.maximum, ""], [schema.minLength, schema.maxLength, " characters"],
+      [schema["x-minBytes"], schema["x-maxBytes"], " UTF-8 bytes"], [schema.minItems, schema.maxItems, " items"],
+      [schema.minProperties, schema.maxProperties, " properties"],
+    ].filter(([low, high]) => low !== undefined || high !== undefined)
+    return ranges.map(([low, high, unit]) =>
+      high === undefined ? `≥${low}${unit}.` : low === undefined ? `≤${high}${unit}.` : `[${low},${high}]${unit}.`)
   }
 
   function preserve(source: any, display: any, label: string, guide = ""): void {
-    const { properties, items, additionalProperties, oneOf, anyOf, allOf, ...same } = source
-    const { properties: shown, items: shownItems, additionalProperties: shownAdditional, oneOf: shownOne,
-      anyOf: shownAny, allOf: shownAll, ...actual } = display
-    for (const key of [...signatureCommentKeywords, ...signatureBoundsInDescription]) delete same[key]
+    const {
+      description = "", minimum, maximum, minLength, maxLength, pattern, minItems, maxItems, uniqueItems, minProperties,
+      maxProperties, "x-minBytes": minBytes, "x-maxBytes": maxBytes, properties, items, ...same
+    } = source
+    const { properties: shown, items: shownItems, ...actual } = display
     if (same.type === "integer") same.type = "number"
     expect(actual, label).toEqual(same)
-    checkRules(source, guide, label)
-    const nextNames = Object.keys(shown ?? {})
-    let cursor = 0
+
+    // Consume each expected rule so an extra or misplaced one is left over.
+    const itemStart = guide.indexOf("Each item: ")
+    let own = itemStart < 0 ? guide : guide.slice(0, itemStart)
+    for (const rule of [
+      description.replace(/(?:(?:^| )At (?:least|most) \d+ (?:properties|UTF-8 bytes)\.)+$/, ""),
+      source.type === "integer" ? "Integer." : "",
+      ...bounds(source),
+      pattern === undefined ? "" : pattern === noWhitespace ? "No whitespace." : `Regex \`${pattern}\`.`,
+      uniqueItems ? "Unique items." : "",
+    ].filter(Boolean)) {
+      expect(own, label).toContain(rule)
+      own = own.replace(rule, "")
+    }
+    expect(own.trim(), label).toBe("")
+
+    expect(shownItems === undefined, label).toBe(items === undefined)
+    if (items) preserve(items, shownItems, `${label}[]`, itemStart < 0 ? "" : guide.slice(itemStart + "Each item: ".length))
+    else expect(itemStart, label).toBe(-1)
+
+    const names = Object.keys(shown ?? {})
     for (const [name, child] of Object.entries(properties ?? {})) {
       const fieldLabel = `${label}.${name}`
-      expect(nextNames[cursor++], fieldLabel).toBe(name)
+      expect(names.shift(), fieldLabel).toBe(name)
       let rule = ""
-      if (hasRules(child)) {
-        rule = nextNames[cursor++]
-        expect(rule, fieldLabel).toStartWith(`${name}: `)
+      if (names[0]?.startsWith(`${name}: `)) {
+        rule = names.shift()!
         expect(shown[rule], fieldLabel).toEqual({ enum: [] })
         expect(display.required ?? [], fieldLabel).not.toContain(rule)
       }
-      preserve(child, shown[name], fieldLabel, rule)
+      preserve(child, shown[name], fieldLabel, rule.slice(`${name}: `.length))
     }
-    expect(cursor, label).toBe(nextNames.length)
-    for (const [child, shownChild, heading] of [
-      [items, shownItems, "Each item"],
-      [additionalProperties, shownAdditional, Object.keys(properties ?? {}).length ? "Each additional value" : "Each value"],
-    ] as const) {
-      if (child && typeof child === "object") {
-        if (hasRules(child)) expect(guide, label).toContain(heading)
-        preserve(child, shownChild, `${label}.${heading}`, guide)
-      } else expect(shownChild, label).toBe(child)
-    }
-    for (const [branches, shownBranches, keyword] of [
-      [oneOf, shownOne, "oneOf"], [anyOf, shownAny, "anyOf"], [allOf, shownAll, "allOf"],
-    ] as const) {
-      expect(shownBranches?.length, label).toBe(branches?.length)
-      for (const [i, branch] of (branches ?? []).entries()) {
-        if (hasRules(branch)) expect(guide, label).toContain(`${keyword} branch ${i + 1}:`)
-        preserve(branch, shownBranches[i], `${label}.${keyword}[${i}]`, guide)
-      }
-    }
+    expect(names, label).toEqual([])
   }
 
-  for (const entry of entries) {
-    const display = entry.options.codemode?.input ?? entry.input
-    preserve(entry.input, display, entry.name)
-  }
+  for (const entry of entries) preserve(entry.input, entry.options.codemode?.input ?? entry.input, entry.name)
 })
 
 test("Code Mode input signatures have typed fields within the host depth limit", () => {
@@ -701,12 +657,11 @@ test("Code Mode input signatures have typed fields within the host depth limit",
     expect(schema, label).not.toHaveProperty("$defs")
     expect(schema.type || schema.properties || schema.oneOf || schema.anyOf || schema.enum || Object.hasOwn(schema, "const"), label).toBeTruthy()
     for (const [field, child] of Object.entries(schema.properties ?? {})) renderable(child, `${label}.${field}`, depth + 1)
-    for (const union of signatureCompositions) for (const branch of schema[union] ?? []) {
+    for (const union of ["oneOf", "anyOf"]) for (const branch of schema[union] ?? []) {
       if (branch.required?.length) expect(branch.properties, label).toBeObject()
       renderable(branch, `${label}.${union}`, depth + 1)
     }
     if (schema.items) renderable(schema.items, `${label}[]`, depth + 1)
-    if (typeof schema.additionalProperties === "object") renderable(schema.additionalProperties, `${label}.*`, depth + 1)
   }
   for (const entry of entries) {
     renderable(entry.input, entry.name)

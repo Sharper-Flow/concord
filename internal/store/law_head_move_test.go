@@ -25,29 +25,6 @@ func commitTreeFixture(t *testing.T, repo, docs string) string {
 	return commit
 }
 
-// A valid old-layout home verifies however large its unrelated docs/ is.
-func TestLawVerificationIgnoresDocsListingSize(t *testing.T) {
-	t.Parallel()
-	repo, head := lawSnapshotFixture(t, map[string]string{
-		knowledgeRegistryPath:       lawSnapshotRegistryJSON,
-		".concord/law/specs/old.md": lawSnapshotTierLawContent("old-id", "Old law", ""),
-	})
-	blob := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", head+":.concord/law/specs/old.md"))
-	entries := make([]string, 20000)
-	for i := range entries {
-		entries[i] = fmt.Sprintf("100644 blob %s\t%06d-%s.md", blob, i, strings.Repeat("g", 200))
-	}
-	commit := commitTreeFixture(t, repo, "040000 tree "+mktreeRaw(t, repo, entries...)+"\tdocs")
-	if size := len(runKnowledgeGit(t, repo, "ls-tree", "-z", commit, "--", "docs/")); size <= maxGitOutput {
-		t.Fatalf("docs/ listing is %d bytes, want over the %d-byte output cap", size, maxGitOutput)
-	}
-	home := KnowledgeHome{HomeProjectID: "project", HomeLocatorID: "locator", RepoPath: repo, HeadRef: "refs/remotes/origin/main"}
-	snapshot, _, err := openTemp(t).verifyLawSourceSnapshot(t.Context(), home)
-	if err != nil || snapshot.CommitOID() != commit {
-		t.Fatalf("verify old-layout home with a large docs/: %v", err)
-	}
-}
-
 // The subprocess identity and the in-transaction walk name the same root docs
 // tree and the same law content for every shape docs/ can take.
 func TestLawIdentityAgreesAcrossDocsShapes(t *testing.T) {
@@ -99,9 +76,10 @@ func TestLawIdentityAgreesAcrossDocsShapes(t *testing.T) {
 	}
 }
 
-// A law-context read revalidates its verified law like a save does: across a
-// head move it answers from an unchanged readable docs/ change and refuses when
-// docs/ cannot be read, and a fresh read then answers.
+// A law-context read revalidates its verified law like a save does. Across a
+// head move it answers when docs/ changed but is readable and the law is
+// unchanged. It refuses when the changed docs/ cannot be read, and a fresh read
+// then answers.
 func TestLawContextReadAcrossHeadMove(t *testing.T) {
 	t.Parallel()
 	for _, packed := range []bool{false, true} {

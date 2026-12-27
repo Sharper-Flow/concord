@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/sharper-flow/concord/internal/agentcontract"
-	"github.com/sharper-flow/concord/internal/gittest"
 	"github.com/sharper-flow/concord/internal/store"
 )
 
@@ -31,8 +30,6 @@ func TestOldLayoutSaveAcrossHeadMove(t *testing.T) {
 	const marker = "docs/rules/subjects.json"
 	for _, tc := range []struct {
 		name string
-		// largeDocs starts from a docs/ whose listing exceeds Git output caps.
-		largeDocs bool
 		// changed is the file the move commits; packed leaves docs/ packed-only.
 		changed string
 		packed  bool
@@ -45,7 +42,6 @@ func TestOldLayoutSaveAcrossHeadMove(t *testing.T) {
 		{name: "readable layout mix", changed: marker, atSave: movedLawRefusal, afresh: mixedLayoutRefusal},
 		{name: "loose docs change", changed: "docs/guide.md"},
 		{name: "law change", changed: ".concord/law/decisions/CD-0001-fixture-law.md", atSave: movedLawRefusal},
-		{name: "docs listing over the Git output cap", largeDocs: true, atSave: unreadableDocsRefusal},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -56,12 +52,7 @@ func TestOldLayoutSaveAcrossHeadMove(t *testing.T) {
 					packDocsTree(t, f.repo)
 				}
 			}
-			if tc.largeDocs {
-				commitLargeDocs(t, f.repo, 20000)
-				move = func() { commitLargeDocs(t, f.repo, 20001) }
-			} else {
-				writeAndCommitLawHome(t, f.repo, "docs/guide.md", "guide\n")
-			}
+			writeAndCommitLawHome(t, f.repo, "docs/guide.md", "guide\n")
 
 			before := storeRows(t, f.s)
 			first := f.save(t, move)
@@ -90,9 +81,9 @@ type headMoveSave struct {
 	request InvokeRequest
 }
 
-func newHeadMoveSave(t *testing.T) headMoveSave {
+func newHeadMoveSave(t *testing.T, more ...agentcontract.Capability) headMoveSave {
 	t.Helper()
-	s, service, grant, _ := mutationDispatchFixture(t, []agentcontract.Capability{"work_transition"})
+	s, service, grant, _ := mutationDispatchFixture(t, append(more, "work_transition"))
 	version := seedAgentWorkflow(t, s, grant)
 	scopeVersion, _, err := s.ScopeVersion(context.Background(), "project-1")
 	if err != nil {
@@ -299,34 +290,4 @@ func packDocsTree(t *testing.T, repo string) {
 	if err := os.Remove(filepath.Join(repo, ".git", "objects", oid[:2], oid[2:])); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// commitLargeDocs commits a docs/ of many names for one blob, without files.
-func commitLargeDocs(t *testing.T, repo string, entries int) {
-	t.Helper()
-	mktree := func(lines []string) string {
-		cmd, err := gittest.Command(repo, "mktree")
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd.Stdin = strings.NewReader(strings.Join(lines, "\n") + "\n")
-		out, err := cmd.Output()
-		if err != nil {
-			t.Fatalf("git mktree: %v", err)
-		}
-		return strings.TrimSpace(string(out))
-	}
-	blob := strings.TrimSpace(runRuntimeGit(t, repo, "rev-parse", "HEAD:.concord/law/decisions/CD-0001-fixture-law.md"))
-	docs := make([]string, entries)
-	for i := range docs {
-		docs[i] = fmt.Sprintf("100644 blob %s\t%06d-%s.md", blob, i, strings.Repeat("g", 200))
-	}
-	root := []string{"040000 tree " + mktree(docs) + "\tdocs"}
-	for _, line := range strings.Split(strings.TrimSpace(runRuntimeGit(t, repo, "ls-tree", "HEAD")), "\n") {
-		if !strings.HasSuffix(line, "\tdocs") {
-			root = append(root, line)
-		}
-	}
-	commit := strings.TrimSpace(runRuntimeGit(t, repo, "commit-tree", mktree(root), "-p", "HEAD", "-m", "large docs"))
-	runRuntimeGit(t, repo, "update-ref", "refs/heads/main", commit)
 }

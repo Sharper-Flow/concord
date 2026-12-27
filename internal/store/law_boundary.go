@@ -181,12 +181,14 @@ func (s *Store) validateSnapshotLegislatedAuthority(ctx context.Context, snapsho
 // lawSourceOIDs records the committed entries that can change law authority.
 // On the docs layout the rules tree includes its own registry. The root docs
 // entry lets the cheap walk skip all unrelated docs on an old-layout home.
+// -t emits the docs and docs/rules trees on the way to the marker. Naming docs
+// as a path too would list every child of both and overflow the output cap.
 func lawSourceOIDs(ctx context.Context, repo, commitOID string, layout lawLayout) (knowledgeSourceVerifiedRevision, error) {
 	revision := knowledgeSourceVerifiedRevision{head: commitOID}
 	legacyRoot := strings.TrimSuffix(lawFolderRoot, "/")
 	rulesRoot := strings.TrimSuffix(docsRulesRoot, "/")
 	out, err := (lawFolderGitRunner{}).Run(ctx, repo, "ls-tree", "-t", "-z", commitOID, "--",
-		"docs", legacyRoot, knowledgeRegistryPath, docsRuleRegistryPath)
+		legacyRoot, knowledgeRegistryPath, docsRuleRegistryPath)
 	if err != nil {
 		return revision, wrapFailure(KindGitUnreachable, "check_mandated_laws", "cannot read the committed law content identity", true, "confirm the git home and commit are reachable", err)
 	}

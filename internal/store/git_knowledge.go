@@ -523,7 +523,11 @@ func (w cheapLawTreeWalk) docsEntries(root []byte, layout lawLayout, verified kn
 	if err != nil {
 		return err
 	}
-	revision.docsRootOID = lawContentEntryIdentity(docs)
+	// Only a docs/ directory can hold the marker, so only it has an identity,
+	// as in lawSourceOIDs.
+	if docs.kind == "tree" {
+		revision.docsRootOID = lawContentEntryIdentity(docs)
+	}
 	// Unchanged docs cannot introduce a marker. If an old-layout home's
 	// docs changed and cannot be read cheaply, fail closed; verification
 	// outside the transaction can read the new head and retry.

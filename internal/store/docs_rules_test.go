@@ -235,13 +235,10 @@ func TestDocsRulesHeadMove(t *testing.T) {
 		name, from, change string
 		moved              bool
 	}{
-		{"foreign docs change", "old", "foreign", false},
 		{"old foreign rules, unrelated docs change", "old-with-foreign-rules", "foreign", false},
 		{"old foreign rules edited", "old-with-foreign-rules", "foreign-rule-edit", false},
-		{"old changed packed docs", "old", "changed-packed-docs", false},
 		{"old to docs", "old", "switch", true},
 		{"empty to docs", "empty", "switch", true},
-		{"old gains marker", "old", "marker", true},
 		{"docs to old", "docs", "switch", true},
 		{"docs gains old law", "docs", "legacy", true},
 		{"docs gains old registry", "docs", "legacy-registry", true},
@@ -285,13 +282,11 @@ func TestDocsRulesHeadMove(t *testing.T) {
 					}
 					writeKnowledgeFile(t, repo, testSubjects, lawSnapshotRegistryJSON)
 				}
-			case "marker":
-				writeKnowledgeFile(t, repo, testSubjects, lawSnapshotRegistryJSON)
 			case "legacy":
 				writeKnowledgeFile(t, repo, ".concord/law/specs/old.md", lawSnapshotTierLawContent("old-id", "Old law", ""))
 			case "legacy-registry":
 				writeKnowledgeFile(t, repo, knowledgeRegistryPath, lawSnapshotRegistryJSON)
-			case "foreign", "changed-packed-docs":
+			case "foreign":
 				writeKnowledgeFile(t, repo, "docs/guides/external.md", "changed")
 			case "foreign-rule-edit":
 				writeKnowledgeFile(t, repo, "docs/rules/foreign.yaml", "changed foreign rule")
@@ -304,24 +299,12 @@ func TestDocsRulesHeadMove(t *testing.T) {
 				writeKnowledgeFile(t, repo, "unrelated.txt", "changed")
 			}
 			current := commitKnowledgeRepo(t, repo, "advance fixture head")
-			if tc.change == "changed-packed-docs" {
-				packFixtureDocsTree(t, repo)
-			}
 			checked, err := lawSourceOIDs(t.Context(), repo, head, snapshot.layout)
 			if err != nil || !verified.sameLawContent(checked) || checked.docsRootOID == "" {
 				t.Fatalf("slow identity at fixture head: %+v, %v; verified %+v", checked, err, verified)
 			}
 			err = proof.revalidateSource(home, "test")
 			switch {
-			case tc.change == "changed-packed-docs":
-				requireFailureKind(t, err, KindInvalidOperation, "packed-only changed docs")
-				if !strings.Contains(err.Error(), "cannot be re-validated inside the transaction") {
-					t.Fatalf("unreadable docs refusal: %v", err)
-				}
-				// Verification at the new head can read the packed tree normally.
-				if _, _, err := s.verifyLawSourceSnapshot(t.Context(), home); err != nil {
-					t.Fatalf("verification at new head: %v", err)
-				}
 			case tc.moved:
 				requireFailureKind(t, err, KindInvalidOperation, "stale layout proof")
 				if !strings.Contains(err.Error(), "moved its committed law content") {

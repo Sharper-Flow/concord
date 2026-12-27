@@ -15,10 +15,10 @@ actions for `workflow_action`. Find an entry by its full path with
 Each entry takes the operation input directly;
 the adapter restores the canonical operation and any fixed action ID. OpenCode
 uses the canonical permission to filter the catalog, and the adapter checks the
-same permission boundary before transport. Each result carries one JSON envelope
-string in `content`. OpenCode metadata carries the settled tool, operation, and
-outcome, plus the kind, message (when present), and effect state of a typed error.
-The metadata does not carry the full envelope. The standing-load budget assumes
+same permission boundary before transport. Parse the authoritative envelope
+from `content`. The host receives bounded measurement metadata under
+[CD-0084 D2](../../.concord/law/decisions/CD-0084-tool-results-are-host-tool-results.md#d2-content-is-the-only-authoritative-envelope).
+The standing-load budget assumes
 Code Mode is available, as it is in the generated profiles. If host policy
 denies `execute`, OpenCode offers otherwise permitted entries directly.
 

@@ -1932,7 +1932,8 @@
           "enum": [
             "constitution",
             "decision",
-            "spec"
+            "spec",
+            "rule"
           ]
         },
         "status": {
@@ -3724,7 +3725,8 @@
           "enum": [
             "constitution",
             "decision",
-            "spec"
+            "spec",
+            "rule"
           ]
         },
         "title": {

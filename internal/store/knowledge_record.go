@@ -16,6 +16,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/sharper-flow/concord/internal/rulefile"
 )
 
 const (
@@ -23,10 +25,10 @@ const (
 	validateLawRecordOp      = "validate_law_record"
 	// maxLawRecords bounds the committed law folder's file count, and the
 	// other caps bound each authored record field the validators read.
-	maxLawRecords       = 1000
+	maxLawRecords       = 3000
 	maxKnowledgeArray   = 64
 	maxKnowledgeID      = 256
-	maxKnowledgeTitle   = 256
+	maxKnowledgeTitle   = rulefile.MaxTitleLength
 	maxKnowledgeSummary = 4096
 	maxKnowledgePath    = 512
 	maxKnowledgeDomains = 64
@@ -44,12 +46,11 @@ var lawBearingKinds = map[string]bool{
 	"constitution": true,
 	"decision":     true,
 	"spec":         true,
+	"rule":         true,
 }
 
-// lawRelationSubjects is narrower than lawBearingKinds: the
-// law-relation graph and the domain registry's governing_law_ids are defined
-// over decisions and specs. A constitution is law-bearing for status purposes
-// without yet participating in that graph.
+// lawRelationSubjects defines the legacy law-relation graph. Docs rules
+// can govern architecture relations but do not declare typed law relations.
 var lawRelationSubjects = map[string]bool{"decision": true, "spec": true}
 
 var lawRelationKinds = map[string]bool{
@@ -397,14 +398,14 @@ func validateOptionalKnowledgeIDs(values []string, field, op string) error {
 	return validateKnowledgeStringArray(values, field, op)
 }
 
-func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, records []KnowledgeRecord) error {
+func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, records []KnowledgeRecord, layout lawLayout) error {
 	domainIDs := make(map[string]bool, len(registry.Domains))
 	for _, domain := range registry.Domains {
 		domainIDs[domain.DomainID] = true
 	}
 	acceptedLaws := map[string]bool{}
 	for _, record := range records {
-		if lawRelationSubjects[record.Kind] && record.Status == "accepted" {
+		if (lawRelationSubjects[record.Kind] || record.Kind == "rule") && record.Status == "accepted" {
 			acceptedLaws[record.ID] = true
 		}
 	}
@@ -415,6 +416,9 @@ func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, reco
 			}
 			for _, lawID := range relation.GoverningLawIDs {
 				if !acceptedLaws[lawID] {
+					if layout == docsRuleLayout {
+						return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted rule in "+docsRuleRegistryPath, false, "reference an accepted rule in "+docsRulesRoot)
+					}
 					return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted law", false, "reference an accepted decision or spec in the committed law folder")
 				}
 			}
@@ -467,8 +471,10 @@ func validateLawHome(record KnowledgeRecord, registry KnowledgeDomainRegistry) e
 		return nil
 	}
 	hasHome := record.homeDomainPresent || record.HomeDomainID != ""
-	if err := validateLawRootHomeClaim(record, hasHome, registry); err != nil {
-		return err
+	if record.Kind != "rule" {
+		if err := validateLawRootHomeClaim(record, hasHome, registry); err != nil {
+			return err
+		}
 	}
 	if record.Status == "accepted" && !hasHome {
 		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "an accepted law-bearing record requires exactly one home domain", false, "author one home_domain_id")
@@ -480,15 +486,19 @@ func validateLawHome(record KnowledgeRecord, registry KnowledgeDomainRegistry) e
 		return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law home domain is dangling", false, "reference a domain declared in the registry")
 	}
 	if record.AppliesToDomainIDs != nil || record.appliesToDomainsPresent {
+		field := "applies_to_domain_ids"
+		if record.Kind == "rule" {
+			field = "also-binds"
+		}
 		if !hasHome {
 			return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applicability requires an authored home domain", false, "author home_domain_id before applies_to_domain_ids")
 		}
-		if err := validateKnowledgeStringArray(record.AppliesToDomainIDs, "applies_to_domain_ids", validateLawRecordOp); err != nil {
+		if err := validateKnowledgeStringArray(record.AppliesToDomainIDs, field, validateLawRecordOp); err != nil {
 			return err
 		}
 		for _, domainID := range record.AppliesToDomainIDs {
 			if domainID == record.HomeDomainID {
-				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applies_to domains repeat the home domain", false, "omit the home domain from applies_to_domain_ids")
+				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applies_to domains repeat the home domain", false, "omit the home domain from "+field)
 			}
 		}
 	}

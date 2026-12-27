@@ -46,9 +46,17 @@ type knowledgeSourceSetProof struct {
 // digest: they change exactly when the committed law or registry content
 // changes.
 type knowledgeSourceVerifiedRevision struct {
-	head        string
-	lawTreeOID  string
-	registryOID string
+	head            string
+	lawTreeOID      string
+	registryOID     string
+	docsRootOID     string
+	rulesTreeOID    string
+	hasRuleRegistry bool
+}
+
+func (r knowledgeSourceVerifiedRevision) sameLawContent(other knowledgeSourceVerifiedRevision) bool {
+	return r.lawTreeOID == other.lawTreeOID && r.registryOID == other.registryOID &&
+		r.rulesTreeOID == other.rulesTreeOID && r.hasRuleRegistry == other.hasRuleRegistry
 }
 
 type knowledgeSourceSetProofKey struct{}
@@ -109,11 +117,10 @@ func (s *Store) verifyLawSourceSnapshot(ctx context.Context, home KnowledgeHome)
 		if err := s.validateSnapshotLegislatedAuthority(ctx, snapshot); err != nil {
 			return nil, knowledgeSourceVerifiedRevision{}, err
 		}
-		revision, err := lawSourceOIDs(ctx, home.RepoPath, head)
+		revision, err := lawSourceOIDs(ctx, home.RepoPath, head, snapshot.layout)
 		if err != nil {
 			return nil, knowledgeSourceVerifiedRevision{}, err
 		}
-		revision.head = head
 		current, err := resolveCurrentLawHead(ctx, home)
 		if err != nil {
 			return nil, knowledgeSourceVerifiedRevision{}, err
@@ -124,13 +131,12 @@ func (s *Store) verifyLawSourceSnapshot(ctx context.Context, home KnowledgeHome)
 		if current == head {
 			return snapshot, revision, nil
 		}
-		currentOIDs, err := lawSourceOIDs(ctx, home.RepoPath, current)
+		currentOIDs, err := lawSourceOIDs(ctx, home.RepoPath, current, snapshot.layout)
 		if err != nil {
 			return nil, knowledgeSourceVerifiedRevision{}, err
 		}
-		if currentOIDs.lawTreeOID == revision.lawTreeOID && currentOIDs.registryOID == revision.registryOID {
-			revision.head = current
-			return snapshot, revision, nil
+		if revision.sameLawContent(currentOIDs) {
+			return snapshot, currentOIDs, nil
 		}
 		// The law content moved under the verification; the next attempt
 		// re-verifies at the head the content now sits at.
@@ -173,15 +179,19 @@ func (s *Store) validateSnapshotLegislatedAuthority(ctx context.Context, snapsho
 	return nil
 }
 
-// lawSourceOIDs reads the committed law-folder tree OID and the Domain
-// registry blob OID at one explicit commit through the pinned law runner, so
-// the transaction proof carries a bounded law-content digest instead of
-// pinning the whole head. A home with no law folder contributes its absence,
-// which is itself content identity.
-func lawSourceOIDs(ctx context.Context, repo, commitOID string) (knowledgeSourceVerifiedRevision, error) {
-	revision := knowledgeSourceVerifiedRevision{lawTreeOID: "absent", registryOID: "absent"}
-	runner := lawFolderGitRunner{}
-	out, err := runner.Run(ctx, repo, "ls-tree", "-z", commitOID, "--", strings.TrimSuffix(lawFolderRoot, "/"), knowledgeRegistryPath)
+// lawSourceOIDs records the committed entries that can change law authority.
+// On the docs layout the rules tree includes its own registry. The root docs
+// entry lets the cheap walk skip all unrelated docs on an old-layout home.
+func lawSourceOIDs(ctx context.Context, repo, commitOID string, layout lawLayout) (knowledgeSourceVerifiedRevision, error) {
+	revision := knowledgeSourceVerifiedRevision{head: commitOID}
+	legacyRoot := strings.TrimSuffix(lawFolderRoot, "/")
+	rulesRoot := strings.TrimSuffix(docsRulesRoot, "/")
+	paths := []string{"docs", legacyRoot, knowledgeRegistryPath, docsRuleRegistryPath}
+	if layout == docsRuleLayout {
+		paths = append(paths, rulesRoot)
+	}
+	args := append([]string{"ls-tree", "-t", "-z", commitOID, "--"}, paths...)
+	out, err := (lawFolderGitRunner{}).Run(ctx, repo, args...)
 	if err != nil {
 		return revision, wrapFailure(KindGitUnreachable, "check_mandated_laws", "cannot read the committed law content identity", true, "confirm the git home and commit are reachable", err)
 	}
@@ -191,10 +201,16 @@ func lawSourceOIDs(ctx context.Context, repo, commitOID string) (knowledgeSource
 	}
 	for _, entry := range entries {
 		switch entry.path {
-		case strings.TrimSuffix(lawFolderRoot, "/"):
-			revision.lawTreeOID = entry.kind + ":" + entry.oid
+		case "docs":
+			revision.docsRootOID = lawContentEntryIdentity(entry)
+		case legacyRoot:
+			revision.lawTreeOID = lawContentEntryIdentity(entry)
 		case knowledgeRegistryPath:
-			revision.registryOID = entry.kind + ":" + entry.oid
+			revision.registryOID = lawContentEntryIdentity(entry)
+		case docsRuleRegistryPath:
+			revision.hasRuleRegistry = true
+		case rulesRoot:
+			revision.rulesTreeOID = lawContentEntryIdentity(entry)
 		}
 	}
 	return revision, nil
@@ -253,14 +269,14 @@ func (proof *knowledgeSourceSetProof) revalidateSource(source KnowledgeHome, op 
 	if head == verified.head {
 		return nil
 	}
-	cheap, err := resolveLawSourceOIDsCheap(source.RepoPath, source.HeadRef)
+	cheap, err := resolveLawSourceOIDsCheap(source.RepoPath, source.HeadRef, proof.snapshots[key].layout, verified)
 	if err != nil {
 		return wrapFailure(KindInvalidOperation, op, "the law content of knowledge home "+key+" cannot be re-validated inside the transaction", false, "verify the Product's knowledge home again before the consequential transaction opens", err)
 	}
 	if cheap.head != head {
 		return newFailure(KindInvalidOperation, op, "knowledge home "+key+" cannot be re-validated against its resolved head inside the transaction", false, "verify the Product's knowledge home again before the consequential transaction opens")
 	}
-	if cheap.lawTreeOID == verified.lawTreeOID && cheap.registryOID == verified.registryOID {
+	if verified.sameLawContent(cheap) {
 		return nil
 	}
 	return newFailure(KindInvalidOperation, op, "knowledge home "+key+" moved its committed law content after its verification", false, "verify the Product's knowledge home again before the consequential transaction opens")
@@ -959,6 +975,9 @@ func refuseNonDerivedLawModification(modified []string, tiers map[string]string)
 		tier, ok := tiers[id]
 		if !ok {
 			return newFailure(KindProjectionNotFound, "check_derived_law_modification", "a modified law is not a file in the committed law folder: "+id, false, "publish the law file under the law folder through an ordinary reviewed pull request")
+		}
+		if tier == "operator" {
+			return newFailure(KindInvalidPayload, "check_derived_law_modification", "a research contract may not revise a rule marked change-by operator: "+id, false, "leave the operator rule out of law_modifies")
 		}
 		if tier != "derived" {
 			nonDerived = append(nonDerived, id)

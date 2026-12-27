@@ -428,7 +428,14 @@ func (r runtime) readDomain(ctx context.Context, base agentcontract.Envelope, in
 		if err != nil {
 			return failureEnvelope(base, err), nil
 		}
-		return r.resultEnvelope(base, result.ResultMeta, store.NewDomainDetailPayload(result))
+		response, err := r.resultEnvelope(base, result.ResultMeta, store.NewDomainDetailPayload(result))
+		if omitted := result.RuleOmission; err == nil && omitted != nil {
+			response.Omissions = append(response.Omissions, agentcontract.Notice{
+				Kind:    "domain_rules_truncated",
+				Details: map[string]any{"returned": omitted.Returned, "total": omitted.Total, "readme": omitted.Readme},
+			})
+		}
+		return response, err
 	default:
 		// Every Domain operation names its own read. Refusing an unmatched
 		// operation keeps a new one from silently answering with another

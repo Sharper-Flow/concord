@@ -99,14 +99,7 @@ func readWorkflowLawContext(ctx context.Context, tx *sql.Tx, workID string, cont
 	if err != nil {
 		return nil, err
 	}
-	if context.Domains, err = resolveLawContextDomains(ctx, tx, productID, *binding); err != nil {
-		return nil, err
-	}
-	registryRepo, err := domainRegistryHomeRepo(ctx, tx, productID)
-	if err != nil {
-		return nil, err
-	}
-	if context.RegistryPath, err = knowledgeRegistryLocator(registryRepo); err != nil {
+	if context.Domains, context.RegistryPath, err = resolveLawContextDomains(ctx, tx, productID, *binding); err != nil {
 		return nil, err
 	}
 	return context, nil
@@ -168,15 +161,7 @@ func workflowLawContextDomainsOnly(ctx context.Context, tx *sql.Tx, workID strin
 	if err != nil {
 		return nil, err
 	}
-	domains, err := resolveLawContextDomains(ctx, tx, productID, *binding)
-	if err != nil {
-		return nil, err
-	}
-	registryRepo, err := domainRegistryHomeRepo(ctx, tx, productID)
-	if err != nil {
-		return nil, err
-	}
-	registryPath, err := knowledgeRegistryLocator(registryRepo)
+	domains, registryPath, err := resolveLawContextDomains(ctx, tx, productID, *binding)
 	if err != nil {
 		return nil, err
 	}
@@ -189,18 +174,6 @@ func resolveWorkflowLawContextLaws(ctx context.Context, tx *sql.Tx, homeProjectI
 		return nil, err
 	}
 	return resolveLawContextSubjects(ctx, homeProjectID, homeLocatorID, homeRepo, lawContextLaws(roleSet, obligationSet, lawIDs))
-}
-
-// domainRegistryHomeRepo resolves the checkout of the knowledge home the
-// Product's committed Domain registry was read from, so the registry locator
-// names the file the rendered Domains came from. A Product with no designated
-// law home refuses typed rather than naming any repository's file.
-func domainRegistryHomeRepo(ctx context.Context, tx *sql.Tx, productID string) (string, error) {
-	home, err := resolveKnowledgeQueryHome(ctx, tx, productID, "read_workflow_law_context")
-	if err != nil {
-		return "", err
-	}
-	return workflowLawHomeRepo(ctx, tx, home.HomeProjectID, home.HomeLocatorID)
 }
 
 // workflowLawHomeRepo reads the canonical repository path of one resolved Git
@@ -229,7 +202,7 @@ func workflowLawHomeRepo(ctx context.Context, q queryer, homeProjectID, homeLoca
 // mean the checkout disagrees with a commit that carries the registry:
 // their recoveries restore the checkout, they do not ask for a commit that
 // already exists.
-func knowledgeRegistryLocator(homeRepo string) (string, error) {
+func knowledgeRegistryLocator(homeRepo string, layout lawLayout) (string, error) {
 	root, err := os.OpenRoot(homeRepo)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -238,15 +211,15 @@ func knowledgeRegistryLocator(homeRepo string) (string, error) {
 		return "", wrapFailure(KindUnavailable, "read_workflow_law_context", "cannot open the knowledge home checkout", true, "restore access to the Product knowledge home and retry", err)
 	}
 	defer func() { _ = root.Close() }()
-	registry := filepath.Join(homeRepo, filepath.FromSlash(knowledgeRegistryPath))
-	info, err := root.Stat(knowledgeRegistryPath)
+	registry := filepath.Join(homeRepo, filepath.FromSlash(layout.registryPath()))
+	info, err := root.Stat(layout.registryPath())
 	if errors.Is(err, os.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
 		return "", newFailure(KindDomainRegistryAbsent, "read_workflow_law_context", "the knowledge home checkout carries no Domain registry file: "+registry, false, "restore the Domain registry in the knowledge home checkout from its default-branch commit")
 	}
 	if err != nil {
 		return "", wrapFailure(KindUnavailable, "read_workflow_law_context", "cannot inspect the Domain registry", true, "restore access to the Product knowledge home and retry", err)
 	}
-	if err := checkKnowledgeLocatorReadable(homeRepo, knowledgeRegistryPath); err != nil {
+	if err := checkKnowledgeLocatorReadable(homeRepo, layout.registryPath()); err != nil {
 		return "", wrapFailure(KindUnavailable, "read_workflow_law_context", "cannot open the Domain registry", true, "restore access to the Product knowledge home and retry", err)
 	}
 	return registry, nil
@@ -380,18 +353,18 @@ func resolveLawContextSubjects(ctx context.Context, homeProjectID, homeLocatorID
 // affected Domains in ID order, from the verified committed Domain registry.
 // Declared additions missing from the registry carry status added; missing
 // Domains not declared as additions refuse.
-func resolveLawContextDomains(ctx context.Context, tx *sql.Tx, productID string, binding WorkflowArchitectureBinding) ([]WorkflowLawContextDomain, error) {
+func resolveLawContextDomains(ctx context.Context, tx *sql.Tx, productID string, binding WorkflowArchitectureBinding) ([]WorkflowLawContextDomain, string, error) {
 	home, err := resolveKnowledgeQueryHome(ctx, tx, productID, "read_workflow_law_context")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	snapshot, err := lawSnapshotForSource(ctx, home, "read_workflow_law_context")
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	registry, err := snapshot.Registry()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	ordered := make([]string, 0, 1+len(binding.AffectedDomainIDs))
 	seen := map[string]bool{}
@@ -418,10 +391,18 @@ func resolveLawContextDomains(ctx context.Context, tx *sql.Tx, productID string,
 		} else if !found {
 			failure := newFailure(KindProjectionNotFound, "read_workflow_law_context", "bound Domain is missing from the committed Domain registry at the verified snapshot commit", false, "commit the Domain under the registry at the Product knowledge home through an ordinary reviewed pull request")
 			failure.CandidateIDs = []string{domainID}
-			return nil, failure
+			return nil, "", failure
 		}
 		domain.DomainID = domainID
 		domains = append(domains, domain)
 	}
-	return domains, nil
+	repo, err := workflowLawHomeRepo(ctx, tx, home.HomeProjectID, home.HomeLocatorID)
+	if err != nil {
+		return nil, "", err
+	}
+	locator, err := knowledgeRegistryLocator(repo, snapshot.layout)
+	if err != nil {
+		return nil, "", err
+	}
+	return domains, locator, nil
 }

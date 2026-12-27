@@ -196,8 +196,14 @@ binding, including a changed default designation, through the existing bounded
 small-file proof. The proof binds the
 committed law-folder and Domain-registry content, so a moved head over
 unchanged law and registry content stays admitted, and changed law or
-registry content refuses rather than consuming stale proof. It does not run Git
-subprocesses or network operations while holding the store connection.
+registry content refuses rather than consuming stale proof. One exception
+applies to a Product on `.concord/law/`. If the moved head also changed the
+root `docs/` folder and the proof cannot establish that the commit does not
+mix the two layouts, the save or read refuses, writes nothing and requires
+fresh verification. Concord does not repeat it automatically. An unchanged
+`docs/` folder never causes this refusal, whatever its size. The proof does
+not run Git subprocesses or network operations while holding the store
+connection.
 
 The law index, manifest registration, record shards, derived law
 projections, rebuild and publication-observation operations confer no

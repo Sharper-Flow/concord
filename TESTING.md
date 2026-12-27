@@ -161,6 +161,11 @@ bin/oc-test broad -- python3 scripts/check-agent-contracts.py
 
 CI remains the executable inventory. Do not maintain a second test catalog.
 
+The shipped [test-design skill](skills/concord-test-design/SKILL.md) defines
+test lifetimes. Concord's required CI runs every suite on every merge, so keep
+both **Always** and **With its component** tests in the owning suite below.
+Delete **This change only** tests before merge.
+
 * Store behavior, transactions, migrations and recovery stay in `internal/store`.
   Required store shard jobs cover their current discovered names; migrations and
   shared fixtures are not a reason to share writable databases or blanket-parallelize.

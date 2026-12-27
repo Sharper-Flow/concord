@@ -4,8 +4,8 @@ Done means the requested end state exists and is verified. Missing acceptance
 evidence, a failed required check, or an unexplained change-related failure means
 work is unfinished. An unreviewed assumption is not evidence.
 
-Verify the end state and material risks introduced or affected by the change with
-the narrowest sufficient checks. Required CI does not require repeating full CI
+Verify the end state and material risks the change introduces or affects with the
+narrowest sufficient checks. Required CI does not require repeating full CI
 locally. Widen local verification only for an uncovered risk or explicit contract
 requirement.
 
@@ -32,15 +32,14 @@ upgrading old stored data. Do not add a test asserting only that a removed name,
 command, file or field is absent. For non-executable changes, use relevant
 validation and review; do not invent a test matrix.
 
-Inspect failures rather than routing around them; establish the cause before
-compensating. Retries, fallbacks, suppressed errors or a second validation beside
-a broken one hide defects instead of removing them.
+Find a failure's cause before compensating; do not route around it. Retries,
+fallbacks, suppressed errors or a second validation beside a broken one hide
+defects.
 
 When many tests break, classify all failures against accepted retiring clauses
 before repairing any. Separate retired from current behavior: apply the deletion
-rule to the former and repair the latter. Delegate only classified batches, not
-unclassified failures one by one.
+rule to the former and repair the latter. Delegate only classified batches.
 
-Report unfinished work, skipped verification and known gaps in the summary.
+Report unfinished work, skipped verification and known gaps.
 
 Never weaken a check to make it pass.

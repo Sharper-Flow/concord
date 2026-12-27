@@ -12,8 +12,9 @@ the first provider request. The four read tools register directly with
 register in the `concord` Code Mode namespace as individual operations, or
 actions for `workflow_action`. Find an entry by its full path with
 `search({ query: "concord.<name>", limit: 1 })`, for example `concord.record_review`.
-Read the entry’s authoring rules in the input parameter descriptions shown in
-its signature. Each entry takes the operation input directly;
+Read the entry’s authoring rules in the optional `never` properties beside the
+fields they describe. Do not send the rule properties. Each entry takes the
+operation input directly;
 the adapter restores the canonical operation and any fixed action ID. OpenCode
 uses the canonical permission to filter the catalog, and the adapter checks the
 same permission boundary before transport. Parse the authoritative envelope

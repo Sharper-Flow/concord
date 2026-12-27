@@ -10,10 +10,6 @@
   "law_relations": [
     {
       "kind": "refines",
-      "target_id": "CD-0010"
-    },
-    {
-      "kind": "refines",
       "target_id": "CD-0088"
     },
     {

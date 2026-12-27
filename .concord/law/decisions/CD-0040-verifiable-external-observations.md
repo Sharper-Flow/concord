@@ -23,9 +23,9 @@
 - **Date:** 2026-08-17
 - **Scope:** External-state provenance, verification, scope completeness, and consumption; issue #89
 - **Approval:** Operator approved the carrier, probe, freshness, divergence, consumption, absence, decision-vehicle, and writer choices on 2026-08-17
-- **Related:** CD-0008 D2/D3/D5, CD-0014,
-  CD-0036 D3/D4, CD-0039, issues #87, #88, #174, TS3
-  ([`agent-read-tool-contract.md`](../specs/agent-read-tool-contract.md)), agent-result-envelope
+- **Related:** CD-0008 D2/D3/D5, CD-0036 D3/D4, CD-0039, issues #87, #88, #174,
+  TS3 ([`agent-read-tool-contract.md`](../specs/agent-read-tool-contract.md)),
+  agent-result-envelope
   ([`agent-result-envelope.md`](../specs/agent-result-envelope.md))
 
 **Approval amendment:** [CD-0243 D7](CD-0243-four-roles-and-six-operator-approval-classes.md#d7-the-remaining-owners-use-the-same-approval-boundary)
@@ -43,9 +43,9 @@ would have restored superseded services, the same artifact omitted part of its
 population from birth, and a plausible checkout had been replaced by an old
 snapshot before an audit trusted it.
 
-No background poller may keep these records fresh. CD-0014 and the accepted
-no-polling rule require verification at an explicit read, decision, or mutation
-boundary. CD-0008 already says unreadable input contributes `unknown`, not
+No background poller may keep these records fresh. The accepted no-polling rule
+requires verification at an explicit read, decision, or mutation boundary.
+CD-0008 already says unreadable input contributes `unknown`, not
 absence, and negative or safety conclusions fail closed inside their bounded
 closure. This record makes that law concrete for external observations.
 

@@ -14,8 +14,9 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Scope:** Host-owned Git worktree isolation and Concord's self-host readiness restriction
-- **Related:** CD-0010, CD-0252, CD-0049, CD-0072, CD-0079, CD-0104, CD-0243
-- **Preserves:** CD-0010 and the default-checkout implementation firewall
+- **Related:** CD-0252, CD-0049, CD-0072, CD-0079, CD-0104, CD-0243
+- **Preserves:** CD-0089's development authority and the default-checkout
+  implementation firewall
 
 ## Decision
 
@@ -66,7 +67,7 @@ required under CD-0093.
 
 ### D5. Capability does not activate Concord self-hosting
 
-This decision does not amend CD-0010's development authority.
+This decision does not amend CD-0089's development authority.
 Main-branch review and merge evidence remain GitHub-native. CD-0241 defines
 eligible rapid-phase local integration evidence without changing default-checkout
 isolation or installed workflow admission. Using Concord to coordinate Concord

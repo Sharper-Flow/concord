@@ -79,8 +79,8 @@ shape CD-0002 I1 removes.
 ### D4. Concord ships no interactive terminal renderer
 
 The `concord` entry route is non-interactive, and bare `concord` prints usage.
-A new interactive terminal surface requires an operator-approved decision with
-its own dependency, license and accessibility evidence before any rendering
+A future interactive terminal surface requires a new operator-approved decision
+with its own dependency, license and accessibility evidence before any rendering
 dependency enters the module graph.
 
 ## Consequences

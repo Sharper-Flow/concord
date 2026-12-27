@@ -89,11 +89,12 @@ keeps an always-on corpus out of unrelated projects.
 
 The always-on corpus carries conduct every agent needs. Conduct only primary
 sessions perform ships in the generated primary profiles and loads for those
-agents unconditionally. Conduct that only agents who edit, or judge edits, act on
-ships in those agents' generated profiles and loads for them unconditionally. Its
-source ships in the corpus's `editing` folder, outside the registered pattern, and
-the always-on corpus tells every other agent to read that folder before it changes
-files.
+agents unconditionally. Conduct on changing a Product ships in the generated
+profiles of the agents that act on it and loads for them unconditionally: change
+and completion conduct for agents that edit or judge edits, and repository-mode
+conduct for agents that commit. Its source ships in the corpus's `editing` folder,
+outside the registered pattern. The always-on corpus tells an agent whose profile
+lacks one of these parts to read it there before an action that part governs.
 
 Agents have no path key. They are discovered from fixed directories or
 redirected wholesale by environment, so no per-project pointer exists. The

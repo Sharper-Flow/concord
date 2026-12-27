@@ -130,9 +130,16 @@ installer owns these assets and registers the corpus through an absolute
 configuration. The glob loads only the top-level Markdown files. The editing
 sources ship under `current/instructions/editing/`, outside that glob. The
 generated profiles for Concord, implement, design and review include change and
-completion conduct; only Concord includes repository-mode conduct. Other agents
-read the editing sources before changing, committing or pushing files. The
-installer does not copy Concord's source documentation into the adopting Product.
+completion conduct; only Concord includes repository-mode conduct. An agent whose
+profile lacks a part reads its editing source before acting:
+
+- Change and completion conduct: before changing files, data, configuration or
+  access, committing or pushing, or any other action that may require approval.
+- Repository-mode conduct: before staging, committing, pushing or changing
+  Concord's Git exclusions. This includes implement, design and review.
+
+The installer does not copy Concord's source documentation into the adopting
+Product.
 
 | Requirement | Canonical owner and authority | Applicability and delivery |
 |---|---|---|

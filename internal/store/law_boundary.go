@@ -41,10 +41,9 @@ type knowledgeSourceSetProof struct {
 }
 
 // knowledgeSourceVerifiedRevision is the bounded content proof of one source:
-// the verified head plus the law-folder tree OID and the Domain registry blob
-// OID at that head. Git object identity makes the pair a law-folder/registry
-// digest: they change exactly when the committed law or registry content
-// changes.
+// the verified head, the legacy law and registry entries, and the docs layout
+// marker. On the docs layout the rules tree identifies both law and registry.
+// The root docs entry lets the cheap walk skip unchanged documentation.
 type knowledgeSourceVerifiedRevision struct {
 	head            string
 	lawTreeOID      string
@@ -186,12 +185,8 @@ func lawSourceOIDs(ctx context.Context, repo, commitOID string, layout lawLayout
 	revision := knowledgeSourceVerifiedRevision{head: commitOID}
 	legacyRoot := strings.TrimSuffix(lawFolderRoot, "/")
 	rulesRoot := strings.TrimSuffix(docsRulesRoot, "/")
-	paths := []string{"docs", legacyRoot, knowledgeRegistryPath, docsRuleRegistryPath}
-	if layout == docsRuleLayout {
-		paths = append(paths, rulesRoot)
-	}
-	args := append([]string{"ls-tree", "-t", "-z", commitOID, "--"}, paths...)
-	out, err := (lawFolderGitRunner{}).Run(ctx, repo, args...)
+	out, err := (lawFolderGitRunner{}).Run(ctx, repo, "ls-tree", "-t", "-z", commitOID, "--",
+		"docs", legacyRoot, knowledgeRegistryPath, docsRuleRegistryPath)
 	if err != nil {
 		return revision, wrapFailure(KindGitUnreachable, "check_mandated_laws", "cannot read the committed law content identity", true, "confirm the git home and commit are reachable", err)
 	}
@@ -210,7 +205,9 @@ func lawSourceOIDs(ctx context.Context, repo, commitOID string, layout lawLayout
 		case docsRuleRegistryPath:
 			revision.hasRuleRegistry = true
 		case rulesRoot:
-			revision.rulesTreeOID = lawContentEntryIdentity(entry)
+			if layout == docsRuleLayout {
+				revision.rulesTreeOID = lawContentEntryIdentity(entry)
+			}
 		}
 	}
 	return revision, nil
@@ -250,9 +247,9 @@ func lawSnapshotForSource(ctx context.Context, home KnowledgeHome, op string) (*
 // source's committed law content is still what its snapshot was read from.
 // The head may have moved past the verified revision by a commit that touches
 // no law content — that commit is itself part of the verified state (PM1
-// §3.3) — so the check compares the law folder and registry OIDs, never the
-// head alone. It uses only small file reads (resolveKnowledgeHeadCheap and
-// the cheap object walk), which the connection-pool rule admits in-transaction.
+// §3.3). The check compares law and registry identity for the verified layout
+// and refuses a new layout marker or legacy entry that changes authority.
+// It uses only the small file reads admitted inside the transaction.
 func (proof *knowledgeSourceSetProof) revalidateSource(source KnowledgeHome, op string) error {
 	if err := requireDefaultLawRef(source); err != nil {
 		return err

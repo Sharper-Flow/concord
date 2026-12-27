@@ -3,11 +3,8 @@ package store
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"sort"
 	"strings"
-
-	"github.com/sharper-flow/concord/internal/agentcontract"
 )
 
 // Bounded Product → Domain reads navigate current Domains, their current law,
@@ -85,14 +82,9 @@ type DomainDetailResult struct {
 	CurrentLaw   []DomainLawRecord    `json:"current_law"`
 	Relations    []DomainRelationView `json:"relations"`
 	Observations []DomainObservation  `json:"observations"`
-	RuleOmission *DomainRuleOmission  `json:"-"`
-}
-
-// DomainRuleOmission describes the omitted suffix of a docs-layout rule list.
-type DomainRuleOmission struct {
-	Returned int
-	Total    int
-	Readme   string
+	// RulesReadme is set only for the docs layout. Callers may use it to
+	// direct readers to the full list when their transport omits rules.
+	RulesReadme string `json:"-"`
 }
 
 // DomainListPayload excludes ResultMeta's envelope fields from the closed payload.
@@ -367,46 +359,9 @@ func queryDomainDetail(ctx context.Context, q queryer, req DomainDetailRequest, 
 	}
 	out.Observations = observations
 	if snapshot.layout == docsRuleLayout {
-		if err := boundDomainDetailRules(&out); err != nil {
-			return out, err
-		}
+		out.RulesReadme = docsRulesRoot + docsRuleDomainFolder(req.Domain, registry.RootDomainID) + "/README.md"
 	}
 	return out, nil
-}
-
-// Leave space for the envelope and the omission notice. The exact bytes of
-// the registry, Domain, relations and observations come out of the remaining
-// payload budget before allocating any of it to the rules.
-const domainDetailPayloadBudget = agentcontract.MaxResultEnvelopeBytes - 4096
-
-func boundDomainDetailRules(out *DomainDetailResult) error {
-	payload := NewDomainDetailPayload(*out)
-	rules := payload.CurrentLaw
-	payload.CurrentLaw = []DomainLawRecord{}
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	remaining := domainDetailPayloadBudget - len(raw)
-	for i, rule := range rules {
-		raw, err := json.Marshal(rule)
-		if err != nil {
-			return err
-		}
-		remaining -= len(raw)
-		if i > 0 {
-			remaining-- // separator in current_law
-		}
-		if remaining < 0 {
-			out.CurrentLaw = rules[:i]
-			out.RuleOmission = &DomainRuleOmission{
-				Returned: i, Total: len(rules),
-				Readme: docsRulesRoot + docsRuleDomainFolder(out.Domain.DomainID, out.Registry.RootDomainID) + "/README.md",
-			}
-			break
-		}
-	}
-	return nil
 }
 
 // snapshotOrderedList lists the snapshot's laws in the stable (kind, law_id)

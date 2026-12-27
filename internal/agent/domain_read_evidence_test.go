@@ -3,6 +3,9 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -200,6 +203,75 @@ func TestAgentDomainDetailReturnsCurrentLawDecisionsAndGitEvidence(t *testing.T)
 	// missing answer.
 	if len(law.AppliesTo) != 0 {
 		t.Fatalf("single-Domain law reported applicability beyond its home: %#v", law.AppliesTo)
+	}
+}
+
+func TestAgentDomainDetailFitsLargestRulePrefix(t *testing.T) {
+	t.Parallel()
+	s, service, env := domainEvidenceFixture(t)
+	var repo string
+	if err := s.DatabaseForTesting().QueryRow(`SELECT normalized_value FROM project_locators WHERE locator_id='domain-evidence-locator'`).Scan(&repo); err != nil {
+		t.Fatal(err)
+	}
+	const rulesPath = "docs/rules/whole-product"
+	const total = 300
+	if err := os.MkdirAll(filepath.Join(repo, rulesPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(repo, ".concord/docs/knowledge/domain-registry.json"), filepath.Join(repo, "docs/rules/subjects.json")); err != nil {
+		t.Fatal(err)
+	}
+	runRuntimeGit(t, repo, "rm", "-r", ".concord/law")
+	ruleBody := func(i int) string {
+		return fmt.Sprintf("---\n{\"id\":\"r-%06d\",\"title\":\"Example rule\",\"kind\":\"current\",\"change-by\":\"agent\"}\n---\n\nSynthetic rule.\n", i)
+	}
+	for i := range total {
+		path := filepath.Join(repo, rulesPath, fmt.Sprintf("r-%06d.md", i))
+		if err := os.WriteFile(path, []byte(ruleBody(i)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runRuntimeGit(t, repo, "add", "-A")
+	runRuntimeGit(t, repo, "commit", "-m", "synthetic rule layout")
+
+	response := domainRead(t, s, service, env, "detail", `{"product_id":"product-1","domain_id":"`+singleDomainRootID+`"}`)
+	raw, err := json.Marshal(response)
+	if err != nil || len(raw) > agentcontract.MaxResultEnvelopeBytes {
+		t.Fatalf("Domain detail envelope size = %d, error = %v", len(raw), err)
+	}
+	var payload store.DomainDetailPayload
+	if err := json.Unmarshal(response.Result, &payload); err != nil {
+		t.Fatal(err)
+	}
+	count := len(payload.CurrentLaw)
+	if count == 0 || count >= total {
+		t.Fatalf("Domain detail returned %d rules, want a nonempty proper prefix of %d", count, total)
+	}
+	for i, rule := range payload.CurrentLaw {
+		if rule.Kind != "rule" || rule.LawID != fmt.Sprintf("r-%06d", i) {
+			t.Fatalf("unexpected rule at position %d: %+v", i, rule)
+		}
+	}
+	if len(response.Omissions) != 1 || response.Omissions[0].Kind != "domain_rules_truncated" {
+		t.Fatalf("omissions = %+v", response.Omissions)
+	}
+	notice := &response.Omissions[0]
+	if notice.Details["returned"] != count || notice.Details["total"] != total || notice.Details["readme"] != rulesPath+"/README.md" {
+		t.Fatalf("omission = %+v, returned %d rules", notice, count)
+	}
+	nextID := fmt.Sprintf("r-%06d", count)
+	payload.CurrentLaw = append(payload.CurrentLaw, store.DomainLawRecord{
+		LawID: nextID, Kind: "rule", Title: "Example rule", Path: rulesPath + "/" + nextID + ".md",
+		ContentHash: pm1fixture.ContentDigest(ruleBody(count)), ScannedCommit: payload.Registry.ScannedCommit,
+	})
+	response.Result, err = json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notice.Details["returned"] = count + 1
+	size, err := readEnvelopeSize(response)
+	if err != nil || size <= agentcontract.MaxResultEnvelopeBytes {
+		t.Fatalf("one more rule produces %d bytes (error %v); returned prefix is not maximal", size, err)
 	}
 }
 

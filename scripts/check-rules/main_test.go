@@ -249,18 +249,6 @@ func TestOperatorRuleApproval(t *testing.T) {
 		{name: "indented code needs approval", want: "body changed", before: func(f fixture) {
 			f.put(operator, f.text(operator)+"\n    [review](../product:reviews/check.md)\n")
 		}, edit: renameReviewTarget},
-		{name: "HTML block needs approval", want: "body changed", before: func(f fixture) {
-			f.put(operator, f.text(operator)+"\n<div>\n[review](../product:reviews/check.md)\n</div>\n")
-		}, edit: renameReviewTarget},
-		{name: "link destination without label needs approval", want: "body changed", before: func(f fixture) {
-			f.put(operator, f.text(operator)+"\nRead ](../product:reviews/check.md).\n")
-		}, edit: renameReviewTarget},
-		{name: "reference link repair needs approval", want: "body changed", before: func(f fixture) {
-			f.put(operator, f.text(operator)+"\nRead [review][check].\n\n[check]: ../product:reviews/check.md\n")
-		}, edit: func(f fixture) {
-			f.move(child, "docs/rules/product:reviews/new.md")
-			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
-		}},
 		{name: "fragment change needs approval", want: "body changed", before: func(f fixture) {
 			f.put(operator, f.text(operator)+"\nRead [rule](./owner.md#owner).\n")
 		}, edit: func(f fixture) {
@@ -276,12 +264,6 @@ func TestOperatorRuleApproval(t *testing.T) {
 		}, edit: func(f fixture) {
 			f.move(child, "docs/rules/product:reviews/new.md")
 			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
-		}},
-		{name: "entity-encoded destination needs approval", want: "body changed", before: func(f fixture) {
-			f.put(operator, f.text(operator)+"\nRead [review](../product:reviews/check.md).\n")
-		}, edit: func(f fixture) {
-			f.move(child, "docs/rules/product:reviews/&copy;.md")
-			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "&copy;.md"))
 		}},
 		{name: "same path retargeted to another rule", want: "an unchanged link reaches a different rule", before: func(f fixture) {
 			f.put(operator, f.text(operator)+"\nRead [review](../product:reviews/check.md).\n")
@@ -329,6 +311,125 @@ func TestOperatorRuleApproval(t *testing.T) {
 	}
 }
 
+func TestOperatorRuleLinkForms(t *testing.T) {
+	const target = "../product:reviews/check.md"
+	const form = "use [label](destination) with a plain relative path or an HTTPS address outside docs/rules/"
+	for _, tc := range []struct {
+		name, text string
+		refuse     bool
+	}{
+		{"escaped punctuation", `[a](../product:reviews/check\.md)`, true},
+		{"entity", `[a](../product:reviews/check&#46;md)`, true},
+		{"named entity", `[a](../product:reviews/check&period;md)`, true},
+		{"parentheses", `[a](../product:reviews/check(1).md)`, true},
+		{"root relative", `[a](/docs/rules/product:reviews/check.md)`, true},
+		{"scheme relative", `[a](//example.org/docs/rules/check.md)`, true},
+		{"other scheme", `[a](http://example.org)`, true},
+		{"mailto", `[a](mailto:help@example.org)`, true},
+		{"definition", "[Note]: " + target, true},
+		{"definition with inline link", "[Note]: [a](" + target + ")", true},
+		{"nested definition label", "[[Note]: a](" + target + ")", true},
+		{"full reference", "[a][Note]", true},
+		{"collapsed reference", "[a][]", true},
+		{"escaped reference label", "[a\\]]: " + target, true},
+		{"multiline reference label", "[a\nb]: " + target, true},
+		{"nested label", "[a [b]](" + target + ")", true},
+		{"escaped label", "[a\\!b](" + target + ")", true},
+		{"escaped opening bracket", "\\[a](" + target + ")", true},
+		{"multiline label", "[a\nb](" + target + ")", true},
+		{"title", `[a](` + target + ` "title")`, true},
+		{"angle destination", "[a](<" + target + ">)", true},
+		{"percent encoding", "[a](../product:reviews/%63heck.md)", true},
+		{"absolute rule URL", "[a](https://example.org/blob/main/DOCS/rUlEs/check.md)", true},
+		{"absolute rule URL with dot segments", "[a](https://example.org/docs/other/../rules/check.md)", true},
+		{"HTML block", "<div>\n[a](" + target + ")\n</div>", true},
+		{"destination without label", "](" + target + ")", true},
+		{"raw HTML", `<a href="../product:reviews/check.md">a</a>`, true},
+		{"HTML image", `<img src="../product:reviews/check.md">`, true},
+		{"autolink", "<https://example.org>", true},
+		{"email autolink", "<help@example.org>", true},
+		{"bare HTTP", "http://example.org", true},
+		{"bare HTTPS", "https://example.org", true},
+		{"bare www", "www.example.org", true},
+		{"bare email", "help@example.org", true},
+		{"image with title", `![a](` + target + ` "title")`, true},
+		{"unsupported in code", "`[a](<" + target + ">)`", true},
+		{"ordinary prose", "- [ ] [the words]\n- [x] done\nUse `docs/rules/<folder>/<name>.md`.", false},
+		{"relative link", "[a](" + target + ")", false},
+		{"relative link and anchor", "[a](" + target + "#anchor)", false},
+		{"local anchor", "[a](#anchor)", false},
+		{"relative image", "![a](" + target + ")", false},
+		{"HTTPS link", "[a](https://example.org/path#anchor)", false},
+		{"HTTPS image", "![a](https://example.org/path)", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := repository(t)
+			f.seed()
+			f.put(child, ruleText("r-law002", "Review changes", "current", "agent", `,"also-binds":["product-root:product"]`, tc.text))
+			f.mustRun()
+			f.put(operator, ruleText("r-law001", "Keep operator approval", "lasting", "operator", "", tc.text))
+			_, err := f.run()
+			line := 5
+			if strings.HasPrefix(tc.name, "multiline ") {
+				line = 6
+			}
+			diagnostic := fmt.Sprintf("%s:%d: %s", operator, line, form)
+			if (tc.refuse && (err == nil || !strings.Contains(err.Error(), diagnostic))) || (!tc.refuse && err != nil) {
+				t.Fatalf("operator check = %v, want %q: %v", err, diagnostic, tc.refuse)
+			}
+		})
+	}
+}
+
+func TestOperatorRuleLinkApprovalBoundary(t *testing.T) {
+	const bad = "[review](<../product:reviews/check.md>)"
+	const good = "[review](../product:reviews/check.md)"
+	const diagnostic = "use [label](destination)"
+	for _, tc := range []struct {
+		name, baseMark, headMark, headBody, want string
+	}{
+		{"repaired form", "operator", "operator", good, "body changed"},
+		{"invalid promoted rule", "agent", "operator", bad, diagnostic},
+		{"invalid new rule", "", "operator", bad, diagnostic},
+		{"valid promoted rule", "agent", "operator", good, "change-by changed from agent to operator"},
+		{"demoted rule", "operator", "agent", bad, "change-by changed from operator to agent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := repository(t)
+			f.seed()
+			put := func(mark, body string) {
+				f.put(operator, ruleText("r-law001", "Keep operator approval", "current", mark, "", body))
+			}
+			if tc.baseMark == "" {
+				f.remove(operator)
+			} else {
+				put(tc.baseMark, good)
+			}
+			f.mustRun("--write")
+			if tc.baseMark != "" {
+				put(tc.baseMark, bad)
+			}
+			base := f.commit()
+			put(tc.headMark, good)
+			f.mustRun("--write")
+			put(tc.headMark, tc.headBody)
+			head := f.commit()
+			// Valid working files must not hide an invalid committed --head,
+			// even when a PR body supplies the operator's approval.
+			put(tc.headMark, good)
+			var body string
+			if tc.want == diagnostic {
+				body = "Operator-approved: r-law001 https://example.invalid/approval\n"
+			}
+			f.put("pr-body", body)
+			_, err := f.run("--base", base, "--head", head, "--pr-body-file", filepath.Join(f.root, "pr-body"))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("wanted %q; got %v", tc.want, err)
+			}
+		})
+	}
+}
+
 func TestOperatorRuleApprovalBodies(t *testing.T) {
 	const destination = "../product:reviews/check.md"
 	const renamed = "../product:reviews/new.md"
@@ -342,6 +443,10 @@ func TestOperatorRuleApprovalBodies(t *testing.T) {
 		oldPathReused            bool
 	}{
 		{"real repair", "Read " + link, "Read " + relocated, "", false},
+		{"anchor repair", "Read [review](" + destination + "#anchor)", "Read [review](" + renamed + "#anchor)", "", false},
+		{"anchor target taken over", "Read [review](" + destination + "#anchor)", "", retarget, true},
+		{"image target taken over", "Read !" + link, "", retarget, true},
+		{"HTTPS is not a rule target", "Read [review](https://example.org/check.md)", "", "", true},
 		{"code span elsewhere", "Read `review` and " + link, "", retarget, true},
 		{"link in parentheses", "Read (" + link + ").", "", retarget, true},
 		{"indented list link", "- Read\n  " + link, "", retarget, true},
@@ -351,12 +456,10 @@ func TestOperatorRuleApprovalBodies(t *testing.T) {
 		{"unchanged NUL body retargets link", "\x00 Read " + link, "", retarget, true},
 		{"bullet list code", "-     " + link, "-     " + relocated, changed, false},
 		{"ordered list code", "1.      " + link, "1.      " + relocated, changed, false},
+		{"nested bullet code", "- -     " + link, "- -     " + relocated, changed, false},
+		{"nested ordered code", "- 1.     " + link, "- 1.     " + relocated, changed, false},
+		{"tab before link", "Read\t " + link, "Read\t " + relocated, changed, false},
 		{"repair with unchanged code span", "Read `review` and " + link, "Read `review` and " + relocated, changed, false},
-		{"reference definition", "Read [review][check].\n\n[check]: " + destination, "", retarget, true},
-		{"angle reference definition", "[check]: <" + destination + "> \"Title\"", "", retarget, true},
-		{"percent-encoded destination", "Read [review](../product:reviews/%63heck.md)", "", retarget, true},
-		{"titled destination", "Read [review](" + destination + " \"Title\")", "", retarget, true},
-		{"angle-bracket destination", "Read [review](<" + destination + ">)", "", retarget, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			updated := tc.updated

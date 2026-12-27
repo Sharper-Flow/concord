@@ -6,8 +6,8 @@
 //
 // Rule files, Domains, generated pages and operator rule changes are structural
 // (D1): the committed loader's validation, parsed headers and byte comparison
-// decide. Link recognition only waives approval for a link that still reaches
-// the same rule; a form it does not recognize needs approval.
+// decide. Operator rules reject unsupported link forms. Only a plain link
+// repair that still reaches the same rule can waive approval.
 //
 // The rule ID scan is a declared textual guard (D3):
 //
@@ -44,10 +44,11 @@ import (
 const rulesDir = "docs/rules"
 
 type rule struct {
-	header rulefile.Header
-	file   string
-	folder string
-	body   string
+	header   rulefile.Header
+	file     string
+	folder   string
+	body     string
+	bodyLine int
 }
 
 type layout struct {
@@ -107,6 +108,7 @@ func run(ctx context.Context, output io.Writer, args []string) error {
 		findings = append(findings, checkDomains(current))
 		findings = append(findings, checkPages(output, resolved, current, *write))
 		findings = append(findings, checkReferences(ctx, resolved, current.rules))
+		findings = append(findings, checkOperatorLinks(current))
 	}
 	if *base != "" {
 		findings = append(findings, checkApprovals(ctx, output, resolved, *base, *head, *bodyFile))
@@ -130,7 +132,7 @@ func readLayout(ctx context.Context, repo, commit string) (layout, error) {
 			return layout{}, fmt.Errorf("%s: %w", file, err)
 		}
 		_, body, _ := rulefile.Split(content)
-		result.rules[header.ID] = rule{header, file, path.Base(path.Dir(file)), string(body)}
+		result.rules[header.ID] = rule{header, file, path.Base(path.Dir(file)), string(body), bytes.Count(content[:len(content)-len(body)], []byte{'\n'}) + 1}
 	}
 	return result, nil
 }

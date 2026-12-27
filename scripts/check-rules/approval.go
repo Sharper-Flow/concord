@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"os"
 	"path"
@@ -38,6 +39,9 @@ func checkApprovals(ctx context.Context, output io.Writer, repo, base, head, bod
 	after, err := readLayout(ctx, repo, strings.TrimSpace(headOID))
 	if err != nil {
 		return fmt.Errorf("head rules: %w", err)
+	}
+	if err := checkOperatorLinks(after); err != nil {
+		return err
 	}
 	if before.registry == nil && after.registry == nil {
 		return nil // Neither side has rules, so the body owes this check nothing.
@@ -174,50 +178,94 @@ func sameRuleBody(old, updated rule, oldTargets, newTargets map[string]string) b
 	if old.body == updated.body {
 		return true
 	}
-	// Literal NUL bytes must not compare equal to generated link markers.
-	if strings.ContainsRune(old.body, 0) || strings.ContainsRune(updated.body, 0) {
-		return false
-	}
-	return normalizeRuleBody(old, oldTargets) == normalizeRuleBody(updated, newTargets)
+	before, beforePlain := normalizeRuleBody(old, oldTargets)
+	after, afterPlain := normalizeRuleBody(updated, newTargets)
+	return beforePlain && afterPlain && before == after
 }
 
 var (
-	looseRuleLink  = regexp.MustCompile(`(?:\]\(|\[[^]\r\n]+\]:)[[:space:]]*(?:<([^<>\r\n]+)>|([^[:space:]<>()\\\x00]+))`)
-	inlineRuleLink = regexp.MustCompile(`\[[\pL\pN _-]+\]\(((?:\.{1,2}/)*(?:[a-zA-Z0-9_:-][a-zA-Z0-9_.:-]*/)*[a-zA-Z0-9_:-][a-zA-Z0-9_.:-]*)(#[a-zA-Z0-9_.:-]*)?\)`)
+	inlineRuleLink = regexp.MustCompile(`!?\[([^][\\<>&\x00-\x1f\x7f]+)\]\(([a-zA-Z0-9._~:/+#=-]+)\)`)
+	suspiciousLink = regexp.MustCompile(`(?i)\][[:space:]]*[\[(:]|<[a-z/!?]|https?://|www\.|@[a-z0-9_.-]+\.[a-z0-9_-]+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);`)
+	taskBox        = regexp.MustCompile(`(?m)^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])[ \t]+\[[ xX]\][ \t]+`)
 	plainRuleProse = regexp.MustCompile(`^[\pL\pM\pN \n.,;:'"!?/()_#=*-]*$`)
-	indentedLine   = regexp.MustCompile(`(?m)^(?:[ \t]|(?:[-+*]|[0-9]{1,9}[.)]) {5})`)
 )
 
-// Inspect inline destinations and reference definitions even in literal or
-// ambiguous text. This can require approval, but never waives a text edit.
+const operatorLinkForm = "use [label](destination) with a plain relative path or an HTTPS address outside docs/rules/"
+
+func checkOperatorLinks(l layout) error {
+	var findings []error
+	for _, id := range slices.Sorted(maps.Keys(l.rules)) {
+		r := l.rules[id]
+		if r.header.ChangeBy != "operator" {
+			continue
+		}
+		// Mask accepted links without changing line numbers. The exact inline
+		// path placeholder names no address and is safe to leave in prose.
+		var rest strings.Builder
+		copied := 0
+		for _, match := range ruleLinks(r) {
+			rest.WriteString(r.body[copied:match[0]])
+			rest.WriteByte(' ')
+			copied = match[1]
+		}
+		rest.WriteString(r.body[copied:])
+		text := taskBox.ReplaceAllString(strings.ReplaceAll(rest.String(), "`docs/rules/<folder>/<name>.md`", " "), " ")
+		line, prev := r.bodyLine, 0
+		seenLine := 0
+		for _, match := range suspiciousLink.FindAllStringIndex(text, -1) {
+			line += strings.Count(text[prev:match[0]], "\n")
+			prev = match[0]
+			if seenLine != line {
+				findings = append(findings, fmt.Errorf("%s:%d: %s", r.file, line, operatorLinkForm))
+				seenLine = line
+			}
+		}
+	}
+	return errors.Join(findings...)
+}
+
+func ruleLinks(r rule) [][]int {
+	return slices.DeleteFunc(inlineRuleLink.FindAllStringSubmatchIndex(r.body, -1), func(match []int) bool {
+		if match[0] > 0 && r.body[match[0]-1] == '\\' {
+			return true
+		}
+		_, valid := ruleLinkPath(r.file, r.body[match[4]:match[5]])
+		return !valid
+	})
+}
+
 func reachedRules(r rule, targets map[string]string) []string {
 	var ids []string
-	for _, match := range looseRuleLink.FindAllStringSubmatch(r.body, -1) {
-		destination := match[1] + match[2] // Exactly one capture matched.
-		ids = append(ids, relativeRuleTarget(r.file, destination, targets))
+	for _, match := range ruleLinks(r) {
+		file, _ := ruleLinkPath(r.file, r.body[match[4]:match[5]])
+		ids = append(ids, targets[file])
 	}
 	return ids
 }
 
 // Only waive edits in plain, unindented prose with standalone inline links.
 // If any part of the body falls outside that subset, compare every byte.
-func normalizeRuleBody(r rule, targets map[string]string) string {
-	if indentedLine.MatchString(r.body) {
-		return r.body
+func normalizeRuleBody(r rule, targets map[string]string) (string, bool) {
+	if strings.Contains(r.body, "    ") || strings.ContainsRune(r.body, '\t') {
+		return "", false
 	}
 	var normalized strings.Builder
 	previous := 0
-	for _, match := range inlineRuleLink.FindAllStringSubmatchIndex(r.body, -1) {
+	for _, match := range ruleLinks(r) {
 		if !plainRuleProse.MatchString(r.body[previous:match[0]]) ||
+			!plainRuleProse.MatchString(r.body[match[2]:match[3]]) ||
 			(match[0] > 0 && !strings.ContainsRune(" \n", rune(r.body[match[0]-1]))) {
-			return r.body
+			return "", false
 		}
-		normalized.WriteString(r.body[previous:match[2]])
-		start, end := match[2], match[3]
-		if id := relativeRuleTarget(r.file, r.body[start:end], targets); id != "" {
+		start, end := match[4], match[5]
+		normalized.WriteString(r.body[previous:start])
+		destination, _, _ := strings.Cut(r.body[start:end], "#")
+		file, _ := ruleLinkPath(r.file, r.body[start:end])
+		if id := targets[file]; id != "" {
 			normalized.WriteByte(0)
 			normalized.WriteString(id)
 			normalized.WriteByte(0)
+			normalized.WriteString(r.body[start+len(destination) : end])
 		} else {
 			normalized.WriteString(r.body[start:end])
 		}
@@ -225,22 +273,30 @@ func normalizeRuleBody(r rule, targets map[string]string) string {
 		previous = match[1]
 	}
 	if previous == 0 || !plainRuleProse.MatchString(r.body[previous:]) {
-		return r.body
+		return "", false
 	}
 	normalized.WriteString(r.body[previous:])
-	return normalized.String()
+	return normalized.String(), true
 }
 
-func relativeRuleTarget(file, destination string, targets map[string]string) string {
+func ruleLinkPath(file, destination string) (string, bool) {
+	if strings.HasPrefix(strings.ToLower(destination), "https://") {
+		u, err := url.Parse(destination)
+		if err != nil || u.Hostname() == "" {
+			return "", false
+		}
+		raw := strings.ToLower(u.Path)
+		return "", !strings.Contains(raw+"/", "/docs/rules/") &&
+			!strings.Contains(path.Clean(raw)+"/", "/docs/rules/")
+	}
 	rawPath, _, _ := strings.Cut(destination, "#")
-	rawPath, _, _ = strings.Cut(rawPath, "?")
+	if rawPath == "" {
+		return file, true
+	}
 	firstSegment, _, _ := strings.Cut(rawPath, "/")
-	if rawPath == "" || strings.Contains(firstSegment, ":") {
-		return ""
+	if strings.Contains(firstSegment, ":") || path.IsAbs(rawPath) {
+		return "", false
 	}
-	relative, err := url.PathUnescape(rawPath)
-	if err != nil || path.IsAbs(relative) {
-		return ""
-	}
-	return targets[path.Join(path.Dir(file), relative)]
+	joined := path.Join(path.Dir(file), rawPath)
+	return joined, joined != ".." && !strings.HasPrefix(joined, "../")
 }

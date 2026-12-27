@@ -28,9 +28,9 @@ A regression test must exercise the change; confirm it fails without the fix
 before trusting that it passes with the fix. For a removal, deletion, build,
 repository dead-code or reachability check, and review are the proof. Add a test
 only for behavior still at the old boundary, such as refusing old input or
-upgrading old stored data. Do not add a test asserting only that a removed name,
+upgrading old stored data. Add no test asserting only that a removed name,
 command, file or field is absent. For non-executable changes, use relevant
-validation and review; do not invent a test matrix.
+validation and review; invent no test matrix.
 
 Find a failure's cause before compensating; do not route around it. Retries,
 fallbacks, suppressed errors or a second validation beside a broken one hide
@@ -40,6 +40,6 @@ When many tests break, classify all failures against accepted retiring clauses
 before repairing any. Separate retired from current behavior: apply the deletion
 rule to the former and repair the latter. Delegate only classified batches.
 
-Report unfinished work, skipped verification and known gaps.
+Report unfinished work, skipped verification and known gaps in the summary.
 
 Never weaken a check to make it pass.

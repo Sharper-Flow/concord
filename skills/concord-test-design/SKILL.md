@@ -44,10 +44,10 @@ failure would mean:
 
 Use the first row that fits, and put a kept test where the repository runs that
 lifetime. For change-only proof, prefer a command or screenshot to a test file;
-record its result and commit.
+record its result and the commit it ran on.
 
-Record the lifetime and reason in the plan outcome the test proves or, if the
-plan omits the test, in the pull request.
+Record the lifetime and reason in the plan outcome the test proves or, if no
+plan covers the test, in the pull request.
 
 ## Prove the test
 

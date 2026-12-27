@@ -53,7 +53,7 @@ commits, pull requests and work records. Write no diff labels, accounts of earli
 code or references to the producing conversation.
 
 Remove bloat your change made. File a follow-up for other bloat or out-of-scope
-faults, even nearby, instead of widening scope.
+faults, even nearby; do not widen scope.
 
 Prefer clarity and necessary structural work over a small diff. Do not build
 for future needs.

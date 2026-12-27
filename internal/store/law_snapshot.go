@@ -18,9 +18,11 @@ import (
 	"github.com/sharper-flow/concord/internal/rulefile"
 )
 
-// The committed law folder is the authority carrier for Product law: a file's
-// tier placement supplies kind and acceptance, and its JSON frontmatter carries
-// the retained metadata. The loader reads one explicit caller-resolved commit:
+// The committed law files are the authority carrier for Product law: placement
+// under the selected layout's law root supplies acceptance. Under .concord/law/
+// the tier directory supplies the kind; under docs/rules/ every law file is a
+// rule and its folder supplies the home Domain. JSON frontmatter carries the
+// other metadata. The loader reads one explicit caller-resolved commit:
 // lawFolderGitRunner lists its trees and readCommittedBlobs reads the content.
 // It holds no SQL, no Store state, no body text, and no cache.
 const lawSnapshotOp = "load_law_snapshot"

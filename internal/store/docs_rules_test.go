@@ -284,7 +284,8 @@ func TestDocsRulesHeadMove(t *testing.T) {
 				t.Fatalf("slow identity at fixture head: %+v, %v; verified %+v", checked, err, verified)
 			}
 			err = proof.revalidateSource(home, "test")
-			if tc.change == "changed-packed-docs" {
+			switch {
+			case tc.change == "changed-packed-docs":
 				requireFailureKind(t, err, KindInvalidOperation, "packed-only changed docs")
 				if !strings.Contains(err.Error(), "cannot be re-validated inside the transaction") {
 					t.Fatalf("unreadable docs refusal: %v", err)
@@ -293,12 +294,12 @@ func TestDocsRulesHeadMove(t *testing.T) {
 				if _, _, err := s.verifyLawSourceSnapshot(t.Context(), home); err != nil {
 					t.Fatalf("verification at new head: %v", err)
 				}
-			} else if tc.moved {
+			case tc.moved:
 				requireFailureKind(t, err, KindInvalidOperation, "stale layout proof")
 				if !strings.Contains(err.Error(), "moved its committed law content") {
 					t.Fatalf("layout move refusal: %v", err)
 				}
-			} else if err != nil {
+			case err != nil:
 				t.Fatalf("unchanged law content refused: %v (verified %+v)", err, verified)
 			}
 			checked, err = lawSourceOIDs(t.Context(), repo, current, snapshot.layout)

@@ -522,7 +522,7 @@ func ambiguousTreePath(path string) error {
 	return lawFileFailure(path, newFailure(KindInvalidNoteProof, "verify_note", "note path is missing or ambiguous in the committed tree", false, "use exactly one ordinary blob at the canonical path"))
 }
 
-func (layout lawLayout) entryPlacement(registry *KnowledgeDomainRegistry, entry treeEntry) (lawFolderPlacement, error) {
+func (l lawLayout) entryPlacement(registry *KnowledgeDomainRegistry, entry treeEntry) (lawFolderPlacement, error) {
 	if entry.mode != "100644" && entry.mode != "100755" || entry.kind != "blob" {
 		if entry.mode == "120000" {
 			return lawFolderPlacement{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
@@ -535,10 +535,10 @@ func (layout lawLayout) entryPlacement(registry *KnowledgeDomainRegistry, entry 
 		return lawFolderPlacement{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"law folder entry is not a regular file: "+entry.path, false, "commit a regular law file")
 	}
-	if layout == docsRuleLayout {
+	if l == docsRuleLayout {
 		return docsRuleEntryPlacement(*registry, entry)
 	}
-	segments := strings.Split(strings.TrimPrefix(entry.path, layout.lawRoot()), "/")
+	segments := strings.Split(strings.TrimPrefix(entry.path, l.lawRoot()), "/")
 	if len(segments) < 2 {
 		return lawFolderPlacement{}, newFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"law folder entry is not placed under a law tier directory: "+entry.path,

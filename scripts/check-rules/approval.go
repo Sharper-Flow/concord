@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path"
@@ -17,7 +18,7 @@ import (
 
 var approvalLine = regexp.MustCompile(`^Operator-approved: (r-[a-z0-9]{6}) (https://[^[:space:]<>]+)$`)
 
-func checkApprovals(ctx context.Context, repo, base, head, bodyFile string) error {
+func checkApprovals(ctx context.Context, output io.Writer, repo, base, head, bodyFile string) error {
 	headOID, err := git(ctx, repo, "rev-parse", "--verify", "--end-of-options", head+"^{commit}")
 	if err != nil {
 		return err
@@ -45,7 +46,7 @@ func checkApprovals(ctx context.Context, repo, base, head, bodyFile string) erro
 	if err != nil {
 		return err
 	}
-	approvals := map[string]bool{}
+	approvals := map[string]string{}
 	var findings []error
 	for i, line := range strings.Split(strings.ReplaceAll(string(body), "\r\n", "\n"), "\n") {
 		if !strings.HasPrefix(strings.TrimSpace(line), "Operator-approved:") {
@@ -56,10 +57,11 @@ func checkApprovals(ctx context.Context, repo, base, head, bodyFile string) erro
 			findings = append(findings, fmt.Errorf("pull request body line %d: use Operator-approved: <rule-id> <https link>", i+1))
 			continue
 		}
-		if approvals[match[1]] {
+		if _, duplicate := approvals[match[1]]; duplicate {
 			findings = append(findings, fmt.Errorf("pull request body line %d: duplicate approval for %s; keep one line per rule", i+1, match[1]))
+			continue
 		}
-		approvals[match[1]] = true
+		approvals[match[1]] = match[2]
 	}
 	changes := operatorChanges(before, after)
 	ids := make(map[string]bool)
@@ -76,11 +78,20 @@ func checkApprovals(ctx context.Context, repo, base, head, bodyFile string) erro
 	slices.Sort(ordered)
 	for _, id := range ordered {
 		change, required := changes[id]
+		link, supplied := approvals[id]
 		switch {
-		case required && !approvals[id]:
+		case required && !supplied:
 			findings = append(findings, fmt.Errorf("%s (%s): add `Operator-approved: %s <https link>` to the pull request body", id, change, id))
-		case !required && approvals[id]:
+		case !required && supplied:
 			findings = append(findings, fmt.Errorf("%s: no operator-rule change; remove the stale Operator-approved line", id))
+		case required && supplied:
+			rule, exists := after.rules[id]
+			if !exists {
+				rule = before.rules[id]
+			}
+			if _, err := fmt.Fprintf(output, "Accepted approval: %s %q %s\n", id, rule.file, link); err != nil {
+				findings = append(findings, fmt.Errorf("log approval for %s: %w", id, err))
+			}
 		}
 	}
 	return errors.Join(findings...)

@@ -228,14 +228,15 @@ func TestOperatorRuleApproval(t *testing.T) {
 	const approved = "Operator-approved: r-law001 https://example.invalid/approval\n"
 	const wanted = "add `Operator-approved: r-law001 <https link>`"
 	for _, tc := range []struct {
-		name, body, want string
-		oldBase          bool
-		before           func(fixture)
-		edit             func(fixture)
+		name, body, want, wantLog string
+		oldBase                   bool
+		before                    func(fixture)
+		edit                      func(fixture)
 	}{
 		{name: "delete lasting rule", want: "retired", edit: func(f fixture) { f.remove(operator) }},
 		{name: "operator body edit", want: "body changed", edit: func(f fixture) { f.put(operator, strings.ReplaceAll(f.text(operator), "Preserve", "Require")) }},
-		{name: "approved change", body: approved, edit: func(f fixture) { f.put(operator, strings.ReplaceAll(f.text(operator), "Preserve", "Require")) }},
+		{name: "approved change", body: "<!--\n" + approved + "-->\n",
+			wantLog: `Accepted approval: r-law001 "` + operator + `" https://example.invalid/approval` + "\n", edit: func(f fixture) { f.put(operator, strings.ReplaceAll(f.text(operator), "Preserve", "Require")) }},
 		{name: "header only", want: "title changed", edit: func(f fixture) {
 			f.put(operator, strings.ReplaceAll(f.text(operator), "Keep operator approval", "Retain operator approval"))
 		}},
@@ -309,7 +310,10 @@ func TestOperatorRuleApproval(t *testing.T) {
 			f.mustRun("--write")
 			f.commit()
 			f.put("pr-body", tc.body)
-			_, err := f.run("--base", base, "--pr-body-file", filepath.Join(f.root, "pr-body"))
+			out, err := f.run("--base", base, "--pr-body-file", filepath.Join(f.root, "pr-body"))
+			if tc.wantLog != "" && !strings.Contains(out, tc.wantLog) {
+				t.Fatalf("wanted log line %q in %q", tc.wantLog, out)
+			}
 			if tc.want == "" {
 				if err != nil {
 					t.Fatal(err)

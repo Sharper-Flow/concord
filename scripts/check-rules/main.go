@@ -109,7 +109,7 @@ func run(ctx context.Context, output io.Writer, args []string) error {
 		findings = append(findings, checkReferences(ctx, resolved, current.rules))
 	}
 	if *base != "" {
-		findings = append(findings, checkApprovals(ctx, resolved, *base, *head, *bodyFile))
+		findings = append(findings, checkApprovals(ctx, output, resolved, *base, *head, *bodyFile))
 	}
 	return errors.Join(findings...)
 }

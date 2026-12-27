@@ -576,11 +576,10 @@ test("every Code Mode entry preserves authored admission, rules and UTF-8 bounds
 
 test("Code Mode signatures hold only keywords OpenCode renders as types", () => {
   // Any other keyword becomes JSDoc or disappears from the signature.
-  const typeKeywords = ["type", "properties", "required", "additionalProperties", "items", "enum", "const"]
+  const typeKeywords = ["type", "properties", "required", "items", "enum", "const"]
   function typed(schema: any, label: string): void {
     expect(Object.keys(schema).filter(key => !typeKeywords.includes(key)), label).toEqual([])
     expect(schema.type, label).not.toBe("integer")
-    expect(schema.additionalProperties ?? false, label).toBe(false)
     for (const [name, field] of Object.entries(schema.properties ?? {})) typed(field, `${label}.${name}`)
     if (schema.items) typed(schema.items, `${label}[]`)
   }
@@ -607,9 +606,10 @@ test("Code Mode signatures preserve every field and put its exact rules in the n
   function preserve(source: any, display: any, label: string, guide = ""): void {
     const {
       description = "", minimum, maximum, minLength, maxLength, pattern, minItems, maxItems, uniqueItems, minProperties,
-      maxProperties, "x-minBytes": minBytes, "x-maxBytes": maxBytes, properties, items, ...same
+      maxProperties, "x-minBytes": minBytes, "x-maxBytes": maxBytes, properties, items, additionalProperties, ...same
     } = source
     const { properties: shown, items: shownItems, ...actual } = display
+    if (source.type === "object" || properties) expect(additionalProperties, label).toBe(false)
     if (same.type === "integer") same.type = "number"
     expect(actual, label).toEqual(same)
 

@@ -27,7 +27,18 @@ func badDocsRulePlacement(path string) error {
 }
 
 func docsRuleEntryPlacement(registry KnowledgeDomainRegistry, entry treeEntry) (lawFolderPlacement, error) {
-	folder, name, nested := strings.Cut(strings.TrimPrefix(entry.path, docsRulesRoot), "/")
+	relative, inside := strings.CutPrefix(entry.path, docsRulesRoot)
+	folder, name, nested := strings.Cut(relative, "/")
+	if entry.kind == "tree" {
+		if !inside {
+			return lawFolderPlacement{}, nil // ls-tree also emits the root and its ancestors.
+		}
+		if _, known := docsRuleHome(registry, folder); !known || nested ||
+			!lawFolderRelPathClean([]string{folder}) || folder == "README.md" || entry.path == docsRuleRegistryPath {
+			return lawFolderPlacement{}, badDocsRulePlacement(entry.path)
+		}
+		return lawFolderPlacement{}, nil
+	}
 	if !nested && (entry.path == docsRuleRegistryPath || folder == "README.md") {
 		return lawFolderPlacement{}, nil
 	}
@@ -42,20 +53,6 @@ func docsRuleEntryPlacement(registry KnowledgeDomainRegistry, entry treeEntry) (
 		return lawFolderPlacement{}, badDocsRulePlacement(entry.path)
 	}
 	return lawFolderPlacement{entry: entry, kind: "rule", homeDomainID: home}, nil
-}
-
-// Directories with no blobs, or README/registry-shaped directories, must
-// obey the layout too. A regular rule can only be a blob one Domain deep.
-func validateDocsRuleTree(registry KnowledgeDomainRegistry, entry treeEntry) error {
-	if entry.path == strings.TrimSuffix(docsRulesRoot, "/") {
-		return nil
-	}
-	folder := strings.TrimPrefix(entry.path, docsRulesRoot)
-	if _, ok := docsRuleHome(registry, folder); !ok || strings.Contains(folder, "/") ||
-		!lawFolderRelPathClean([]string{folder}) || folder == "README.md" || entry.path == docsRuleRegistryPath {
-		return badDocsRulePlacement(entry.path)
-	}
-	return nil
 }
 
 func loadDocsRuleRecord(registry KnowledgeDomainRegistry, placement lawFolderPlacement, content []byte) (KnowledgeRecord, error) {

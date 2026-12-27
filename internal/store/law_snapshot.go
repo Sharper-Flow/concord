@@ -362,19 +362,17 @@ func loadLawFolderRegistry(ctx context.Context, repo, commitOID string, layout l
 	return &registry, nil
 }
 
-// lawFolderPlacement is one admitted law file: its committed tree entry and the
-// kind its tier directory supplies.
+// lawFolderPlacement records an admitted file's committed entry and kind.
+// Docs rules also take their home Domain from the folder.
 type lawFolderPlacement struct {
 	entry        treeEntry
 	kind         string
 	homeDomainID string
 }
 
-// scanLawFolderTree enumerates the committed law tree. Nothing under the law
-// root is skipped: a non-blob entry or an undeterminable tier refuses the
-// whole load, so a broken entry can never read as absent law. Files sit under
-// any descendant of a recognized tier with a clean Git-relative path; the
-// stable metadata ID is independent of the file name.
+// scanLawFolderTree lists the selected law tree in path order. The layout
+// decides which entries are law and which are reserved for the registry or
+// generated lists. Tree entries also expose collisions at law file paths.
 func scanLawFolderTree(ctx context.Context, repo, commitOID string, layout lawLayout, registry *KnowledgeDomainRegistry) ([]lawFolderPlacement, error) {
 	out, err := lawFolderGitRunner{}.Run(ctx, repo, "ls-tree", "-r", "-t", "-z", commitOID, "--", strings.TrimSuffix(layout.lawRoot(), "/"))
 	if err != nil {
@@ -388,13 +386,18 @@ func scanLawFolderTree(ctx context.Context, repo, commitOID string, layout lawLa
 	}
 	placements := make([]lawFolderPlacement, 0, len(entries))
 	named := make(map[string]int, len(entries))
+	var directoryErr error
 	for _, entry := range entries {
-		if layout == docsRuleLayout && entry.path == "docs" && entry.kind == "tree" {
-			continue // ls-tree -t also emits the pathspec's ancestor.
-		}
 		named[entry.path]++
-		// Directories are listed only so that a file sharing its name shows.
+		if layout == docsRuleLayout && named[entry.path] > 1 {
+			return nil, ambiguousTreePath(entry.path)
+		}
 		if entry.kind == "tree" {
+			// Prefer a refused file's full path, but also refuse an invalid
+			// directory with no files to report.
+			if layout == docsRuleLayout && directoryErr == nil {
+				_, directoryErr = docsRuleEntryPlacement(*registry, entry)
+			}
 			continue
 		}
 		placement, err := layout.entryPlacement(registry, entry)
@@ -418,19 +421,7 @@ func scanLawFolderTree(ctx context.Context, repo, commitOID string, layout lawLa
 			return nil, ambiguousTreePath(path)
 		}
 	}
-	if layout == docsRuleLayout {
-		for _, entry := range entries {
-			if named[entry.path] > 1 {
-				return nil, ambiguousTreePath(entry.path)
-			}
-			if entry.kind == "tree" && named[entry.path] != 0 {
-				if err := validateDocsRuleTree(*registry, entry); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	return placements, nil
+	return placements, directoryErr
 }
 
 func lawRecordLimitDetail(layout lawLayout) string {

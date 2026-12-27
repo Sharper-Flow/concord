@@ -434,16 +434,11 @@ func marshalStrings(values []string) string {
 // verification outside the transaction instead of guessing.
 const cheapLawSourceOIDLimit = 64 * 1024
 
-// resolveLawSourceOIDsCheap re-reads a repository's committed law content
-// identity — the law-folder tree OID and the Domain registry blob OID at the
-// resolved head — with a few small object file reads and no subprocess,
-// network call, or bulk filesystem operation, under the same cheap-read
-// admission resolveKnowledgeHeadCheap runs under. It exists so the transaction-scoped
-// law boundary can distinguish a head that moved without touching committed
-// law content (admitted, PM1 §3.3) from one that moved the law itself
-// (refused). Everything it cannot resolve cheaply is an error, never a
-// guess: packed-only objects, oversized trees, and missing paths that Git
-// itself would have to decode refuse, and the caller re-verifies.
+// resolveLawSourceOIDsCheap re-reads the resolved head's law and registry
+// identity for the verified layout and detects a layout switch or mix.
+// It admits unchanged law after a head move (PM1 §3.3) without a subprocess,
+// network call, or bulk filesystem read. If a required object is packed-only,
+// oversized, or missing, the caller must re-verify outside the transaction.
 func resolveLawSourceOIDsCheap(repoPath, headRef string, layout lawLayout, verified knowledgeSourceVerifiedRevision) (knowledgeSourceVerifiedRevision, error) {
 	var revision knowledgeSourceVerifiedRevision
 	head, err := resolveKnowledgeHeadCheap(repoPath, headRef)
@@ -547,7 +542,8 @@ func (w cheapLawTreeWalk) docsEntries(root []byte, layout lawLayout, verified kn
 	if layout == docsRuleLayout {
 		rules, err := w.entry(docTree, "rules")
 		revision.rulesTreeOID = lawContentEntryIdentity(rules)
-		revision.hasRuleRegistry = revision.rulesTreeOID == verified.rulesTreeOID
+		// The rules tree OID covers its registry as well as its rules.
+		revision.hasRuleRegistry = verified.hasRuleRegistry
 		return err
 	}
 	rules, err := w.subtree(docTree, "rules", false)

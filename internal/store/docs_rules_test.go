@@ -127,6 +127,44 @@ func TestDocsRulesRefuseInvalidPlacement(t *testing.T) {
 	})
 }
 
+func TestDocsRulesRefuseAmbiguousTreePaths(t *testing.T) {
+	t.Parallel()
+	const name = "check.md"
+	const domain = "product:reviews"
+	repo, head := lawSnapshotFixture(t, map[string]string{
+		testSubjects: lawSnapshotRegistryJSON, testRule: ruleFixtureText(agentHeader),
+	})
+	blob := func(path, name string) string {
+		oid := strings.TrimSpace(runBlobFixtureGit(t, repo, "rev-parse", head+":"+path))
+		return "100644 blob " + oid + "\t" + name
+	}
+	dir := func(name string, records ...string) string {
+		return "040000 tree " + mktreeRaw(t, repo, records...) + "\t" + name
+	}
+	empty := strings.TrimSpace(runBlobFixtureGit(t, repo, "mktree"))
+	emptyDir := func(name string) string { return "040000 tree " + empty + "\t" + name }
+	rule := blob(testRule, name)
+	for _, tc := range []struct {
+		name, path, reason string
+		entries            []string
+	}{
+		{"repeated rule", testRule, "ambiguous", []string{dir(domain, rule, rule)}},
+		{"rule also a directory", testRule, "ambiguous", []string{dir(domain, rule, emptyDir(name))}},
+		{"unknown empty Domain", "docs/rules/unknown", "placement", []string{emptyDir("unknown")}},
+		{"nested empty directory", testRule, "placement", []string{dir(domain, emptyDir(name))}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entries := append([]string{blob(testSubjects, "subjects.json")}, tc.entries...)
+			root := mktreeRaw(t, repo, dir("docs", dir("rules", entries...)))
+			commit := strings.TrimSpace(runBlobFixtureGit(t, repo, "commit-tree", root, "-m", "malformed tree"))
+			_, err := loadLawFolderSnapshot(t.Context(), repo, commit)
+			requireFailureKind(t, err, KindInvalidNoteProof, "malformed rules tree")
+			if !strings.Contains(err.Error(), tc.path) || !strings.Contains(err.Error(), tc.reason) {
+				t.Fatalf("invalid tree did not name %s and %s: %v", tc.path, tc.reason, err)
+			}
+		})
+	}
+}
 func TestDocsRulesIgnoreForeignDirectory(t *testing.T) {
 	t.Parallel()
 	repo, commit := lawSnapshotFixture(t, map[string]string{
@@ -163,27 +201,6 @@ func TestDocsRulesRepositorySize(t *testing.T) {
 	})
 }
 
-func TestDocsRulesDomainDetailBound(t *testing.T) {
-	t.Parallel()
-	repo, _ := lawSnapshotFixture(t, manyDocsRules(300))
-	s := openTemp(t)
-	authorizeKnowledgeProductHome(t, s, "product", KnowledgeHome{HomeProjectID: "project", HomeLocatorID: "locator", RepoPath: repo, HeadRef: "HEAD"})
-	result, err := s.QueryDomainDetail(t.Context(), DomainDetailRequest{Product: "product", Domain: "product:reviews"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	count := len(result.CurrentLaw)
-	if count == 0 || count >= 300 || result.RuleOmission == nil ||
-		result.RuleOmission.Returned != count || result.RuleOmission.Total != 300 ||
-		result.RuleOmission.Readme != "docs/rules/product:reviews/README.md" {
-		t.Fatalf("truncation returned %d rules, omission=%+v", count, result.RuleOmission)
-	}
-	for i, rule := range result.CurrentLaw {
-		if rule.LawID != fmt.Sprintf("r-%06d", i) {
-			t.Fatalf("rule %d = %s", i, rule.LawID)
-		}
-	}
-}
 func TestDocsRulesHeadMove(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -191,6 +208,9 @@ func TestDocsRulesHeadMove(t *testing.T) {
 		moved              bool
 	}{
 		{"foreign docs change", "old", "foreign", false},
+		{"old foreign rules, unrelated docs change", "old-with-foreign-rules", "foreign", false},
+		{"old foreign rules edited", "old-with-foreign-rules", "foreign-rule-edit", false},
+		{"old changed packed docs", "old", "changed-packed-docs", false},
 		{"old to docs", "old", "switch", true},
 		{"empty to docs", "empty", "switch", true},
 		{"old gains marker", "old", "marker", true},
@@ -198,12 +218,17 @@ func TestDocsRulesHeadMove(t *testing.T) {
 		{"docs gains old law", "docs", "legacy", true},
 		{"docs gains old registry", "docs", "legacy-registry", true},
 		{"docs unrelated change", "docs", "foreign", false},
+		{"docs rule edited", "docs", "rule-edit", true},
+		{"docs subjects edited", "docs", "subjects-edit", true},
 		{"old unchanged packed docs", "old", "packed-docs", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := map[string]string{"docs/guides/external.md": "unrelated"}
 			switch tc.from {
-			case "old":
+			case "old", "old-with-foreign-rules":
+				if tc.from == "old-with-foreign-rules" {
+					files["docs/rules/foreign.yaml"] = "unrelated rule"
+				}
 				files[knowledgeRegistryPath] = lawSnapshotRegistryJSON
 				files[".concord/law/specs/old.md"] = lawSnapshotTierLawContent("old-id", "Old law", "")
 			case "docs":
@@ -238,24 +263,37 @@ func TestDocsRulesHeadMove(t *testing.T) {
 				writeKnowledgeFile(t, repo, ".concord/law/specs/old.md", lawSnapshotTierLawContent("old-id", "Old law", ""))
 			case "legacy-registry":
 				writeKnowledgeFile(t, repo, knowledgeRegistryPath, lawSnapshotRegistryJSON)
-			case "foreign":
+			case "foreign", "changed-packed-docs":
 				writeKnowledgeFile(t, repo, "docs/guides/external.md", "changed")
+			case "foreign-rule-edit":
+				writeKnowledgeFile(t, repo, "docs/rules/foreign.yaml", "changed foreign rule")
+			case "rule-edit":
+				writeKnowledgeFile(t, repo, testRule, ruleFixtureText(agentHeader)+"Changed rule.\n")
+			case "subjects-edit":
+				writeKnowledgeFile(t, repo, testSubjects, lawSnapshotRegistryExtendedJSON)
 			case "packed-docs":
-				// Pack a second copy of the docs tree, then remove just its loose copy.
-				oid := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", "HEAD:docs"))
-				runKnowledgeGit(t, repo, "repack", "-a")
-				if err := os.Remove(filepath.Join(repo, ".git", "objects", oid[:2], oid[2:])); err != nil {
-					t.Fatal(err)
-				}
+				packFixtureDocsTree(t, repo)
 				writeKnowledgeFile(t, repo, "unrelated.txt", "changed")
 			}
-			commitKnowledgeRepo(t, repo, "advance fixture head")
+			current := commitKnowledgeRepo(t, repo, "advance fixture head")
+			if tc.change == "changed-packed-docs" {
+				packFixtureDocsTree(t, repo)
+			}
 			checked, err := lawSourceOIDs(t.Context(), repo, head, snapshot.layout)
 			if err != nil || !verified.sameLawContent(checked) || checked.docsRootOID == "" {
 				t.Fatalf("slow identity at fixture head: %+v, %v; verified %+v", checked, err, verified)
 			}
 			err = proof.revalidateSource(home, "test")
-			if tc.moved {
+			if tc.change == "changed-packed-docs" {
+				requireFailureKind(t, err, KindInvalidOperation, "packed-only changed docs")
+				if !strings.Contains(err.Error(), "cannot be re-validated inside the transaction") {
+					t.Fatalf("unreadable docs refusal: %v", err)
+				}
+				// Verification at the new head can read the packed tree normally.
+				if _, _, err := s.verifyLawSourceSnapshot(t.Context(), home); err != nil {
+					t.Fatalf("verification at new head: %v", err)
+				}
+			} else if tc.moved {
 				requireFailureKind(t, err, KindInvalidOperation, "stale layout proof")
 				if !strings.Contains(err.Error(), "moved its committed law content") {
 					t.Fatalf("layout move refusal: %v", err)
@@ -263,7 +301,24 @@ func TestDocsRulesHeadMove(t *testing.T) {
 			} else if err != nil {
 				t.Fatalf("unchanged law content refused: %v (verified %+v)", err, verified)
 			}
+			checked, err = lawSourceOIDs(t.Context(), repo, current, snapshot.layout)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if verified.sameLawContent(checked) == tc.moved {
+				t.Fatalf("subprocess identity disagrees with expected movement %v: old %+v, current %+v", tc.moved, verified, checked)
+			}
 		})
+	}
+}
+
+// Pack the docs tree without removing any other loose object needed by the proof.
+func packFixtureDocsTree(t *testing.T, repo string) {
+	t.Helper()
+	oid := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", "HEAD:docs"))
+	runKnowledgeGit(t, repo, "repack", "-a")
+	if err := os.Remove(filepath.Join(repo, ".git", "objects", oid[:2], oid[2:])); err != nil {
+		t.Fatal(err)
 	}
 }
 

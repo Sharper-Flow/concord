@@ -428,18 +428,54 @@ func (r runtime) readDomain(ctx context.Context, base agentcontract.Envelope, in
 		if err != nil {
 			return failureEnvelope(base, err), nil
 		}
-		response, err := r.resultEnvelope(base, result.ResultMeta, store.NewDomainDetailPayload(result))
-		if omitted := result.RuleOmission; err == nil && omitted != nil {
-			response.Omissions = append(response.Omissions, agentcontract.Notice{
-				Kind:    "domain_rules_truncated",
-				Details: map[string]any{"returned": omitted.Returned, "total": omitted.Total, "readme": omitted.Readme},
-			})
-		}
-		return response, err
+		return r.domainDetailEnvelope(base, result)
 	default:
 		// Every Domain operation names its own read. Refusing an unmatched
 		// operation keeps a new one from silently answering with another
 		// Domain read's payload.
 		return base, errors.New("unsupported Domain read operation")
 	}
+}
+
+// domainDetailEnvelope fits one snapshot, keeping the full list when it fits
+// without an omission. Only the truncated candidates all carry a notice, so
+// only those candidates are searched by size.
+func (r runtime) domainDetailEnvelope(base agentcontract.Envelope, result store.DomainDetailResult) (agentcontract.Envelope, error) {
+	payload := store.NewDomainDetailPayload(result)
+	full, err := r.resultEnvelope(base, result.ResultMeta, payload)
+	if err != nil || result.RulesReadme == "" || len(payload.CurrentLaw) == 0 {
+		return full, err
+	}
+	size, err := readEnvelopeSize(full)
+	if err != nil || size <= agentcontract.MaxResultEnvelopeBytes {
+		return full, err
+	}
+	rules := payload.CurrentLaw
+	var best agentcontract.Envelope
+	low, high := 0, len(rules)-1
+	for low <= high {
+		count := low + (high-low)/2
+		payload.CurrentLaw = rules[:count]
+		response, err := r.resultEnvelope(base, result.ResultMeta, payload)
+		if err != nil {
+			return response, err
+		}
+		response.Omissions = append(response.Omissions, agentcontract.Notice{
+			Kind:    "domain_rules_truncated",
+			Details: map[string]any{"returned": count, "total": len(rules), "readme": result.RulesReadme},
+		})
+		size, err = readEnvelopeSize(response)
+		if err != nil {
+			return response, err
+		}
+		if size <= agentcontract.MaxResultEnvelopeBytes {
+			best, low = response, count+1
+		} else {
+			high = count - 1
+		}
+	}
+	if low == 0 {
+		return readSizeRefusal(base, size), nil
+	}
+	return best, nil
 }

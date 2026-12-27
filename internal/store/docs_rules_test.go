@@ -228,6 +228,7 @@ func TestLawFolderPlacementLimitsByLayout(t *testing.T) {
 		})
 	}
 }
+
 func TestDocsRulesHeadMove(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

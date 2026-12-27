@@ -24,6 +24,7 @@ const (
 	validateDomainRegistryOp = "validate_domain_registry"
 	validateLawRecordOp      = "validate_law_record"
 
+	// These caps bound each authored record field the validators read.
 	maxKnowledgeArray   = 64
 	maxKnowledgeID      = 256
 	maxKnowledgeTitle   = rulefile.MaxTitleLength

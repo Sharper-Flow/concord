@@ -69,6 +69,13 @@ is specific to Concord, not a ban on every other Product's root directories.
 
 ## Shape the law file
 
+If the Product uses `docs/rules/subjects.json`, follow the
+[docs layout](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/constitution/law-folder-authority.md#the-docs-layout).
+Give each rule one stable ID, a JSON header and one Domain home. Mark lasting
+requirements `operator`; cite proof on a **Verified by:** line. Link approval
+of the exact text in the pull request for operator-rule changes and changes
+to who may amend a rule. The legacy frontmatter below does not apply.
+
 Under [folder authority](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/constitution/law-folder-authority.md),
 current law is the default-branch files in `.concord/law/constitution/`,
 `.concord/law/specs/`, and `.concord/law/decisions/` at the designated home.

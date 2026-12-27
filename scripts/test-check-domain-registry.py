@@ -7,6 +7,7 @@ import importlib.util
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -71,6 +72,17 @@ class DomainRegistryReferentialTests(unittest.TestCase):
 
     def check(self) -> list[str]:
         return checker.validate(self.root)
+
+    def test_docs_layout_has_one_domain_validator(self) -> None:
+        marker = self.root / "docs/rules/subjects.json"
+        marker.parent.mkdir(parents=True)
+        marker.write_text("Deliberately not parsed by this validator", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--root", str(self.root)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("scripts/check-rules owns the Domain checks", result.stdout)
 
     def test_a_clean_multi_domain_registry_passes(self) -> None:
         self.tree(["root", "child"], {"root": ["child"]})

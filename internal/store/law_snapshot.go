@@ -78,14 +78,22 @@ func selectLawLayout(ctx context.Context, repo, commitOID string) (lawLayout, er
 		return legacyLawLayout, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"committed Domain registry tree entry is malformed", false, "repair the committed registry file", err)
 	}
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		paths = append(paths, entry.path)
+	}
+	return lawLayoutForPaths(paths)
+}
+
+func lawLayoutForPaths(paths []string) (lawLayout, error) {
 	marker := false
 	var legacy string
-	for _, entry := range entries {
-		switch entry.path {
+	for _, path := range paths {
+		switch path {
 		case docsRuleRegistryPath:
 			marker = true
 		case strings.TrimSuffix(lawFolderRoot, "/"), knowledgeRegistryPath:
-			legacy = entry.path
+			legacy = path
 		}
 	}
 	if !marker {
@@ -165,6 +173,10 @@ func loadLawFolderSnapshot(ctx context.Context, repo, commitOID string) (*lawFol
 	if err != nil {
 		return nil, err
 	}
+	return loadSelectedLawFolder(ctx, repo, commitOID, layout, nil)
+}
+
+func loadSelectedLawFolder(ctx context.Context, repo, commitOID string, layout lawLayout, observe func(treeEntry, []byte)) (*lawFolderSnapshot, error) {
 	registry, err := loadLawFolderRegistry(ctx, repo, commitOID, layout)
 	if err != nil {
 		return nil, err
@@ -179,6 +191,20 @@ func loadLawFolderSnapshot(ctx context.Context, repo, commitOID string) (*lawFol
 		}
 		return &lawFolderSnapshot{commitOID: commitOID, layout: layout, laws: map[string]KnowledgeRecord{}, order: []string{}}, nil
 	}
+	return assembleLawSnapshot(commitOID, layout, *registry, placements, func(blobs []treeEntry, visit func(treeEntry, []byte) error) (string, error) {
+		return readCommittedBlobs(ctx, repo, commitOID, blobs, func(entry treeEntry, content []byte) error {
+			if err := visit(entry, content); err != nil {
+				return err
+			}
+			if observe != nil {
+				observe(entry, content)
+			}
+			return nil
+		})
+	})
+}
+
+func assembleLawSnapshot(commitOID string, layout lawLayout, registry KnowledgeDomainRegistry, placements []lawFolderPlacement, read func([]treeEntry, func(treeEntry, []byte) error) (string, error)) (*lawFolderSnapshot, error) {
 	laws := make(map[string]KnowledgeRecord, len(placements))
 	records := make([]KnowledgeRecord, 0, len(placements))
 	order := make([]string, 0, len(placements))
@@ -188,8 +214,8 @@ func loadLawFolderSnapshot(ctx context.Context, repo, commitOID string) (*lawFol
 		blobs[i] = placement.entry
 	}
 	next := 0
-	unread, err := readCommittedBlobs(ctx, repo, commitOID, blobs, func(entry treeEntry, content []byte) error {
-		record, err := layout.record(*registry, placements[next], content)
+	unread, err := read(blobs, func(entry treeEntry, content []byte) error {
+		record, err := layout.record(registry, placements[next], content)
 		if err != nil {
 			return err
 		}
@@ -222,10 +248,58 @@ func loadLawFolderSnapshot(ctx context.Context, repo, commitOID string) (*lawFol
 		return nil, newFailure(KindCycleDetected, lawSnapshotOp,
 			"law folder relations contain a cycle", false, "remove the cycle from the authored law graph")
 	}
-	if err := validateKnowledgeDomainLawReferences(*registry, records, layout); err != nil {
+	if err := validateRegistryGoverningLaw(registry, records, layout); err != nil {
 		return nil, err
 	}
-	return &lawFolderSnapshot{commitOID: commitOID, layout: layout, registry: registry, laws: laws, order: order}, nil
+	if err := validateRecordDomainReferences(registry, records); err != nil {
+		return nil, err
+	}
+	return &lawFolderSnapshot{commitOID: commitOID, layout: layout, registry: &registry, laws: laws, order: order}, nil
+}
+
+func validateRegistryGoverningLaw(registry KnowledgeDomainRegistry, records []KnowledgeRecord, layout lawLayout) error {
+	acceptedLaws := map[string]bool{}
+	for _, record := range records {
+		if (lawRelationSubjects[record.Kind] || record.Kind == "rule") && record.Status == "accepted" {
+			acceptedLaws[record.ID] = true
+		}
+	}
+	for _, domain := range registry.Domains {
+		for _, relation := range domain.ArchitectureRelations {
+			if relation.Kind != "depends_on" && relation.Kind != "shares_contract_with" {
+				continue
+			}
+			for _, lawID := range relation.GoverningLawIDs {
+				if !acceptedLaws[lawID] {
+					if layout == docsRuleLayout {
+						return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted rule in "+docsRuleRegistryPath, false, "reference an accepted rule in "+docsRulesRoot)
+					}
+					return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted law", false, "reference an accepted decision or spec in the committed law folder")
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validateRecordDomainReferences(registry KnowledgeDomainRegistry, records []KnowledgeRecord) error {
+	domainIDs := make(map[string]bool, len(registry.Domains))
+	for _, domain := range registry.Domains {
+		domainIDs[domain.DomainID] = true
+	}
+	for _, record := range records {
+		for _, domainID := range record.Scopes.DomainIDs {
+			if !domainIDs[domainID] {
+				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "knowledge scope domain is dangling", false, "reference a domain declared in the registry")
+			}
+		}
+		for _, domainID := range record.AppliesToDomainIDs {
+			if !domainIDs[domainID] {
+				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applies_to domain is dangling", false, "reference a domain declared in the registry")
+			}
+		}
+	}
+	return nil
 }
 
 type lawFolderGitRunner struct{}
@@ -343,6 +417,11 @@ func loadLawFolderRegistry(ctx context.Context, repo, commitOID string, layout l
 	}); err != nil {
 		return nil, err
 	}
+	return decodeLawFolderRegistry(content, layout)
+}
+
+func decodeLawFolderRegistry(content []byte, layout lawLayout) (*KnowledgeDomainRegistry, error) {
+	registryPath := layout.registryPath()
 	if err := payloadschema.ValidateUniqueJSON(content); err != nil {
 		return nil, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"Domain registry contains duplicate JSON keys", false, "author each registry key once", err)
@@ -386,6 +465,10 @@ func scanLawFolderTree(ctx context.Context, repo, commitOID string, layout lawLa
 		return nil, wrapFailure(KindInvalidNoteProof, lawSnapshotOp,
 			"committed law tree is malformed", false, "repair the committed law tree", err)
 	}
+	return placeLawTree(entries, layout, registry)
+}
+
+func placeLawTree(entries []treeEntry, layout lawLayout, registry *KnowledgeDomainRegistry) ([]lawFolderPlacement, error) {
 	placements := make([]lawFolderPlacement, 0, len(entries))
 	named := make(map[string]int, len(entries))
 	for _, entry := range entries {

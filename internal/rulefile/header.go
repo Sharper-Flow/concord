@@ -93,19 +93,26 @@ func validateHeader(header Header) error {
 // literal newline followed by --- cannot occur inside JSON, so the first
 // closing delimiter ends the block.
 func SplitFrontMatter(content []byte) ([]byte, bool) {
+	front, _, ok := Split(content)
+	return front, ok
+}
+
+// Split also returns the unchanged bytes after the closing delimiter.
+func Split(content []byte) (front, body []byte, ok bool) {
 	rest, ok := trimOpenDelimiter(content)
 	if !ok {
-		return nil, false
+		return nil, nil, false
 	}
 	index, ok := closeDelimiterIndex(rest)
 	if !ok {
-		return nil, false
+		return nil, nil, false
 	}
-	front := bytes.TrimRight(rest[:index], "\r")
+	front = bytes.TrimRight(rest[:index], "\r")
 	if len(bytes.TrimSpace(front)) == 0 {
-		return nil, false
+		return nil, nil, false
 	}
-	return front, true
+	_, body, _ = bytes.Cut(rest[index:], []byte{'\n'})
+	return front, body, true
 }
 
 func trimOpenDelimiter(content []byte) ([]byte, bool) {

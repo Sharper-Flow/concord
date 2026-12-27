@@ -189,7 +189,11 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT, help="repository root")
     args = parser.parse_args()
 
-    findings = validate(args.root.resolve())
+    root = args.root.resolve()
+    if (root / "docs/rules/subjects.json").exists():
+        print("Docs layout: scripts/check-rules owns the Domain checks")
+        return 0
+    findings = validate(root)
     return report(findings, "domain registry")
 
 

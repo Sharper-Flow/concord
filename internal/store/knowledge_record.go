@@ -398,47 +398,6 @@ func validateOptionalKnowledgeIDs(values []string, field, op string) error {
 	return validateKnowledgeStringArray(values, field, op)
 }
 
-func validateKnowledgeDomainLawReferences(registry KnowledgeDomainRegistry, records []KnowledgeRecord, layout lawLayout) error {
-	domainIDs := make(map[string]bool, len(registry.Domains))
-	for _, domain := range registry.Domains {
-		domainIDs[domain.DomainID] = true
-	}
-	acceptedLaws := map[string]bool{}
-	for _, record := range records {
-		if (lawRelationSubjects[record.Kind] || record.Kind == "rule") && record.Status == "accepted" {
-			acceptedLaws[record.ID] = true
-		}
-	}
-	for _, domain := range registry.Domains {
-		for _, relation := range domain.ArchitectureRelations {
-			if relation.Kind != "depends_on" && relation.Kind != "shares_contract_with" {
-				continue
-			}
-			for _, lawID := range relation.GoverningLawIDs {
-				if !acceptedLaws[lawID] {
-					if layout == docsRuleLayout {
-						return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted rule in "+docsRuleRegistryPath, false, "reference an accepted rule in "+docsRulesRoot)
-					}
-					return newFailure(KindInvalidNoteProof, validateDomainRegistryOp, "architecture relation governing law is not a current accepted law", false, "reference an accepted decision or spec in the committed law folder")
-				}
-			}
-		}
-	}
-	for _, record := range records {
-		for _, domainID := range record.Scopes.DomainIDs {
-			if !domainIDs[domainID] {
-				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "knowledge scope domain is dangling", false, "reference a domain declared in the registry")
-			}
-		}
-		for _, domainID := range record.AppliesToDomainIDs {
-			if !domainIDs[domainID] {
-				return newFailure(KindInvalidNoteProof, validateLawRecordOp, "law applies_to domain is dangling", false, "reference a domain declared in the registry")
-			}
-		}
-	}
-	return nil
-}
-
 // validateLawRootHomeClaim holds the asymmetry between the root Domain
 // and every child. A child home has already decided, so the record needs no
 // further statement. The root has not: it is correct for

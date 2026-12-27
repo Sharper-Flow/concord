@@ -6,7 +6,8 @@ span's -run selector, read as Go reads its first level and matched unanchored
 against the tests of the span's ./ packages; a <package>.Test<Name> anchor,
 exact in that package (the CD-0249 D3 go_test identity); and any other
 Test[A-Z] identifier, exact in any package. CD-0249 D3 leaves adequacy to
-Review, and the check keeps no state of its own.
+Review, and the check keeps no state of its own. On the docs layout, only
+**Verified by:** lines in rule files carry test citations.
 
 Authority classes under CD-0055:
 
@@ -14,8 +15,7 @@ Declarations are real-tool (D2): the go/parser projector behind
 evidence_anchors.go_test_declarations owns every Go fact, and no Go source is
 read here.
 
-Citation extraction is a declared textual guard (D3) over Markdown, which no
-toolchain in this repository parses:
+Citation extraction is a declared textual guard (D3) over Markdown prose:
 
   invisible failure class    A renamed or deleted test leaves its law citation
                              silent: `go test -run` on a pattern that matches
@@ -145,14 +145,26 @@ def findings_for(texts: dict[str, str], declarations: dict[str, set[str]]) -> li
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--law-dir", type=Path, default=ROOT / ".concord/law")
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--law-dir", type=Path, help="override the legacy law directory")
     args = parser.parse_args(argv)
     try:
         declarations = go_test_declarations()
     except GoTestProjectionError as exc:
         print(f"Go test projector failed: {exc}", file=sys.stderr)
         return 1
-    texts = {str(path): path.read_text(encoding="utf-8") for path in args.law_dir.rglob("*.md")}
+    law_dir = args.law_dir if args.law_dir is not None else args.root / ".concord/law"
+    texts = {str(path): path.read_text(encoding="utf-8") for path in law_dir.rglob("*.md")}
+    if args.law_dir is None:
+        docs_rules = args.root / "docs/rules"
+        # Keep blank lines so citation findings retain the rule file's line numbers.
+        texts.update({
+            str(path): "\n".join(
+                line if line.startswith("**Verified by:**") else ""
+                for line in path.read_text(encoding="utf-8").splitlines()
+            )
+            for path in docs_rules.glob("*/*.md") if path.name != "README.md"
+        })
     findings = findings_for(texts, declarations)
     for finding in findings:
         print(finding)

@@ -190,7 +190,7 @@ func lawSourceOIDs(ctx context.Context, repo, commitOID string, layout lawLayout
 	out, err := (lawFolderGitRunner{}).Run(ctx, repo, "ls-tree", "-t", "-z", commitOID, "--",
 		legacyRoot, knowledgeRegistryPath, docsRuleRegistryPath)
 	if err != nil {
-		return revision, wrapFailure(KindGitUnreachable, "check_mandated_laws", "cannot read the committed law content identity", true, "confirm the git home and commit are reachable", err)
+		return revision, lawListingFailure(ctx, repo, commitOID, "check_mandated_laws", "cannot read the committed law content identity", err)
 	}
 	entries, err := parseTreeEntries(out)
 	if err != nil {

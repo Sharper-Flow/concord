@@ -79,8 +79,8 @@ func selectLawLayout(ctx context.Context, repo, commitOID string) (lawLayout, er
 	out, err := (lawFolderGitRunner{}).Run(ctx, repo, "ls-tree", "-z", commitOID, "--",
 		docsRuleRegistryPath, strings.TrimSuffix(lawFolderRoot, "/"), knowledgeRegistryPath)
 	if err != nil {
-		return legacyLawLayout, wrapFailure(KindGitUnreachable, lawSnapshotOp,
-			"cannot inspect the committed Domain registry", true, "confirm the git home and commit are reachable", err)
+		return legacyLawLayout, lawListingFailure(ctx, repo, commitOID, lawSnapshotOp,
+			"cannot inspect the committed Domain registry", err)
 	}
 	entries, err := parseTreeEntries(out)
 	if err != nil {

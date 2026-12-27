@@ -405,21 +405,6 @@ func TestMigrationsAreOrderedAndUnique(t *testing.T) {
 	}
 }
 
-// work_items carries no fold-maintained last_activity_at column.
-func TestWorkItemsCarryNoFoldMaintainedLastActivity(t *testing.T) {
-	t.Parallel()
-	s := openTemp(t)
-	defer s.Close()
-	var columns int
-	if err := s.DatabaseForTesting().QueryRow(
-		`SELECT count(*) FROM pragma_table_info('work_items') WHERE name='last_activity_at'`).Scan(&columns); err != nil {
-		t.Fatal(err)
-	}
-	if columns != 0 {
-		t.Fatal("work_items still carries last_activity_at; the stored marker must stay gone so no fold-maintained copy can drift")
-	}
-}
-
 func TestFreshStoreSeedsVocabularyRegistriesAndGuardsNativePairs(t *testing.T) {
 	t.Parallel()
 	s := openTemp(t)

@@ -14,14 +14,6 @@
     },
     {
       "kind": "refines",
-      "target_id": "CD-0163"
-    },
-    {
-      "kind": "refines",
-      "target_id": "CD-0176"
-    },
-    {
-      "kind": "refines",
       "target_id": "CD-0178"
     }
   ]
@@ -37,11 +29,10 @@
   route, and the bounded Project-session handoff its sessions record and
   consume
 - **Approval:** Concord (CON) issue CON-910 (2026-10-13), under the Snowball coordinator's operator-delegated approval.
-- **Related:** CD-0088, CD-0178, CD-0093, CD-0176, CD-0163
+- **Related:** CD-0088, CD-0178, CD-0093
 - **Preserves:** CD-0078 D1's boundary for every Concord binary, CD-0093 D2's
-  one-directory binding and D3's fail-closed resolution, CD-0176 D3's
-  claimed-directory rules, and CD-0178 D2's repository-local execution with
-  its refusal of a move into another repository
+  one-directory binding and D3's fail-closed resolution, and CD-0178 D2's
+  repository-local execution with its refusal of a move into another repository
 - **Approval:** The operator approved the seven-outcome contract in session
   on 2026-09-27, and that approval covers the original record. For the D5
   amendment, the operator delegated the decision to the coordinator
@@ -62,8 +53,7 @@ putting terminal or worktree lifecycle control in Concord.
 Two accepted boundaries stood in the way of a product answer. CD-0078 D1
 forbids every Concord component from knowing a terminal multiplexer, and its
 record rejected a pluggable terminal-placement strategy as an abstraction
-with one real implementation on one machine. CD-0163 restates that
-boundary.
+with one real implementation on one machine.
 
 ## Decision
 

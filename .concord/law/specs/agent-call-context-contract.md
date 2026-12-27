@@ -109,6 +109,10 @@ its stable Project locator, then asks the core for:
 - `scope_version`, the current Product↔Project membership/version watermark used
   for that resolution.
 
+The watermark covers every Product↔Project link of each Product that owns the
+ambient Project. Adding, removing, or changing a sibling membership changes
+`scope_version`.
+
 The model receives the resolved Product/Project summary as context, not a path it
 must thread through every call. TS3 `concord_product_view.resolve` remains available
 when the agent needs to inspect or change the explicit Product selection.
@@ -119,6 +123,8 @@ If one Project belongs to multiple Products, `selected_product_id` remains absen
 Any Product-scoped operation returns typed `ambiguous_scope` with bounded candidates
 until the caller selects a stable Product ID. Project-local identity alone never
 silently chooses a Product, and primary membership is not an ambiguity tiebreaker.
+A selected Product must be in the trusted client's Product scope and must own
+the ambient Project.
 
 ### 2.3 Explicit scope
 
@@ -138,6 +144,7 @@ from PM5 memberships and returns it; callers never store Product copies on work.
 ## 3. Context freshness
 
 The core compares `scope_version` with current membership authority on every call.
+Mutation admission re-reads current Product authority before permitting an effect.
 
 - **Current:** execute normally.
 - **Outdated but semantically unchanged:** a read may execute and returns the new
@@ -184,8 +191,14 @@ reads the current scope version. The policy Project list bounds which Project a
 session may resolve from, and the resolved Project must belong to a Product the
 policy authorizes. Every Product in the policy is authorized. Project authority
 follows current Product membership, and holds every Project in every authorized
-Product. The resolved Project anchors the ambient Product selection and does not
-limit authority to that Project (CD-0152 D1).
+Product, including every current Project in the selected Product. The resolved
+Project anchors the ambient Product selection and does not limit authority to
+that Project. Explicit Project policy entries do not replace current Product
+membership as the source of Project authority.
+
+Removing a sibling membership removes the authority that membership grants on
+the next invocation. The core refuses a mutation that names a Project outside
+the authorized Product scope before any effect.
 
 Tool input cannot name or impersonate a principal, widen scope, or add
 capabilities. `manifest_digest` must equal the core's generated manifest digest,
@@ -402,3 +415,17 @@ identity.
 - Criterion 4: `internal/agent.TestDispatchCrossProductCaptureKeepsCapabilityWithoutConsent`
   checks a shared-Project capture is denied without `cross_scope` and succeeds
   with it, retaining both Products in the authorized scope snapshot.
+- `internal/agent.TestSameProductSiblingMembershipMutationNeedsNoConsent`
+  checks that a same-Product sibling mutation succeeds and sets the work's
+  membership to the sibling Project (§4.1).
+- `internal/agent.TestSharedProjectStaysAmbiguousUntilProductSelected` checks
+  that an unselected shared Project is ambiguous and that either of the fixture's
+  owning Products can be selected (§2.2).
+- `internal/store.TestScopeVersionMovesWhenProductMembershipChanges` checks that
+  adding a sibling changes `scope_version` (§2.1).
+- `internal/agent.TestProjectOutsideAuthorizedProductRefusesBeforeEffect`
+  checks that a removed sibling mutation is refused with a stale or refreshed
+  scope version and leaves the work version unchanged (§3, §4.1).
+- `internal/agent.TestRemovedProjectLosesAuthorityOnNextInvocation` checks that
+  the next invocation excludes a removed sibling from its derived Project scope
+  (§4.1).

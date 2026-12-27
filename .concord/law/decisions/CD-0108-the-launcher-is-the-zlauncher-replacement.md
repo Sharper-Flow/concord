@@ -21,7 +21,7 @@
   2026-10-09 through the Snowball coordinator (operator-delegated). The
   coordinator approved the entry-route retirement on 2026-10-13 through the
   Snowball coordinator (operator-delegated).
-- **Related:** CD-0014, CD-0222, CD-0048, CD-0078, CD-0219, R1, C14, C17, and issue #803
+- **Related:** CD-0222, CD-0078, R1, C14, C17, and issue #803
 - **Preserves:** the host's ownership of session start and resume, the typed
   mutation surface as the only work write path, and the no-durable-write
   boundary of managed entry
@@ -44,7 +44,7 @@ sessions (CD-0078) and owns worktree placement (CD-0088 D1).
 ### D2. Concord places nothing and derives no workflow position at entry
 
 No Concord component creates, names, splits, focuses, or destroys a tab,
-pane, window, or session (CD-0078 D1, CD-0163). Entry into managed work
+pane, window, or session (CD-0078 D1). Entry into managed work
 derives workflow position from the core-derived resume plan (CD-0252),
 never from a terminal surface or a terminal session identifier.
 
@@ -70,8 +70,7 @@ surface.
 ## Rejected alternatives
 
 **Iterate on the shipped interactive launcher.** Rejected: the operator judged
-the gap too wide, and [CD-0219](CD-0219-the-terminal-launcher-tui-is-retired.md)
-deleted the surface rather than iterating.
+the gap too wide, and the surface was deleted rather than iterated.
 
 **Keep a Concord entry route beside the host start.** Rejected: session start
 and resume belong to the host (CD-0078), and a second launch entry keeps that

@@ -13,16 +13,16 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-26
-- **Scope:** Where operator sessions start and resume, and which component
-  owns terminal placement and naming
+- **Scope:** Where operator sessions start and resume, who owns terminal
+  placement and naming, and Concord's non-interactive command entry route
 - **Approval:** Operator raised the question on 2026-08-26 while deciding how much
   the launcher serves one operator's setup against general use, and selected this
   record as the next launcher move. The pull request is the public record.
-- **Related:** CD-0014, CD-0021, CD-0252, CD-0008 (D1), CD-0219
+- **Related:** CD-0021, CD-0252, CD-0008 (D1)
 - **Approval:** Host-owned session start and resume: Concord (CON) issue
   CON-910 (2026-10-13), under the Snowball coordinator's operator-delegated
   approval.
-- **Preserves:** CD-0014's no-renderer rule, CD-0252's core-derived session boot
+- **Preserves:** CD-0252's core-derived session boot
 
 ## Context
 
@@ -76,6 +76,13 @@ A host remains free to resume its own sessions by identifier outside Concord.
 Deriving workflow position from that identifier would be the split-authority
 shape CD-0002 I1 removes.
 
+### D4. Concord ships no interactive terminal renderer
+
+The `concord` entry route is non-interactive, and bare `concord` prints usage.
+A future interactive terminal surface requires a new operator-approved decision
+with its own dependency, license and accessibility evidence before any rendering
+dependency enters the module graph.
+
 ## Consequences
 
 - The released Linux amd64 binary depends on no multiplexer and starts no
@@ -121,3 +128,7 @@ evidence that the implication was not enough.
   broader placement boundary across Concord components.
 - Review checks D2's host-owned session start and D3's canonical-state
   continuity against the current implementation.
+- `cmd/concord.TestBareConcordPrintsUsageWithoutAuthority` checks that bare
+  `concord` exits with code 2, prints usage on stderr, and creates no authority
+  directory.
+- Review checks `go.mod` for rendering dependencies (D4).

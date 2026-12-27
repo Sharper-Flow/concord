@@ -20,7 +20,7 @@
 - **Status:** Accepted
 - **Date:** 2026-09-30
 - **Scope:** Typed diagnosis and derived producing-step starts
-- **Related:** CD-0012, CD-0173, CD-0183, CD-0242, CD-0243
+- **Related:** CD-0012, CD-0183, CD-0242, CD-0243
 
 ## Context
 

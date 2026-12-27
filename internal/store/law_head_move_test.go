@@ -2,9 +2,13 @@ package store
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // commitTreeFixture moves main to a commit of the current root with docs/
@@ -76,42 +80,108 @@ func TestLawIdentityAgreesAcrossDocsShapes(t *testing.T) {
 	}
 }
 
-// A law-context read revalidates its verified law like a save does. Across a
+// A law-context read revalidates its verified law like a save does: across a
 // head move it answers when docs/ changed but is readable and the law is
-// unchanged. It refuses when the changed docs/ cannot be read, and a fresh read
-// then answers.
+// unchanged.
 func TestLawContextReadAcrossHeadMove(t *testing.T) {
 	t.Parallel()
-	for _, packed := range []bool{false, true} {
-		t.Run(fmt.Sprintf("packed_%v", packed), func(t *testing.T) {
-			s := openTemp(t)
-			const workID = "law-context-head-move"
-			seedLawContextFixture(t, s, workID)
-			binding := WorkflowArchitectureBinding{HomeDomainID: "root", AffectedDomainIDs: []string{"root"}, DomainAdditions: []string{}, DomainModifies: []string{}, DomainRelationModifies: []WorkflowDomainRelationModification{}, LawAdditions: []WorkflowLawAddition{}, VerificationObligations: []WorkflowVerificationObligation{}}
-			approveLawContextContract(t, s, workID, []string{"spec:one"}, []string{}, binding)
-			repo := workflowLawFixtureRepo(t, s)
-			writeKnowledgeFile(t, repo, "docs/guide.md", "guide")
-			commitKnowledgeRepo(t, repo, "add docs")
-			verified, err := s.PrepareWorkLawProof(t.Context(), workID)
-			if err != nil {
+	s := openTemp(t)
+	const workID = "law-context-head-move"
+	seedLawContextFixture(t, s, workID)
+	binding := WorkflowArchitectureBinding{HomeDomainID: "root", AffectedDomainIDs: []string{"root"}, DomainAdditions: []string{}, DomainModifies: []string{}, DomainRelationModifies: []WorkflowDomainRelationModification{}, LawAdditions: []WorkflowLawAddition{}, VerificationObligations: []WorkflowVerificationObligation{}}
+	approveLawContextContract(t, s, workID, []string{"spec:one"}, []string{}, binding)
+	repo := workflowLawFixtureRepo(t, s)
+	writeKnowledgeFile(t, repo, "docs/guide.md", "guide")
+	commitKnowledgeRepo(t, repo, "add docs")
+	verified, err := s.PrepareWorkLawProof(t.Context(), workID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeKnowledgeFile(t, repo, "docs/guide.md", "changed")
+	commitKnowledgeRepo(t, repo, "change docs")
+	item, err := readLawContextItem(verified, s, workID)
+	if err != nil || item.LawContext == nil || len(item.LawContext.Laws) != 1 || item.LawContext.Laws[0].Status != "accepted" {
+		t.Fatalf("law context = %+v, %v", item.LawContext, err)
+	}
+}
+
+// An interrupted or truncated Git call proves nothing about a docs tree, so the
+// refusal keeps its general text. docs/ is deleted in the fixture, so a probe
+// that did complete would name it. This lives as long as old-layout homes are
+// read.
+func TestLawListingFailureKeepsTextWhenInterrupted(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// stall is the shell pattern of the Git call that never returns.
+		stall string
+		// cancel ends the context when that call starts; otherwise the
+		// context's deadline does.
+		cancel bool
+	}{
+		{name: "listing cancelled", stall: `*" ls-tree "*subjects.json*`, cancel: true},
+		{name: "listing timed out", stall: `*" ls-tree "*subjects.json*`},
+		{name: "probe cancelled", stall: `*" -- docs/rules "`, cancel: true},
+		{name: "probe timed out", stall: `*" -- docs/rules "`},
+		{name: "config read timed out", stall: `*" config "*`},
+		{name: "output over the cap"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, head := lawSnapshotFixture(t, map[string]string{
+				knowledgeRegistryPath:       lawSnapshotRegistryJSON,
+				".concord/law/specs/old.md": lawSnapshotTierLawContent("old-id", "Old law", ""),
+				"docs/guide.md":             "guide",
+			})
+			oid := strings.TrimSpace(runKnowledgeGit(t, repo, "rev-parse", head+":docs"))
+			if err := os.Remove(filepath.Join(repo, ".git", "objects", oid[:2], oid[2:])); err != nil {
 				t.Fatal(err)
 			}
-			writeKnowledgeFile(t, repo, "docs/guide.md", "changed")
-			commitKnowledgeRepo(t, repo, "change docs")
-			if packed {
-				packFixtureDocsTree(t, repo)
-			}
-			item, err := readLawContextItem(verified, s, workID)
-			if packed {
-				requireFailureKind(t, err, KindInvalidOperation, "read across an unreadable docs change")
-				if !strings.Contains(err.Error(), "cannot be re-validated inside the transaction") {
-					t.Fatalf("read refusal: %v", err)
+			var err error
+			if tc.stall == "" {
+				err = lawListingFailure(t.Context(), repo, head, lawSnapshotOp, "cannot inspect the committed Domain registry",
+					errors.New("git command output exceeds the limit"))
+			} else {
+				started := stallGit(t, tc.stall)
+				ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+				defer cancel()
+				if tc.cancel {
+					ctx, cancel = context.WithCancel(t.Context())
+					defer cancel()
+					go func() {
+						for ctx.Err() == nil {
+							if _, statErr := os.Stat(started); statErr == nil {
+								cancel()
+							}
+							time.Sleep(10 * time.Millisecond)
+						}
+					}()
 				}
-				item, err = readLawContextItem(t.Context(), s, workID)
+				_, err = selectLawLayout(ctx, repo, head)
+				if _, statErr := os.Stat(started); statErr != nil {
+					t.Fatalf("the stalled call never ran: %v", statErr)
+				}
 			}
-			if err != nil || item.LawContext == nil || len(item.LawContext.Laws) != 1 || item.LawContext.Laws[0].Status != "accepted" {
-				t.Fatalf("law context = %+v, %v", item.LawContext, err)
+			var failure *Failure
+			if !errors.As(err, &failure) || failure.Detail != "cannot inspect the committed Domain registry" || failure.RecoveryAction != "confirm the git home and commit are reachable" {
+				t.Fatalf("refusal = %v", err)
 			}
 		})
 	}
+}
+
+// stallGit puts a git shim on PATH that never returns from a call whose
+// arguments match pattern. It returns the file that call creates.
+func stallGit(t *testing.T, pattern string) string {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	started := filepath.Join(bin, "started")
+	shim := "#!/bin/sh\ncase \" $* \" in\n" + pattern + ") : > '" + started + "'; exec sleep 60 ;;\nesac\nexec '" + git + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return started
 }

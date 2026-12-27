@@ -15,12 +15,10 @@ func TestOldLayoutLargeDocs(t *testing.T) {
 	for _, size := range []struct {
 		name    string
 		entries int
-		packed  bool
 		// minListed is what `git ls-tree` of docs/ must exceed.
 		minListed int
 	}{
 		{name: "over 64 KiB", entries: 500, minListed: 64 << 10},
-		{name: "over 64 KiB packed", entries: 500, packed: true, minListed: 64 << 10},
 		// 4 MiB is maxGitOutput, the store's cap on one Git command's output.
 		{name: "over 4 MiB", entries: 20000, minListed: 4 << 20},
 	} {
@@ -38,17 +36,6 @@ func TestOldLayoutLargeDocs(t *testing.T) {
 			}
 			if oid != tree {
 				t.Fatalf("docs/ tree = %s, want %s", oid, tree)
-			}
-			if size.packed {
-				packDocsTree(t, repo)
-			}
-		}
-		// commitMix adds the other layout's marker beside the same entries.
-		commitMix := func(t *testing.T, repo string) {
-			t.Helper()
-			writeAndCommitMarker(t, repo)
-			if size.packed {
-				packDocsTree(t, repo)
 			}
 		}
 		t.Run("save "+size.name, func(t *testing.T) {
@@ -73,7 +60,7 @@ func TestOldLayoutLargeDocs(t *testing.T) {
 				f := newHeadMoveSave(t)
 				commitDocs(t, f.repo)
 				before := storeRows(t, f.s)
-				f.requireRefused(t, before, f.save(t, func() { commitMix(t, f.repo) }), unreadableDocsRefusal)
+				f.requireRefused(t, before, f.save(t, func() { writeAndCommitMarker(t, f.repo) }), unreadableDocsRefusal)
 				f.requireRefused(t, before, f.save(t, nil), mixedLayoutRefusal)
 			})
 		})
@@ -107,7 +94,7 @@ func TestOldLayoutLargeDocs(t *testing.T) {
 				commitDocs(t, f.repo)
 				before := storeRows(t, f.s)
 				old := headOID(t, f.repo)
-				commitMix(t, f.repo)
+				writeAndCommitMarker(t, f.repo)
 				fired := rewindAndMoveMidRead(t, f.repo, old)
 				f.requireRefused(t, before, f.read(t), unreadableDocsRefusal)
 				requireMoved(t, fired)

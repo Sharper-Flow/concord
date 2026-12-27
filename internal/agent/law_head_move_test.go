@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -176,23 +177,27 @@ func (f headMoveSave) requireSavedOnce(t *testing.T, before map[string][]string,
 	if got := workVersion(t, f.s, "work-1"); got != expected.Version+2 {
 		t.Fatalf("work version = %d, want one approval from %d", got, expected.Version)
 	}
+	// A durable replay commits only its own acknowledgement: the record's
+	// replay columns, the store revision and the durable commit marker.
+	settled := storeRows(t, f.s, replayColumns...)
 	replay := f.save(t, nil)
 	if replay.Outcome != agentcontract.OutcomeOK || string(replay.Result) != string(response.Result) {
 		t.Fatalf("replay = %s %+v, want the first result", replay.Outcome, replay.Error)
 	}
-	replayed := storeRows(t, f.s)
-	// A durable replay commits only its own acknowledgement: the record's
-	// replay columns, the store revision and the durable commit marker.
+	replayed := storeRows(t, f.s, replayColumns...)
 	for _, table := range []string{"store_revision", "durability_commits"} {
-		delete(after, table)
+		delete(settled, table)
 		delete(replayed, table)
 	}
-	requireSameRows(t, after, replayed)
+	requireSameRows(t, settled, replayed)
 }
 
-// storeRows renders every row of every table, leaving out only the two
-// idempotency columns a replay advances.
-func storeRows(t *testing.T, s *store.Store) map[string][]string {
+// replayColumns are the idempotency record's columns that a replay advances.
+var replayColumns = []string{"replayed_count", "last_observed_at"}
+
+// storeRows renders every row of every table. Only a replay assertion omits
+// columns of the idempotency records.
+func storeRows(t *testing.T, s *store.Store, omit ...string) map[string][]string {
 	t.Helper()
 	db := s.DatabaseForTesting()
 	tables, err := db.Query(`SELECT name FROM sqlite_master WHERE type='table'`)
@@ -235,7 +240,7 @@ func storeRows(t *testing.T, s *store.Store) map[string][]string {
 			}
 			var row strings.Builder
 			for i, column := range columns {
-				if name == "idempotency_records" && (column == "replayed_count" || column == "last_observed_at") {
+				if name == "idempotency_records" && slices.Contains(omit, column) {
 					continue
 				}
 				fmt.Fprintf(&row, "%s=%v;", column, values[i])
@@ -255,7 +260,11 @@ func storeRows(t *testing.T, s *store.Store) map[string][]string {
 
 func requireSameRows(t *testing.T, before, after map[string][]string) {
 	t.Helper()
-	for name := range before {
+	names := slices.Sorted(maps.Keys(before))
+	if got := slices.Sorted(maps.Keys(after)); !slices.Equal(names, got) {
+		t.Fatalf("tables = %v, want %v", got, names)
+	}
+	for _, name := range names {
 		if !reflect.DeepEqual(before[name], after[name]) {
 			t.Errorf("table %s changed:\nbefore %v\nafter  %v", name, before[name], after[name])
 		}

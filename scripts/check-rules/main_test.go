@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/sharper-flow/concord/internal/gittest"
+	"github.com/sharper-flow/concord/internal/rulefile"
 	"github.com/sharper-flow/concord/internal/testenv"
 )
 
@@ -326,6 +327,63 @@ func TestOperatorRuleApproval(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestOperatorRuleApprovalBodies(t *testing.T) {
+	const destination = "../product:reviews/check.md"
+	const renamed = "../product:reviews/new.md"
+	const link = "[review](" + destination + ")"
+	const relocated = "[review](" + renamed + ")"
+	const nul = "[review](\x00r-law002\x00)"
+	const retarget = "an unchanged link reaches a different rule or none"
+	const changed = "body changed"
+	for _, tc := range []struct {
+		name, old, updated, want string
+		oldPathReused            bool
+	}{
+		{"real repair", "Read " + link, "Read " + relocated, "", false},
+		{"code span elsewhere", "Read `review` and " + link, "", retarget, true},
+		{"link in parentheses", "Read (" + link + ").", "", retarget, true},
+		{"indented list link", "- Read\n  " + link, "", retarget, true},
+		{"missing target", "Read `review` and " + link, "", retarget, false},
+		{"NUL replaces link", "Read " + link, "Read " + nul, changed, false},
+		{"link replaces NUL", "Read " + nul, "Read " + relocated, changed, false},
+		{"unchanged NUL body retargets link", "\x00 Read " + link, "", retarget, true},
+		{"bullet list code", "-     " + link, "-     " + relocated, changed, false},
+		{"ordered list code", "1.      " + link, "1.      " + relocated, changed, false},
+		{"repair with unchanged code span", "Read `review` and " + link, "Read `review` and " + relocated, changed, false},
+		{"reference definition", "Read [review][check].\n\n[check]: " + destination, "", retarget, true},
+		{"angle reference definition", "[check]: <" + destination + "> \"Title\"", "", retarget, true},
+		{"percent-encoded destination", "Read [review](../product:reviews/%63heck.md)", "", retarget, true},
+		{"titled destination", "Read [review](" + destination + " \"Title\")", "", retarget, true},
+		{"angle-bracket destination", "Read [review](<" + destination + ">)", "", retarget, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			updated := tc.updated
+			if updated == "" {
+				updated = tc.old
+			}
+			before := approvalBodyLayout(tc.old, child)
+			after := approvalBodyLayout(updated, "docs/rules/product:reviews/new.md")
+			if tc.oldPathReused {
+				after.rules["r-law004"] = rule{file: child}
+			}
+			want := tc.want
+			if want != "" {
+				want = operator + ": " + want
+			}
+			if got := operatorChanges(before, after)["r-law001"]; got != want {
+				t.Fatalf("approval finding = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func approvalBodyLayout(body, target string) layout {
+	return layout{rules: map[string]rule{
+		"r-law001": {header: rulefile.Header{ChangeBy: "operator"}, file: operator, folder: "product:reviews", body: body},
+		"r-law002": {file: target},
+	}}
 }
 
 func renameReviewTarget(f fixture) {

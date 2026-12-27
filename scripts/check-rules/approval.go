@@ -168,14 +168,36 @@ func ruleTargets(layout layout) map[string]string {
 }
 
 func sameRuleBody(old, updated rule, oldTargets, newTargets map[string]string) bool {
+	if !slices.Equal(reachedRules(old, oldTargets), reachedRules(updated, newTargets)) {
+		return false
+	}
+	if old.body == updated.body {
+		return true
+	}
+	// Literal NUL bytes must not compare equal to generated link markers.
+	if strings.ContainsRune(old.body, 0) || strings.ContainsRune(updated.body, 0) {
+		return false
+	}
 	return normalizeRuleBody(old, oldTargets) == normalizeRuleBody(updated, newTargets)
 }
 
 var (
+	looseRuleLink  = regexp.MustCompile(`(?:\]\(|\[[^]\r\n]+\]:)[[:space:]]*(?:<([^<>\r\n]+)>|([^[:space:]<>()\\\x00]+))`)
 	inlineRuleLink = regexp.MustCompile(`\[[\pL\pN _-]+\]\(((?:\.{1,2}/)*(?:[a-zA-Z0-9_:-][a-zA-Z0-9_.:-]*/)*[a-zA-Z0-9_:-][a-zA-Z0-9_.:-]*)(#[a-zA-Z0-9_.:-]*)?\)`)
 	plainRuleProse = regexp.MustCompile(`^[\pL\pM\pN \n.,;:'"!?/()_#=*-]*$`)
-	indentedLine   = regexp.MustCompile(`(?m)^[ \t]`)
+	indentedLine   = regexp.MustCompile(`(?m)^(?:[ \t]|(?:[-+*]|[0-9]{1,9}[.)]) {5})`)
 )
+
+// Inspect inline destinations and reference definitions even in literal or
+// ambiguous text. This can require approval, but never waives a text edit.
+func reachedRules(r rule, targets map[string]string) []string {
+	var ids []string
+	for _, match := range looseRuleLink.FindAllStringSubmatch(r.body, -1) {
+		destination := match[1] + match[2] // Exactly one capture matched.
+		ids = append(ids, relativeRuleTarget(r.file, destination, targets))
+	}
+	return ids
+}
 
 // Only waive edits in plain, unindented prose with standalone inline links.
 // If any part of the body falls outside that subset, compare every byte.
@@ -192,7 +214,7 @@ func normalizeRuleBody(r rule, targets map[string]string) string {
 		}
 		normalized.WriteString(r.body[previous:match[2]])
 		start, end := match[2], match[3]
-		if id := inlineTarget(r.file, r.body[start:end], targets); id != "" {
+		if id := relativeRuleTarget(r.file, r.body[start:end], targets); id != "" {
 			normalized.WriteByte(0)
 			normalized.WriteString(id)
 			normalized.WriteByte(0)
@@ -209,9 +231,15 @@ func normalizeRuleBody(r rule, targets map[string]string) string {
 	return normalized.String()
 }
 
-func inlineTarget(file, relative string, targets map[string]string) string {
-	firstSegment, _, _ := strings.Cut(relative, "/")
-	if strings.Contains(firstSegment, ":") {
+func relativeRuleTarget(file, destination string, targets map[string]string) string {
+	rawPath, _, _ := strings.Cut(destination, "#")
+	rawPath, _, _ = strings.Cut(rawPath, "?")
+	firstSegment, _, _ := strings.Cut(rawPath, "/")
+	if rawPath == "" || strings.Contains(firstSegment, ":") {
+		return ""
+	}
+	relative, err := url.PathUnescape(rawPath)
+	if err != nil || path.IsAbs(relative) {
 		return ""
 	}
 	return targets[path.Join(path.Dir(file), relative)]

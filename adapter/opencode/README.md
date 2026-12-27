@@ -23,6 +23,8 @@ from `content`. The host receives bounded measurement metadata under
 The standing-load budget assumes
 Code Mode is available, as it is in the generated profiles. If host policy
 denies `execute`, OpenCode offers otherwise permitted entries directly.
+On that route OpenCode repairs malformed input first, including deleting unknown
+fields, so Concord may not see the original call.
 
 The adapter presents the registered client reference selected by
 `CONCORD_CLIENT_REF`, defaulting to `opencode`. It reads no private signing key.

@@ -99,7 +99,7 @@ test("mutation operations are discoverable as individual Concord entries", async
     expect(entry.options).toEqual({
       namespace: "concord",
       permission: canonicalTool,
-      codemode: { input: expect.objectContaining({ type: "object" }) },
+      codemode: { input: expect.objectContaining({ properties: expect.any(Object) }) },
     })
     expect(entry.options.codemode.input).not.toEqual(entry.input)
     expect(entry.input.additionalProperties).toBe(false)

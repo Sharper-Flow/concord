@@ -647,7 +647,13 @@ test("Code Mode signatures preserve every field and put its exact rules in the n
     expect(names, label).toEqual([])
   }
 
-  for (const entry of entries) preserve(entry.input, entry.options.codemode?.input ?? entry.input, entry.name)
+  for (const entry of entries) {
+    const { type, ...canonical } = entry.input
+    const display = entry.options.codemode.input
+    expect(type, entry.name).toBe("object")
+    expect(display, entry.name).not.toHaveProperty("type")
+    preserve(canonical, display, entry.name)
+  }
 })
 
 test("Code Mode input signatures have typed fields within the host depth limit", () => {

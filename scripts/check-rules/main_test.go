@@ -313,7 +313,7 @@ func TestOperatorRuleApproval(t *testing.T) {
 
 func TestOperatorRuleLinkForms(t *testing.T) {
 	const target = "../product:reviews/check.md"
-	const form = "this rule needs the operator's approval to change. Use [label](relative/path.md) and <name> placeholders. No web addresses, email-like text, backslashes, HTML entities, Mermaid fences, or diagram click links. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
+	const form = "this rule needs the operator's approval to change. Use [label](relative/path.md) and <name> placeholders. No web addresses, email-like text, backslashes, HTML entities, or Mermaid diagrams. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
 	for _, tc := range []struct {
 		name, text string
 		refuse     bool
@@ -367,7 +367,7 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 		{"unsupported in code", "`[a](<" + target + ">)`", true},
 		{"Mermaid href in quoted list", "> - ````{.MeRmAiD}\n>   graph TD\n>   click A href \"https:/github.com/example/docs/rules/a/b.md\"\n>   ````", true},
 		{"Mermaid tilde fence", "  ~~~~~mermaid\n  graph TD\n  click A \"/docs/rules/a/b.md\"\n  ~~~~~", true},
-		{"diagram click outside fence", `click A "/docs/rules/a/b.md"`, true},
+		{"ordinary click instruction", `click the "Save" button`, false},
 		{"ordinary code fence", "```go\nfmt.Println(1)\n```", false},
 		{"ordinary prose", "- [ ] [the words]\n- [x] done\nUse `docs/rules/<folder>/<name>.md`.", false},
 		{"relative link", "[a](" + target + ")", false},

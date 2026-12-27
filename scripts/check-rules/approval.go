@@ -185,12 +185,12 @@ func sameRuleBody(old, updated rule, oldTargets, newTargets map[string]string) b
 
 var (
 	inlineRuleLink = regexp.MustCompile(`!?\[([^][\\\x00-\x1f\x7f]+)\]\(([a-zA-Z0-9._~:/+#=-]+)\)`)
-	ruleLinkTokens = regexp.MustCompile(`(?i)<[a-z0-9_-]+>|//|www\.|\\|@[a-z0-9_.-]+\.[a-z0-9_-]+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);|<[a-z/!?]|\][\[(:]|(?:\x60{3,}|~{3,})[^\r\n]*\bmermaid\b|\bclick[ \t]+[^ \t\r\n]+[ \t]+(?:href[ \t]+)?["']`)
+	ruleLinkTokens = regexp.MustCompile(`(?i)<[a-z0-9_-]+>|//|www\.|\\|@[a-z0-9_.-]+\.[a-z0-9_-]+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);|<[a-z/!?]|\][\[(:]|(?:\x60{3,}|~{3,})[^\r\n]*\bmermaid\b`)
 	simpleCode     = regexp.MustCompile("^[^`]*(?:`[^`\r\n]+`(?:[^`]+`[^`\r\n]+`)*)?[^`]*$")
 	plainRuleProse = regexp.MustCompile(`^[\pL\pM\pN \n.,;:'"!?/()_#=*-]*$`)
 )
 
-const operatorLinkForm = "this rule needs the operator's approval to change. Use [label](relative/path.md) and <name> placeholders. No web addresses, email-like text, backslashes, HTML entities, Mermaid fences, or diagram click links. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
+const operatorLinkForm = "this rule needs the operator's approval to change. Use [label](relative/path.md) and <name> placeholders. No web addresses, email-like text, backslashes, HTML entities, or Mermaid diagrams. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
 
 func checkOperatorLinks(snapshots ...layout) error {
 	var findings []error

@@ -41,7 +41,19 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Check issue linkage
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/check-pr-linear-link.py
+        run: python3 scripts/check-pr-linear-link.py --pr-body-file "$RUNNER_TEMP/concord-pr-body"
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Check rule approvals
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
+        # The merge_group base is the parent on which GitHub built this queue
+        # entry, including any entries already ahead of this PR in the queue.
+        run: go run ./scripts/check-rules --base "$BASE_SHA" --head "$HEAD_SHA" --pr-body-file "$RUNNER_TEMP/concord-pr-body"

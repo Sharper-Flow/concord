@@ -46,7 +46,10 @@ specifications, and decisions live under `.concord/law/constitution/`,
 `.concord/law/specs/`, and `.concord/law/decisions/`, preserving their basenames.
 Folder membership on the default branch confers law status
 ([law-folder-authority](../constitution/law-folder-authority.md)); no
-registration step exists. Product knowledge is the law files, the
+registration step exists. A Product on
+[the docs layout](../constitution/law-folder-authority.md#the-docs-layout)
+keeps its law under `docs/rules/` instead; that placement needs no override
+under D2. Product knowledge is the law files, the
 lessons, research, and reference records, the shipped operator
 conduct, and the acceptance scenarios. Each artifact keeps one canonical
 location in the designated Product knowledge home under
@@ -87,15 +90,18 @@ admits the placement. The block refuses when any of these holds:
 - The `decision` value is not `approve` or `deny`.
 
 A recorded denial is law for the placement it names. The override reserves
-non-law placement only: no override, approval, or exception makes a file
-outside `.concord/law/` law.
+non-law placement only: no override, approval, or exception makes a file law
+outside the one location that
+[law-folder-authority](../constitution/law-folder-authority.md) gives the
+Product.
 
 ### D3. The root trees are gone
 
 The canonical knowledge homes in this repository are under `.concord/`.
 Root docs/, instructions/, or scenarios/ directories do not exist, and
-neither do compatibility symlinks for those paths. A new knowledge document
-lands under `.concord/` by default.
+neither do compatibility symlinks for those paths. The one exception is
+`docs/rules/`, which exists only while this repository is on the docs layout. A
+new knowledge document other than a rule lands under `.concord/` by default.
 
 ### D4. Installed conduct is a projection, not a second authoring home
 
@@ -116,17 +122,20 @@ Product knowledge is not dual-written across locations.
   paths to one record.
 - Convert law bodies to canonical JSON. Rejected: Git-authored Markdown
   stays the record body.
-- Author new content in the root trees. Rejected: the root trees stay
-  closed to new content.
+- Author new content in the root trees. Rejected: apart from
+  `docs/rules/` on the docs layout (D3), the root trees stay closed to new
+  content.
 
 ## Consequences
 
-One `.concord/` tree owns Product knowledge in this repository. Agents
-resolve law through the default-branch law folder and never through a root
-path. A Product that needs knowledge outside `.concord/` records an override
+One `.concord/` tree owns Product knowledge in this repository, except rules
+under `docs/rules/` on the docs layout. Agents
+resolve law only through the location that
+[law-folder-authority](../constitution/law-folder-authority.md) gives the
+Product. A Product that needs knowledge outside `.concord/` records an override
 in an accepted decision first. The anchor decision
 carries the `concord-operator-override` block, and repository review
-validates it. No override makes a file outside `.concord/law/` law.
+validates it. No override makes a file law.
 
 ## Verification
 
@@ -135,7 +144,7 @@ validates it. No override makes a file outside `.concord/law/` law.
   `internal/store.TestLawFolderSnapshotExcludesDocTreeLookalikes` checks that
   documents outside the law folder do not resolve as law (D1).
 - Review validates the recorded override and its closed block against D2,
-  including the absence of law status outside `.concord/law/`. No repository
+  including the absence of law status outside the Product's law location. No repository
   parser validates the block.
 - Review checks that the root knowledge trees and compatibility symlinks are
-  absent (D3).
+  absent, except `docs/rules/` on the docs layout (D3).

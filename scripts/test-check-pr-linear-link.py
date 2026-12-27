@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -478,6 +479,32 @@ def test_cli_ad_hoc_branch_passes_at_any_size() -> None:
             capture_output=True, text=True,
         )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_body_file_copies_event_and_queue_content_verbatim() -> None:
+    original = "Related to CON-425\n\n$(echo literal) — `body`\r\n"
+    with tempfile.TemporaryDirectory() as folder:
+        event_file = Path(folder) / "event.json"
+        body_file = Path(folder) / "body"
+        event_file.write_text(json.dumps({
+            "pull_request": {"head": {"ref": "work/work-abc"}, "body": original},
+        }), encoding="utf-8")
+        assert guard.main(["pull_request", str(event_file), "--pr-body-file", str(body_file)]) == 0
+        assert body_file.read_bytes() == original.encode("utf-8")
+        body_file.unlink()
+        event_file.write_text(json.dumps({"merge_group": {"head_ref": QUEUE_REF}}), encoding="utf-8")
+        with patch.object(guard, "read_queued_pr", return_value={"headRefName": "work/work-abc", "body": original}):
+            assert guard.main(["merge_group", str(event_file), "--pr-body-file", str(body_file)]) == 0
+        assert body_file.read_bytes() == original.encode("utf-8")
+
+
+def test_rule_approvals_use_pinned_event_revisions_and_shared_body() -> None:
+    text = GUARD_WORKFLOW.read_text(encoding="utf-8")
+    assert "fetch-depth: 0" in text
+    assert "github.event.merge_group.base_sha || github.event.pull_request.base.sha" in text
+    assert "github.event.merge_group.head_sha || github.event.pull_request.head.sha" in text
+    assert text.index("Check issue linkage") < text.index("Check rule approvals")
+    assert text.count('--pr-body-file "$RUNNER_TEMP/concord-pr-body"') == 2
 
 
 def test_guard_workflow_reruns_on_a_body_edit() -> None:

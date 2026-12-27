@@ -104,6 +104,10 @@ def main(argv: list[str] | None = None) -> int:
         if checked.returncode:
             findings.append(f"domain registry drift: {checked.stdout.strip() or checked.stderr.strip()}")
 
+    checked = subprocess.run(["go", "run", "./scripts/check-rules"], cwd=ROOT, capture_output=True, text=True)
+    if checked.returncode:
+        findings.append(f"rule layout:\n{checked.stdout}{checked.stderr}".strip())
+
     agent_jobs_checker = ROOT / "scripts/check-agent-jobs.py"
     if agent_jobs_checker.is_file():
         checked = subprocess.run([sys.executable, str(agent_jobs_checker)], cwd=ROOT, capture_output=True, text=True)

@@ -434,18 +434,13 @@ func marshalStrings(values []string) string {
 // verification outside the transaction instead of guessing.
 const cheapLawSourceOIDLimit = 64 * 1024
 
-// resolveLawSourceOIDsCheap re-reads a repository's committed law content
-// identity — the law-folder tree OID and the Domain registry blob OID at the
-// resolved head — with a few small object file reads and no subprocess,
-// network call, or bulk filesystem operation, under the same cheap-read
-// admission resolveKnowledgeHeadCheap runs under. It exists so the transaction-scoped
-// law boundary can distinguish a head that moved without touching committed
-// law content (admitted, PM1 §3.3) from one that moved the law itself
-// (refused). Everything it cannot resolve cheaply is an error, never a
-// guess: packed-only objects, oversized trees, and missing paths that Git
-// itself would have to decode refuse, and the caller re-verifies.
-func resolveLawSourceOIDsCheap(repoPath, headRef string) (knowledgeSourceVerifiedRevision, error) {
-	revision := knowledgeSourceVerifiedRevision{lawTreeOID: "absent", registryOID: "absent"}
+// resolveLawSourceOIDsCheap re-reads the resolved head's law and registry
+// identity for the verified layout and detects a layout switch or mix.
+// It admits unchanged law after a head move (PM1 §3.3) without a subprocess,
+// network call, or bulk filesystem read. If a required object is packed-only,
+// oversized, or missing, the caller must re-verify outside the transaction.
+func resolveLawSourceOIDsCheap(repoPath, headRef string, layout lawLayout, verified knowledgeSourceVerifiedRevision) (knowledgeSourceVerifiedRevision, error) {
+	var revision knowledgeSourceVerifiedRevision
 	head, err := resolveKnowledgeHeadCheap(repoPath, headRef)
 	if err != nil {
 		return revision, err
@@ -455,12 +450,12 @@ func resolveLawSourceOIDsCheap(repoPath, headRef string) (knowledgeSourceVerifie
 	if err != nil {
 		return revision, err
 	}
-	hexLength := len(head)
+	walk := cheapLawTreeWalk{gitDir: gitDir, hexLength: len(head)}
 	commit, err := readLooseGitObjectCheap(gitDir, head, "commit")
 	if err != nil {
 		return revision, err
 	}
-	rootTree, err := gitCommitTreeOIDCheap(commit, hexLength)
+	rootTree, err := gitCommitTreeOIDCheap(commit, walk.hexLength)
 	if err != nil {
 		return revision, err
 	}
@@ -468,54 +463,100 @@ func resolveLawSourceOIDsCheap(repoPath, headRef string) (knowledgeSourceVerifie
 	if err != nil {
 		return revision, err
 	}
-	concordOID, err := gitTreeEntryOIDCheap(root, ".concord", hexLength)
-	if err != nil {
+	revision.lawTreeOID, revision.registryOID, err = walk.legacyEntries(root, layout)
+	if err != nil || revision.lawTreeOID != verified.lawTreeOID || revision.registryOID != verified.registryOID {
 		return revision, err
 	}
-	if concordOID == "" {
-		return revision, nil
+	err = walk.docsEntries(root, layout, verified, &revision)
+	return revision, err
+}
+
+type cheapLawTreeWalk struct {
+	gitDir    string
+	hexLength int
+}
+
+func (w cheapLawTreeWalk) entry(tree []byte, name string) (treeEntry, error) {
+	return gitTreeEntryOIDCheap(tree, name, w.hexLength)
+}
+
+func (w cheapLawTreeWalk) subtree(tree []byte, name string, strict bool) ([]byte, error) {
+	entry, err := w.entry(tree, name)
+	if err != nil || entry.oid == "" || (!strict && entry.kind != "tree") {
+		return nil, err
 	}
-	concord, err := readLooseGitObjectCheap(gitDir, concordOID, "tree")
+	return readLooseGitObjectCheap(w.gitDir, entry.oid, "tree")
+}
+
+func lawContentEntryIdentity(entry treeEntry) string {
+	if entry.oid == "" {
+		return ""
+	}
+	return entry.kind + ":" + entry.oid
+}
+
+func (w cheapLawTreeWalk) legacyEntries(root []byte, layout lawLayout) (law, registry string, err error) {
+	strict := layout == legacyLawLayout
+	concord, err := w.subtree(root, ".concord", strict)
 	if err != nil {
-		return revision, err
+		return "", "", err
 	}
-	lawOID, err := gitTreeEntryOIDCheap(concord, "law", hexLength)
+	lawEntry, err := w.entry(concord, "law")
+	law = lawContentEntryIdentity(lawEntry)
+	if err != nil || (!strict && law != "") {
+		return law, "", err
+	}
+	docs, err := w.subtree(concord, "docs", strict)
 	if err != nil {
-		return revision, err
+		return law, "", err
 	}
-	if lawOID != "" {
-		revision.lawTreeOID = "tree:" + lawOID
-	}
-	docsOID, err := gitTreeEntryOIDCheap(concord, "docs", hexLength)
+	knowledge, err := w.subtree(docs, "knowledge", strict)
 	if err != nil {
-		return revision, err
+		return law, "", err
 	}
-	if docsOID == "" {
-		return revision, nil
-	}
-	docs, err := readLooseGitObjectCheap(gitDir, docsOID, "tree")
+	registryEntry, err := w.entry(knowledge, "domain-registry.json")
+	return law, lawContentEntryIdentity(registryEntry), err
+}
+
+func (w cheapLawTreeWalk) docsEntries(root []byte, layout lawLayout, verified knowledgeSourceVerifiedRevision, revision *knowledgeSourceVerifiedRevision) error {
+	docs, err := w.entry(root, "docs")
 	if err != nil {
-		return revision, err
+		return err
 	}
-	knowledgeOID, err := gitTreeEntryOIDCheap(docs, "knowledge", hexLength)
+	// Only a docs/ directory can hold the marker, so only it has an identity,
+	// as in lawSourceOIDs.
+	if docs.kind == "tree" {
+		revision.docsRootOID = lawContentEntryIdentity(docs)
+	}
+	// Unchanged docs cannot introduce a marker. If an old-layout home's
+	// docs changed and cannot be read cheaply, fail closed; verification
+	// outside the transaction can read the new head and retry.
+	if revision.docsRootOID == verified.docsRootOID {
+		revision.rulesTreeOID = verified.rulesTreeOID
+		revision.hasRuleRegistry = verified.hasRuleRegistry
+		return nil
+	}
+	if docs.kind != "tree" {
+		return nil
+	}
+	docTree, err := readLooseGitObjectCheap(w.gitDir, docs.oid, "tree")
 	if err != nil {
-		return revision, err
+		return err
 	}
-	if knowledgeOID == "" {
-		return revision, nil
+	if layout == docsRuleLayout {
+		rules, err := w.entry(docTree, "rules")
+		revision.rulesTreeOID = lawContentEntryIdentity(rules)
+		// The rules tree OID covers its registry as well as its rules.
+		revision.hasRuleRegistry = verified.hasRuleRegistry
+		return err
 	}
-	knowledge, err := readLooseGitObjectCheap(gitDir, knowledgeOID, "tree")
+	rules, err := w.subtree(docTree, "rules", false)
 	if err != nil {
-		return revision, err
+		return err
 	}
-	registryOID, err := gitTreeEntryOIDCheap(knowledge, "domain-registry.json", hexLength)
-	if err != nil {
-		return revision, err
-	}
-	if registryOID != "" {
-		revision.registryOID = "blob:" + registryOID
-	}
-	return revision, nil
+	marker, err := w.entry(rules, "subjects.json")
+	revision.hasRuleRegistry = marker.oid != ""
+	return err
 }
 
 // cheapGitObjectDirs lists the object directories a repository's loose
@@ -598,27 +639,39 @@ func gitCommitTreeOIDCheap(commit []byte, hexLength int) (string, error) {
 // Tree entries are "<mode> <name>\0<raw object id>"; the raw id width follows
 // the repository's object-name length. A missing name resolves to an empty
 // OID, which the caller treats as committed absence.
-func gitTreeEntryOIDCheap(tree []byte, name string, hexLength int) (string, error) {
+func gitTreeEntryOIDCheap(tree []byte, name string, hexLength int) (treeEntry, error) {
 	rawLength := hexLength / 2
 	position := 0
 	for position < len(tree) {
 		space := bytes.IndexByte(tree[position:], ' ')
 		if space < 0 {
-			return "", fmt.Errorf("tree object entry has no mode separator")
+			return treeEntry{}, fmt.Errorf("tree object entry has no mode separator")
 		}
 		nul := bytes.IndexByte(tree[position+space:], 0)
 		if nul < 0 {
-			return "", fmt.Errorf("tree object entry has no name terminator")
+			return treeEntry{}, fmt.Errorf("tree object entry has no name terminator")
 		}
 		entryName := string(tree[position+space+1 : position+space+nul])
 		start := position + space + nul + 1
 		if start+rawLength > len(tree) {
-			return "", fmt.Errorf("tree object entry is truncated")
+			return treeEntry{}, fmt.Errorf("tree object entry is truncated")
 		}
 		if entryName == name {
-			return hex.EncodeToString(tree[start : start+rawLength]), nil
+			mode := string(tree[position : position+space])
+			return treeEntry{mode: mode, kind: cheapTreeEntryKind(mode), oid: hex.EncodeToString(tree[start : start+rawLength])}, nil
 		}
 		position = start + rawLength
 	}
-	return "", nil
+	return treeEntry{}, nil
+}
+
+func cheapTreeEntryKind(mode string) string {
+	switch mode {
+	case "40000", "040000":
+		return "tree"
+	case "160000":
+		return "commit"
+	default:
+		return "blob"
+	}
 }

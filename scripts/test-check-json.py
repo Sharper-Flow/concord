@@ -112,6 +112,19 @@ class UmbrellaPropagationTests(unittest.TestCase):
         self.assertIn("agent contract drift", out)
         self.assertIn("JSON validation failed", err)
 
+    def test_a_rule_failure_preserves_the_generated_page_in_the_umbrella(self):
+        class StalePage(_FakeSubprocess):
+            def run(self, args, **kwargs):
+                if args == ["go", "run", "./scripts/check-rules"]:
+                    return _Completed(1, "Complete replacement page\n", "Stale generated rule index\n")
+                return super().run(args, **kwargs)
+
+        code, out, err = self._main(StalePage())
+        self.assertEqual(code, 1)
+        self.assertIn("Complete replacement page", out)
+        self.assertIn("Stale generated rule index", out)
+        self.assertIn("JSON validation failed", err)
+
     def test_a_clean_nested_run_passes_the_umbrella(self):
         # The failure above must come from the returncode mapping, not from
         # the shape of the fake: the same fake with no failing script passes.

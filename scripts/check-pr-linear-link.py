@@ -25,15 +25,17 @@ branch and body are read with `gh pr view <n>`; the job grants
 `pull-requests: read` for that call.
 
 Usage in CI reads GITHUB_EVENT_NAME and GITHUB_EVENT_PATH. For local runs:
-    check-pr-linear-link.py <event-name> <event-payload.json>
+    check-pr-linear-link.py <event-name> <event-payload.json> [--pr-body-file PATH]
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 # CD-0213 D5 requires the relation phrase on its own line, so an inline
 # mention does not satisfy the contract.
@@ -176,11 +178,12 @@ def resolve_pr(event_name: str, event: dict, runner=subprocess.run) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 2:
-        event_name, event_path = argv
-    else:
-        event_name = os.environ.get("GITHUB_EVENT_NAME", "")
-        event_path = os.environ.get("GITHUB_EVENT_PATH", "")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("event_name", nargs="?", default=os.environ.get("GITHUB_EVENT_NAME", ""))
+    parser.add_argument("event_path", nargs="?", default=os.environ.get("GITHUB_EVENT_PATH", ""))
+    parser.add_argument("--pr-body-file", type=Path)
+    args = parser.parse_args(argv)
+    event_name, event_path = args.event_name, args.event_path
     if event_name not in ("pull_request", "merge_group"):
         print(f"no pull request to check for event {event_name!r}; ok")
         return 0
@@ -199,7 +202,16 @@ def main(argv: list[str]) -> int:
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
             handle.write(report)
-    return 0 if link_ok else 1
+    if not link_ok:
+        return 1
+    body = pull_request.get("body") or ""
+    try:
+        if args.pr_body_file:
+            args.pr_body_file.write_bytes(body.encode("utf-8"))
+    except (OSError, AttributeError, UnicodeError) as err:
+        print(f"cannot write pull request metadata: {err}")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

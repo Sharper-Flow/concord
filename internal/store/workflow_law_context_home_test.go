@@ -351,7 +351,7 @@ func TestLawContextLocatorsRequireReadableSources(t *testing.T) {
 			}
 			var err error
 			if source == "registry" {
-				_, err = knowledgeRegistryLocator(home)
+				_, err = knowledgeRegistryLocator(home, legacyLawLayout)
 			} else {
 				_, err = knowledgeLawLocator(home, "spec:one", relative)
 			}
@@ -406,7 +406,7 @@ func TestKnowledgeRegistryLocatorAbsentShapesNameRestores(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := tc.arrange(t)
-			_, err := knowledgeRegistryLocator(home)
+			_, err := knowledgeRegistryLocator(home, legacyLawLayout)
 			var failure *Failure
 			if !failureAs(err, &failure) || failure.Kind != KindDomainRegistryAbsent {
 				t.Fatalf("diagnosis = %v, want typed domain_registry_absent", err)

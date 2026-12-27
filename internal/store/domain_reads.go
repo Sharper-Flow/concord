@@ -82,6 +82,9 @@ type DomainDetailResult struct {
 	CurrentLaw   []DomainLawRecord    `json:"current_law"`
 	Relations    []DomainRelationView `json:"relations"`
 	Observations []DomainObservation  `json:"observations"`
+	// RulesReadme is set only for the docs layout. Callers may use it to
+	// direct readers to the full list when their transport omits rules.
+	RulesReadme string `json:"-"`
 }
 
 // DomainListPayload excludes ResultMeta's envelope fields from the closed payload.
@@ -355,7 +358,9 @@ func queryDomainDetail(ctx context.Context, q queryer, req DomainDetailRequest, 
 		return out, err
 	}
 	out.Observations = observations
-
+	if snapshot.layout == docsRuleLayout {
+		out.RulesReadme = docsRulesRoot + docsRuleDomainFolder(req.Domain, registry.RootDomainID) + "/README.md"
+	}
 	return out, nil
 }
 

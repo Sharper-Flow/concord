@@ -37,6 +37,8 @@ pre-push:
         - "contracts/*"
         - ".concord/*"
         - "adapter/*.ts"
+        - "docs/rules/**"
+        - "scripts/check-rules/**"
         - "scripts/check-*.py"
         - "scripts/generate-*.py"
         - scripts/check-reachability.py
@@ -79,6 +81,8 @@ preflight-battery:
         - "contracts/*"
         - ".concord/*"
         - "adapter/*.ts"
+        - "docs/rules/**"
+        - "scripts/check-rules/**"
         - "scripts/check-*.py"
         - "scripts/generate-*.py"
         - .github/workflows/ci.yml

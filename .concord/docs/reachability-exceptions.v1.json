@@ -12,6 +12,16 @@
   },
   "exceptions": [
     {
+      "id": "docs-rule-check-working-tree",
+      "state": "out_of_scope",
+      "functions": [
+        "internal/store.RuleLayout",
+        "internal/store.workingRuleBlob",
+        "internal/store.workingRuleLayout"
+      ],
+      "reason": "scripts/check-rules validates a candidate working tree and the two committed sides of a PR. It calls the store's shared rule validation without importing a working-tree reader into the shipped commands' call graph."
+    },
+    {
       "id": "test-support-packages",
       "state": "out_of_scope",
       "packages": [

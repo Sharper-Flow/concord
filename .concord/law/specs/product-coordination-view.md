@@ -42,8 +42,8 @@ stable ordering, and visible incomplete coverage. CD-0222 amends the
 shape: Product detail opens through Product to Domain first, and these two
 projections remain subordinate coordination views.
 
-[CD-0219 D3](../decisions/CD-0219-the-terminal-launcher-tui-is-retired.md#d3-obligations-whose-subject-was-the-tui-are-vacated)
-vacates launcher-rendering obligations, not the underlying query contracts.
+Launcher-rendering obligations do not survive. The underlying query contracts
+still bind.
 [CD-0224](../decisions/CD-0224-ten-planning-and-browsing-operations-are-retired-from-the-agent-surface.md)
 preserves the effect of live `blocks` relations on list readiness.
 

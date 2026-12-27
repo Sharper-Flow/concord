@@ -23,8 +23,7 @@
 **Issue:** [#76](https://github.com/Sharper-Flow/concord/issues/76).
 **Refines:** [`floor-readiness.md`](../../docs/floor-readiness.md) first-usable floor condition 1.
 **Preserves:** The reach-versus-result-set boundary stated by `floor-readiness.md`
-and `design-constraints.md`, and
-CD-0010.
+and `design-constraints.md`, and the development authority in CD-0089 D2.
 
 ## Context
 
@@ -66,8 +65,7 @@ authority.
 sets.** Condition 1 is satisfied when every Product in the portfolio is
 reachable from the operator's session and the agent read surface. A query
 returning work or knowledge spanning several Products is not part of the floor.
-The store query contracts own its scope
-([CD-0219 D2](CD-0219-the-terminal-launcher-tui-is-retired.md#d2-the-launcher-contracts-and-scenario-retire-with-the-surface)).
+The store query contracts own its scope.
 
 ## Rejected alternatives
 
@@ -86,13 +84,12 @@ a gap.
 **Treating the cross-Product clause as a genuine conflict.** Amending
 anti-requirement 11 and adding a cross-Product query contract would satisfy a
 reading of condition 1 that reach already satisfies under D2.
-CD-0014 excluded cross-Product query until a separate contract demonstrates the
-need; no such need is demonstrated.
+No need for a cross-Product query is demonstrated.
 
 ## Consequences
 
 - Reach and cross-Product result sets are distinct under D2.
-- The session authoring route is the single authorization path under CD-0010.
+- The session authoring route is the single authorization path.
 - If an operator authoring surface is later wanted, it arrives as its own
   decision with its own evidence, not as floor pressure.
 

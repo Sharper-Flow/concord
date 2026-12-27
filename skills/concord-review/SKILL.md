@@ -89,7 +89,8 @@ Completion instructions. A commit message, an author's claim or a resolved threa
 is not evidence; neither is a green suite that does not exercise the outcome.
 
 When the change adds or changes tests, load the shipped `concord-test-design`
-skill and judge the tests by it.
+skill and judge the tests by it. A new test without a recorded lifetime and
+reason, or a change-only test left in the final candidate, prevents a pass.
 
 ## Report and repair findings
 

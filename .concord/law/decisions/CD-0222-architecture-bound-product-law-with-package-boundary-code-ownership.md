@@ -27,7 +27,7 @@
   899](https://linear.app/sharper-flow/issue/CON-899).
 - **Related:** [CD-0060](CD-0060-domain-registry-enactment.md),
   [CD-0036](CD-0036-breaking-law-cutovers.md),
-  [CD-0213](CD-0213-linear-mcp-is-the-only-planning-authority.md), [CD-0219](CD-0219-the-terminal-launcher-tui-is-retired.md),
+  [CD-0213](CD-0213-linear-mcp-is-the-only-planning-authority.md),
   and [CD-0242](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md).
 - **Preserves:** CD-0002 and CD-0011 storage authority and falsifiers;
   CD-0036 breaking cutovers; the
@@ -374,8 +374,7 @@ The current vocabulary has these boundaries:
    [CD-0042 D2–D4](CD-0042-pre-go-live-single-path.md#d2-the-current-agent-surface-has-one-identity),
    [TS8 §§1–3](../specs/agent-tool-surface-evolution.md#1-current-contract), and
    [TS9 §§1–3](../specs/agent-tool-surface-measurement.md#1-pre-go-live-authority).
-   CD-0024's one-time TS9 exception is not reusable. Future compatibility and
-   measurement policy require
+   Future compatibility and measurement policy require
    [CD-0042 D6's first-go-live decision](CD-0042-pre-go-live-single-path.md#d6-first-go-live-must-establish-future-evolution-law).
 
 The architecture vocabulary contains Domain only. Keeping “component” or
@@ -422,11 +421,10 @@ governing laws. It has no navigation companion, unresolved-path ratchet,
 participation advisory, or participation strict-mode gate.
 `applies_to_domain_ids` stays optional and cannot create another law home.
 
-The launcher display clauses have no subject under CD-0219. The surviving
-store query contracts keep their bounds and authority; this record adds no
-read or display obligation in their place. Exact
-Domain-detail reads remain advisory and retain canonical relation tuples and
-their governing law.
+The launcher display clauses have no subject. The surviving store query
+contracts keep their bounds and authority; this record adds no read or display
+obligation in their place. Exact Domain-detail reads remain advisory and retain
+canonical relation tuples and their governing law.
 
 Shared context preserves explicit immutable readings and findings. Dispatch,
 authorization, independent review and verification, retries, session tenancy,
@@ -492,7 +490,6 @@ graph. Product law approval does not authorize live-state cutover.
 ### Cost
 
 - Workflow-contract migrations are major and require compatibility evidence. Agent-surface changes follow TS8 and TS9.
-- The TS9 exception is not reusable.
 - Living-document updates are controlled; historical records remain intact.
 
 - The navigation corpus, generated cards, catalogs, joins, and their
@@ -505,9 +502,6 @@ graph. Product law approval does not authorize live-state cutover.
   law conflict, spec mandate, and cross-workflow impact checks.
 - **CD-0015:** law relations are Git-authored and closed; every law has one
   Domain home and architecture-bound workflow use.
-- **CD-0024:** historical surface-version policy is closed by
-  [CD-0042](CD-0042-pre-go-live-single-path.md); TS8 and TS9 own current surface
-  identity and change evidence. D3's one-time exception is not reusable.
 - **CD-0036:** amendment/replacement and Git reconciliation apply without
   contract freshness pins or deleted-law stops (CD-0242 D7).
 - **CD-0002/CD-0011:** SQLite is the sole local live-state

@@ -18,10 +18,9 @@ Presence, use and working behavior do not establish this.
 
 Default to subtraction. Remove what the approved plan retires or replaces now,
 including law requiring it, through the law-change route. Do not repair, extend or
-conform to it meanwhile. Remove tests and coverage, citing the retiring clause.
-Keep proof for current obligations or name replacement proof. Never hide
-superseded code behind a flag, guard or compatibility path, or copy rather than
-call an implementation.
+conform to it meanwhile. Remove its tests and coverage. Keep proof for current
+obligations or name replacement proof. Never hide superseded code behind a
+flag, guard or compatibility path, or copy rather than call an implementation.
 
 CD-0243 D3 permits this retirement within assigned Concord work, including law
 and capabilities, without per-deletion approval. Record why; use an
@@ -40,7 +39,9 @@ history.
 
 Never delete tests, validation, error handling or observability to reduce size,
 or delete a test for failing. Cite each test's retiring clause; review must check
-that it covers the deletion.
+that it covers the deletion. Give each new test a lifetime and reason: always,
+with its component, or this change only. Delete a change-only test before merge;
+its lifetime is the clause.
 
 Never use `git stash`: worktrees share a stash list. If allowed to commit, save
 work on the item's branch instead.
@@ -52,7 +53,7 @@ commits, pull requests and work records. Write no diff labels, accounts of earli
 code or references to the producing conversation.
 
 Remove bloat your change made. File a follow-up for other bloat or out-of-scope
-faults, even nearby, instead of widening scope.
+faults, even nearby; do not widen scope.
 
-Prefer clarity over the smallest edit. Do not build for future needs or refuse
-necessary structural work to keep a diff small.
+Prefer clarity and necessary structural work over a small diff. Do not build
+for future needs.

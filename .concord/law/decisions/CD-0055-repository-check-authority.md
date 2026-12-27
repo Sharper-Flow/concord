@@ -18,8 +18,7 @@
   Go-source checks; issue #302
 - **Approval:** Operator accepted the drafted decision on 2026-08-21; the public
   record is [issue #302](https://github.com/Sharper-Flow/concord/issues/302)
-- **Related:** CD-0249 (computed reachability and the `deadcode` precedent), CD-0014
-  D7 (toolchain-parser AST checks in the test suite),
+- **Related:** CD-0249 (computed reachability and the `deadcode` precedent),
   [`priorities.md`](../constitution/priorities.md) P1,
   [`capability-placement.md`](../../docs/capability-placement.md) §3
 - **Preserves:** the coordination plane's prior exclusion of heuristic

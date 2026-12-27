@@ -22,10 +22,6 @@
     },
     {
       "kind": "refines",
-      "target_id": "CD-0048"
-    },
-    {
-      "kind": "refines",
       "target_id": "CD-0142"
     }
   ]
@@ -42,8 +38,7 @@
 - **Preserves:** The effect of live `blocks` relations on readiness, the relation
   vocabulary, the `domain_observations` store, and ordinary contract updates
   through `revise_intent`; relation writes are current rows in one transaction ([CD-0242 D2](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md#d2-the-store-keeps-current-state-and-finite-snapshots-not-history))
-- **Related:** CD-0005, CD-0213,
-  [CD-0219](CD-0219-the-terminal-launcher-tui-is-retired.md), and
+- **Related:** CD-0005, CD-0213, and
   [CD-0242](CD-0242-knowledge-first-workflows-keep-current-state-not-history.md)
 - **Approval:** Operator-delegated law ruling for
   [Concord (CON) issue 927](https://linear.app/sharper-flow/issue/CON-927),
@@ -86,12 +81,10 @@ The agent surface retires ten operations: `concord_domain.active_work`,
 compatibility path remains.
 
 The Product-row glance contract retires with its read. Its file
-.concord/docs/product-row-contract.md is deleted,
-the way CD-0219 D2 deletes the launcher
-contracts whose subject retired. No C14 statement governs a live surface:
-the launcher render and the `concord_product_view.portfolio` read are both
-gone, and nothing replaces the five-group projection. The operator
-question the row answered — which fields a glance row carries — returns to
+`.concord/docs/product-row-contract.md` is deleted. No C14 statement governs a
+live surface: the launcher render and the `concord_product_view.portfolio`
+read are both gone, and nothing replaces the five-group projection. The
+operator question the row answered — which fields a glance row carries — returns to
 [`priorities.md`](../constitution/priorities.md) if a future surface needs it.
 
 Work-to-work relation writers are scoped to their own kinds.
@@ -132,8 +125,9 @@ are, and relation changes write current rows in one transaction.
   each one is removal surface for later Product changes, so the surface tax
   bought nothing.
 - Amending C14 in place instead of deleting it. An accepted contract whose
-  subject is gone would record what the system used to be, and CD-0219 D2
-  already fixes deletion as the route for contracts whose subject retired.
+  subject is gone would record what the system used to be.
+  [Identity and change](../constitution/law-folder-authority.md#identity-and-change)
+  defines retirement by deletion.
 - Superseding CD-0068 without conforming edits. The surviving
   records would keep naming retired routes as live, and the law would be
   false at its own cited clauses.

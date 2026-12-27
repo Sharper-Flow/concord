@@ -162,6 +162,11 @@ path and content digest are derived, not authored metadata. Domain
 organization resolves against the independent Domain registry at its
 existing repository path. No second law index or SQLite law cache exists.
 
+A criterion binding belongs only to a specification and maps one positive,
+unique criterion index to exactly one scenario ID or one exemption reason.
+The law read refuses any other shape; a binding never decides whether a
+criterion is met.
+
 A law revision's SHA-256 covers all file bytes, including metadata.
 [Authority standing](../decisions/CD-0159-authority-tier-for-product-law.md)
 and the [six approval classes](../decisions/CD-0243-four-roles-and-six-operator-approval-classes.md)

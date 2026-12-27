@@ -313,7 +313,7 @@ func TestOperatorRuleApproval(t *testing.T) {
 
 func TestOperatorRuleLinkForms(t *testing.T) {
 	const target = "../product:reviews/check.md"
-	const form = "use [label](destination) with a plain relative path or an HTTPS address outside docs/rules/"
+	const form = "this rule needs the operator's approval to change, so use [label](relative/path.md), no web addresses or backslashes, and <name> for placeholders. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere"
 	for _, tc := range []struct {
 		name, text string
 		refuse     bool
@@ -340,15 +340,26 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 		{"title", `[a](` + target + ` "title")`, true},
 		{"angle destination", "[a](<" + target + ">)", true},
 		{"percent encoding", "[a](../product:reviews/%63heck.md)", true},
-		{"absolute rule URL", "[a](https://example.org/blob/main/DOCS/rUlEs/check.md)", true},
-		{"absolute rule URL with dot segments", "[a](https://example.org/docs/other/../rules/check.md)", true},
+		{"HTTPS with repeated slash", "[a](https://example.org/docs//../rules/a/b.md)", true},
+		{"relative with repeated slash", "[a](../docs//../rules/a/b.md)", true},
+		{"escaped HTTPS colon", `https\://github.com/docs/rules/a/b.md`, true},
+		{"escaped HTTPS slash", `https:\//github.com/docs/rules/a/b.md`, true},
+		{"escaped www period", `www\.example.org`, true},
+		{"web address hidden in label", "[https://github.com/docs/rules/a/b.md `](a.md)`", true},
+		{"web address across code", "`x [a`](https://github.com/docs/x)/../rules/a/b.md", true},
+		{"relative link hidden in label", "[relative/path.md `](a.md)`", true},
+		{"relative link across code", "`x [a`](docs/x)/../rules/a/b.md", true},
+		{"paired label ticks straddle code", "`x [a `code`](a.md) tail`", true},
+		{"adjacent code delimiters", "[a `one``two`](a.md)", true},
+		{"literal backslash", `Use C:\file as an example.`, true},
+		{"standalone entity", "Read &amp; write.", true},
+		{"leaves repository", "[a](../../../../outside.md)", true},
 		{"HTML block", "<div>\n[a](" + target + ")\n</div>", true},
 		{"destination without label", "](" + target + ")", true},
 		{"raw HTML", `<a href="../product:reviews/check.md">a</a>`, true},
 		{"HTML image", `<img src="../product:reviews/check.md">`, true},
 		{"autolink", "<https://example.org>", true},
 		{"email autolink", "<help@example.org>", true},
-		{"bare HTTP", "http://example.org", true},
 		{"bare HTTPS", "https://example.org", true},
 		{"bare www", "www.example.org", true},
 		{"bare email", "help@example.org", true},
@@ -359,8 +370,11 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 		{"relative link and anchor", "[a](" + target + "#anchor)", false},
 		{"local anchor", "[a](#anchor)", false},
 		{"relative image", "![a](" + target + ")", false},
-		{"HTTPS link", "[a](https://example.org/path#anchor)", false},
-		{"HTTPS image", "![a](https://example.org/path)", false},
+		{"HTTPS link", "[a](https://example.org/path#anchor)", true},
+		{"spaced brackets", "[words] (text)", false},
+		{"bare placeholder", "Use <path_name-2>.", false},
+		{"paired code in label", "[read `example`](a.md)", false},
+		{"separate code span", "Use `example`, then [read `more`](a.md).", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := repository(t)
@@ -373,6 +387,9 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 			if strings.HasPrefix(tc.name, "multiline ") {
 				line = 6
 			}
+			if tc.name == "HTML block" {
+				line = 7 // The bare opener is allowed; the closing tag is not.
+			}
 			diagnostic := fmt.Sprintf("%s:%d: %s", operator, line, form)
 			if (tc.refuse && (err == nil || !strings.Contains(err.Error(), diagnostic))) || (!tc.refuse && err != nil) {
 				t.Fatalf("operator check = %v, want %q: %v", err, diagnostic, tc.refuse)
@@ -384,7 +401,7 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 func TestOperatorRuleLinkApprovalBoundary(t *testing.T) {
 	const bad = "[review](<../product:reviews/check.md>)"
 	const good = "[review](../product:reviews/check.md)"
-	const diagnostic = "use [label](destination)"
+	const diagnostic = "use [label](relative/path.md)"
 	for _, tc := range []struct {
 		name, baseMark, headMark, headBody, want string
 	}{
@@ -443,10 +460,10 @@ func TestOperatorRuleApprovalBodies(t *testing.T) {
 		oldPathReused            bool
 	}{
 		{"real repair", "Read " + link, "Read " + relocated, "", false},
+		{"invalid slash run cannot waive repair", "Read " + strings.ReplaceAll(link, "/check.md", "//check.md"), "Read " + relocated, changed, false},
 		{"anchor repair", "Read [review](" + destination + "#anchor)", "Read [review](" + renamed + "#anchor)", "", false},
 		{"anchor target taken over", "Read [review](" + destination + "#anchor)", "", retarget, true},
 		{"image target taken over", "Read !" + link, "", retarget, true},
-		{"HTTPS is not a rule target", "Read [review](https://example.org/check.md)", "", "", true},
 		{"code span elsewhere", "Read `review` and " + link, "", retarget, true},
 		{"link in parentheses", "Read (" + link + ").", "", retarget, true},
 		{"indented list link", "- Read\n  " + link, "", retarget, true},

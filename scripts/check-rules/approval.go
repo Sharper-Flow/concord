@@ -184,13 +184,13 @@ func sameRuleBody(old, updated rule, oldTargets, newTargets map[string]string) b
 }
 
 var (
-	inlineRuleLink = regexp.MustCompile(`!?\[([^][\\<>&\x00-\x1f\x7f]+)\]\(([a-zA-Z0-9._~:/+#=-]+)\)`)
-	suspiciousLink = regexp.MustCompile(`(?i)\][[:space:]]*[\[(:]|<[a-z/!?]|https?://|www\.|@[a-z0-9_.-]+\.[a-z0-9_-]+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);`)
-	taskBox        = regexp.MustCompile(`(?m)^[ \t]*(?:[-+*]|[0-9]{1,9}[.)])[ \t]+\[[ xX]\][ \t]+`)
+	inlineRuleLink = regexp.MustCompile(`!?\[([^][\\\x00-\x1f\x7f]+)\]\(([a-zA-Z0-9._~:/+#=-]+)\)`)
+	ruleLinkTokens = regexp.MustCompile(`(?i)<[a-z0-9_-]+>|//|www\.|\\|@[a-z0-9_.-]+\.[a-z0-9_-]+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);|<[a-z/!?]|\][\[(:]`)
+	simpleCode     = regexp.MustCompile("^[^`]*(?:`[^`\r\n]+`(?:[^`]+`[^`\r\n]+`)*)?[^`]*$")
 	plainRuleProse = regexp.MustCompile(`^[\pL\pM\pN \n.,;:'"!?/()_#=*-]*$`)
 )
 
-const operatorLinkForm = "use [label](destination) with a plain relative path or an HTTPS address outside docs/rules/"
+const operatorLinkForm = "this rule needs the operator's approval to change, so use [label](relative/path.md), no web addresses or backslashes, and <name> for placeholders. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere"
 
 func checkOperatorLinks(l layout) error {
 	var findings []error
@@ -199,21 +199,10 @@ func checkOperatorLinks(l layout) error {
 		if r.header.ChangeBy != "operator" {
 			continue
 		}
-		// Mask accepted links without changing line numbers. The exact inline
-		// path placeholder names no address and is safe to leave in prose.
-		var rest strings.Builder
-		copied := 0
-		for _, match := range ruleLinks(r) {
-			rest.WriteString(r.body[copied:match[0]])
-			rest.WriteByte(' ')
-			copied = match[1]
-		}
-		rest.WriteString(r.body[copied:])
-		text := taskBox.ReplaceAllString(strings.ReplaceAll(rest.String(), "`docs/rules/<folder>/<name>.md`", " "), " ")
 		line, prev := r.bodyLine, 0
 		seenLine := 0
-		for _, match := range suspiciousLink.FindAllStringIndex(text, -1) {
-			line += strings.Count(text[prev:match[0]], "\n")
+		for _, match := range badLinkTokens(r) {
+			line += strings.Count(r.body[prev:match[0]], "\n")
 			prev = match[0]
 			if seenLine != line {
 				findings = append(findings, fmt.Errorf("%s:%d: %s", r.file, line, operatorLinkForm))
@@ -224,9 +213,24 @@ func checkOperatorLinks(l layout) error {
 	return errors.Join(findings...)
 }
 
+// Scan all source bytes, including accepted labels and destinations. A match
+// ending in '>' is a bare placeholder, not HTML with attributes or a closing tag.
+func badLinkTokens(r rule) [][]int {
+	brackets := make(map[int]bool)
+	for _, match := range ruleLinks(r) {
+		brackets[match[3]] = true
+	}
+	return slices.DeleteFunc(ruleLinkTokens.FindAllStringIndex(r.body, -1), func(match []int) bool {
+		return brackets[match[0]] || r.body[match[1]-1] == '>'
+	})
+}
+
 func ruleLinks(r rule) [][]int {
 	return slices.DeleteFunc(inlineRuleLink.FindAllStringSubmatchIndex(r.body, -1), func(match []int) bool {
-		if match[0] > 0 && r.body[match[0]-1] == '\\' {
+		// A code pair in a label must not share a delimiter with surrounding
+		// prose. Do not try to interpret mixed or multiline delimiters.
+		if label := r.body[match[2]:match[3]]; strings.ContainsRune(label, '`') &&
+			(!simpleCode.MatchString(r.body) || !simpleCode.MatchString(r.body[:match[0]]) || !simpleCode.MatchString(label)) {
 			return true
 		}
 		_, valid := ruleLinkPath(r.file, r.body[match[4]:match[5]])
@@ -246,7 +250,7 @@ func reachedRules(r rule, targets map[string]string) []string {
 // Only waive edits in plain, unindented prose with standalone inline links.
 // If any part of the body falls outside that subset, compare every byte.
 func normalizeRuleBody(r rule, targets map[string]string) (string, bool) {
-	if strings.Contains(r.body, "    ") || strings.ContainsRune(r.body, '\t') {
+	if strings.Contains(r.body, "    ") || strings.ContainsRune(r.body, '\t') || len(badLinkTokens(r)) != 0 {
 		return "", false
 	}
 	var normalized strings.Builder
@@ -280,23 +284,12 @@ func normalizeRuleBody(r rule, targets map[string]string) (string, bool) {
 }
 
 func ruleLinkPath(file, destination string) (string, bool) {
-	if strings.HasPrefix(strings.ToLower(destination), "https://") {
-		u, err := url.Parse(destination)
-		if err != nil || u.Hostname() == "" {
-			return "", false
-		}
-		raw := strings.ToLower(u.Path)
-		return "", !strings.Contains(raw+"/", "/docs/rules/") &&
-			!strings.Contains(path.Clean(raw)+"/", "/docs/rules/")
-	}
 	rawPath, _, _ := strings.Cut(destination, "#")
 	if rawPath == "" {
 		return file, true
 	}
 	firstSegment, _, _ := strings.Cut(rawPath, "/")
-	if strings.Contains(firstSegment, ":") || path.IsAbs(rawPath) {
-		return "", false
-	}
 	joined := path.Join(path.Dir(file), rawPath)
-	return joined, joined != ".." && !strings.HasPrefix(joined, "../")
+	return joined, !strings.Contains(firstSegment, ":") && !path.IsAbs(rawPath) &&
+		joined != ".." && !strings.HasPrefix(joined, "../")
 }

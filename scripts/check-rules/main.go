@@ -6,8 +6,20 @@
 //
 // Rule files, Domains, generated pages and operator rule changes are structural
 // (D1): the committed loader's validation, parsed headers and byte comparison
-// decide. Operator rules reject unsupported link forms. Only a plain link
-// repair that still reaches the same rule can waive approval.
+// decide. Only a plain link repair that still reaches the same rule can waive
+// approval.
+//
+// The operator-link format is a declared textual guard (D3):
+//
+//	invisible failure class    Unchanged prose silently points to a different
+//	                           rule without triggering operator approval.
+//	inexpressible in D1 today  Destinations still live in Markdown, not typed
+//	                           rule references.
+//	false-positive shape       Literal code and approved wording can contain
+//	                           forbidden text. Stop and ask; do not reword
+//	                           it or move its meaning elsewhere.
+//	structural end-state       Typed rule references generate the links and
+//	                           bind to stable rule IDs.
 //
 // The rule ID scan is a declared textual guard (D3):
 //

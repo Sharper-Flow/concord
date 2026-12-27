@@ -1,5 +1,5 @@
 import { clientRef } from "./credentials"
-import { contractOperations, manifestDigest, maxEnvelopeBytes, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
+import { contractOnDemandEntries, contractOperations, contractToolExposure, manifestDigest, maxEnvelopeBytes, payloadSchemas } from "./generated-contracts"
 import { validateGeneratedEnvelope, validateGeneratedPayload, envelopeFailurePath, payloadFailurePath } from "./generated-contract-tests"
 import { concordBinaryPath, CoreBinaryUnavailable } from "./core-runtime"
 import { reconstructMutationResult } from "./mutation-result"
@@ -79,18 +79,6 @@ const MAX_SALVAGE_BYTES = 16_384
 
 type HostToolArgs = Record<string, unknown> & { operation: string; input: Record<string, unknown> }
 type JSONSchema = Record<string, unknown>
-const publicationLegend = "Schema notation: endpoints are inclusive; cp = Unicode code points; B = UTF-8 bytes; ex = example."
-
-function publicationPatterns(): { label: string; pattern: string }[] {
-  return ["reference", "law_id"].flatMap((name, index) => {
-    const pattern = (payloadSchemas as Record<string, JSONSchema>)[name]?.pattern
-    return typeof pattern === "string" ? [{ label: `P${index + 1}`, pattern }] : []
-  })
-}
-
-function publicationNotation(): string {
-  return [publicationLegend, ...publicationPatterns().map(({ label, pattern }) => `${label} = string matching ${pattern}.`)].join(" ")
-}
 type CoreConcordEnvelope = Record<string, unknown>
 type HostConcordEnvelope = CoreConcordEnvelope
 
@@ -167,7 +155,7 @@ function schemaName(ref: string): string {
 
 // Resolve authored references before projection. Required sets, selectors,
 // bounds, exclusions, and annotations remain constraints of the published view.
-function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSONSchema {
+function publishClosedSchema(value: unknown, resolving = new Set<string>(), forEntry = false): JSONSchema {
   if (Array.isArray(value) || typeof value !== "object" || value === null) return {}
   const schema = value as JSONSchema
   if (typeof schema.$ref === "string") {
@@ -175,7 +163,7 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
     if (resolving.has(name)) return {}
     const next = new Set(resolving)
     next.add(name)
-    const resolved = publishClosedSchema((payloadSchemas as Record<string, unknown>)[name], next)
+    const resolved = publishClosedSchema((payloadSchemas as Record<string, unknown>)[name], next, forEntry)
     // Sibling keywords alongside a $ref apply in the authored contract: required
     // sets union, properties overlay, and every other sibling key overrides the
     // resolved target's. Dropping structural siblings would loosen the bounds.
@@ -187,6 +175,10 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
         merged.required = [...new Set([...(resolved.required as unknown[]), ...value])]
       } else if (key === "properties" && typeof value === "object" && value !== null && !Array.isArray(value) && typeof resolved.properties === "object" && resolved.properties !== null) {
         merged.properties = { ...(resolved.properties as Record<string, unknown>), ...(value as Record<string, unknown>) }
+      } else if (key === "description" && forEntry) {
+        const inherited = authoredEntryDescription(resolved.description)
+        const local = authoredEntryDescription(value)
+        merged[key] = [...new Set([inherited, local].filter(Boolean))].join(" ")
       } else {
         merged[key] = value
       }
@@ -198,13 +190,13 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
     if (key === "$defs" || key === "definitions") continue
     if (key === "examples" && typeof schema.description === "string" && schema.description.includes("Accepted shape:")) continue
     if (key === "properties" && typeof child === "object" && child !== null && !Array.isArray(child)) {
-      result[key] = Object.fromEntries(Object.entries(child as Record<string, unknown>).map(([name, property]) => [name, publishClosedSchema(property, resolving)]))
+      result[key] = Object.fromEntries(Object.entries(child as Record<string, unknown>).map(([name, property]) => [name, publishClosedSchema(property, resolving, forEntry)]))
     } else if (key === "items") {
-      result[key] = Array.isArray(child) ? child.map((item) => publishClosedSchema(item, resolving)) : publishClosedSchema(child, resolving)
+      result[key] = Array.isArray(child) ? child.map((item) => publishClosedSchema(item, resolving, forEntry)) : publishClosedSchema(child, resolving, forEntry)
     } else if (["allOf", "anyOf", "oneOf"].includes(key) && Array.isArray(child)) {
-      result[key] = child.map((member) => publishSchemaAlternative(member, resolving))
+      result[key] = child.map((member) => publishSchemaAlternative(member, resolving, forEntry))
     } else if (["if", "then", "else", "not", "additionalProperties", "patternProperties", "propertyNames", "contains"].includes(key) && typeof child === "object" && child !== null) {
-      result[key] = publishClosedSchema(child, resolving)
+      result[key] = publishClosedSchema(child, resolving, forEntry)
     } else {
       result[key] = child
     }
@@ -215,8 +207,8 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
 // An alternative container has no field of its own. Its property descriptions
 // already teach every authored member; repeating a full request example on each
 // container spends the provider's bounded input budget without adding a field.
-function publishSchemaAlternative(value: unknown, resolving = new Set<string>()): JSONSchema {
-  const schema = publishClosedSchema(value, resolving)
+function publishSchemaAlternative(value: unknown, resolving = new Set<string>(), forEntry = false): JSONSchema {
+  const schema = publishClosedSchema(value, resolving, forEntry)
   if (schema.type === "object" && typeof schema.description === "string") {
     const marker = schema.description.indexOf("Accepted shape:")
     if (marker >= 0) {
@@ -356,93 +348,8 @@ function internPublication(schema: JSONSchema): JSONSchema {
   return Object.keys(definitions).length ? { ...result, $defs: definitions } : result
 }
 
-// Compact only the complete suffix emitted by the canonical guidance renderer.
-// Unrecognized bounds or examples leave the original description unchanged.
-export function compactPublicationGuidance(description: string, schema: JSONSchema = {}): string {
-  const marker = "Accepted shape: "
-  const start = description.indexOf(marker)
-  const prefix = start < 0 ? "" : description.slice(0, start)
-  const guidance = start < 0 ? description : description.slice(start + marker.length)
-  const exampleMarker = "; example: "
-  const exampleAt = start < 0 ? -1 : guidance.lastIndexOf(exampleMarker)
-  if (start >= 0 && exampleAt < 0) return description
-  const example = exampleAt < 0 ? "" : guidance.slice(exampleAt + exampleMarker.length)
-  if (exampleAt >= 0) {
-    try { JSON.parse(example) } catch { return description }
-  }
-  let shape = exampleAt < 0 ? guidance : guidance.slice(0, exampleAt)
-  const boundsAt = shape.indexOf("Bounds: ")
-  if (start < 0 && boundsAt !== 0) return description
-  if (boundsAt >= 0) {
-    // A pattern may itself contain the delimiter. Do not interpret it as a
-    // bounds segment unless the schema has bounds and the delimiter is unique.
-    if (shape.includes(" matching ") && (!["minLength", "maxLength", "x-minBytes", "x-maxBytes", "minItems", "maxItems", "minProperties", "maxProperties", "minimum", "maximum"].some((key) => key in schema) || boundsAt !== shape.lastIndexOf("Bounds: "))) return description
-    const before = shape.slice(0, boundsAt)
-    const clauses = shape.slice(boundsAt + 8).split("; ")
-    const converted: string[] = []
-    for (const clause of clauses) {
-      const match = /^(?:(-?\d+(?:\.\d+)?)\.\.(-?\d+(?:\.\d+)?)|(>=|<=)(-?\d+(?:\.\d+)?)) (code points|UTF-8 bytes|items|properties|value) inclusive$/.exec(clause)
-      if (!match) return description
-      const unit = match[5] === "code points" ? "cp" : match[5] === "UTF-8 bytes" ? "B" : match[5]
-      converted.push(`${match[1] !== undefined ? `${match[1]}..${match[2]}` : `${match[3]}${match[4]}`} ${unit}`)
-    }
-    shape = before + converted.join("; ")
-  }
-  if (start < 0) return shape
-  if (shape.startsWith("one of ")) {
-    try {
-      const values = JSON.parse(`[${shape.slice(7)}]`)
-      if (Array.isArray(values)) shape = `one of ${values.map((value) => JSON.stringify(value)).join(",")}`
-    } catch { /* Keep an unrecognized shape intact. */ }
-  }
-  const item = schema.items as JSONSchema | undefined
-  const pattern = typeof schema.pattern === "string" ? schema.pattern : item?.pattern
-  for (const alias of publicationPatterns()) {
-    if (pattern !== alias.pattern) continue
-    for (const lead of ["string matching ", "array of string matching "]) {
-      const exact = lead + alias.pattern
-      if (shape === exact || shape.startsWith(`${exact}; `)) {
-        shape = `${lead === "string matching " ? "" : "array of "}${alias.label}${shape.slice(exact.length)}`
-      }
-    }
-  }
-  return `${prefix}${shape}; ex ${example}`
-}
-
-function compactPublication(node: JSONSchema): JSONSchema {
-  const result = mapPublicationChildren(node, compactPublication)
-  if (typeof result.description === "string") result.description = compactPublicationGuidance(result.description, result)
-  return result
-}
-
-type ActionTeachingGroup = { actions: string[]; note: string; text: string; fieldFree: boolean }
-
-// Share only annotations that are identical at every named canonical variant.
-// If a variant changes, retain all of that group's original descriptions.
-function sharedActionTeaching(): ActionTeachingGroup[] {
-  const groups = [
-    { actions: ["checkpoint_execution", "frame_research", "record_conclusion", "record_finding", "start_execution"], fieldFree: true },
-    { actions: ["bind_evidence", "record_report"], fieldFree: false },
-  ]
-  return groups.flatMap(({ actions, fieldFree }) => {
-    const schemas = actions.map((action) => {
-      const variant = workflowActionPublicVariants.find((item) => item.action_id === action)
-      return variant ? (payloadSchemas as Record<string, JSONSchema>)[variant.schema] : undefined
-    })
-    const notes = schemas.map((schema) => schema?.description)
-    if (!notes.every((note) => typeof note === "string" && note.length > 0)) return []
-    const note = (notes as string[]).reduce((shortest, current) => current.length < shortest.length ? current : shortest)
-    if (!schemas.every((schema) => schema?.description === note || (!fieldFree && typeof schema?.description === "string" && schema.description.startsWith(`${note} `)))) return []
-    if (fieldFree && !schemas.every((schema) => {
-      const fields = (schema?.properties as Record<string, JSONSchema> | undefined)?.fields
-      return typeof fields?.maxProperties === "number" && fields.description === `${note} Bounds: <=${fields.maxProperties} properties inclusive` && Object.keys((fields.properties as object) ?? {}).length === 0
-    })) return []
-    return [{ actions, note, fieldFree, text: `${actions.join(", ")}: ${note}` }]
-  })
-}
-
 export function publishedRequestSchema(toolName: string): JSONSchema {
-  const teaching = toolName === "concord_work_transition" ? sharedActionTeaching() : []
+  if ((contractToolExposure as Record<string, string>)[toolName] !== "direct") throw new Error(`no direct input for ${toolName}`)
   const operations = contractOperations.filter((operation: any) => operation.tool === toolName)
   if (operations.length === 0) throw new Error(`tool ${toolName} has no generated operations`)
   const branchFor = (operationName: string, input: JSONSchema): JSONSchema => ({
@@ -454,28 +361,10 @@ export function publishedRequestSchema(toolName: string): JSONSchema {
       input,
     },
   })
-  const branches = operations.map((operation: any) => {
-    const operationName = operation.id.slice(operation.id.indexOf(".") + 1)
-    if (operation.id !== "concord_work_transition.workflow_action") return branchFor(operationName, publishClosedSchema((payloadSchemas as Record<string, unknown>)[schemaName(operation.input_schema)]))
-    const variants = workflowActionPublicVariants.map((variant) => {
-      const input = publishSchemaAlternative((payloadSchemas as Record<string, unknown>)[variant.schema])
-      const group = teaching.find((item) => item.actions.includes(variant.action_id))
-      if (group && typeof input.description === "string" && (input.description === group.note || input.description.startsWith(`${group.note} `))) {
-        const remainder = input.description.slice(group.note.length).trimStart()
-        if (remainder) input.description = remainder
-        else delete input.description
-        if (group.fieldFree) {
-          const properties = { ...(input.properties as Record<string, JSONSchema>) }
-          const fields = { ...properties.fields }
-          fields.description = (fields.description as string).slice(group.note.length + 1)
-          properties.fields = fields
-          input.properties = properties
-        }
-      }
-      return input
-    })
-    return branchFor(operationName, { type: "object", description: "workflow_action: closed variants selected by action_id.", oneOf: variants })
-  })
+  const branches = operations.map((operation) => branchFor(
+    operation.id.slice(operation.id.indexOf(".") + 1),
+    publishClosedSchema((payloadSchemas as Record<string, unknown>)[schemaName(operation.input_schema)]),
+  ))
   const schema: JSONSchema = {
     type: "object",
     additionalProperties: false,
@@ -486,8 +375,7 @@ export function publishedRequestSchema(toolName: string): JSONSchema {
     },
     oneOf: branches,
   }
-  if (toolName === "concord_work_transition") schema.description = "Shared notation and action rules are in this tool's description."
-  return internPublication(factorPublication(toolName === "concord_work_transition" ? compactPublication(schema) : schema))
+  return internPublication(factorPublication(schema))
 }
 
 export function registeredInputSchema(toolName: string): JSONSchema {
@@ -880,7 +768,16 @@ function encodeHostResult(toolName: string, operation: string, requestID: string
   // Final host exit: the serialized bytes must carry a schema-valid
   // adapter-origin envelope, after any replacement.
   validateAdapterEnvelope(settled, requestID)
-  return { content: JSON.stringify(settled), metadata: {} }
+  const { tool, operation: settledOperation, outcome, error } = settled
+  return {
+    content: JSON.stringify(settled),
+    metadata: {
+      tool, operation: settledOperation, outcome,
+      ...(outcome === "error" && record(error)
+        ? { error: { kind: error.kind, ...(typeof error.message === "string" ? { message: error.message } : {}), effect_state: error.effect_state } }
+        : {}),
+    },
+  }
 }
 
 async function encodeHostToolResult(toolName: string, args: HostToolArgs, context: ToolContext, envelope: HostConcordEnvelope): Promise<ToolResult> {
@@ -909,7 +806,141 @@ function boundedUTF8(value: string, maxBytes: number): string {
 export const product_view = tool({ name: "concord_product_view", description: "Concord product view" })
 export const work_browse = tool({ name: "concord_work_browse", description: "Concord work browse" })
 export const work_trace = tool({ name: "concord_work_trace", description: "Concord work trace" })
-export const work_define = tool({ name: "concord_work_define", description: "Concord work define" })
 export const domain = tool({ name: "concord_domain", description: "Concord domain" })
-export const work_transition = tool({ name: "concord_work_transition", description: ["Concord work transition. Use operation workflow_action for declared workflow actions, including record_review. Route discovery does not prove admission at the current workflow step.", publicationNotation(), ...sharedActionTeaching().map((group) => group.text)].join("\n") })
-export const work_relate = tool({ name: "concord_work_relate", description: "Concord work relate" })
+
+export const concordNamespace = {
+  name: "concord",
+  description: [
+    `Concord operations and workflow actions, loaded on demand: ${contractOnDemandEntries.map((entry) => entry.name).join(", ")}.`,
+    'A work pin’s next_valid_intents action_id (or operation when there is no action_id) is the entry name. Discovery does not prove admission at the current workflow step.',
+    'Before first use in a session, look up the exact entry with search({ query: "concord.<name>", limit: 1 }).',
+    'Await each call and return its result; a script that drops a result hides it.',
+  ].join(" "),
+}
+
+function authoredEntryDescription(value: unknown): string {
+  return typeof value === "string" ? value.split(/(?:^| +)(?:Accepted shape|Bounds): /, 1)[0].trimEnd() : ""
+}
+
+function entryDescriptionBounds(schema: JSONSchema): string[] {
+  const min = schema["x-minBytes"]
+  const max = schema["x-maxBytes"]
+  const total = schema["x-maxArrayBytes"]
+  return [
+    typeof min === "number" ? `At least ${min} UTF-8 bytes.` : "",
+    typeof max === "number" ? `At most ${max} UTF-8 bytes.` : "",
+    typeof total === "number" ? `At most ${total} UTF-8 bytes when encoded as a JSON array.` : "",
+    typeof schema.minProperties === "number" ? `At least ${schema.minProperties} properties.` : "",
+    typeof schema.maxProperties === "number" ? `At most ${schema.maxProperties} properties.` : "",
+  ].filter(Boolean)
+}
+
+function entrySchema(node: JSONSchema): JSONSchema {
+  const schema = mapPublicationChildren(node, entrySchema)
+  if (typeof schema.description === "string") {
+    const authored = authoredEntryDescription(schema.description)
+    if (authored) schema.description = authored
+    else delete schema.description
+  }
+  delete schema.examples
+  const bounds = entryDescriptionBounds(schema)
+  if (bounds.length) schema.description = [schema.description, ...bounds].filter(Boolean).join(" ")
+  return schema
+}
+
+// OpenCode renders this schema as the entry's TypeScript signature. An optional
+// never property keeps a rule in the type without admitting a value. Keywords
+// not handled here stay in the schema, where the conformance test rejects them.
+function codeModeEntryInput(input: JSONSchema): JSONSchema {
+  const noWhitespace = "^[^\\x09-\\x0d \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$"
+  const visit = (node: JSONSchema): { schema: JSONSchema; rules: string[] } => {
+    const {
+      description, minimum, maximum, minLength, maxLength, "x-minBytes": minBytes, "x-maxBytes": maxBytes,
+      pattern, minItems, maxItems, uniqueItems, maxProperties, ...schema
+    } = node
+    // Omit the root type to skip host repair, and object closure so the core sees unknown keys.
+    if (node === input) delete schema.type
+    if (schema.additionalProperties === false) delete schema.additionalProperties
+    const rules: string[] = []
+    // Replace only the suffix generated by entrySchema, never authored prose.
+    if (typeof description === "string") {
+      const suffix = entryDescriptionBounds(node).join(" ")
+      const authored = suffix && description.endsWith(suffix)
+        ? description.slice(0, -suffix.length).trimEnd() : description
+      if (authored) rules.push(authored)
+    }
+    const range = (min: unknown, max: unknown, unit = "") => {
+      if (typeof min === "number" && typeof max === "number") rules.push(`[${min},${max}]${unit}.`)
+      else if (typeof min === "number") rules.push(`≥${min}${unit}.`)
+      else if (typeof max === "number") rules.push(`≤${max}${unit}.`)
+    }
+    if (schema.type === "integer") {
+      // OpenCode renders both types as number, but adds JSDoc for integer.
+      schema.type = "number"
+      rules.push("Integer.")
+    }
+    range(minimum, maximum)
+    range(minLength, maxLength, " characters")
+    range(minBytes, maxBytes, " UTF-8 bytes")
+    if (typeof pattern === "string") rules.push(pattern === noWhitespace ? "No whitespace." : `Regex \`${pattern}\`.`)
+    range(minItems, maxItems, " items")
+    if (uniqueItems === true) rules.push("Unique items.")
+    range(undefined, maxProperties, " properties")
+
+    if (record(node.items)) {
+      const item = visit(node.items)
+      schema.items = item.schema
+      if (item.rules.length) rules.push(`Each item: ${item.rules.join(" ")}`)
+    }
+    if (record(node.properties)) {
+      schema.properties = Object.fromEntries(Object.entries(node.properties as Record<string, JSONSchema>).flatMap(([name, child]) => {
+        const shown = visit(child)
+        const field: [string, JSONSchema] = [name, shown.schema]
+        return shown.rules.length ? [field, [`${name}: ${shown.rules.join(" ")}`, { enum: [] }]] : [field]
+      }))
+    }
+    return { schema, rules }
+  }
+  return visit(input).schema
+}
+
+export function onDemandToolEntries(execute: typeof executeHostTool = executeHostTool) {
+  return contractOnDemandEntries.map((entry) => {
+    const action = "action_id" in entry ? entry.action_id : undefined
+    const operation = contractOperations.find((item) => item.id === `${entry.tool}.${entry.operation}`)!
+    const schemaNameForEntry = "schema" in entry ? entry.schema : schemaName(operation.input_schema)
+    const schema = entrySchema(publishClosedSchema((payloadSchemas as Record<string, unknown>)[schemaNameForEntry], new Set(), true))
+    const { description, ...input } = schema
+    if (action) {
+      const { action_id: _, ...properties } = input.properties as Record<string, unknown>
+      input.properties = properties
+      input.required = (input.required as string[]).filter((name) => name !== "action_id")
+    }
+    if (typeof description === "string" && description) {
+      const properties = input.properties as Record<string, JSONSchema>
+      const parameter = properties.fields ? "fields" : (input.required as string[])[0]
+      const property = properties[parameter]
+      if (!property) throw new Error(`No input parameter for ${entry.name} guidance`)
+      if (typeof property.description !== "string" || !property.description.includes(description)) {
+        property.description = [description, property.description].filter(Boolean).join(" ")
+      }
+    }
+    return {
+      name: entry.name,
+      description: `Runs ${operation.id}${action ? ` ${action}` : ""}.`,
+      options: { namespace: concordNamespace.name, permission: entry.tool, codemode: { input: codeModeEntryInput(input) } },
+      input,
+      execute(args: unknown, context: ToolContext): Promise<ToolResult> {
+        if (action && record(args) && Object.hasOwn(args, "action_id")) {
+          const requestID = `${context.sessionID}-${context.messageID}`
+          return Promise.resolve(encodeHostResult(entry.tool, entry.operation, requestID, adapterError(
+            entry.tool, entry.operation, requestID, "invalid_request_wrapper",
+            `Unexpected action_id: the ${entry.name} entry fixes the action. Omit action_id.`,
+          )))
+        }
+        const input = action && record(args) ? { ...args, action_id: action } : args
+        return execute(entry.tool, { operation: entry.operation, input: input as Record<string, unknown> }, context)
+      },
+    }
+  })
+}

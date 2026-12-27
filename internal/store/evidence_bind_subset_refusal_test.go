@@ -9,12 +9,11 @@ import (
 	"time"
 )
 
-// runBindAction submits one workflow action with an explicit top-level
+// runEvidenceAction submits one workflow action with an explicit top-level
 // evidence-ref list and its parallel per-entry evidence kinds, mirroring the
 // agent layer's evidenceLocators and evidenceKinds threading.
-func runBindAction(t *testing.T, s *Store, workID string, payload json.RawMessage, evidenceRefs []string, evidenceKinds ...string) error {
+func runEvidenceAction(t *testing.T, s *Store, workID, action string, payload json.RawMessage, evidenceRefs []string, evidenceKinds ...string) error {
 	t.Helper()
-	const action = "bind_evidence"
 	// The owning action's boundary reads the committed law inside its
 	// transaction; the source-set proof is established before it opens.
 	ctx, err := prepareTerminalTestContext(context.Background(), s, workID, action)
@@ -63,7 +62,7 @@ func TestBindEvidenceRefusesToBindOnlyASubsetOfSubmittedSubjects(t *testing.T) {
 		thirdRef  = "ci:run/333"
 	)
 
-	err := runBindAction(t, s, workID, json.RawMessage(`{"evidence_kind":"verification"}`), []string{firstRef, secondRef, thirdRef})
+	err := runEvidenceAction(t, s, workID, "bind_evidence", json.RawMessage(`{"evidence_kind":"verification"}`), []string{firstRef, secondRef, thirdRef})
 	if err == nil {
 		t.Fatal("bind_evidence admitted a call submitting several subjects while it can bind only one")
 	}
@@ -93,14 +92,25 @@ func TestBindEvidenceRefusesArraySubjectOutsideTheReferenceRule(t *testing.T) {
 	t.Parallel()
 	const workID = "evidence-bind-array-domain"
 	s := seedMandateRecoveryItem(t, workID)
-	const invalidLocator = "go test ./internal/store/ -run TestThing"
-
-	err := runBindAction(t, s, workID, json.RawMessage(`{"evidence_kind":"verification"}`), []string{invalidLocator})
-	if err == nil {
-		t.Fatalf("bind_evidence admitted an array-derived subject no reference can name: %q", invalidLocator)
+	const subject = "1234567890abcdef1234567890abcdef12345678"
+	const invalidLocator = "scripts/check exports — exit 0; 1 test passed; exports: ok"
+	payload := mustJSONValue(map[string]any{"immutable_subject_ref": subject})
+	err := runEvidenceAction(t, s, workID, "bind_evidence", payload, []string{invalidLocator}, "verification")
+	if err == nil || !strings.Contains(err.Error(), "reference rule") {
+		t.Fatalf("bind_evidence refusal = %v, want the immutable subject reference rule", err)
 	}
-	if !strings.Contains(err.Error(), "reference rule") {
-		t.Fatalf("array-subject refusal does not name the reference rule: %v", err)
+	if err := runEvidenceAction(t, s, workID, "bind_evidence", payload, []string{subject}, "verification"); err != nil {
+		t.Fatalf("bind_evidence refused the same call with a matching SHA locator: %v", err)
+	}
+}
+
+func TestRecordReportRefusesArraySubjectOutsideTheReferenceRule(t *testing.T) {
+	t.Parallel()
+	const workID = "evidence-report-array-domain"
+	fixture := seedWorkflowReturnRouteFixtureWithPlan(t, workID, WorkflowStepPlanResearch, "conclude", nil)
+	err := runEvidenceAction(t, fixture.store, workID, "record_report", json.RawMessage(`{}`), []string{"test passed"}, "verification")
+	if err == nil || !strings.Contains(err.Error(), "record_report immutable subject") || !strings.Contains(err.Error(), "reference rule") {
+		t.Fatalf("record_report refusal = %v, want the immutable subject reference rule", err)
 	}
 }
 
@@ -114,7 +124,7 @@ func TestBindEvidenceBindsOneEventPerSubmittedKind(t *testing.T) {
 	const subject = "ci:run/777"
 	before := readWorkVersion(t, s, workID)
 
-	if err := runBindAction(t, s, workID, json.RawMessage(`{"evidence_kind":"verification"}`), []string{subject}, "verification", "review"); err != nil {
+	if err := runEvidenceAction(t, s, workID, "bind_evidence", json.RawMessage(`{"evidence_kind":"verification"}`), []string{subject}, "verification", "review"); err != nil {
 		t.Fatalf("two-kind bind of one subject refused: %v", err)
 	}
 	if after := readWorkVersion(t, s, workID); after <= before {

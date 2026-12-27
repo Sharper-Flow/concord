@@ -9,7 +9,7 @@ import ConcordAdapterPlugin from "./concord-plugin"
 import { configureConcordAdapter } from "./concord"
 import { configureCoreBinary, type CoreRunner } from "./core-runtime"
 import { manifestDigest } from "./generated-contracts"
-import { fakeV2Context } from "./v2-context.fixture"
+import { fakeV2Context, invokeRegisteredConcordTool } from "./v2-context.fixture"
 import { dbValue, fixturePublicKeyBase64, type JSONRecord } from "./end-to-end.fixture"
 
 // The core owns capture, session identity, work state and handoff state. Git
@@ -48,8 +48,12 @@ interface HandoffHost {
 let registeredTools: any[] = []
 let hostContext: ReturnType<typeof fakeV2Context>["context"]
 
-async function invokeConcordOperation(name: string, request: any, context: any): Promise<JSONRecord> {
-  return parseToolResult(await registeredTools.find((tool) => tool.name === name).execute({ request }, context))
+async function invokeConcordOperation(
+  name: string,
+  request: Parameters<typeof invokeRegisteredConcordTool>[2],
+  context: Parameters<typeof invokeRegisteredConcordTool>[3],
+): Promise<JSONRecord> {
+  return parseToolResult(await invokeRegisteredConcordTool(registeredTools, name, request, context))
 }
 
 async function runProcess(argv: string[], input = "", cwd?: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
@@ -193,7 +197,7 @@ async function bootHandoffFixture(root: string, restartWitness = false): Promise
   const host: HandoffHost = { sessions: {}, taskCalls: 0 }
   const runner = realCoreRunner(binary, dbPath, childEnv, captured, host)
   await fakeHostControlPlane([[SOURCE_SESSION, repoSource]], runner, host)
-  const invoke = (toolName: string, operation: string, input: JSONRecord, callContext: any) => invokeConcordOperation(toolName, { operation, input } as any, callContext)
+  const invoke = (toolName: string, operation: string, input: JSONRecord, callContext: any) => invokeConcordOperation(toolName, { operation, input }, callContext)
   const captureInput = {
     title: "Synthetic handoff route",
     kind: "bug", task: "Exercise the handoff route.", project_ids: [SOURCE_PROJECT],
@@ -366,7 +370,7 @@ routeDeclaration("prepares, consumes, and retires through the real core routes",
   try {
     const fixture = await bootHandoffFixture(root)
     const { dbPath, workID, sourceWorktree, receiveWorktree, handoffID, captured, host } = fixture
-    const invoke = (toolName: string, operation: string, input: JSONRecord, callContext: any) => invokeConcordOperation(toolName, { operation, input } as any, callContext)
+    const invoke = (toolName: string, operation: string, input: JSONRecord, callContext: any) => invokeConcordOperation(toolName, { operation, input }, callContext)
     await prepareSession(fixture, sourceWorktree)
     await prepareSession(fixture, receiveWorktree)
     expect(dbValue(dbPath, `SELECT state FROM project_handoffs WHERE handoff_id='${handoffID}'`).state).toBe("recorded")

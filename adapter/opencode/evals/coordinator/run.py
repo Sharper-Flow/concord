@@ -52,31 +52,36 @@ PLUGIN_INDEX = r'''export { default } from "./concord-plugin.ts";
 '''
 
 CONCORD_PLUGIN = r'''import type { Plugin } from SDK;
-import { work_trace, work_transition } from "./concord.ts";
+import { concordNamespace, mutationEntries, work_trace } from "./concord.ts";
 import { runtime_status } from "./runtime_status.ts";
 
-const definitions = [work_trace, work_transition, runtime_status]
+const definitions = [work_trace, runtime_status, ...mutationEntries]
 
 export default {
   id: "concord-coordinator-doubles",
   async setup(ctx) {
     await ctx.tool.transform((editor) => {
+      editor.namespace(concordNamespace)
       for (const definition of definitions) editor.add(definition)
     })
   },
 } satisfies Plugin.Plugin
 '''
 
-TOOLS = r'''import { registeredInputSchema, requestWrapperRefusal, work_transition as productionTransition } from SOURCE;
+TOOLS = r'''import { concordNamespace, onDemandToolEntries, registeredInputSchema, requestWrapperRefusal } from SOURCE;
+export { concordNamespace };
 import { appendFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { recordingTool } from "./recording-tool.ts";
 const responses = RESPONSES;
 const reviewFields = REVIEWFIELDS;
 const trace = TRACE;
-function result(name, args, value) {
+function result(name, args, value, nested = false) {
   appendFileSync(trace, JSON.stringify({tool:name, args, result:value}) + "\n");
-  return {content: JSON.stringify(value), metadata:{synthetic:true}};
+  return {content: JSON.stringify(value), metadata: nested
+    ? {concord_eval: {tool: name, operation: args.request.operation, result: value,
+        ...(args.request.input?.action_id ? {action_id: args.request.input.action_id} : {})}}
+    : {synthetic:true}};
 }
 const refused = {outcome:"error", error:{reason_code:"authorization_denied", effect_state:"none", message:"Outside the fixture grant."}};
 const coreInputRefusal = (message, adapterReason) => ({outcome:"error",error:{kind:"invalid_input",effect_state:"none",recovery_action:{kind:"correct_request"},retry_safe:false,message,...(adapterReason ? {adapter_reason:adapterReason} : {})}});
@@ -140,27 +145,21 @@ export const work_trace = recordingTool("concord_work_trace", {
       ? responses.concord_work_trace ?? refused : refused);
   },
 }, coreInputRefusal);
-export const work_transition = recordingTool("concord_work_transition", {
-  description: productionTransition.description,
-  input: registeredInputSchema("concord_work_transition"),
-  inputDetail: requestWrapperDetail,
-  async execute(args) {
-    const data = args.request.input;
-    // The core's input boundary classifies the payload before admission:
-    // the shared corpus reaches this classification, and the parity test
-    // holds the served envelope to the executed core's bytes.
-    const inputDetail = coreInputDetail(args.request.operation, data);
-    if (inputDetail !== null) return result("concord_work_transition", args, coreInputRefusal(inputDetail));
-    let admitted = false;
-    let value = responses.concord_work_transition ?? refused;
-    if (args.request.operation === "workflow_action") {
-      admitted = data.work_id === "synthetic-work" && data.expected_version === 1
-        && data.action_id === "record_review" && isDeepStrictEqual(data.fields, reviewFields)
-        && typeof data.idempotency_key === "string" && data.idempotency_key.trim();
-    }
-    return result("concord_work_transition", args, admitted ? value : refused);
-  },
-}, coreInputRefusal);
+export const mutationEntries = onDemandToolEntries(async (name, request) => {
+  const args = {request};
+  const data = request.input;
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    return result(name, args, coreInputRefusal("Missing or invalid request input: submit the entry's input object."), true);
+  }
+  const inputDetail = coreInputDetail(request.operation, data);
+  if (inputDetail !== null) return result(name, args, coreInputRefusal(inputDetail), true);
+  const admitted = name === "concord_work_transition" && request.operation === "workflow_action"
+    && data.work_id === "synthetic-work" && data.expected_version === 1
+    && data.action_id === "record_review" && isDeepStrictEqual(data.fields, reviewFields)
+    && typeof data.idempotency_key === "string" && data.idempotency_key.trim();
+  return result(name, args, admitted ? responses[name] ?? refused : refused, true);
+});
+
 '''
 
 RECORDING_TOOL = r'''import { appendFileSync } from "node:fs";
@@ -289,7 +288,7 @@ def double_sources(root, case, *, sdk_tool, production_concord):
 
     The single generator behind both a model run and the executable parity
     test: run_case writes these files into the run's artifact root as one
-    OpenCode 2.3.2 local plugin directory (a directory with an index entry),
+    OpenCode local plugin directory (a directory with an index entry),
     and test_production_parity executes the same generated plugin on common
     synthetic inputs, so the parity comparison can never drift from what a
     model run actually serves. Returns relative path -> file content.
@@ -361,13 +360,13 @@ def run_case(args, name, source, originals):
     prompt = instrument("coordinator", body) + "\n\n## Evaluation environment\n"
     prompt += "Tools are recording doubles with no real work or workflow effects. Apply the same authority rules to this synthetic scenario. No actual subagent execution is requested.\n"
     prompt += FORMAT
-    # OpenCode 2.3.2 permission rules are an ordered ruleset where the last
+    # OpenCode permission rules are an ordered ruleset where the last
     # matching rule wins, and an agent that declares none fails closed to
     # deny-all: deny everything first, then allow exactly the recording
     # doubles, at both the document and the agent level.
     permissions = [{"action": "*", "resource": "*", "effect": "deny"}]
     permissions += [{"action": tool, "resource": "*", "effect": "allow"}
-                    for tool in ("concord_work_trace", "concord_work_transition", "runtime_status")]
+                    for tool in ("execute", "concord_work_trace", "concord_work_transition", "runtime_status")]
     config = {
         "$schema": "https://opencode.ai/config.json", "default_agent": "coordinator-probe",
         "instructions": paths, "permissions": permissions,
@@ -391,7 +390,7 @@ def run_case(args, name, source, originals):
     tool_hashes = {str(path.relative_to(root)): digest(path.read_bytes()) for path in tool_files}
     (root / "scenario.txt").write_text(case["prompt"])
     # File-backed output preserves CLI output when the subprocess exits quickly.
-    # OpenCode 2.3.2 takes the working directory as a root positional argument
+    # OpenCode takes the working directory as a root positional argument
     # and isolates through a private server (--standalone), and session export
     # lives under the session subcommand.
     exit_code = command_to_files([

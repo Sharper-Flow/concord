@@ -43,7 +43,7 @@
 - **Scope:** Agent-surface Domain granularity, agent-surface law homing, and the registry migration
 - **Approval:** The operator approved this bounded decision objective in Concord work-2e8afff1f907a403561806e5; this record states the resulting decision.
 - **Related:** CD-0005, CD-0222 D2–D4 and D9, CD-0060 D1 and D4–D6, CD-0082, TS1–TS6, agent-result-envelope, and TS8–TS9
-- **Preserves:** One-home law, non-empty Domains, Git registry authority, the static generated agent surface, and demand-driven migration
+- **Preserves:** One-home law, non-empty Domains, Git registry authority, the generated agent surface, and demand-driven migration
 
 ## Context
 
@@ -94,7 +94,7 @@ The table assigns all forty pre-existing law records homed to `agent-surface`. A
 
 The five children are architectural and browse boundaries. They do not create one tool set per child, one adapter per child, or one manifest per child.
 
-The current generated manifest remains one static agent surface. The domain tools and later coordinator-only additions remain governed by TS1–TS6, agent-result-envelope, TS8–TS9 and CD-0042.
+The current generated manifest remains one agent surface. The domain tools and later coordinator-only additions remain governed by TS1–TS6, agent-result-envelope, TS8–TS9 and CD-0042.
 
 Cross-child work names the parent and affected children in its architecture binding. A leaf-specific change names only the child whose law or assumptions it can affect.
 

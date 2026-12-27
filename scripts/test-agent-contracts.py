@@ -424,10 +424,11 @@ class PublicationPinGenerationTests(unittest.TestCase):
     def test_pin_measures_the_production_publication(self):
         with unittest.mock.patch.object(generator.subprocess, "run") as run:
             names = self.NAMES
-            run.return_value.stdout = json.dumps({"total": 135199, "tools": {name: 10 for name in names}})
+            run.return_value.stdout = json.dumps({"total": 135199, "tools": {name: 10 for name in names}, "on_demand_namespace_bytes": 843})
             projection, table = generator.ts_publication_pin_projection(names)
         self.assertIn("export const PINNED_PUBLISHED_TOTAL_BYTES = 135199;", projection)
         self.assertEqual(set(json.loads(table)["tools"]), names)
+        self.assertEqual(json.loads(table)["on_demand_namespace_bytes"], 843)
         argv = run.call_args.args[0]
         self.assertEqual(argv[:2], ["bun", "-e"])
         self.assertIn("publishedRequestSchema(tool)", argv[2])
@@ -435,6 +436,14 @@ class PublicationPinGenerationTests(unittest.TestCase):
         self.assertIn("definition.input", argv[2])
         self.assertIn("Buffer.byteLength", argv[2])
         self.assertEqual(run.call_args.kwargs["cwd"], ROOT)
+
+    def test_on_demand_entries_refuse_collisions_between_operations_and_actions(self):
+        manifest = {"tools": [
+            {"id": "concord_work_define", "exposure": "on_demand", "operations": ["concord_work_define.complete"]},
+            {"id": "concord_work_transition", "exposure": "on_demand", "operations": ["concord_work_transition.workflow_action"]},
+        ]}
+        with self.assertRaisesRegex(ValueError, "duplicate Concord Code Mode entry: complete"):
+            generator.on_demand_entries(manifest, [{"action_id": "complete", "schema": "fixture"}])
 
     def test_pin_refuses_invalid_measurements(self):
         for measurement in ["0", "-1", "true", "1.5", '"135199"', "{}", "noise", '{"total": 1, "tools": {}}']:
@@ -820,10 +829,8 @@ class Ts2BudgetTests(unittest.TestCase):
         matches = re.findall(r"always_visible_tools: (\d+)", document)
         self.assertEqual(len(matches), 1, "TS2 must state the budget exactly once")
         declared = int(matches[0])
-        self.assertEqual(manifest["surface"]["tool_count"], declared,
-                         "manifest surface.tool_count disagrees with the TS2 budget")
-        self.assertEqual(len(manifest["tools"]), declared,
-                         "manifest tool list disagrees with the TS2 budget")
+        self.assertEqual(sum(tool["exposure"] == "direct" for tool in manifest["tools"]), declared,
+                         "manifest direct tool count disagrees with the TS2 budget")
 
 
 class CurrentSkillReferenceTests(unittest.TestCase):
@@ -1716,6 +1723,7 @@ class ProjectionAdmissionTests(unittest.TestCase):
             "spec_mandate_rule", "architecture_domain_rule", "law_modifies_rule")}
         teaching["action_rules"] = {}
         teaching["architecture_fields"] = {}
+        teaching["evidence_bindings"] = {}
         teaching["evidence_kinds"] = ["verification"]
         return json.dumps({
             "schema_version": "2.0", "actions": actions,

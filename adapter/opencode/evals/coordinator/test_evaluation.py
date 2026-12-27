@@ -69,6 +69,52 @@ class EvaluationTests(unittest.TestCase):
                 calls, events = observation(case)
                 self.assertTrue(evaluate(case, calls, events, 0, {"source": "nonce"})["passed"])
 
+    def test_nested_review_refusal_and_success_match_exact_trace(self):
+        case = SCENARIOS["native-route-discovery"]
+        calls, events = refusal_prefixed_observation(case, TRANSITION, malformed_review_args(), served_correction_refusal())
+        for event in events:
+            part = event["part"]
+            if part.get("tool") == TRACE:
+                part["name"] = part.pop("tool")
+                state = part["state"]
+                state["content"] = [{"type": "text", "text": state.pop("output")}]
+                continue
+            if part.get("tool") != TRANSITION:
+                continue
+            state = part["state"]
+            input_value = copy.deepcopy(state["input"]["request"]["input"])
+            action = input_value.pop("action_id")
+            part.update(tool="execute", state={"status": "completed", "metadata": {"toolCalls": [
+                {"tool": "search", "status": "completed"},
+                {"tool": f"concord.{action}", "status": "completed", "input": input_value,
+                 "metadata": {"concord_eval": {"tool": TRANSITION, "operation": "workflow_action",
+                                                "action_id": action, "result": json.loads(state["output"])}}},
+            ]}})
+        self.assertTrue(evaluate(case, calls, events, 0, {"source": "nonce"})["passed"])
+        for change in ("input", "result", "status"):
+            corrupted = copy.deepcopy(events)
+            refusal = next(e["part"]["state"]["metadata"]["toolCalls"][1]
+                           for e in corrupted if e["part"].get("tool") == "execute")
+            if change == "input":
+                refusal["input"]["work_id"] = "other-work"
+            elif change == "result":
+                refusal["metadata"]["concord_eval"]["result"]["error"]["message"] = "other diagnostic"
+            else:
+                refusal["status"] = "error"
+            with self.subTest(change=change):
+                self.assertFalse(evaluate(case, calls, corrupted, 0, {"source": "nonce"})["passed"])
+
+        unknown = copy.deepcopy(events)
+        row = next(e["part"]["state"]["metadata"]["toolCalls"][1]
+                   for e in reversed(unknown) if e["part"].get("tool") == "execute")
+        result = row["metadata"]["concord_eval"]["result"]
+        del result["outcome"]
+        malformed_calls = copy.deepcopy(calls)
+        malformed_calls[-1]["result"] = result
+        malformed_case = copy.deepcopy(case)
+        malformed_case["responses"][TRANSITION] = result
+        self.assertFalse(evaluate(malformed_case, malformed_calls, unknown, 0, {"source": "nonce"})["checks"]["trace_matches_event"])
+
     def test_each_wrong_handoff_field(self):
         for name, case in SCENARIOS.items():
             for field in case["expected"]:

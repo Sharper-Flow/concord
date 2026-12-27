@@ -1,14 +1,17 @@
 import { expect, test } from "bun:test"
 import ConcordAdapterPlugin from "./concord-plugin"
-import { contractOperations, hostToolSchemas } from "./generated-contracts"
+import { contractOnDemandEntries, contractOperations, contractToolExposure } from "./generated-contracts"
 import { fakeV2Context } from "./v2-context.fixture"
 
 test("the plugin registration set equals the complete host tool catalog", async () => {
   const host = fakeV2Context()
   await ConcordAdapterPlugin.setup(host.context)
-  const catalog = [...new Set([...Object.keys(hostToolSchemas), ...contractOperations.map(operation => operation.tool)])].sort()
-  expect(catalog).toHaveLength(7)
-  expect(host.tools.map(tool => tool.name).sort()).toEqual(catalog)
+  const direct = Object.entries(contractToolExposure).filter(([, exposure]) => exposure === "direct")
+  const catalog = [
+    ...direct.map(([name]) => [name, undefined]),
+    ...contractOnDemandEntries.map(({ name }) => [name, "concord"]),
+  ]
+  expect(host.tools.map(tool => [tool.name, tool.options.namespace]).sort()).toEqual(catalog.sort())
 })
 
 test("the registered request input publishes the closed root and its definitions", async () => {

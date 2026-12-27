@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import plugin from "./concord-plugin"
-import { contractOperations } from "./generated-contracts"
+import { contractOperations, workflowActionPublicVariants } from "./generated-contracts"
 import { fakeV2Context } from "./v2-context.fixture"
 
 test("the OpenCode entry exposes a v2 plugin object", () => {
@@ -15,17 +15,18 @@ test("setup registers the catalog through the v2 tool editor", async () => {
   await plugin.setup({
     location: { directory: "/synthetic/project" },
     tool: {
-      transform: async (transform: any) => transform({ add: (tool: any) => tools.push(tool) }),
+      transform: async (transform: any) => transform({ add: (tool: any) => tools.push(tool), namespace: () => {} }),
       hook: async (name: string, hook: any) => { toolHooks.push({ name, hook }) },
     },
     session: { hook: async (name: string) => { hooks.push(name) } },
   } as any)
 
-  expect(tools.map((tool) => tool.name).sort()).toEqual([...new Set(contractOperations.map((operation) => operation.tool))].sort())
-  expect(tools).toHaveLength(7)
-  for (const tool of tools) {
+  const direct = tools.filter((tool) => tool.options.codemode === false)
+  expect(direct.map((tool) => tool.name).sort()).toEqual([
+    "concord_domain", "concord_product_view", "concord_work_browse", "concord_work_trace",
+  ])
+  for (const tool of direct) {
     expect(tool.options).toEqual({ codemode: false })
-    expect(tool.namespace).toBeUndefined()
     expect(tool.input.required).toEqual(["request"])
     expect(typeof tool.execute).toBe("function")
   }
@@ -39,8 +40,6 @@ test("repeated setup registers independent tools", async () => {
   const first = fakeV2Context()
   const second = fakeV2Context()
   await Promise.all([plugin.setup(first.context), plugin.setup(second.context)])
-  expect(first.tools).toHaveLength(7)
-  expect(second.tools).toHaveLength(7)
   expect(first.tools.map(tool => tool.name)).toEqual(second.tools.map(tool => tool.name))
   expect(first.tools[0]).not.toBe(second.tools[0])
   const original = [...second.tools[0].input.required]
@@ -64,7 +63,7 @@ test("the context hook announces each agent switch once per session", async () =
   let contextHook: any
   await plugin.setup({
     location: { directory: "/synthetic/project" },
-    tool: { transform: async (transform: any) => transform({ add: () => {} }), hook: async () => {} },
+    tool: { transform: async (transform: any) => transform({ add: () => {}, namespace: () => {} }), hook: async () => {} },
     session: { hook: async (_name: string, hook: any) => { contextHook = hook } },
   } as any)
   const send = (sessionID: string, agent: string) => {
@@ -79,4 +78,33 @@ test("the context hook announces each agent switch once per session", async () =
   expect(switched[1].text).toContain("`first` to `second`")
   expect(send("v2-switch", "second")).toHaveLength(1)
   expect(send("v2-switch", "first")).toHaveLength(2)
+})
+
+
+test("mutation operations are discoverable as individual Concord entries", async () => {
+  const fixture = fakeV2Context()
+  await plugin.setup(fixture.context)
+  const expected = contractOperations.filter(operation => operation.kind === "mutation").flatMap(operation =>
+    operation.id === "concord_work_transition.workflow_action"
+      ? workflowActionPublicVariants.map(variant => [variant.action_id, operation.tool])
+      : [[operation.id.split(".")[1], operation.tool]],
+  )
+  const entries = fixture.tools.filter(tool => tool.options.codemode !== false)
+  expect(entries.map(tool => [tool.name, tool.options.permission]).sort()).toEqual(expected.sort())
+  expect(fixture.namespaces).toHaveLength(1)
+  expect(fixture.namespaces[0].name).toBe("concord")
+  expect(fixture.namespaces[0].description).toContain('search({ query: "concord.<name>", limit: 1 })')
+  for (const [name, canonicalTool] of expected) {
+    const entry = entries.find(tool => tool.name === name)
+    expect(entry.options).toEqual({
+      namespace: "concord",
+      permission: canonicalTool,
+      codemode: { input: expect.objectContaining({ properties: expect.any(Object) }) },
+    })
+    expect(entry.options.codemode.input).not.toEqual(entry.input)
+    expect(entry.input.additionalProperties).toBe(false)
+    for (const selector of ["request", "operation", "action_id"]) expect(entry.input.properties).not.toHaveProperty(selector)
+    expect(fixture.namespaces[0].description).toContain(name)
+  }
+  expect(Buffer.byteLength(fixture.namespaces[0].description)).toBeLessThanOrEqual(1100)
 })

@@ -35,25 +35,9 @@ def bounded_producer_stderr(detail: str) -> str:
         f"[producer stderr truncated: first {PRODUCER_STDERR_LIMIT} of {len(text)} characters]"
     )
 
-# The published request document is compact: local #/$defs references and
-# factored object unions (shared property constraints and required fields at
-# the union parent, empty declarations in each closed child, the workflow
-# actions grouped under their operation). Structural inspection needs the
-# legacy-effective view, so the emitted test helper resolves every reference
-# against the passed document and merges each union parent's type, required
-# set, property constraints, and closure back into its branches. This is a
-# plain string so the TypeScript braces never meet the f-string escaping.
 PUBLICATION_EXPANSION_HELPER = '''
-// expandedPublishedRequestSchema resolves the passed document's local
-// references and returns the legacy-effective branch view for structural
-// inspection only: one fully resolved closed branch per operation, and for
-// workflow_action one branch per action variant, with each factored union
-// parent's type, required set, property constraints, and closure merged back
-// into its branches. The argument is the compact published request document,
-// or the final hooked argument root whose root carries the request
-// definitions beside properties.request. Validation never runs on this view:
-// the published compact document and the final hooked root stay the admitted
-// inputs.
+// Expand a direct request's local references and factored unions for structural
+// inspection. Validation still runs on the registered argument root.
 export function expandedPublishedRequestSchema(published: unknown): unknown {
   const doc: Record<string, any> = published !== null && typeof published === "object" && !Array.isArray(published) ? published : {};
   const candidate: unknown = (doc.properties ?? {}).request;
@@ -115,51 +99,7 @@ export function expandedPublishedRequestSchema(published: unknown): unknown {
     }
     return result;
   };
-  const root: any = resolve(request);
-  if (!Array.isArray(root.oneOf)) return expandValue(root);
-  const branches: any[] = [];
-  for (const member of root.oneOf) {
-    const branch = conjunction(root, resolve(member));
-    const input = resolve(branch.properties?.input);
-    if (branch.properties?.operation?.const === "workflow_action" && input !== null && typeof input === "object" && Array.isArray(input.oneOf)) {
-      // The workflow_action union groups the action variants under one
-      // operation branch; the legacy view flattens it back to one request
-      // branch per action, restoring the branch description the factored
-      // form carries on each grouped variant.
-      for (const variant of input.oneOf) {
-        const mergedInput = expandValue(conjunction(input, resolve(variant)));
-        const flattened: Record<string, any> = { ...branch, properties: { ...branch.properties, input: mergedInput } };
-        if (flattened.description === undefined && typeof mergedInput.description === "string") {
-          flattened.description = mergedInput.description;
-          delete flattened.properties.input.description;
-        }
-        branches.push(flattened);
-      }
-      continue;
-    }
-    branches.push(expandValue(branch));
-  }
-  const body: Record<string, any> = {};
-  for (const [key, entry] of Object.entries(root)) {
-    if (key === "oneOf" || key === "$defs") continue;
-    body[key] = expandValue(entry);
-  }
-  body.oneOf = branches;
-  return body;
-}
-// actionFieldsBranches returns the expanded branch list of one action
-// variant's fields surface: every oneOf/anyOf branch when publication
-// factored the fields union, or the single flat object when the action
-// declares one closed shape. Structural inspection reads fields through this
-// helper so a branch-only field is checked where it lives, never through
-// the factored parent view that carries only the shared constraints.
-// Inspection only: the published compact document stays the admitted input.
-export function actionFieldsBranches(actionInput: unknown, fieldName: string = "fields"): any[] {
-  const fields = (actionInput as any)?.properties?.[fieldName];
-  if (fields === null || typeof fields !== "object" || Array.isArray(fields)) return [];
-  if (Array.isArray((fields as any).oneOf)) return (fields as any).oneOf;
-  if (Array.isArray((fields as any).anyOf)) return (fields as any).anyOf;
-  return [fields];
+  return expandValue(request);
 }
 '''
 
@@ -315,9 +255,9 @@ def load_workflow_action_contracts() -> tuple[list[dict], dict, dict, list[dict]
         if not isinstance(refs, list) or any(not isinstance(ref, str) or not ref for ref in refs) or len(set(refs)) != len(refs) or refs != sorted(refs):
             fail(f"workflow action contract projection {side} schema refs are not a sorted unique name list")
     teaching = projection["teaching"]
-    if set(teaching) != {"spec_mandate_rule", "architecture_domain_rule", "action_rules", "architecture_fields", "evidence_kinds", "law_modifies_rule"}:
+    if set(teaching) != {"spec_mandate_rule", "architecture_domain_rule", "action_rules", "architecture_fields", "evidence_kinds", "law_modifies_rule", "evidence_bindings"}:
         fail("workflow action contract projection carries no guard-owned teaching rules")
-    for rule in (value for key, value in teaching.items() if key not in {"action_rules", "architecture_fields", "evidence_kinds"}):
+    for rule in (value for key, value in teaching.items() if key not in {"action_rules", "architecture_fields", "evidence_kinds", "evidence_bindings"}):
         if not isinstance(rule, str) or not rule.strip():
             fail("a guard-owned teaching rule is empty")
     if not isinstance(teaching["action_rules"], dict) or any(not isinstance(key, str) or not key or not isinstance(value, str) or not value.strip() for key, value in teaching["action_rules"].items()):
@@ -329,7 +269,14 @@ def load_workflow_action_contracts() -> tuple[list[dict], dict, dict, list[dict]
     actions = projection["actions"]
     if not actions or len({action.get("id") for action in actions}) != len(actions):
         fail("workflow action contract projection has no unique actions")
-    unknown_rules = sorted(set(teaching["action_rules"]) - {action["id"] for action in actions})
+    evidence_bindings = teaching["evidence_bindings"]
+    if not isinstance(evidence_bindings, dict) or any(
+        not isinstance(rule, dict) or set(rule) != {"locator", "subject"}
+        or any(not isinstance(text, str) or not text.strip() for text in rule.values())
+        for rule in evidence_bindings.values()
+    ):
+        fail("evidence binding teaching is invalid")
+    unknown_rules = sorted((set(teaching["action_rules"]) | set(evidence_bindings)) - {action["id"] for action in actions})
     if unknown_rules:
         fail(f"action teaching rules name unknown actions: {', '.join(unknown_rules)}")
     for action in actions:
@@ -737,6 +684,14 @@ def project_workflow_action_schema(document: dict, actions: list[dict], teaching
         properties = copy.deepcopy(outer_properties)
         properties["action_id"] = {"type": "string", "const": action_id}
         required = list(common_required)
+        action_field_teaching = field_teaching
+        if binding := teaching["evidence_bindings"].get(action_id):
+            evidence = copy.deepcopy(defs["evidence"])
+            evidence["properties"]["locator"]["description"] = binding["locator"]
+            properties["evidence"]["items"] = evidence
+            action_field_teaching = field_teaching | {
+                "immutable_subject_ref": binding["subject"], "evidence_ref": binding["subject"],
+            }
         if action_id == "confirm_premise":
             # The envelope alternative is closed: fields is not a property of
             # this variant at all, so supplying it is a structural refusal.
@@ -746,7 +701,7 @@ def project_workflow_action_schema(document: dict, actions: list[dict], teaching
             payloads = [variant[payload_key] for variant in action["variants"]]
             branches = []
             for payload in payloads:
-                branch = workflow_payload_object_schema(payload, defs, field_teaching)
+                branch = workflow_payload_object_schema(payload, defs, action_field_teaching)
                 if branch not in branches:
                     branches.append(branch)
             field_object = closed_field_union(branches, defs, name)
@@ -888,7 +843,7 @@ def validate(manifest: dict) -> str:
     if len(tools) != expected_tools or len({t.get("id") for t in tools}) != expected_tools:
         fail(f"manifest must contain exactly {expected_tools} unique tools")
     for tool in tools:
-        if set(tool) != {"id", "description", "operations"} or not tool["operations"]:
+        if set(tool) != {"id", "description", "exposure", "operations"} or not tool["operations"]:
             fail(f"tool section is not closed: {tool.get('id')}")
     operations = manifest.get("operations", [])
     # The operation surface is closed: the manifest must enumerate the full
@@ -1024,10 +979,33 @@ def validate_host_manifest(manifest: dict, schema: dict) -> str:
     return "sha256:" + hashlib.sha256(canonical(manifest)).hexdigest()
 
 
+def on_demand_entries(manifest: dict, public_variants: list[dict]) -> list[dict]:
+    entries = []
+    names = set()
+    for tool in manifest["tools"]:
+        if tool["exposure"] != "on_demand":
+            continue
+        for operation_id in tool["operations"]:
+            operation = operation_id.split(".", 1)[1]
+            variants = public_variants if operation_id == "concord_work_transition.workflow_action" else [{"action_id": None}]
+            for variant in variants:
+                action = variant["action_id"]
+                name = action or operation
+                if name in names:
+                    fail(f"duplicate Concord Code Mode entry: {name}")
+                names.add(name)
+                entries.append({"name": name, "tool": tool["id"], "operation": operation, **(
+                    {"action_id": action, "schema": variant["schema"]} if action else {}
+                )})
+    return entries
+
+
 def ts_projection(manifest: dict, digest: str, host_manifest: dict, host_digest: str, public_variants: list[dict]) -> str:
     data = json.dumps(manifest["operations"], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     payload_defs = json.dumps(json.loads(PAYLOAD.read_text())["$defs"], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     variants = json.dumps(public_variants, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    entries = json.dumps(on_demand_entries(manifest, public_variants), separators=(",", ":"))
+    tools = json.dumps({t["id"]: t["exposure"] for t in manifest["tools"]}, separators=(",", ":"))
     host_schemas = {tool["name"]: tool["args"] for tool in host_manifest["tools"]}
     host_descriptions = {tool["name"]: tool["description"] for tool in host_manifest["tools"]}
     # Host projection preserves the authored declaration order: the published
@@ -1037,7 +1015,7 @@ def ts_projection(manifest: dict, digest: str, host_manifest: dict, host_digest:
     # untouched either way.
     host_data = json.dumps(host_schemas, ensure_ascii=False, sort_keys=False, separators=(",", ":"))
     description_data = json.dumps(host_descriptions, ensure_ascii=False, sort_keys=False, separators=(",", ":"))
-    return f'''// Code generated by scripts/generate-agent-contracts.py; DO NOT EDIT.\nexport const manifestDigest = "{digest}" as const;\nexport const maxEnvelopeBytes = 51200 as const;\nexport const contractOperations = {data} as const;\nexport const payloadSchemas = {payload_defs} as const;\n// One closed action-discriminated variant per workflow action, in registry\n// order. Host publication emits one closed branch per entry instead of a\n// merged union, so the published workflow_action input keeps each action's\n// exact requireds and fields from the same authored structure the core reads.\nexport const workflowActionPublicVariants = {variants} as const;\nexport const hostToolManifestDigest = "{host_digest}" as const;\nexport const hostToolDescriptions = {description_data} as const;\nexport const hostToolSchemas = {host_data} as const;\n'''
+    return f'''// Code generated by scripts/generate-agent-contracts.py; DO NOT EDIT.\nexport const manifestDigest = "{digest}" as const;\nexport const maxEnvelopeBytes = 51200 as const;\nexport const contractOperations = {data} as const;\nexport const contractToolExposure = {tools} as const;\nexport const contractOnDemandEntries = {entries} as const;\nexport const payloadSchemas = {payload_defs} as const;\n// One closed schema per Code Mode action entry, in registry order.\nexport const workflowActionPublicVariants = {variants} as const;\nexport const hostToolManifestDigest = "{host_digest}" as const;\nexport const hostToolDescriptions = {description_data} as const;\nexport const hostToolSchemas = {host_data} as const;\n'''
 
 def fixtures_projection(manifest: dict, public_variants: list[dict]) -> str:
     payload = json.loads(PAYLOAD.read_text())["$defs"]
@@ -1304,22 +1282,23 @@ PUBLICATION_BYTES_MARKER = "DO NOT EDIT; generated by scripts/generate-agent-con
 
 
 def publication_tool_names(manifest: dict, host_manifest: dict) -> set[str]:
-    return {entry["tool"] for entry in manifest["operations"]} | {entry["name"] for entry in host_manifest["tools"]}
+    return {tool["id"] for tool in manifest["tools"] if tool["exposure"] == "direct"} | {entry["name"] for entry in host_manifest["tools"]}
 
 
 def validate_publication_bytes(data: object, names: set[str]) -> None:
-    if (not isinstance(data, dict) or set(data) != {"_generated", "source_digest", "tools"}
+    if (not isinstance(data, dict) or set(data) != {"_generated", "source_digest", "tools", "on_demand_namespace_bytes"}
             or data["_generated"] != PUBLICATION_BYTES_MARKER
             or data["source_digest"] != publication_source_digest()
+            or type(data["on_demand_namespace_bytes"]) is not int or not 0 < data["on_demand_namespace_bytes"] <= 1100
             or not isinstance(data["tools"], dict) or set(data["tools"]) != names
             or any(type(value) is not int or value <= 0 for value in data["tools"].values())):
         fail("generated contract drift: contracts/agent-tool-publication-bytes.v1.json")
 
 
 def ts_publication_pin_projection(names: set[str]) -> tuple[str, str]:
-    script = '''import { contractOperations } from "./adapter/opencode/generated-contracts.ts";
+    script = '''import { contractToolExposure } from "./adapter/opencode/generated-contracts.ts";
 import * as adapter from "./adapter/opencode/concord.ts";
-const tools = [...new Set(contractOperations.map(operation => operation.tool))];
+const tools = Object.keys(contractToolExposure).filter(tool => contractToolExposure[tool] === "direct");
 const total = tools.reduce((sum, tool) => sum + Buffer.byteLength(JSON.stringify(adapter.publishedRequestSchema(tool)), "utf8"), 0);
 const definitions = Object.values(adapter).filter(value => value && typeof value === "object" && typeof value.name === "string");
 const bytes = Object.fromEntries(tools.map(name => {
@@ -1327,19 +1306,21 @@ const bytes = Object.fromEntries(tools.map(name => {
   if (!definition) throw new Error(`missing registered tool ${name}`);
   return [name, Buffer.byteLength(definition.description, "utf8") + Buffer.byteLength(JSON.stringify(definition.input), "utf8")];
 }));
-console.log(JSON.stringify({total, tools: bytes}));'''
+const on_demand_namespace_bytes = Buffer.byteLength(adapter.concordNamespace.description, "utf8");
+console.log(JSON.stringify({total, tools: bytes, on_demand_namespace_bytes}));'''
     measured = subprocess.run(
         ["bun", "-e", script], cwd=ROOT, text=True,
         capture_output=True, check=True, timeout=30,
     )
     data = json.loads(measured.stdout)
-    if not isinstance(data, dict) or set(data) != {"total", "tools"}:
+    if not isinstance(data, dict) or set(data) != {"total", "tools", "on_demand_namespace_bytes"}:
         fail("invalid published request measurement")
     total = data["total"]
     if type(total) is not int or total <= 0:
         fail("published request measurement must be a positive UTF-8 byte count")
     table = {"_generated": PUBLICATION_BYTES_MARKER,
-             "source_digest": publication_source_digest(), "tools": data["tools"]}
+             "source_digest": publication_source_digest(), "tools": data["tools"],
+             "on_demand_namespace_bytes": data["on_demand_namespace_bytes"]}
     validate_publication_bytes(table, names)
     return (f"\nexport const PINNED_PUBLISHED_TOTAL_BYTES = {total};\n",
             json.dumps(table, ensure_ascii=False, indent=2, sort_keys=True) + "\n")

@@ -2,6 +2,11 @@
 
 This guide explains what each of Concord's agent tools does and why it exists. It is not law: the [generated agent tool surface](.concord/docs/generated-agent-tool-surface.md) is the authority for the operation list. For command-line commands, run `concord --help`.
 
+The four read tools are direct. For a mutation, use
+`search({ query: "concord.<name>", limit: 1 })`, where `<name>` is the operation
+name or workflow action ID. The tables use canonical contract names; the
+on-demand entry takes the input without those selectors.
+
 ## Why these tools exist
 
 Concord groups repeated agent jobs by intent rather than turning every storage operation or command into a tool. A closed, focused surface avoids both a sprawling catalog and a generic dispatcher that crosses authority or recovery boundaries. The [Product vision](.concord/docs/product-vision.md) sets these goals:

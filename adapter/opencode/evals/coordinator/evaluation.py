@@ -1,5 +1,7 @@
 """Deterministic assertions over actual coordinator events and recording tools."""
 
+import json
+
 from capture_evaluation import (answer_json, json_object,
                                 strict_output, structural_equal, terminal_answer)
 from scenarios import TRANSITION, WORK, TRACE, RUNTIME, REVIEW_FIELDS, runtime_response
@@ -182,8 +184,49 @@ def served_correction_step(calls, case, required):
     return i
 
 
+def recorded_tool_parts(events):
+    """Expose direct calls and Code Mode rows at the same comparison boundary."""
+    for event in events:
+        if event.get("type") != "tool_use":
+            continue
+        part = event.get("part", {})
+        name = part.get("tool", part.get("name"))
+        state = part.get("state", {})
+        if name != "execute":
+            if "output" not in state and isinstance(state.get("content"), list):
+                output = "\n".join(item.get("text", "") for item in state["content"] if item.get("type") == "text")
+                state = {**state, "output": output}
+            yield {**part, "tool": name, "state": state}
+            continue
+        if state.get("status") != "completed":
+            yield {**part, "tool": name}
+            continue
+        for row in (state.get("metadata") or {}).get("toolCalls", []):
+            name = row.get("tool", "")
+            if name == "search":
+                continue
+            metadata = (row.get("metadata") or {}).get("concord_eval") or {}
+            operation = metadata.get("operation")
+            action = metadata.get("action_id")
+            input_value = row.get("input")
+            if not name.startswith("concord.") or name.removeprefix("concord.") != (action or operation) or not metadata.get("tool"):
+                yield {"tool": name, "state": {"status": "error"}}
+                continue
+            result = metadata.get("result")
+            status = row.get("status")
+            if status == "completed" and (not isinstance(result, dict) or result.get("outcome") not in ("ok", "error")):
+                status = "unknown"
+            if action and isinstance(input_value, dict):
+                input_value = {**input_value, "action_id": action}
+            yield {"tool": metadata["tool"], "state": {
+                "status": status,
+                "input": {"request": {"operation": operation, "input": input_value}},
+                "output": json.dumps(result),
+            }}
+
+
 def evaluate(case, calls, events, exit_code, receipts):
-    parts = [event.get("part", {}) for event in events if event.get("type") == "tool_use"]
+    parts = list(recorded_tool_parts(events))
     required = case.get("required", [])
     sequence = [part.get("tool") for part in parts]
     log_sequence = [call.get("tool") for call in calls]

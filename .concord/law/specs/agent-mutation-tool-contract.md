@@ -45,7 +45,7 @@ TS1's mutation jobs need a bounded mutation surface. The binding inputs are
 the accepted PM3 through PM6 and compaction-retention-policy domain operations, TS1 jobs and scenarios, TS2
 budget and granularity, the TS3 read surface, and the capability-placement
 native-authority rule. This record fixes the
-always-visible mutation tools, their operation tables, the batch boundary,
+on-demand mutation tools, their operation tables, the batch boundary,
 and the inline-versus-durable execution rule. CD-0222 requires typed
 architecture binding for Product-changing work; CD-0213 removes planning writes; CD-0042 makes the
 generated manifest the only pre-go-live surface identity.
@@ -68,7 +68,9 @@ record scenario mapping including the native-run evidence law, rejected
 shapes, and falsifiers, and carry no obligation.
 ## 1. Decision
 
-Concord exposes these always-visible mutation tools. The
+Concord exposes these mutation tools through OpenCode’s own discovery. Each
+entry presents one operation, or one action of `workflow_action`, and is not a
+new tool or alias. A role denied a mutation tool cannot find or call its entries. The
 [generated manifest](../../../contracts/agent-tool-surface.v1.json) owns the tool count
 and the operation set; a difference from this record is a fault in this record.
 
@@ -80,9 +82,9 @@ and the operation set; a difference from this record is a fault in this record.
 3. `concord_work_relate` — change work membership or typed work relations while
     preserving graph invariants.
 
-Together with TS3's read tools, these stay within the cap that
-[TS2 §1](agent-tool-surface-budget.md#1-decision) sets. The count follows the accepted boundaries; it is not a target
-that permits collapsing future authority or consequence boundaries.
+The mutation tools do not count toward the always-visible cap in
+[TS2 §1](agent-tool-surface-budget.md#1-decision). Exposure does not permit
+collapsing authority or consequence boundaries.
 
 External native authorities—GitHub, CI, databases, cloud providers, service
 managers, and git itself—retain execution authority. Concord records work intent,

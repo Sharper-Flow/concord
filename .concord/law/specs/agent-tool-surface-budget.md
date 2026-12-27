@@ -50,7 +50,7 @@ any candidate surface must pass.
 ## Contract
 
 The binding contract is sections 1 through 3 and 5: the budget decision and
-the static-surface rule, the granularity rule with its sharing conditions
+the exposure rule, the granularity rule with its sharing conditions
 and mandatory split boundaries, the budget accounting that counts every
 always-visible schema, and the selection rule for comparing candidates.
 Section 4 records the candidate comparison; sections 6 through 8 record
@@ -63,20 +63,20 @@ Business grouping belongs to Linear through the Linear MCP server.
 `concord_domain` owns Domain navigation and detail intents. Product law is the
 committed law folder, not a knowledge tool
 ([law-folder-authority](../constitution/law-folder-authority.md)).
-Current count: `always_visible_tools: 7`. The canonical machine-readable count is the
-generated manifest's `surface.tool_count`
-([`contracts/agent-tool-surface.v1.json`](../../../contracts/agent-tool-surface.v1.json)),
-and `scripts/test-agent-contracts.py` fails if this document and the manifest
-disagree.
+Current count: `always_visible_tools: 4`. The
+[generated manifest](../../../contracts/agent-tool-surface.v1.json) defines seven
+tools and their operations. Only tools with `exposure: direct` count toward the
+always-visible cap. `scripts/test-agent-contracts.py` checks the count against
+that manifest's direct tools.
 
 The cap is a Concord governance constraint derived from TS1's evidenced job
 families and the explicit need to avoid both CRUD explosion and mega-dispatch. It
 is not asserted as a universal model limit across models, schemas, or tasks.
 
-The current surface is **static and deterministic**. No catalog, tool-search, or
-dynamic-discovery meta-tool is added. A future discovery proposal would require a
-named deterministic failure and TS8/TS9 evidence for its own selection, context,
-latency, and schema cost.
+OpenCode's own discovery loads tools with `exposure: on_demand`. Concord adds no
+search or catalog tool. An entry presents one existing operation or workflow
+action; it is not a new Concord tool or alias. A role denied a tool cannot find
+or call its entries.
 
 ## 2. Granularity rule
 
@@ -125,7 +125,8 @@ bounds when later decisions expose them.
 TS2 sets no absolute token number before TS3–TS6 and agent-result-envelope define concrete schemas and the
 chosen clients/tokenizers can measure them. Every candidate must record:
 
-- total always-visible schema tokens and bytes;
+- always-visible schema tokens and bytes, including the namespace description
+  for any role granted an on-demand tool, but not the on-demand input schemas;
 - per-tool description and input-schema size;
 - fields unused in each TS1 scenario;
 - output bytes and follow-up calls per completed job; and
@@ -143,7 +144,7 @@ recovery boundaries into one tool to save prompt tokens is a failure.
 | **Two mega-tools** | One generic query dispatcher and one generic mutation dispatcher. | Minimizes count but combines unrelated intents, approvals, authorities, recovery, and result shapes; conditional schemas become prose. | **Rejected.** |
 | **One tool per TS1 job** | Seven tools mirroring the current TS1 jobs. | Useful comparison baseline, but assumes an end-to-end evaluation job always equals one callable boundary. AJ1 combines several read intents; AJ8 spans native operations and durable status. | **Not binding.** Evaluate, but do not force 1:1 mapping. |
 | **Domain-intent surface** | A single-digit set of cohesive read, mutation, and operation families; closed typed variants where the granularity rule permits. | Preserves TS1 outcomes while allowing TS3/TS4 to merge always-chained reads and split distinct consequence boundaries. | **Selected rule.** Exact map remains TS3/TS4. |
-| **Progressive discovery first** | Small meta-surface searches or loads additional domain tools. | Solves a scale problem Concord does not yet have; adds a meta-selection step before evidence. | **Rejected for the current path.** Reconsider only through TS8/TS9. |
+| **Host discovery for mutations** | Direct reads; OpenCode discovers individual mutation operations and workflow actions. | Reads remain immediately available; mutation schemas enter context when requested. | **Selected exposure.** Concord adds no discovery tool. |
 
 ## 5. Candidate evaluation
 
@@ -215,9 +216,9 @@ Reopen TS2 when:
 - two tools are always chained and a merged candidate improves outcomes without
   crossing a required split boundary;
 - measured schema/context cost causes failures despite correct job boundaries;
-- a growing accepted surface makes static exposure materially worse than measured
-  progressive discovery; or
-- a supported client cannot expose the accepted static surface without changing
+- measured results show that a tool’s declared `direct` or `on_demand` exposure
+  is worse than the alternative; or
+- a supported client cannot provide a tool’s declared exposure without changing
   its semantics.
 
 Any expansion, split, merge, discovery layer, or alias after launch follows TS8/TS9;
@@ -229,7 +230,7 @@ The budget's authority is structural in both directions: the generator refuses
 any manifest whose `surface.tool_count`
 disagrees with its actual tool list, and
 `scripts/test-agent-contracts.py` fails when this document's
-`always_visible_tools` value disagrees with the manifest. A future
+`always_visible_tools` value disagrees with the manifest's direct count. A future
 expansion must amend this record, the manifest, and the generated artifacts
 in one change, with the TS8 evidence, or CI fails.
 
@@ -237,12 +238,12 @@ in one change, with the TS8 evidence, or CI fails.
 
 - Given the generated manifest
   When its surface is counted
-  Then the always-visible tool count equals the budget this record
-  declares, and every tool in the manifest is counted.
+  Then the always-visible tool count equals the number of manifest tools with
+  `exposure: direct` and does not exceed the cap.
 
 - Given a tool section in the manifest
   When it is validated
-  Then it is closed — identifier, description, and declared operations
+  Then it is closed — identifier, description, exposure, and declared operations
   only — and every declared operation exists exactly once.
 
 - Given any tool or operation entry
@@ -259,6 +260,6 @@ in one change, with the TS8 evidence, or CI fails.
 - `scripts/check-json.py` runs the generator, which validates the current tool
   count, unique tool IDs, closed tool sections, operation-set coverage and
   alias rejection.
-- Review compares the document count with the manifest count and tool list.
+- Review compares the document count with the manifest’s direct tool count.
 - Criterion 4 requires review of a candidate against each mandatory split
   boundary; passing a scenario alone does not establish that judgment.

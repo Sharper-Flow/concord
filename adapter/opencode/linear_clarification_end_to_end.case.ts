@@ -7,7 +7,7 @@ import ConcordAdapterPlugin from "./concord-plugin"
 import { configureConcordAdapter } from "./concord"
 import { configureCoreBinary } from "./core-runtime"
 import { payloadSchemas } from "./generated-contracts"
-import { fakeV2Context } from "./v2-context.fixture"
+import { fakeV2Context, invokeRegisteredConcordTool } from "./v2-context.fixture"
 
 requireOwnedFixtureRun()
 
@@ -100,7 +100,7 @@ if (!process.env.TEST_CONCORD_TICKET_CASE || new RegExp(process.env.TEST_CONCORD
   const context: Omit<Parameters<typeof import("./concord").product_view.execute>[1], "sessionDirectory"> =
     { sessionID, messageID: "message-1", agent: "Concord", signal: new AbortController().signal }
   const invoke = async (tool: string, operation: string, input: JSONRecord) => {
-    const output = await fake.tools.find((entry) => entry.name === tool).execute({ request: { operation, input } }, context)
+    const output = await invokeRegisteredConcordTool(fake.tools, tool, { operation, input }, context)
     const result = JSON.parse(output.content.split("\n")[0])
     expect(result.outcome, `${tool}.${operation}: ${JSON.stringify(result)}`).toBe("ok")
     return result

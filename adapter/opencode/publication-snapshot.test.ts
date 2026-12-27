@@ -1,23 +1,12 @@
 import { test, expect } from "bun:test"
 import fs from "node:fs"
 import path from "node:path"
-import { contractOperations, hostToolSchemas, workflowActionPublicVariants } from "./generated-contracts"
+import { contractOperations, contractToolExposure, hostToolSchemas } from "./generated-contracts"
 import { expandedPublishedRequestSchema, PINNED_PUBLISHED_TOTAL_BYTES } from "./generated-contract-tests"
 
 const adapter = await import("./concord")
 
-// The published surface is deterministic: `publishedRequestSchema` is the
-// same production function used by the registered input schema.
-// Publication is compact: one branch per operation with the
-// workflow actions grouped under their operation, local `#/$defs/`
-// references, and factored unions; `expandedPublishedRequestSchema` resolves
-// that document for structural inspection. `registeredInputSchema` hoists
-// the definitions onto the final registered argument root the host hands the
-// provider. Two publications of one tool are byte-identical, branch order
-// follows the contract operations and the registry action order, and the
-// published size is pinned in UTF-8 bytes so a size regression is a visible
-// test change, not silent drift.
-const tools = [...new Set(contractOperations.map((operation: any) => operation.tool))]
+const tools = Object.keys(contractToolExposure).filter(name => (contractToolExposure as Record<string, string>)[name] === "direct")
 // Repository regression budget for both measured populations, not a provider limit.
 const SCHEMA_REGRESSION_BUDGET = 165_000
 
@@ -62,33 +51,16 @@ test("the compact publication stays a self-contained local-reference document", 
     }
     walk(schema)
     expect(refs, tool).toBeGreaterThan(0)
-    // One compact branch per operation: action variants share the single
-    // workflow_action branch.
     const toolOperations = contractOperations.filter((operation: any) => operation.tool === tool)
     expect(schema.oneOf, tool).toHaveLength(toolOperations.length)
   }
 })
 
-test("publication branch order follows contract order then registry action order", () => {
+test("direct publication branch order follows contract order", () => {
   for (const tool of tools) {
-    const schema: any = adapter.publishedRequestSchema(tool)
-    const expected: string[] = contractOperations
-      .filter((operation: any) => operation.tool === tool)
-      .flatMap((operation: any) => {
-        const name = operation.id.slice(operation.id.indexOf(".") + 1)
-        if (name !== "workflow_action") return [name]
-        return workflowActionPublicVariants.map((variant) => `workflow_action:${variant.action_id}`)
-      })
-    // The grouped action union flattens back to one branch per action, in
-    // the compact document's own order: factoring may regroup, never
-    // reorder.
-    const expanded: any = expandedPublishedRequestSchema(schema)
-    const published: string[] = expanded.oneOf.map((branch: any) =>
-      branch.properties.operation.const === "workflow_action" && branch.properties.input.properties.action_id?.const
-        ? `workflow_action:${branch.properties.input.properties.action_id.const}`
-        : branch.properties.operation.const,
-    )
-    expect(published, tool).toEqual(expected)
+    const expected = contractOperations.filter(operation => operation.tool === tool).map(operation => operation.id.split(".")[1])
+    const expanded: any = expandedPublishedRequestSchema(adapter.publishedRequestSchema(tool))
+    expect(expanded.oneOf.map((branch: any) => branch.properties.operation.const), tool).toEqual(expected)
   }
 })
 
@@ -109,7 +81,7 @@ test("published byte sizes are pinned in UTF-8 bytes", () => {
 // Registered request tools publish through the production input schema,
 // with definitions hoisted to the argument root. Both identified populations must stay below the
 // serving budget.
-test("all registered parameter schemas stay below the serving budget", async () => {
+test("direct registered parameter schemas stay below the serving budget", async () => {
   const registered = new Map<string, number>()
   for (const tool of tools) {
     const input = adapter.registeredInputSchema(tool)

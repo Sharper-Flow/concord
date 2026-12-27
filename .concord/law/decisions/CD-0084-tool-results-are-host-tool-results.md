@@ -41,14 +41,21 @@ Every tool export returns one value satisfying `Tool.Result`. The adapter treats
 the host declaration as binding, not advisory. No export returns a domain
 object to the host.
 
-### D2. The envelope travels as JSON text, and `content` is its only carrier
+### D2. Content is the only authoritative envelope
 
-`content` carries `JSON.stringify(envelope)`. Nothing is dropped, summarized, or
-reordered. `metadata` carries no copy of the envelope, so the result has one
-carrier and one parse: a reader never has to decide which of two copies is
-current, and the payload is not doubled against the host's byte ceiling. The
-result has no `output` key and `metadata` never contains `truncated`: the host
-skips its output bound for any result whose `metadata.truncated` is set
+The adapter puts `JSON.stringify(envelope)` in `content` without dropping,
+summarizing, or reordering any part of the settled envelope. A consumer that
+needs the result parses `content`.
+
+For host-side measurement, `metadata` may carry only `tool`, `operation`,
+`outcome`, and, for an error, an `error` object with `kind`, `message` (when
+present), and `effect_state`. The adapter derives these fields from the same
+settled envelope it serializes. OpenCode records a refused nested Code Mode call
+as completed and retains no output for it, so measurement needs the outcome
+and refusal fields to distinguish a refusal from success.
+
+The result has no `output` key, and `metadata` never contains `truncated`. The
+host skips its output bound when `metadata.truncated` is set
 ([source](https://github.com/anomalyco/opencode/blob/6f0514052a3c859894ad01bb14cc14dda1e44b96/packages/core/src/tool-output.ts#L76)).
 
 The adapter does not render prose for the model. A rendered summary would move
@@ -123,9 +130,9 @@ cast would have removed the last signal that the surface did not work.
 It reads better and costs fewer tokens, but it makes the adapter decide what
 the model learns about a core result.
 
-**Carrying the envelope object on `metadata` as well.** Rejected because a
-second copy serves no reader the parsed `content` does not, and two copies of
-one result can disagree once either path gains handling.
+**Carrying a second full envelope in `metadata`.** Rejected because two full
+copies can disagree and consume the host's byte budget without improving
+measurement.
 
 **Truncating an oversize envelope to the ceiling.** Rejected because a cut
 envelope is invalid JSON that still looks like a result. D4 substitutes a valid

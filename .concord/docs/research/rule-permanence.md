@@ -61,7 +61,7 @@ its own:
    consent to reserve every clause in each file. The converse is also false:
    [CD-0243](../../law/decisions/CD-0243-four-roles-and-six-operator-approval-classes.md)
    is `derived`, yet reserves approval of any change to the approval boundary.
-3. **Shipped text.** [Shared change instructions](../../instructions/change.md)
+3. **Shipped text.** [Shared change instructions](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/change.md)
    lead with the effects that need operator approval, then let an agent replace
    obstructing law within assigned scope. They do not say which rules are
    lasting. The [primary role](../../roles/concord.md)

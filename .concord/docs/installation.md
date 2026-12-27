@@ -46,6 +46,12 @@ ${XDG_DATA_HOME:-$HOME/.local/share}/concord/v0.1.0/
 ├── agents/
 ├── bin/concord
 ├── instructions/
+│   ├── evidence.md
+│   ├── voice.md
+│   └── editing/
+│       ├── change.md
+│       ├── completion.md
+│       └── repository-mode.md
 └── skills/
 ```
 
@@ -121,14 +127,18 @@ The release ships generated primary profiles, native step helpers and read-only 
 directory and the shared conduct corpus in its instructions directory. The
 installer owns these assets and registers the corpus through an absolute
 `current/instructions/*.md` pointer in each linked project's OpenCode
-configuration. It does not copy Concord's source documentation into the adopting
-Product.
+configuration. The glob loads only the top-level Markdown files. The editing
+sources ship under `current/instructions/editing/`, outside that glob. The
+generated profiles for Concord, implement, design and review include change and
+completion conduct; only Concord includes repository-mode conduct. Other agents
+read the editing sources before changing, committing or pushing files. The
+installer does not copy Concord's source documentation into the adopting Product.
 
 | Requirement | Canonical owner and authority | Applicability and delivery |
 |---|---|---|
 | Planning through Linear MCP | [CD-0213](../law/decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md) | Reusable across Products; the generated primary states the operative planning rule. |
 | Source-edit boundary | [CD-0220](../law/decisions/CD-0220-repository-authoring-follows-approved-scope.md) | Approved scope and law-change authority remain distinct from host tool permission. |
-| Committed-content conduct | [Shared conduct](../instructions/change.md) under [CD-0063](../law/decisions/CD-0063-shipped-operator-conduct-rules.md) | Loaded from the installed corpus, not inferred from a Product-relative filename. |
+| Committed-content conduct | [Editing conduct](../instructions/editing/change.md) under [CD-0063](../law/decisions/CD-0063-shipped-operator-conduct-rules.md) | Projected into editing profiles, or read from the installed editing folder; never inferred from a Product-relative filename. |
 | Concord repository engineering | [Concord's AGENTS.md](../../AGENTS.md) and the explicitly Concord-specific item 2 in [development authority](../law/specs/managed-development-authority.md#preserved-boundaries) | Repository instruction, not part of the shipped conduct corpus. Other boundaries keep their stated scope. |
 | An adopting Product's law and facts | That Product's canonical knowledge home | Product-scoped knowledge reads and declared reading sources; not inherited from Concord's source checkout. |
 
@@ -140,7 +150,7 @@ scope. The coordinator supplies native Task assignments; Concord does not
 package or attest subagent prompts.
 
 Intentional user instruction entries continue to load alongside the installed
-corpus. A local `.concord/instructions/change.md` is not the shipped rule merely
+corpus. A local `.concord/instructions/editing/change.md` is not the shipped rule merely
 because its name matches; it loads only through a supported instruction entry.
 
 ### Customize agents without editing shipped files

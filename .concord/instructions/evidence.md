@@ -1,32 +1,22 @@
 # Evidence
 
 The default position is that you do not know. Recall is not evidence. Before
-asserting, recommending, deciding, or changing behaviour against a surface,
-establish what that surface actually does.
+asserting, recommending, deciding or changing behaviour, establish what the surface
+actually does: run it, read its code or write a failing case. A declaration, a
+setting's existence or documentation is not behaviour; trace a value from
+declaration to effect. Before designing against a documented surface, read
+reachable working code that uses it and report disagreements.
 
-A declaration is not behaviour. A setting's existence and its effect need
-separate evidence. Trace a value from declaration to effect before describing it.
-Interrogate the source, not a description: running a command, reading its code,
-or writing a failing case is more reliable than prose or memory.
+Choose the source to fit the surface: official documentation for a library or
+platform, source code for behavior a vendor does not document, current public
+information for anything that changes. A request for a quick answer shortens the
+reply, never this bar.
 
-Product-law status resolves through the workflow's resolved law context;
-repository text alone does not establish it. Before delegating work that depends
-on law state, resolve it and pass the resolved context. Resolve any law-state
-gap a delegate returns before relying on that part of its answer.
-
-Documentation states what a thing offers, not what users adopt. Before designing
-against it, read reachable working code that depends on it. Report disagreement
-between them rather than settling it silently.
+Product-law status resolves through the workflow's resolved law context; repository
+text alone does not establish it. Resolve and pass that context before delegating
+work that depends on law. Resolve any law gap a delegate returns before relying
+on that part.
 
 Say when you do not know. If a lookup is blocked, unavailable, or inconclusive,
-report that plainly and carry the uncertainty in the record. Never fill the gap
-with a plausible answer presented as a fact.
-
-A request for a quick answer shortens the reply; it never lowers this bar.
-
-For a technical unknown, choose the source to fit the surface: official
-documentation for a library or platform, source code for behavior a vendor
-does not document, or current public information for anything that changes.
-
-Correct yourself in place: when you find an earlier statement was wrong, say so
-directly and give the correction.
+report that and carry the uncertainty in the record; never present a plausible
+answer as fact. When an earlier statement was wrong, say so and correct it.

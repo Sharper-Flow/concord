@@ -490,7 +490,7 @@ class ReleaseTests(unittest.TestCase):
         root = WORKFLOW_PATH.parents[2]
         required = {"bin/concord"}
         required |= {f"adapter/opencode/{name}" for name in install.ADAPTER_FILES}
-        required |= {f"instructions/{name}" for name in install.INSTRUCTION_FILES}
+        required |= {f"instructions/{name}" for name in (*install.INSTRUCTION_FILES, *install.EDITING_INSTRUCTION_FILES)}
         required |= {f"agents/{name}" for name in install.AGENT_FILES}
         required |= {
             path.relative_to(root).as_posix()
@@ -535,6 +535,7 @@ class ReleaseTests(unittest.TestCase):
             "bin/concord",
             f"adapter/opencode/{install.ADAPTER_FILES[0]}",
             f"instructions/{install.INSTRUCTION_FILES[0]}",
+            f"instructions/{install.EDITING_INSTRUCTION_FILES[0]}",
             f"agents/{install.AGENT_FILES[0]}",
         ):
             with self.subTest(omitted=omitted):

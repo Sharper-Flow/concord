@@ -127,14 +127,12 @@ ADAPTER_FILES = (
     "release-entry.ts",
     "shell-check.ts",
 )
-INSTRUCTION_FILES = (
-    "change.md",
-    "completion.md",
-    "continuation.md",
-    "evidence.md",
-    "records.md",
-    "repository-mode.md",
-    "voice.md",
+# Only top-level Markdown matches the project instruction registration.
+INSTRUCTION_FILES = ("evidence.md", "voice.md")
+EDITING_INSTRUCTION_FILES = (
+    "editing/change.md",
+    "editing/completion.md",
+    "editing/repository-mode.md",
 )
 AGENT_FILES = (
     "concord-explore.md",

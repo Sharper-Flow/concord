@@ -569,23 +569,24 @@ class GuidanceFixtureTests(unittest.TestCase):
         return (self.ROOT / ".opencode" / "agents" / "Concord.md").read_text()
 
     def test_coordinator_allows_no_effect_correction_without_label_gate(self):
-        # The coordinator's no-effect resend and denial rules live in the
-        # shipped continuation instruction.
-        text = " ".join((self.ROOT / ".concord" / "instructions" / "continuation.md").read_text().split())
-        self.assertIn("When a refusal reports `effect_state: none`", text)
+        # Refusal recovery lives in the executing primary's shipped profile.
+        text = " ".join(self.guidance().split("## Continuing work", 1)[1].split())
+        self.assertIn("When it reports `effect_state: none`", text)
         self.assertIn("whatever its `recovery_action`", text)
         self.assertIn("within unchanged authority and approved scope", text)
-        self.assertIn("Never change arguments, split operations, or retry to evade an operator denial", text)
-        self.assertIn("If an effect is possible or unknown, reconcile it before resending", text)
-        self.assertIn("a later no-effect refusal does not clear that uncertainty", text)
+        self.assertIn("change arguments, split operations, retry or open a fresh attempt to evade a refusal, denial or authority boundary", text)
+        self.assertIn("effect is possible or unknown, reconcile it before resending", text)
+        self.assertIn("a later no-effect refusal does not clear that doubt", text)
 
     def test_shipped_guidance_matches_its_owned_sources(self):
-        # The generated body is the role source followed by the primary conduct
-        # the generator appends for primary profiles.
-        roles = self.ROOT / ".concord" / "roles"
-        expected = "\n\n".join(
-            (roles / name).read_text().strip() for name in ("concord.md", "primary-conduct.md")
-        )
+        source = self.ROOT / ".concord"
+        expected = "\n\n".join((source / name).read_text().strip() for name in (
+            "roles/concord.md",
+            "roles/primary-conduct.md",
+            "instructions/editing/change.md",
+            "instructions/editing/completion.md",
+            "instructions/editing/repository-mode.md",
+        ))
         self.assertEqual(self.guidance().split("\n---\n", 1)[1].strip(), expected)
 
 

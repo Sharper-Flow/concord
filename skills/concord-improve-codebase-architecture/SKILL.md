@@ -1,6 +1,6 @@
 ---
 name: concord-improve-codebase-architecture
-description: Scan a codebase for shallow modules and structural friction, rank improvement candidates, and recommend where to start.
+description: Scan a codebase for shallow modules and friction, rank improvement candidates and recommend where to start.
 ---
 
 # Improve codebase architecture

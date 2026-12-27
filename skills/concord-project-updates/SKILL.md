@@ -1,6 +1,6 @@
 ---
 name: concord-project-updates
-description: Use when writing or editing a Linear project description or status update for coordination across delivery streams.
+description: Use when writing or editing a Linear project description or status update.
 ---
 
 # Project updates
@@ -13,8 +13,8 @@ Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.c
 
 ## Linear records: writing and placement
 
-Follow `records.md` and the primary profile's conduct for the Linear writing standard and
-placement.
+Follow `concord-ticket-writing` ("Write for people") for the Linear writing
+standard and placement.
 
 ### Example: whole-project progress
 

@@ -1,6 +1,6 @@
 ---
 name: concord-review
-description: Review a change or a completed implementation step against the repository's documented standards and the ticket's end state or plan. Use for intermediate step review, branch or pull-request review, and the final clean review before delivery.
+description: Review a change, branch, pull request or completed implementation step against repository standards and the ticket's end state or plan, including the final review before delivery.
 ---
 
 # Review

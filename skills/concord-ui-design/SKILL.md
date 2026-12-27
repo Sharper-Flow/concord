@@ -1,6 +1,6 @@
 ---
 name: concord-ui-design
-description: Design or verify a visual UI or UX change, wireframe, mock or preview. Use for redesign, moving a Product's look forward, exploring design direction, applying its design system, checking interface rules, or preparing versioned material for operator approval; verify the render in a browser.
+description: Design or verify a visual UI or UX change, wireframe, mock or preview, or ask for UI/UX approval; verify the render in a browser.
 ---
 
 # UI design
@@ -136,8 +136,7 @@ material cannot be reviewed or approved.
 UI/UX approval belongs to the operator. The agent holding the conversation
 presents inspectable material and its exact version, asks, and records the
 answer in the work record; a delegated helper returns both to its caller and
-does not ask the operator. Follow the primary profile's conduct, including its
-screenshot and preview rule. Minor corrections with no new design or
+does not ask the operator. Minor corrections with no new design or
 interaction need no fresh approval. A ticket attachment, preview request,
 passing check, approved plan or agent preference is not approval. Approval must
 cover the exact version presented.
@@ -146,6 +145,17 @@ For evolve work, before presenting, the caller obtains a critique from a fresh
 context that did not build the screens. It names faults as screen, element and
 what is visibly wrong; it gives no score and no approval. Fix those faults or
 present them with the directions.
+
+## Ask for approval
+
+For every UI/UX approval question and every pause for a UI decision, whichever
+route asks it, embed screenshots of the exact material and version in a comment on
+the linked Linear issue; a question asked in Linear embeds them in that comment.
+Without a linked issue, give the screenshots' locations with the question. Link the
+running development preview whenever the operator can reach it. Screenshots only in
+issue Resources, or a link alone, do not satisfy this rule. Use synthetic or
+redacted development material with no credentials or private details. For early visual or preview approval, show inspectable material and its version,
+ask an ordinary question and record the answer in the existing work record.
 
 ## Verify the render
 

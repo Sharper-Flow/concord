@@ -1,6 +1,6 @@
 ---
 name: concord-grill-me
-description: Establish a change's purpose, then stress-test and settle its material decisions in dependency order. Use on every Clarify, even when no questions are needed; when asked to grill an idea, plan, or design; or when clarifying or testing one with unresolved material decisions.
+description: Establish purpose and settle material decisions in dependency order. Use on every Clarify, even without questions, or to grill, clarify or test an idea, plan or design with unresolved decisions.
 ---
 
 # Clarify purpose and decisions

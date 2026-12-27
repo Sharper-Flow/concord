@@ -1,6 +1,6 @@
 ---
 name: concord-retrospective
-description: Find what in the agents' environment caused recurring friction and move each correction to the owner that can hold it. Use after a session or delivery with repeated steering, a mistake a check could have caught, slow navigation, missing information, or costly tool use, or when authoring or publishing a Product lesson.
+description: Trace recurring friction, repeated steering or a mistake a check could have caught to its owner. Use after such a session or delivery, or to write or publish a Product lesson.
 ---
 
 # Retrospective

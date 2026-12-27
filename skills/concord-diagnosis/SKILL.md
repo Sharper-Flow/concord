@@ -1,6 +1,6 @@
 ---
 name: concord-diagnosis
-description: Diagnose a defect or performance regression whose cause is not yet proven. Use when something is broken, throwing, failing, flaky, or slow and the evidence already held does not show why.
+description: Diagnose a defect, failure, flake or slowdown whose cause is not yet proven.
 ---
 
 # Diagnosis

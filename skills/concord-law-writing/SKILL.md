@@ -38,7 +38,8 @@ amendment or breaking replacement under the linked law.
 ## Place Product knowledge
 
 [Placement](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0194-product-knowledge-lives-under-concord.md)
-uses four canonical directories: `.concord/law` for law, `.concord/docs` for
+uses four canonical directories: `.concord/law` for law (`docs/rules/` instead
+for a Product on the docs layout below), `.concord/docs` for
 lessons, research and reference, `.concord/instructions` for conduct, and
 `.concord/scenarios` for acceptance scenarios. Keep one canonical copy in the
 Product's [designated Git knowledge home](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0200-product-knowledge-resolves-through-one-designated-git-home.md).
@@ -64,17 +65,20 @@ fields, an unclosed block, duplicate blocks for one Product/path, or a decision
 other than `approve` or `deny` refuse the override. Only `approve` admits it;
 `deny` records a denial. Prose, silence, a superseded decision or another record
 kind cannot admit placement. An override permits non-law placement only: it
-never makes a file outside `.concord/law/` law. Concord's root-tree absence rule
-is specific to Concord, not a ban on every other Product's root directories.
+never makes a file law outside the one location folder authority gives the
+Product. Concord's root-tree absence rule is specific to Concord, not a ban on
+every other Product's root directories.
 
 ## Shape the law file
 
 If the Product uses `docs/rules/subjects.json`, follow the
 [docs layout](https://github.com/Sharper-Flow/concord/blob/main/.concord/law/constitution/law-folder-authority.md#the-docs-layout).
-Give each rule one stable ID, a JSON header and one Domain home. Mark lasting
-requirements `operator`; cite proof on a **Verified by:** line. Link approval
-of the exact text in the pull request for operator-rule changes and changes
-to who may amend a rule. The legacy frontmatter below does not apply.
+Give each rule one stable ID, a JSON header and one Domain home. Mark `operator`
+every lasting requirement and every rule that sets what the operator must
+approve; cite proof on a **Verified by:** line. Link approval of the exact text
+in the pull request for operator-rule changes, including retirement, and for any
+change to who may amend a rule. CD-0243 D3's deletion exemption does not cover
+them. The legacy frontmatter below does not apply.
 
 Under [folder authority](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/constitution/law-folder-authority.md),
 current law is the default-branch files in `.concord/law/constitution/`,

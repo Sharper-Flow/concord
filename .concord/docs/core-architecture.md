@@ -173,8 +173,8 @@ details; this table does not duplicate them.
 | Workflow evidence bindings | `internal/store/workflow.go` | Evidence binding fold beside the action folds; adjacent tests |
 | Workflow action and protected writes | `internal/store/workflow_dispatch.go`, `internal/store/workflow_preflight.go`, `internal/store/workflow_domain_overlap.go` | Approved scope, law revision, and work-relation resolution |
 | Project handoff | `internal/store/project_handoffs.go` | Directory-resolved receiving Project and authenticated handoff provenance; host tools own checkout inspection and lifecycle; Concord retains no worktree locator metadata |
-| Knowledge law | `internal/store/law_boundary.go` | Version and source identity, accepted-law lookup |
-| Repository verification | `.github/workflows/ci.yml`, `scripts/check-json.py`, `bin/oc-test` | Required checks and targeted verification routing |
+| Knowledge law | `internal/store/law_snapshot.go`, `internal/store/law_boundary.go`, `internal/rulefile/header.go` | One law layout per commit ([law folder authority](../law/constitution/law-folder-authority.md)), rule header parsing, version and source identity, accepted-law lookup; adjacent tests |
+| Repository verification | `.github/workflows/ci.yml`, `scripts/check-json.py`, `scripts/check-rules/main.go`, `bin/oc-test` | Required checks, rule-file and operator-approval checks, and targeted verification routing |
 
 ---
 

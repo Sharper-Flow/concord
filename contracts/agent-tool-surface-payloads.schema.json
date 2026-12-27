@@ -1927,7 +1927,7 @@
           }
         },
         "kind": {
-          "description": "The law kind its law-folder tier supplies. Constitution records are law, so a contract can mandate them.",
+          "description": "The law kind: `rule` on the docs layout, otherwise the kind its law-folder tier supplies. Constitution records are law, so a contract can mandate them.",
           "type": "string",
           "enum": [
             "constitution",

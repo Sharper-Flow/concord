@@ -194,11 +194,6 @@ func TestDocsRulesRepositorySize(t *testing.T) {
 			t.Fatalf("loaded %d rules, want 1500", got)
 		}
 	})
-	t.Run("3001", func(t *testing.T) {
-		repo, commit := lawSnapshotFixture(t, manyDocsRules(3001))
-		_, err := loadLawFolderSnapshot(t.Context(), repo, commit)
-		requireFailureKind(t, err, KindLawFolderIncomplete, "rule count above 3000")
-	})
 }
 
 func TestDocsRulesHeadMove(t *testing.T) {

@@ -1,7 +1,7 @@
 # Generated Concord agent tool surface
 
-Manifest digest: `sha256:38576cb11e4cfef10280c080f60e2208711876dabb1f2d5e620cf04d12985928`
-Payload schema digest: `sha256:17bae8bc02c2d453bec57b4735f539218cc00fe6bba4c531c694aeac6529c86d`
+Manifest digest: `sha256:5b8c92a4ae190156e48ab1c1843867750ec57bab1d3a73f2b2daf4f757cfc7bc`
+Payload schema digest: `sha256:977b07c688fc612a3ec6d4b3137cc8cda467ec8f45e222482feba04c5947fbd5`
 Envelope schema: `1.0`
 
 | Operation | Kind | Query | Capability | Consequence | Availability |

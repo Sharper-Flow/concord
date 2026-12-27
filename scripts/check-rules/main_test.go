@@ -252,25 +252,33 @@ func TestOperatorRuleApproval(t *testing.T) {
 			f.move(child, "docs/rules/product:reviews/new.md")
 			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
 		}},
-		{name: "reference link repair", before: func(f fixture) {
+		{name: "reference link repair needs approval", want: "body changed", before: func(f fixture) {
 			f.put(operator, f.text(operator)+"\nRead [review][check].\n\n[check]: ../product:reviews/check.md\n")
 		}, edit: func(f fixture) {
 			f.move(child, "docs/rules/product:reviews/new.md")
 			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
 		}},
-		{name: "escaped link repair", before: func(f fixture) {
-			f.move(child, "docs/rules/product:reviews/check(review).md")
-			f.put(operator, f.text(operator)+"\nRead [review](../product:reviews/check\\(review\\).md).\n")
+		{name: "fragment change needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\nRead [rule](./owner.md#owner).\n")
 		}, edit: func(f fixture) {
-			f.move("docs/rules/product:reviews/check(review).md", child)
-			f.put(operator, strings.ReplaceAll(f.text(operator), "check\\(review\\).md", "check.md"))
+			f.put(operator, strings.ReplaceAll(f.text(operator), "#owner", "#another"))
 		}},
-		{name: "same rule fragment repair", before: func(f fixture) { f.put(operator, f.text(operator)+"\nRead [rule](#keep-operator-approval).\n") }, edit: func(f fixture) {
-			f.put(operator, strings.ReplaceAll(f.text(operator), "#keep-operator-approval", "#preserve-review"))
+		{name: "link text change needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\nRead [owner](./owner.md).\n")
+		}, edit: func(f fixture) {
+			f.put(operator, strings.ReplaceAll(f.text(operator), "[owner]", "[different text]"))
 		}},
-		{name: "code is not a link repair", want: "body changed", before: func(f fixture) { f.put(operator, f.text(operator)+"\n`[review](../product:reviews/check.md)`\n") }, edit: func(f fixture) {
+		{name: "body with NUL cannot waive approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\nRead [review](../product:reviews/check.md).\x00\n")
+		}, edit: func(f fixture) {
 			f.move(child, "docs/rules/product:reviews/new.md")
 			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
+		}},
+		{name: "same path retargeted to another rule", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\nRead [review](../product:reviews/check.md).\n")
+		}, edit: func(f fixture) {
+			f.move(child, "docs/rules/product:reviews/new.md")
+			f.put(child, ruleText("r-law004", "Review exceptions", "current", "agent", "", "Review exceptions."))
 		}},
 		{name: "changed destination rule", want: "body changed", before: func(f fixture) { f.put(operator, f.text(operator)+"\nRead [rule](./owner.md).\n") }, edit: func(f fixture) {
 			f.put(operator, strings.ReplaceAll(f.text(operator), "./owner.md", "../product:reviews/check.md"))

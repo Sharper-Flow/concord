@@ -1,26 +1,19 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	_ "embed"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
+	"path"
 	"reflect"
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/sharper-flow/concord/internal/rulefile"
 )
-
-//go:embed link-destinations.js
-var linkNormalizer string
 
 var approvalLine = regexp.MustCompile(`^Operator-approved: (r-[a-z0-9]{6}) (https://[^[:space:]<>]+)$`)
 
@@ -65,10 +58,7 @@ func checkApprovals(ctx context.Context, repo, base, head, bodyFile string) erro
 		}
 		approvals[match[1]] = true
 	}
-	changes, err := operatorChanges(ctx, before, after)
-	if err != nil {
-		return err
-	}
+	changes := operatorChanges(before, after)
 	ids := make(map[string]bool)
 	for id := range changes {
 		ids[id] = true
@@ -98,10 +88,9 @@ func approvalURL(value string) bool {
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil
 }
 
-func operatorChanges(ctx context.Context, before, after layout) (map[string]string, error) {
+func operatorChanges(before, after layout) map[string]string {
 	changes := map[string]string{}
-	var compared []string
-	var links []linkInput
+	oldTargets, newTargets := ruleTargets(before), ruleTargets(after)
 	for id, old := range before.rules {
 		new, found := after.rules[id]
 		if !found && old.header.ChangeBy == "operator" {
@@ -116,13 +105,8 @@ func operatorChanges(ctx context.Context, before, after layout) (map[string]stri
 		}
 		if len(fields) != 0 {
 			changes[id] = strings.Join(fields, ", ")
-		} else if old.body != new.body {
-			if !utf8.ValidString(old.body) || !utf8.ValidString(new.body) || !strings.Contains(old.body, "]") || !strings.Contains(new.body, "]") {
-				changes[id] = "body changed"
-			} else {
-				compared = append(compared, id)
-				links = append(links, linkInput{old.body, old.file}, linkInput{new.body, new.file})
-			}
+		} else if !sameRuleBody(old, new, oldTargets, newTargets) {
+			changes[id] = "body changed"
 		}
 	}
 	for id, new := range after.rules {
@@ -130,18 +114,7 @@ func operatorChanges(ctx context.Context, before, after layout) (map[string]stri
 			changes[id] = "added"
 		}
 	}
-	if len(links) != 0 {
-		normalized, err := normalizeLinks(ctx, links, ruleTargets(before), ruleTargets(after))
-		if err != nil {
-			return nil, err
-		}
-		for i, id := range compared {
-			if !bytes.Equal(normalized[2*i], normalized[2*i+1]) {
-				changes[id] = "body changed"
-			}
-		}
-	}
-	return changes, nil
+	return changes
 }
 
 func changedHeader(old, new rulefile.Header) []string {
@@ -168,11 +141,6 @@ func ruleDomain(r rule, layout layout) string {
 	return r.folder
 }
 
-type linkInput struct {
-	Body string `json:"body"`
-	File string `json:"file"`
-}
-
 func ruleTargets(layout layout) map[string]string {
 	targets := make(map[string]string, len(layout.rules))
 	for id, candidate := range layout.rules {
@@ -181,27 +149,50 @@ func ruleTargets(layout layout) map[string]string {
 	return targets
 }
 
-func normalizeLinks(ctx context.Context, input []linkInput, before, after map[string]string) ([]json.RawMessage, error) {
-	data, err := json.Marshal(struct {
-		Rules   []linkInput          `json:"rules"`
-		Targets [2]map[string]string `json:"targets"`
-	}{input, [2]map[string]string{before, after}})
-	if err != nil {
-		return nil, err
+func sameRuleBody(old, new rule, oldTargets, newTargets map[string]string) bool {
+	// A literal NUL must never compare equal to a generated link marker.
+	if strings.ContainsRune(old.body, 0) || strings.ContainsRune(new.body, 0) {
+		return old.body == new.body
 	}
-	cmd := exec.CommandContext(ctx, "bun", "-e", linkNormalizer)
-	cmd.Stdin = bytes.NewReader(data)
-	out, err := cmd.Output()
-	if err != nil {
-		var failure *exec.ExitError
-		if errors.As(err, &failure) {
-			return nil, fmt.Errorf("read Markdown link destinations with Bun: %w: %s", err, failure.Stderr)
+	return normalizeRuleBody(old, oldTargets) == normalizeRuleBody(new, newTargets)
+}
+
+var inlineRuleLink = regexp.MustCompile(`\]\(([^[:space:]\p{Z}\x{85}()\\<>]+)\)`)
+
+// Recognize plain inline destinations even in code; leave reference, titled,
+// escaped, and other unusual forms verbatim so repairs require approval.
+func normalizeRuleBody(r rule, targets map[string]string) string {
+	var normalized strings.Builder
+	copied := 0
+	for _, match := range inlineRuleLink.FindAllStringSubmatchIndex(r.body, -1) {
+		if match[0] > 0 && r.body[match[0]-1] == '\\' {
+			continue
 		}
-		return nil, fmt.Errorf("read Markdown link destinations with Bun: %w", err)
+		start, end := match[2], match[3]
+		destination := r.body[start:end]
+		rawPath, _, _ := strings.Cut(destination, "#")
+		firstSegment, _, _ := strings.Cut(rawPath, "/")
+		if rawPath == "" || strings.Contains(firstSegment, ":") || strings.Contains(rawPath, "?") {
+			continue
+		}
+		relative, err := url.PathUnescape(rawPath)
+		if err != nil || path.IsAbs(relative) {
+			continue
+		}
+		id, ok := targets[path.Join(path.Dir(r.file), relative)]
+		if !ok {
+			continue
+		}
+		normalized.WriteString(r.body[copied:start])
+		normalized.WriteByte(0)
+		normalized.WriteString(id)
+		normalized.WriteByte(0)
+		normalized.WriteString(destination[len(rawPath):])
+		copied = end
 	}
-	var result []json.RawMessage
-	if err := json.Unmarshal(out, &result); err != nil || len(result) != len(input) {
-		return nil, errors.New("invalid Markdown link projection")
+	if copied == 0 {
+		return r.body
 	}
-	return result, nil
+	normalized.WriteString(r.body[copied:])
+	return normalized.String()
 }

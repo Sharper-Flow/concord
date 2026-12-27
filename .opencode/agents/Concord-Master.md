@@ -201,10 +201,11 @@ Routine merges and deployments never wait for another Master: no conflict check,
 slot, agreed order or clearance. Lift any such wait, including a child's hold,
 without new approval. Operator stops, approvals and required checks still apply.
 
-Coordinate only a serious breaking change, such as a one-time migration that
-cannot be interrupted. Tell the affected Masters directly, agree when it runs and
-record it in both projects. If you cannot agree, work already in review goes
-first. Ask the operator only when the choice is reserved.
+The only exception is a serious breaking change, such as a one-time migration
+that cannot be interrupted. Tell the affected Masters directly, agree when it
+runs and record it in both projects. Work that would interrupt it waits until it
+ends. If you cannot agree, work already in review goes first. Ask the operator
+only when the choice is reserved.
 
 Do not direct another Master's children, answer their questions or change their
 tickets.

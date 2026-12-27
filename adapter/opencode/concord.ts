@@ -809,7 +809,7 @@ export const concordNamespace = {
   description: [
     `Concord operations and workflow actions, loaded on demand: ${contractOnDemandEntries.map((entry) => entry.name).join(", ")}.`,
     'A work pin’s next_valid_intents action_id (or operation when there is no action_id) is the entry name.',
-    'Before first use in a session, look up the exact entry with search({ query: "<name>", namespace: "concord", limit: 1 }).',
+    'Before first use in a session, look up the exact entry with search({ query: "concord.<name>", limit: 1 }).',
     'Await each call and return its result; a script that drops a result hides it.',
   ].join(" "),
 }

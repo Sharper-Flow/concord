@@ -104,6 +104,17 @@ class EvaluationTests(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(evaluate(case, calls, corrupted, 0, {"source": "nonce"})["passed"])
 
+        unknown = copy.deepcopy(events)
+        row = next(e["part"]["state"]["metadata"]["toolCalls"][1]
+                   for e in reversed(unknown) if e["part"].get("tool") == "execute")
+        result = row["metadata"]["concord_eval"]["result"]
+        del result["outcome"]
+        malformed_calls = copy.deepcopy(calls)
+        malformed_calls[-1]["result"] = result
+        malformed_case = copy.deepcopy(case)
+        malformed_case["responses"][TRANSITION] = result
+        self.assertFalse(evaluate(malformed_case, malformed_calls, unknown, 0, {"source": "nonce"})["checks"]["trace_matches_event"])
+
     def test_each_wrong_handoff_field(self):
         for name, case in SCENARIOS.items():
             for field in case["expected"]:

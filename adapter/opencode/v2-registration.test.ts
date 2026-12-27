@@ -93,6 +93,7 @@ test("mutation operations are discoverable as individual Concord entries", async
   expect(entries.map(tool => [tool.name, tool.options.permission]).sort()).toEqual(expected.sort())
   expect(fixture.namespaces).toHaveLength(1)
   expect(fixture.namespaces[0].name).toBe("concord")
+  expect(fixture.namespaces[0].description).toContain('search({ query: "concord.<name>", limit: 1 })')
   for (const [name, canonicalTool] of expected) {
     const entry = entries.find(tool => tool.name === name)
     expect(entry.options).toEqual({ namespace: "concord", permission: canonicalTool })

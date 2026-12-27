@@ -84,9 +84,16 @@ def nested_concord_calls(state):
         operation = metadata.get("operation", entry)
         if operation == "workflow_action":
             operation = f"{operation}/{entry}"
-        failed = metadata.get("outcome") == "error" or row.get("status") == "error"
-        message = (error.get("message") or error.get("kind") or row.get("error") or "Concord call failed") if failed else None
-        yield metadata.get("tool", name), operation, row.get("input", {}), message
+        status = row.get("status")
+        outcome = metadata.get("outcome")
+        if status == "error" or outcome == "error":
+            result = "error"
+            message = error.get("message") or error.get("kind") or "Concord call failed"
+        elif status == "completed" and outcome == "ok":
+            result, message = "ok", ""
+        else:
+            result, message = "unknown", "Concord call result"
+        yield metadata.get("tool", name), operation, row.get("input", {}), result, message
 
 
 def blank():
@@ -165,15 +172,16 @@ def read(database, question_text):
                 for category in found:
                     result["by_tool"][category]["calls"] += 1
                     result["by_tool"][category]["refusals"] += failed is not None
-                for tool, operation, nested_input, message in nested:
+                for tool, operation, nested_input, outcome, message in nested:
                     result["by_tool"]["engine"]["calls"] += 1
-                    result["by_tool"]["engine"]["refusals"] += message is not None
-                    if message is not None:
-                        result["refusals"].append({"tool": tool, "operation": operation, "message": str(message)[:600]})
+                    result["by_tool"]["engine"]["refusals"] += outcome == "error"
+                    if outcome == "error":
+                        result["refusals"].append({"tool": tool, "operation": operation, "message": message[:600]})
+                    prefix = {"ok": "", "error": "FAILED: ", "unknown": "UNKNOWN: "}[outcome]
                     result["commands"].append({
                         "actor": "agent" if root else "helper", "tool": tool,
                         "input": clip(json.dumps(nested_input, ensure_ascii=False), 1500, 1000),
-                        "outcome": clip("FAILED: " + str(message) if message is not None else "", 600, 900),
+                        "outcome": clip(prefix + message, 600, 900),
                     })
                 if failed is not None:
                     request = value.get("request") if isinstance(value.get("request"), dict) else {}

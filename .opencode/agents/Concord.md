@@ -49,7 +49,8 @@ Review, not Todo.
 The Planner owns backlog shaping and creates tickets the operator approves (CD-0243 D1).
 `capture` records its issue's link. For unlinked work or a changed issue
 URL, record the issue's key, UUID and URL with
-the `issue_link_record` entry in OpenCode’s `concord` namespace.
+the `issue_link_record` entry. Find an entry by its full path with
+`search({ query: "concord.<name>", limit: 1 })`.
 Missing Linear access does not permit another planning route. Issue reporting
 grants no Concord workflow or implementation authority.
 

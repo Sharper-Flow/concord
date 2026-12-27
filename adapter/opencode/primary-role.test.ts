@@ -162,7 +162,7 @@ describe("primary role guard", () => {
         starts = 0
       }
     } finally {
-      configureConcordAdapter({})
+      configureConcordAdapter({ reset: true })
       configureCoreBinary(null)
     }
   })

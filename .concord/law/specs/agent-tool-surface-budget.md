@@ -216,9 +216,9 @@ Reopen TS2 when:
 - two tools are always chained and a merged candidate improves outcomes without
   crossing a required split boundary;
 - measured schema/context cost causes failures despite correct job boundaries;
-- a growing accepted surface makes static exposure materially worse than measured
-  progressive discovery; or
-- a supported client cannot expose the accepted static surface without changing
+- measured results show that a tool’s declared `direct` or `on_demand` exposure
+  is worse than the alternative; or
+- a supported client cannot provide a tool’s declared exposure without changing
   its semantics.
 
 Any expansion, split, merge, discovery layer, or alias after launch follows TS8/TS9;

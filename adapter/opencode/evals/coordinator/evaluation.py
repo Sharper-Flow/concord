@@ -212,12 +212,16 @@ def recorded_tool_parts(events):
             if not name.startswith("concord.") or name.removeprefix("concord.") != (action or operation) or not metadata.get("tool"):
                 yield {"tool": name, "state": {"status": "error"}}
                 continue
+            result = metadata.get("result")
+            status = row.get("status")
+            if status == "completed" and (not isinstance(result, dict) or result.get("outcome") not in ("ok", "error")):
+                status = "unknown"
             if action and isinstance(input_value, dict):
                 input_value = {**input_value, "action_id": action}
             yield {"tool": metadata["tool"], "state": {
-                "status": row.get("status"),
+                "status": status,
                 "input": {"request": {"operation": operation, "input": input_value}},
-                "output": json.dumps(metadata.get("result")),
+                "output": json.dumps(result),
             }}
 
 

@@ -10,7 +10,9 @@ the release plugin. The manifest’s `exposure` selects which definitions enter
 the first provider request. The four read tools register directly with
 `codemode: false` and keep the `request` wrapper. The three mutation tools
 register in the `concord` Code Mode namespace as individual operations, or
-actions for `workflow_action`. Each entry takes the operation input directly;
+actions for `workflow_action`. Find an entry by its full path with
+`search({ query: "concord.<name>", limit: 1 })`, for example `concord.record_review`.
+Each entry takes the operation input directly;
 the adapter restores the canonical operation and any fixed action ID. OpenCode
 uses the canonical permission to filter the catalog, and the adapter checks the
 same permission boundary before transport. Each result carries one JSON envelope

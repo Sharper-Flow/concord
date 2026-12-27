@@ -137,7 +137,8 @@ The adapter registers each tool marked `direct` under its canonical
 request-wrapped schema. For each tool marked `on_demand`, it registers one
 entry per operation, except `workflow_action`, which has one entry per action.
 The entry uses the operation name or action ID in the `concord` namespace.
-OpenCode owns discovery; Concord adds no search or catalog tool.
+OpenCode owns discovery. Agents look up the full entry path with
+`search({ query: "concord.<name>", limit: 1 })`. Concord adds no search or catalog tool.
 
 An entry is not an additional tool or alias. It presents the existing closed
 input schema without the request wrapper, operation selector, or fixed action

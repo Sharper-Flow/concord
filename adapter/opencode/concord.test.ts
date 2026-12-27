@@ -163,6 +163,32 @@ for (const scenario of ["success", "invalid input", "version conflict", "unknown
   })
 }
 
+test("an entry replays the canonical mutation without changing the key or result", async () => {
+  const tool = "concord_work_transition"
+  const operation = "workflow_action"
+  const args = { work_id: "work-1", expected_version: 2, idempotency_key: "idem-replay" }
+  const input = { ...args, action_id: "start_execution" }
+  const result = { changed_refs: [], next_valid_intents: [] }
+  const original = coreEnvelope(tool, operation, "ok", { ...result, result })
+  const calls: unknown[] = []
+  adapter.configureConcordAdapter({ runner: { async run(argv, stdin) {
+    if (argv[1] === "project-resolve") return { exitCode: 0, stdout: JSON.stringify(contextResponse()), stderr: "" }
+    const { tool, operation, input } = JSON.parse(stdin)
+    calls.push({ tool, operation, input })
+    return { exitCode: 0, stdout: JSON.stringify(original), stderr: "" }
+  } } })
+
+  const direct = await adapter.invokeConcordOperation(tool, { operation, input }, contextFor())
+  const expected = { tool, operation, input }
+  expect(direct).toEqual(original)
+  const entry = mutationEntry("start_execution")
+  for (const messageID of ["first-entry", "replayed-entry"]) {
+    const hostResult = await entry.execute(args, { ...contextFor(), messageID })
+    expect(hostResult.content).toBe(JSON.stringify(original))
+  }
+  expect(calls).toEqual([expected, expected, expected])
+})
+
 test("an action entry refuses a supplied selector without spawning the core", async () => {
   let starts = 0
   adapter.configureConcordAdapter({ runner: { run: async () => {

@@ -22,7 +22,10 @@ class MeasureTests(unittest.TestCase):
                 {"tool": "concord.record_review", "status": "completed",
                  "metadata": {"tool": "concord_work_transition", "operation": "workflow_action", "outcome": "error",
                               "error": {"kind": "invalid_input", "message": "Synthetic refusal", "effect_state": "none"}}},
-                {"tool": "concord.lifecycle", "status": "error", "error": "Host refused"},
+                {"tool": "concord.lifecycle", "status": "error"},
+                {"tool": "concord.remove", "status": "completed"},
+                {"tool": "concord.complete", "status": "interrupted", "metadata": {"outcome": "ok"}},
+                {"tool": "concord.complete_step", "status": "running", "metadata": {"outcome": "ok"}},
             ]}),
             part("execute", input={"code": "return tools.concord.capture"}),
             part("concord_product_view", input={"request": {"operation": "resolve", "input": {}}},
@@ -42,10 +45,18 @@ class MeasureTests(unittest.TestCase):
                 db.executemany("INSERT INTO session_part VALUES ('message', ?, ?)",
                                [(index, json.dumps(value)) for index, value in enumerate(parts)])
             result = measure.read(path, "question")
-        self.assertEqual(result["by_tool"]["engine"]["calls"], 5)
+        self.assertEqual(result["by_tool"]["engine"]["calls"], 8)
+        self.assertEqual(
+            [(call["tool"], call["outcome"]) for call in result["commands"] if call["outcome"].startswith("UNKNOWN:")],
+            [
+                ("concord.remove", "UNKNOWN: Concord call result"),
+                ("concord.complete", "UNKNOWN: Concord call result"),
+                ("concord.complete_step", "UNKNOWN: Concord call result"),
+            ],
+        )
         self.assertEqual(result["by_tool"]["engine"]["refusals"], 3)
         self.assertEqual(result["refusals"], [
             {"tool": "concord_work_transition", "operation": "workflow_action/record_review", "message": "Synthetic refusal"},
-            {"tool": "concord.lifecycle", "operation": "lifecycle", "message": "Host refused"},
+            {"tool": "concord.lifecycle", "operation": "lifecycle", "message": "Concord call failed"},
             {"tool": "concord_product_view", "operation": "resolve", "message": "Read refused"},
         ])

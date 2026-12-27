@@ -111,7 +111,7 @@ an overlap resolution is conversational and follows
 [CD-0243 D2](../decisions/CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision);
 the call consumes no stored approval.
 
-## 3. Digest failure and static loading
+## 3. Digest failure and exposure
 
 The adapter sends the digest from its generated manifest. Core accepts only an
 exact match with its generated current manifest. Unknown or mismatched digests

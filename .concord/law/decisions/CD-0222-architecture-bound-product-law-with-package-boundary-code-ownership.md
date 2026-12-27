@@ -442,7 +442,7 @@ graph. Product law approval does not authorize live-state cutover.
    current governing law ID; subdomain cycles refuse.
 4. Current clients cannot write legacy component/Epic forms. Mismatched manifest
    digests fail before a domain effect under
-   [TS8 §3](../specs/agent-tool-surface-evolution.md#3-digest-failure-and-static-loading),
+   [TS8 §3](../specs/agent-tool-surface-evolution.md#3-digest-failure-and-exposure),
    without a client compatibility window.
 5. The accepted ten-process SQLite correctness, latency-population, backup
    and restore evidence remains green.

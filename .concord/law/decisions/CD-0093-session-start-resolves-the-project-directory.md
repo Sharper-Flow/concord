@@ -121,6 +121,8 @@ has one owner (CD-0088 D1).
 - `cmd/concord.TestSessionPrepareMultiProject` checks admission from two member
   Project worktrees, refusal from both main checkouts before callbacks, and
   unchanged receipt and revision counts for boot reads.
+  `cmd/concord.TestSessionPrepareRefusesWrongDirectoryBeforeIdentity` checks
+  that preparation refuses the main checkout without calling identity verification.
   `cmd/concord.TestSessionPrepareRefusesForeignScopeBeforeCallbacks` checks
   foreign Product and nonmember Project refusals before callbacks.
 - `cmd/concord.TestSessionPrepareProbesTheCallingHostOnce` checks one probe

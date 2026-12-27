@@ -96,8 +96,8 @@ generated contracts.
 **Requirement.** The primary operator surface is **host-started agent sessions**: the host owns operator session start and resume (CD-0078) and worktree placement (CD-0088 D1). Agents use typed work and workflow operations. Any additional interface (web, TUI, etc.) is optional and must not become the design center.
 
 **Implication.** Host-started agent sessions are the canonical human entry point. Agents interact
-with the same durable Product memory through the **CD-0005 surface as amended by
-CD-0024** and `concord.ts` adapter. Grid/table views are secondary projections.
+with the same durable Product memory through the CD-0005 surface and
+`concord.ts` adapter. Grid/table views are secondary projections.
 
 **Direction.** The entry route is work-oriented: a host-placed session works on named Concord state through typed operations. Optional web/TUI grid views remain secondary, with no IDE-specific integrations. The interface is simple enough that an agent can scaffold or extend views without fighting a heavy frontend stack.
 

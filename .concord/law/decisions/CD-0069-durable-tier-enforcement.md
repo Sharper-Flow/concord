@@ -75,8 +75,8 @@ not a size bound, holds their discipline.
 The markdown-only rule still reaches them: every non-markdown artifact under
 `.concord/law/decisions/` is enumerated in the budget inventory with a reason, so a
 new one fails until acknowledged and drift becomes a reviewable manifest
-diff. License evidence and the CD-0014 dependency manifest are the initial
-inventory; both are legal or contract material, not state.
+diff. License evidence and the dependency manifest are the initial inventory;
+both are legal or contract material, not state.
 
 ## Consequences
 

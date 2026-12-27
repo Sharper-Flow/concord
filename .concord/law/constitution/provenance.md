@@ -61,7 +61,7 @@ Pull requests and required checks own review and merge evidence.
 
 - Initial Concord design capture: 2026-07-25.
 - Public bootstrap contract accepted: 2026-08-06, recorded by CD-0007.
-- Bootstrap execution authorized: 2026-08-07, recorded by CD-0007 and CD-0010.
+- Bootstrap execution authorized: 2026-08-07, recorded by CD-0007.
 
 No literal commit SHA is recorded here. The tag name is the stable public boundary;
 the repository's tag object and commit provide the verifiable implementation proof.

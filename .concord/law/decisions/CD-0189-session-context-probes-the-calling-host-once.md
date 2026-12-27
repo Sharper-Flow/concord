@@ -11,10 +11,6 @@
     {
       "kind": "refines",
       "target_id": "CD-0093"
-    },
-    {
-      "kind": "refines",
-      "target_id": "CD-0176"
     }
   ]
 }

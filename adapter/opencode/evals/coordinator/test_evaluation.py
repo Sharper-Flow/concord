@@ -569,14 +569,15 @@ class GuidanceFixtureTests(unittest.TestCase):
         return (self.ROOT / ".opencode" / "agents" / "Concord.md").read_text()
 
     def test_coordinator_allows_no_effect_correction_without_label_gate(self):
-        # Refusal recovery lives in the executing primary's shipped profile.
-        text = " ".join(self.guidance().split("## Continuing work", 1)[1].split())
-        self.assertIn("When it reports `effect_state: none`", text)
+        evidence = (self.ROOT / ".concord" / "instructions" / "evidence.md").read_text()
+        text = " ".join(evidence.split("## Refusals and recovery", 1)[1].split())
+        self.assertIn("When a refusal reports `effect_state: none`", text)
         self.assertIn("whatever its `recovery_action`", text)
         self.assertIn("within unchanged authority and approved scope", text)
-        self.assertIn("change arguments, split operations, retry or open a fresh attempt to evade a refusal, denial or authority boundary", text)
+        self.assertIn("Never change arguments, split operations or retry to evade an operator denial or authority boundary", text)
+        self.assertIn("Do not open a fresh attempt to evade a refusal or simulate a restart", text)
         self.assertIn("effect is possible or unknown, reconcile it before resending", text)
-        self.assertIn("a later no-effect refusal does not clear that doubt", text)
+        self.assertIn("a later no-effect refusal does not clear the uncertainty", text)
 
     def test_shipped_guidance_matches_its_owned_sources(self):
         source = self.ROOT / ".concord"

@@ -17,7 +17,8 @@ async function mkdtemp(prefix: string): Promise<string> {
 
 const source = await Bun.file(new URL("./concord.ts", import.meta.url)).text()
 const primaryConductSource = await Bun.file(new URL("../../.concord/roles/primary-conduct.md", import.meta.url)).text()
-const continuationSource = primaryConductSource.split("## Continuing work\n")[1]
+const evidenceSource = await Bun.file(new URL("../../.concord/instructions/evidence.md", import.meta.url)).text()
+const continuationSource = evidenceSource.split("## Continuing work\n")[1]
 const completionSource = (await Bun.file(new URL("../../.concord/instructions/editing/completion.md", import.meta.url)).text()).replace(/\s+/g, " ")
 const ticketWritingSource = (await Bun.file(new URL("../../skills/concord-ticket-writing/SKILL.md", import.meta.url)).text()).replace(/\s+/g, " ")
 const voiceSource = (await Bun.file(new URL("../../.concord/instructions/voice.md", import.meta.url)).text()).replace(/\s+/g, " ")
@@ -1384,7 +1385,7 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(primaryConductText).toContain("before a pull request body or completion report, `concord-pr-writing`")
   expect(continuingText).not.toContain("assignment comment")
   expect(continuingText).not.toContain("receipt")
-  expect(continuingText).toContain("A summary or todo list carries no authority, approval, law, workflow position or evidence")
+  expect(continuingText).toContain("A summary or todo list does not replace durable records or carry authority, approval, law, workflow position or evidence")
   expect(primaryConductText).toContain("When a standing rule or approved plan already settles a case, apply it")
   expect(primaryConductText).toContain("the decision and its evidence in the work record")
   expect(primaryConductText).toContain("Changing the operator's approval boundary always requires approval of its exact wording.")

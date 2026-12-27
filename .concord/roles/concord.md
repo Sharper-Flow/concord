@@ -69,8 +69,8 @@ the verify helper. You keep the plan, commits and workflow records.
 Record each reviewed step through `record_review`, linking the actual Task result
 and child session ID; record every slice's review under `implement`, and the final
 review only after the last slice, as a clean pass; a fixed intermediate attempt may
-proceed. After the first, the pin names the final review while `implement` stays
-in `next_steps`. Bind ordinary evidence in one `bind_evidence` call. Supply
+proceed. After the first slice's review, the pin names the final review while
+`implement` stays in `next_steps`. Bind ordinary evidence in one `bind_evidence` call. Supply
 `producer_run_ref` and `producer_watermark` only for evidence an earlier
 operation recorded. Required CI remains external.
 

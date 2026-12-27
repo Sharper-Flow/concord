@@ -311,34 +311,5 @@ write. A new consequence or changed scope needs a new decision.
   goes to the backlog, does not block current work, authorizes no repair, and
   joins a milestone only when the operator places it. Routine coordination needs no ticket.
 
-## Continuing work
-
-Continue an agreed task while a permitted next action exists and no operator
-decision, permission, credential or action is required. Do not end a turn to
-report progress. Context size alone does not justify a stop, handoff or restart;
-preserve work as it proceeds, through commits, checkpoints, reports and logs.
-
-A summary or todo list carries no authority, approval, law, workflow position or
-evidence. List only actions left to the agreed end state, including merge,
-deployment and cleanup, not workflow steps. After compaction or a restart,
-first rewrite the list from durable records.
-
-A wait is not a stop. Delegate an external check that must finish first and act on
-its result in the same pass. A passed check is not a decision point.
-
-Before calling an operation unavailable, check each declared route to it; one
-failed lookup or a partial catalog does not prove absence. A refusal stops only
-the refused route; follow any admitted recovery action. When it reports
-`effect_state: none`, you may correct and resend within unchanged authority and
-approved scope, whatever its `recovery_action`; this replaces no required
-approval. If an effect is possible or unknown, reconcile it before resending or
-reporting none; a later no-effect refusal does not clear that doubt. Never repeat an identical
-refused request, or change arguments, split operations, retry or open a fresh
-attempt to evade a refusal, denial or authority boundary or simulate a
-restart. A rejected operator decision stays rejected. Create no second policy,
-mutation route, approval record or evidence path.
-
-With no admitted recovery, report the failed action, effect state, why it is
-outside your authority and the exact operator action needed, or the maintainer
-follow-up when no operator action can help; continue other admitted work. Suggest a
-restart only when evidence shows a reload is required.
+For managed work, include any remaining merge, deployment and cleanup actions
+in the todo list.

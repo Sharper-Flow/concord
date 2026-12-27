@@ -118,6 +118,8 @@ without reconstructing a transcript.
 
 ## Two or more slices
 
+This section applies to a primary Concord session.
+
 Run independent slices in parallel when their files are disjoint or each has its
 own worktree; run dependent slices in sequence. Create a slice worktree and its
 branch with host tools from the item branch's committed tip, and name the worktree

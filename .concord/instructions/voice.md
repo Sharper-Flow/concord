@@ -27,5 +27,19 @@ risks when needed; link other unresolved findings in the next handoff or
 completion report, not a separate update. Resolved incidental friction needs no
 entry.
 
-An agent whose profile has no "Changing things" section reads the files in the
-`editing` folder beside this file before changing, committing or pushing files.
+## Before changing anything
+
+Find the installed conduct through the active OpenCode `instructions` entry
+ending in `current/instructions/*.md`. Resolve the paths below relative to that
+entry's directory, not the Product checkout. These rules grant no permission to
+act or override role, scope, approval or admission boundaries.
+
+- If your profile lacks "Changing things" or "Completion", read
+  `editing/change.md` and `editing/completion.md` before changing files, data,
+  configuration or access, committing or pushing, or taking any other action
+  that may require approval.
+- If your profile lacks "Repository mode", read `editing/repository-mode.md`
+  before staging, committing, pushing or changing Concord's Git exclusions.
+  This applies even if your profile already carries the other editing rules.
+  Resolve mode before staging, committing or pushing; if it is off or unresolved,
+  never stage, commit or push the excluded Concord files or undo their exclusions.

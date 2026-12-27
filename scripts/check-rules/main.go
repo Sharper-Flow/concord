@@ -120,10 +120,11 @@ func run(ctx context.Context, output io.Writer, args []string) error {
 		findings = append(findings, checkDomains(current))
 		findings = append(findings, checkPages(output, resolved, current, *write))
 		findings = append(findings, checkReferences(ctx, resolved, current.rules))
-		findings = append(findings, checkOperatorLinks(current))
 	}
 	if *base != "" {
-		findings = append(findings, checkApprovals(ctx, output, resolved, *base, *head, *bodyFile))
+		findings = append(findings, checkApprovals(ctx, output, resolved, *base, *head, *bodyFile, current))
+	} else {
+		findings = append(findings, checkOperatorLinks(current))
 	}
 	return errors.Join(findings...)
 }

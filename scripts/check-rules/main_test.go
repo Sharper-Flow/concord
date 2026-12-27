@@ -313,7 +313,7 @@ func TestOperatorRuleApproval(t *testing.T) {
 
 func TestOperatorRuleLinkForms(t *testing.T) {
 	const target = "../product:reviews/check.md"
-	const form = "this rule needs the operator's approval to change, so use [label](relative/path.md), no web addresses or backslashes, and <name> for placeholders. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere"
+	const form = "this rule needs the operator's approval to change. Use [label](relative/path.md) and <name> placeholders. No web addresses, email-like text, backslashes, HTML entities, Mermaid fences, or diagram click links. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
 	for _, tc := range []struct {
 		name, text string
 		refuse     bool
@@ -365,6 +365,10 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 		{"bare email", "help@example.org", true},
 		{"image with title", `![a](` + target + ` "title")`, true},
 		{"unsupported in code", "`[a](<" + target + ">)`", true},
+		{"Mermaid href in quoted list", "> - ````{.MeRmAiD}\n>   graph TD\n>   click A href \"https:/github.com/example/docs/rules/a/b.md\"\n>   ````", true},
+		{"Mermaid tilde fence", "  ~~~~~mermaid\n  graph TD\n  click A \"/docs/rules/a/b.md\"\n  ~~~~~", true},
+		{"diagram click outside fence", `click A "/docs/rules/a/b.md"`, true},
+		{"ordinary code fence", "```go\nfmt.Println(1)\n```", false},
 		{"ordinary prose", "- [ ] [the words]\n- [x] done\nUse `docs/rules/<folder>/<name>.md`.", false},
 		{"relative link", "[a](" + target + ")", false},
 		{"relative link and anchor", "[a](" + target + "#anchor)", false},
@@ -401,7 +405,7 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 func TestOperatorRuleLinkApprovalBoundary(t *testing.T) {
 	const bad = "[review](<../product:reviews/check.md>)"
 	const good = "[review](../product:reviews/check.md)"
-	const diagnostic = "use [label](relative/path.md)"
+	const diagnostic = "Use [label](relative/path.md)"
 	for _, tc := range []struct {
 		name, baseMark, headMark, headBody, want string
 	}{
@@ -442,6 +446,38 @@ func TestOperatorRuleLinkApprovalBoundary(t *testing.T) {
 			_, err := f.run("--base", base, "--head", head, "--pr-body-file", filepath.Join(f.root, "pr-body"))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("wanted %q; got %v", tc.want, err)
+			}
+		})
+	}
+}
+
+func TestOperatorRuleLinkDiagnostics(t *testing.T) {
+	f := repository(t)
+	f.seed()
+	valid := f.text(operator)
+	base := f.commit()
+	invalid := valid + "\nRead https://example.org.\n"
+	f.put(operator, invalid)
+	badHead := f.commit()
+	f.put("pr-body", "")
+	for _, tc := range []struct {
+		name, head, working string
+	}{
+		{"both snapshots", badHead, invalid},
+		{"committed head only", badHead, valid},
+		{"working tree only", base, invalid},
+		{"without base", "", invalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f.put(operator, tc.working)
+			var args []string
+			if tc.head != "" {
+				args = []string{"--base", base, "--head", tc.head, "--pr-body-file", filepath.Join(f.root, "pr-body")}
+			}
+			_, err := f.run(args...)
+			const prefix = "docs/rules/whole-product/operator.md:7: this rule needs the operator's approval to change"
+			if err == nil || strings.Count(err.Error(), prefix) != 1 {
+				t.Fatalf("want one format diagnostic; got %v", err)
 			}
 		})
 	}

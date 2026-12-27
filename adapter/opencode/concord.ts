@@ -155,7 +155,7 @@ function schemaName(ref: string): string {
 
 // Resolve authored references before projection. Required sets, selectors,
 // bounds, exclusions, and annotations remain constraints of the published view.
-function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSONSchema {
+function publishClosedSchema(value: unknown, resolving = new Set<string>(), forEntry = false): JSONSchema {
   if (Array.isArray(value) || typeof value !== "object" || value === null) return {}
   const schema = value as JSONSchema
   if (typeof schema.$ref === "string") {
@@ -163,7 +163,7 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
     if (resolving.has(name)) return {}
     const next = new Set(resolving)
     next.add(name)
-    const resolved = publishClosedSchema((payloadSchemas as Record<string, unknown>)[name], next)
+    const resolved = publishClosedSchema((payloadSchemas as Record<string, unknown>)[name], next, forEntry)
     // Sibling keywords alongside a $ref apply in the authored contract: required
     // sets union, properties overlay, and every other sibling key overrides the
     // resolved target's. Dropping structural siblings would loosen the bounds.
@@ -175,6 +175,10 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
         merged.required = [...new Set([...(resolved.required as unknown[]), ...value])]
       } else if (key === "properties" && typeof value === "object" && value !== null && !Array.isArray(value) && typeof resolved.properties === "object" && resolved.properties !== null) {
         merged.properties = { ...(resolved.properties as Record<string, unknown>), ...(value as Record<string, unknown>) }
+      } else if (key === "description" && forEntry) {
+        const inherited = authoredEntryDescription(resolved.description)
+        const local = authoredEntryDescription(value)
+        merged[key] = [...new Set([inherited, local].filter(Boolean))].join(" ")
       } else {
         merged[key] = value
       }
@@ -186,13 +190,13 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
     if (key === "$defs" || key === "definitions") continue
     if (key === "examples" && typeof schema.description === "string" && schema.description.includes("Accepted shape:")) continue
     if (key === "properties" && typeof child === "object" && child !== null && !Array.isArray(child)) {
-      result[key] = Object.fromEntries(Object.entries(child as Record<string, unknown>).map(([name, property]) => [name, publishClosedSchema(property, resolving)]))
+      result[key] = Object.fromEntries(Object.entries(child as Record<string, unknown>).map(([name, property]) => [name, publishClosedSchema(property, resolving, forEntry)]))
     } else if (key === "items") {
-      result[key] = Array.isArray(child) ? child.map((item) => publishClosedSchema(item, resolving)) : publishClosedSchema(child, resolving)
+      result[key] = Array.isArray(child) ? child.map((item) => publishClosedSchema(item, resolving, forEntry)) : publishClosedSchema(child, resolving, forEntry)
     } else if (["allOf", "anyOf", "oneOf"].includes(key) && Array.isArray(child)) {
-      result[key] = child.map((member) => publishSchemaAlternative(member, resolving))
+      result[key] = child.map((member) => publishSchemaAlternative(member, resolving, forEntry))
     } else if (["if", "then", "else", "not", "additionalProperties", "patternProperties", "propertyNames", "contains"].includes(key) && typeof child === "object" && child !== null) {
-      result[key] = publishClosedSchema(child, resolving)
+      result[key] = publishClosedSchema(child, resolving, forEntry)
     } else {
       result[key] = child
     }
@@ -203,8 +207,8 @@ function publishClosedSchema(value: unknown, resolving = new Set<string>()): JSO
 // An alternative container has no field of its own. Its property descriptions
 // already teach every authored member; repeating a full request example on each
 // container spends the provider's bounded input budget without adding a field.
-function publishSchemaAlternative(value: unknown, resolving = new Set<string>()): JSONSchema {
-  const schema = publishClosedSchema(value, resolving)
+function publishSchemaAlternative(value: unknown, resolving = new Set<string>(), forEntry = false): JSONSchema {
+  const schema = publishClosedSchema(value, resolving, forEntry)
   if (schema.type === "object" && typeof schema.description === "string") {
     const marker = schema.description.indexOf("Accepted shape:")
     if (marker >= 0) {
@@ -808,16 +812,20 @@ export const concordNamespace = {
   name: "concord",
   description: [
     `Concord operations and workflow actions, loaded on demand: ${contractOnDemandEntries.map((entry) => entry.name).join(", ")}.`,
-    'A work pin’s next_valid_intents action_id (or operation when there is no action_id) is the entry name.',
+    'A work pin’s next_valid_intents action_id (or operation when there is no action_id) is the entry name. Discovery does not prove admission at the current workflow step.',
     'Before first use in a session, look up the exact entry with search({ query: "concord.<name>", limit: 1 }).',
     'Await each call and return its result; a script that drops a result hides it.',
   ].join(" "),
 }
 
+function authoredEntryDescription(value: unknown): string {
+  return typeof value === "string" ? value.split(/(?:^| +)(?:Accepted shape|Bounds): /, 1)[0].trimEnd() : ""
+}
+
 function entrySchema(node: JSONSchema): JSONSchema {
   const schema = mapPublicationChildren(node, entrySchema)
   if (typeof schema.description === "string") {
-    const authored = schema.description.split(/(?:^| +)(?:Accepted shape|Bounds): /, 1)[0].trimEnd()
+    const authored = authoredEntryDescription(schema.description)
     if (authored) schema.description = authored
     else delete schema.description
   }
@@ -841,17 +849,25 @@ export function onDemandToolEntries(execute: typeof executeHostTool = executeHos
     const action = "action_id" in entry ? entry.action_id : undefined
     const operation = contractOperations.find((item) => item.id === `${entry.tool}.${entry.operation}`)!
     const schemaNameForEntry = "schema" in entry ? entry.schema : schemaName(operation.input_schema)
-    const schema = entrySchema(publishClosedSchema((payloadSchemas as Record<string, unknown>)[schemaNameForEntry]))
+    const schema = entrySchema(publishClosedSchema((payloadSchemas as Record<string, unknown>)[schemaNameForEntry], new Set(), true))
     const { description, ...input } = schema
     if (action) {
       const { action_id: _, ...properties } = input.properties as Record<string, unknown>
       input.properties = properties
       input.required = (input.required as string[]).filter((name) => name !== "action_id")
     }
+    if (typeof description === "string" && description) {
+      const properties = input.properties as Record<string, JSONSchema>
+      const parameter = properties.fields ? "fields" : (input.required as string[])[0]
+      const property = properties[parameter]
+      if (!property) throw new Error(`No input parameter for ${entry.name} guidance`)
+      if (typeof property.description !== "string" || !property.description.includes(description)) {
+        property.description = [description, property.description].filter(Boolean).join(" ")
+      }
+    }
     return {
       name: entry.name,
-      description: [`Runs ${operation.id}${action ? ` ${action}` : ""}.`, description,
-        action ? "Discovery does not prove admission at the current workflow step." : ""].filter(Boolean).join(" "),
+      description: `Runs ${operation.id}${action ? ` ${action}` : ""}.`,
       options: { namespace: concordNamespace.name, permission: entry.tool },
       input,
       execute(args: unknown, context: ToolContext): Promise<ToolResult> {

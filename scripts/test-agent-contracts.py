@@ -1723,6 +1723,7 @@ class ProjectionAdmissionTests(unittest.TestCase):
             "spec_mandate_rule", "architecture_domain_rule", "law_modifies_rule")}
         teaching["action_rules"] = {}
         teaching["architecture_fields"] = {}
+        teaching["evidence_bindings"] = {}
         teaching["evidence_kinds"] = ["verification"]
         return json.dumps({
             "schema_version": "2.0", "actions": actions,

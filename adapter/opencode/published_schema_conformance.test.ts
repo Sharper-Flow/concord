@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test"
 import { readFileSync } from "node:fs"
-import { contractOperations, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
+import { contractOnDemandEntries, contractOperations, payloadSchemas, workflowActionPublicVariants } from "./generated-contracts"
 import { expandedPublishedRequestSchema, validateGeneratedPayload } from "./generated-contract-tests"
 import { validateAgainstSchema } from "./core-runtime"
 
@@ -121,7 +121,7 @@ test("the published workflow_action variants state each action's exact required 
 test("field-free workflow actions teach their empty payload and step note", () => {
   for (const actionId of ["checkpoint_execution", "frame_research", "record_conclusion", "record_finding", "start_execution"]) {
     const input = actionVariantInput(actionId)
-    expect(findEntry("concord_work_transition", actionId)!.description).toContain("complete_step.fields.note")
+    expect(input.properties.fields.description).toContain("complete_step.fields.note")
     expect(input.properties.fields.maxProperties).toBe(32)
     const minimal = { work_id: "work-test", expected_version: 1, idempotency_key: "idem-test" }
     expect(validateAgainstSchema(input, minimal, []), actionId).toBe(true)
@@ -132,18 +132,26 @@ test("field-free workflow actions teach their empty payload and step note", () =
   expect(premise.properties.fields).toBeUndefined()
 })
 
-test("entries teach guard-owned evidence, completion and reviewed-step requirements", () => {
-  expect(findEntry("concord_work_transition", "complete_step")!.description).toContain("step_reviewed")
-  expect(findEntry("concord_work_transition", "complete")!.description).toContain("confirm_premise")
-  for (const name of ["bind_evidence", "record_report"]) {
-    const { description } = findEntry("concord_work_transition", name)!
-    for (const rule of ["every evidence entry must name the same locator", "fields.evidence_kind", "separate calls"]) {
-      expect(description, name).toContain(rule)
+test("evidence entries teach the locator rule on the locator and the subject rules on fields", () => {
+  for (const action of ["bind_evidence", "record_report"]) {
+    const properties = actionVariantInput(action).properties
+    const locator = properties.evidence.items.properties.locator.description
+    for (const rule of ["immutable subject", "same value in every evidence entry", "2 to 128 UTF-8 bytes", "no whitespace", "Do not put a result summary here"]) {
+      expect(locator, action).toContain(rule)
     }
-  }
-  const { description } = findEntry("concord_work_transition", "bind_evidence")!
-  for (const rule of ["fields.immutable_subject_ref", "observation_id", "ordinary command results as verification"]) {
-    expect(description).toContain(rule)
+    const fields = properties.fields
+    expect(fields.description, action).toContain("every evidence entry must name the same locator")
+    for (const name of ["immutable_subject_ref", "evidence_ref"]) {
+      if (action === "bind_evidence") {
+        expect(fields.properties[name].description, name).toContain("immutable_subject_ref, or evidence_ref when it is absent")
+        expect(fields.properties[name].description, name).toContain("must equal every evidence[].locator")
+        expect(fields.properties[name].description, name).toContain("Omit both fields")
+      } else {
+        expect(fields.properties[name].description, name).toContain("Does not select the bound subject")
+        expect(fields.properties[name].description, name).toContain("immutable_subject_ref takes precedence over evidence_ref")
+        expect(fields.properties[name].description, name).toContain("its value equals the bound subject, the call's evidence kind also contributes")
+      }
+    }
   }
 })
 
@@ -489,11 +497,51 @@ function payloadAt(payload: unknown, path: string[]): Record<string, unknown> | 
   return holder as Record<string, unknown>
 }
 
+function canonicalEntryInput(entry: typeof entries[number]): any {
+  const action = workflowActionPublicVariants.find(variant => variant.action_id === entry.name)
+  const op = contractOperations.find(op => op.tool === entry.options.permission &&
+    op.id.endsWith(action ? ".workflow_action" : `.${entry.name}`))!
+  return deepInline(authoredInput(action?.schema ?? op.input_schema.split("/").at(-1)!))
+}
+
+function authoredDescription(description: string | undefined): string {
+  return (description ?? "").split(/(?:^| +)(?:Accepted shape|Bounds): /, 1)[0].trim()
+}
+
+test("every Code Mode entry exposes authored root guidance inside its published input", () => {
+  expect(entries).toHaveLength(contractOnDemandEntries.length)
+  for (const entry of entries) {
+    const authored = canonicalEntryInput(entry)
+    const root = authoredDescription(authored.description)
+    if (root) {
+      const descriptions = Object.values(entry.input.properties as Record<string, { description?: string }>).map(
+        property => property.description ?? "",
+      )
+      expect(descriptions.filter(description => description.includes(root)), entry.name).toHaveLength(1)
+    }
+  }
+  for (const entry of entries) {
+    const action = workflowActionPublicVariants.some(variant => variant.action_id === entry.name)
+    expect(entry.description, entry.name).toBe(action
+      ? `Runs ${entry.options.permission}.workflow_action ${entry.name}.`
+      : `Runs ${entry.options.permission}.${entry.name}.`)
+  }
+})
+
+test("Code Mode budget parameters retain the authored guidance behind their reference", () => {
+  const expected = authoredDescription(authoredInput("requested_budget_seconds").description)
+  expect(expected).not.toBe("")
+  for (const entry of entries) {
+    const budget = (entry.input.properties as Record<string, { description?: string }>).requested_budget_seconds
+    if (budget) expect(budget.description ?? "", entry.name).toContain(expected)
+  }
+})
+
 test("every Code Mode entry preserves authored admission, rules and UTF-8 bounds", () => {
-  function compare(expected: any, actual: any, label: string, description?: string): void {
-    const { description: authored = "", examples: _examples, ...constraints } = expected
-    const { description: annotation = description ?? "", ...observed } = actual
-    const prefix = authored.split(/(?:^| +)(?:Accepted shape|Bounds): /, 1)[0].trim()
+  function compare(expected: any, actual: any, label: string): void {
+    const { description: authored, examples: _examples, ...constraints } = expected
+    const { description: annotation = "", ...observed } = actual
+    const prefix = authoredDescription(authored)
     if (prefix) expect(annotation, label).toContain(prefix)
     for (const [keyword, value] of Object.entries(constraints)) {
       if (keyword === "x-minBytes") expect(annotation, label).toContain(`At least ${value} UTF-8 bytes.`)
@@ -516,18 +564,13 @@ test("every Code Mode entry preserves authored admission, rules and UTF-8 bounds
     expect(Object.keys(observed).sort(), label).toEqual(Object.keys(constraints).sort())
   }
   for (const entry of entries) {
-    const operation = contractOperations.find(op => op.tool === entry.options.permission && (
-      op.id.endsWith(`.${entry.name}`) || op.id.endsWith(".workflow_action") && workflowActionPublicVariants.some(variant => variant.action_id === entry.name)
-    ))!
-    const action = operation.id.endsWith(".workflow_action")
-    const authored = deepInline(authoredInput(action
-      ? workflowActionPublicVariants.find(variant => variant.action_id === entry.name)!.schema
-      : operation.input_schema.split("/").at(-1)!))
-    if (action) {
+    const authored = canonicalEntryInput(entry)
+    delete authored.description
+    if (workflowActionPublicVariants.some(variant => variant.action_id === entry.name)) {
       delete authored.properties.action_id
       authored.required = authored.required.filter((field: string) => field !== "action_id")
     }
-    compare(authored, entry.input, entry.name, entry.description)
+    compare(authored, entry.input, entry.name)
   }
 })
 

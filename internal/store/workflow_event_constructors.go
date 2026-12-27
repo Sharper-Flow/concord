@@ -109,6 +109,12 @@ const workflowEvidenceBindingTeaching = "Bind one immutable subject per call: ev
 // bind_evidence merges into its subject set (workflowActionEvidenceRefs).
 const workflowBindEvidenceTeaching = workflowEvidenceBindingTeaching + " fields.immutable_subject_ref, or fields.evidence_ref when it is absent, must name that same subject; a different value adds a second subject and is refused. native_run requires that subject to be the observation_id of a captured, attributed native-run record on this work whose verification state is verified. Bind host oc-run and ordinary command results as verification."
 
+// These field descriptions distinguish locator selection from the kind
+// attribution that workflowEvidenceBindingKinds applies after binding.
+const workflowEvidenceLocatorTeaching = "This locator is the immutable subject. Use the same value in every evidence entry: 2 to 128 UTF-8 bytes with no whitespace. Do not put a result summary here."
+const workflowBindEvidenceSubjectTeaching = "The selected subject (immutable_subject_ref, or evidence_ref when it is absent) must equal every evidence[].locator. Omit both fields to use the evidence locator alone."
+const workflowRecordReportSubjectTeaching = "Does not select the bound subject. If this is the selected field (immutable_subject_ref takes precedence over evidence_ref) and its value equals the bound subject, the call's evidence kind also contributes to the binding."
+
 func workflowRecordDiagnosisEvents(request WorkflowActionExecutionRequest, actor string, fields map[string]json.RawMessage, eventID string, expected int64) ([]Event, error) {
 	values := map[string]any{
 		"reproduction": workflowFieldStringDefault(fields, "reproduction", ""),

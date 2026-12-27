@@ -255,9 +255,9 @@ def load_workflow_action_contracts() -> tuple[list[dict], dict, dict, list[dict]
         if not isinstance(refs, list) or any(not isinstance(ref, str) or not ref for ref in refs) or len(set(refs)) != len(refs) or refs != sorted(refs):
             fail(f"workflow action contract projection {side} schema refs are not a sorted unique name list")
     teaching = projection["teaching"]
-    if set(teaching) != {"spec_mandate_rule", "architecture_domain_rule", "action_rules", "architecture_fields", "evidence_kinds", "law_modifies_rule"}:
+    if set(teaching) != {"spec_mandate_rule", "architecture_domain_rule", "action_rules", "architecture_fields", "evidence_kinds", "law_modifies_rule", "evidence_bindings"}:
         fail("workflow action contract projection carries no guard-owned teaching rules")
-    for rule in (value for key, value in teaching.items() if key not in {"action_rules", "architecture_fields", "evidence_kinds"}):
+    for rule in (value for key, value in teaching.items() if key not in {"action_rules", "architecture_fields", "evidence_kinds", "evidence_bindings"}):
         if not isinstance(rule, str) or not rule.strip():
             fail("a guard-owned teaching rule is empty")
     if not isinstance(teaching["action_rules"], dict) or any(not isinstance(key, str) or not key or not isinstance(value, str) or not value.strip() for key, value in teaching["action_rules"].items()):
@@ -269,7 +269,14 @@ def load_workflow_action_contracts() -> tuple[list[dict], dict, dict, list[dict]
     actions = projection["actions"]
     if not actions or len({action.get("id") for action in actions}) != len(actions):
         fail("workflow action contract projection has no unique actions")
-    unknown_rules = sorted(set(teaching["action_rules"]) - {action["id"] for action in actions})
+    evidence_bindings = teaching["evidence_bindings"]
+    if not isinstance(evidence_bindings, dict) or any(
+        not isinstance(rule, dict) or set(rule) != {"locator", "subject"}
+        or any(not isinstance(text, str) or not text.strip() for text in rule.values())
+        for rule in evidence_bindings.values()
+    ):
+        fail("evidence binding teaching is invalid")
+    unknown_rules = sorted((set(teaching["action_rules"]) | set(evidence_bindings)) - {action["id"] for action in actions})
     if unknown_rules:
         fail(f"action teaching rules name unknown actions: {', '.join(unknown_rules)}")
     for action in actions:
@@ -677,6 +684,14 @@ def project_workflow_action_schema(document: dict, actions: list[dict], teaching
         properties = copy.deepcopy(outer_properties)
         properties["action_id"] = {"type": "string", "const": action_id}
         required = list(common_required)
+        action_field_teaching = field_teaching
+        if binding := teaching["evidence_bindings"].get(action_id):
+            evidence = copy.deepcopy(defs["evidence"])
+            evidence["properties"]["locator"]["description"] = binding["locator"]
+            properties["evidence"]["items"] = evidence
+            action_field_teaching = field_teaching | {
+                "immutable_subject_ref": binding["subject"], "evidence_ref": binding["subject"],
+            }
         if action_id == "confirm_premise":
             # The envelope alternative is closed: fields is not a property of
             # this variant at all, so supplying it is a structural refusal.
@@ -686,7 +701,7 @@ def project_workflow_action_schema(document: dict, actions: list[dict], teaching
             payloads = [variant[payload_key] for variant in action["variants"]]
             branches = []
             for payload in payloads:
-                branch = workflow_payload_object_schema(payload, defs, field_teaching)
+                branch = workflow_payload_object_schema(payload, defs, action_field_teaching)
                 if branch not in branches:
                     branches.append(branch)
             field_object = closed_field_union(branches, defs, name)

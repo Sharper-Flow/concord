@@ -232,6 +232,13 @@ type WorkflowContractTeaching struct {
 	// ActionRules maps a workflow action ID to the guard-owned rule its
 	// published variant states before a call.
 	ActionRules map[string]string `json:"action_rules"`
+	// EvidenceBindings describes the locator and subject fields of binding actions.
+	EvidenceBindings map[string]WorkflowEvidenceBindingTeaching `json:"evidence_bindings"`
+}
+
+type WorkflowEvidenceBindingTeaching struct {
+	Locator string `json:"locator"`
+	Subject string `json:"subject"`
 }
 
 // WorkflowContractTeachingRules returns the guard-owned teaching texts,
@@ -243,6 +250,10 @@ func WorkflowContractTeachingRules(actions []WorkflowActionDefinition) WorkflowC
 		LawModifiesRule:        workflowLawModifiesTeaching,
 		SpecMandateRule:        workflowSpecMandateTeaching,
 		ArchitectureDomainRule: workflowArchitectureDomainTeaching,
+		EvidenceBindings: map[string]WorkflowEvidenceBindingTeaching{
+			"bind_evidence": {Locator: workflowEvidenceLocatorTeaching, Subject: workflowBindEvidenceSubjectTeaching},
+			"record_report": {Locator: workflowEvidenceLocatorTeaching, Subject: workflowRecordReportSubjectTeaching},
+		},
 		ActionRules: map[string]string{
 			"complete_step": workflowStepReviewTeaching + " " + workflowReviewAttributionTeaching,
 			"record_review": workflowReviewAttributionTeaching,

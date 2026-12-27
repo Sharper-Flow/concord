@@ -2087,7 +2087,10 @@
     "resume_linear_issue": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["key", "url"],
+      "required": [
+        "key",
+        "url"
+      ],
       "properties": {
         "key": {
           "type": "string",
@@ -4684,7 +4687,42 @@
           "type": "array",
           "maxItems": 32,
           "items": {
-            "$ref": "#/$defs/evidence"
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "authority",
+              "locator_kind",
+              "locator"
+            ],
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/evidence_kind"
+              },
+              "authority": {
+                "$ref": "#/$defs/short",
+                "description": "Bounds: 1..256 code points inclusive"
+              },
+              "locator_kind": {
+                "$ref": "#/$defs/short",
+                "description": "Bounds: 1..256 code points inclusive"
+              },
+              "locator": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "description": "This locator is the immutable subject. Use the same value in every evidence entry: 2 to 128 UTF-8 bytes with no whitespace. Do not put a result summary here. Bounds: 1..2048 code points inclusive"
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "Bounds: <=256 code points inclusive"
+              },
+              "digest": {
+                "$ref": "#/$defs/digest",
+                "description": "Bounds: 8..128 code points inclusive"
+              }
+            }
           },
           "description": "Bounds: <=32 items inclusive"
         },
@@ -4704,7 +4742,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "The selected subject (immutable_subject_ref, or evidence_ref when it is absent) must equal every evidence[].locator. Omit both fields to use the evidence locator alone. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "evidence_kind": {
               "type": "string",
@@ -4725,7 +4763,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "The selected subject (immutable_subject_ref, or evidence_ref when it is absent) must equal every evidence[].locator. Omit both fields to use the evidence locator alone. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_id": {
               "type": "string",
@@ -5250,7 +5288,42 @@
           "type": "array",
           "maxItems": 32,
           "items": {
-            "$ref": "#/$defs/evidence"
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "authority",
+              "locator_kind",
+              "locator"
+            ],
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/evidence_kind"
+              },
+              "authority": {
+                "$ref": "#/$defs/short",
+                "description": "Bounds: 1..256 code points inclusive"
+              },
+              "locator_kind": {
+                "$ref": "#/$defs/short",
+                "description": "Bounds: 1..256 code points inclusive"
+              },
+              "locator": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "description": "This locator is the immutable subject. Use the same value in every evidence entry: 2 to 128 UTF-8 bytes with no whitespace. Do not put a result summary here. Bounds: 1..2048 code points inclusive"
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "Bounds: <=256 code points inclusive"
+              },
+              "digest": {
+                "$ref": "#/$defs/digest",
+                "description": "Bounds: 8..128 code points inclusive"
+              }
+            }
           },
           "description": "Bounds: <=32 items inclusive"
         },
@@ -5270,7 +5343,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Does not select the bound subject. If this is the selected field (immutable_subject_ref takes precedence over evidence_ref) and its value equals the bound subject, the call's evidence kind also contributes to the binding. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "evidence_kind": {
               "type": "string",
@@ -5291,7 +5364,7 @@
               "x-minBytes": 2,
               "x-maxBytes": 128,
               "pattern": "^[^\\x09-\\x0d    -     　]+$",
-              "description": "Workflow reference list item: no Unicode White_Space; 2-128 UTF-8 bytes. Slashes are allowed for touched repository paths. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
+              "description": "Does not select the bound subject. If this is the selected field (immutable_subject_ref takes precedence over evidence_ref) and its value equals the bound subject, the call's evidence kind also contributes to the binding. Bounds: 1..128 code points inclusive; 2..128 UTF-8 bytes inclusive"
             },
             "producer_id": {
               "type": "string",

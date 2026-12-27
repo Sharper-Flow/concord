@@ -57,6 +57,7 @@ const rulesDir = "docs/rules"
 
 type rule struct {
 	header   rulefile.Header
+	front    []byte
 	file     string
 	folder   string
 	body     string
@@ -144,8 +145,8 @@ func readLayout(ctx context.Context, repo, commit string) (layout, error) {
 		if err != nil {
 			return layout{}, fmt.Errorf("%s: %w", file, err)
 		}
-		_, body, _ := rulefile.Split(content)
-		result.rules[header.ID] = rule{header, file, path.Base(path.Dir(file)), string(body), bytes.Count(content[:len(content)-len(body)], []byte{'\n'}) + 1}
+		front, body, _ := rulefile.Split(content)
+		result.rules[header.ID] = rule{header, front, file, path.Base(path.Dir(file)), string(body), bytes.Count(content[:len(content)-len(body)], []byte{'\n'}) + 1}
 	}
 	return result, nil
 }

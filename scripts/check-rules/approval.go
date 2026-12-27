@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -190,7 +192,7 @@ var (
 	plainRuleProse = regexp.MustCompile(`^[\pL\pM\pN \n.,;:'"!?/()_#=*-]*$`)
 )
 
-const operatorLinkForm = "this rule needs the operator's approval to change. Use [label](relative/path.md) and <name> placeholders. No web addresses, email-like text, backslashes, HTML entities, or Mermaid diagrams. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
+const operatorLinkForm = "this rule needs the operator's approval to change. Use [label](relative/path.md) only in the body and <name> for placeholders. No web addresses, email-like text, //, backslashes, HTML tags, comments or entities, or Mermaid diagrams. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
 
 func checkOperatorLinks(snapshots ...layout) error {
 	var findings []error
@@ -201,30 +203,60 @@ func checkOperatorLinks(snapshots ...layout) error {
 			if r.header.ChangeBy != "operator" {
 				continue
 			}
-			line, prev := r.bodyLine, 0
-			for _, match := range badLinkTokens(r) {
-				line += strings.Count(r.body[prev:match[0]], "\n")
-				prev = match[0]
+			report := func(line int) {
 				location := fmt.Sprintf("%s:%d", r.file, line)
 				if !seen[location] {
 					findings = append(findings, fmt.Errorf("%s: %s", location, operatorLinkForm))
 					seen[location] = true
 				}
 			}
+			if err := reportHeaderLinks(r.front, report); err != nil {
+				findings = append(findings, fmt.Errorf("%s: read checked JSON header: %w", r.file, err))
+			}
+			line, prev := r.bodyLine, 0
+			for _, match := range badLinkTokens(r.body, ruleLinks(r)) {
+				line += strings.Count(r.body[prev:match[0]], "\n")
+				prev = match[0]
+				report(line)
+			}
 		}
 	}
 	return errors.Join(findings...)
 }
 
-// Scan all source bytes, including accepted labels and destinations. A match
+// Scan decoded strings in the validated JSON, including array items. JSON
+// strings occupy one physical line even when they decode to several lines.
+func reportHeaderLinks(front []byte, report func(int)) error {
+	dec := json.NewDecoder(bytes.NewReader(front))
+	line, prev := 2, int64(0) // The opening delimiter is line one.
+	for {
+		token, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if text, ok := token.(string); ok {
+			end := dec.InputOffset()
+			line += bytes.Count(front[prev:end], []byte{'\n'})
+			prev = end
+			if len(badLinkTokens(text, nil)) != 0 {
+				report(line)
+			}
+		}
+	}
+}
+
+// Scan literal text, including accepted labels and destinations. A match
 // ending in '>' is a bare placeholder, not HTML with attributes or a closing tag.
-func badLinkTokens(r rule) [][]int {
-	brackets := make(map[int]bool)
-	for _, match := range ruleLinks(r) {
+func badLinkTokens(text string, links [][]int) [][]int {
+	brackets := make(map[int]bool, len(links))
+	for _, match := range links {
 		brackets[match[3]] = true
 	}
-	return slices.DeleteFunc(ruleLinkTokens.FindAllStringIndex(r.body, -1), func(match []int) bool {
-		return brackets[match[0]] || r.body[match[1]-1] == '>'
+	return slices.DeleteFunc(ruleLinkTokens.FindAllStringIndex(text, -1), func(match []int) bool {
+		return brackets[match[0]] || text[match[1]-1] == '>'
 	})
 }
 
@@ -253,12 +285,13 @@ func reachedRules(r rule, targets map[string]string) []string {
 // Only waive edits in plain, unindented prose with standalone inline links.
 // If any part of the body falls outside that subset, compare every byte.
 func normalizeRuleBody(r rule, targets map[string]string) (string, bool) {
-	if strings.Contains(r.body, "    ") || strings.ContainsRune(r.body, '\t') || len(badLinkTokens(r)) != 0 {
+	links := ruleLinks(r)
+	if strings.Contains(r.body, "    ") || strings.ContainsRune(r.body, '\t') || len(badLinkTokens(r.body, links)) != 0 {
 		return "", false
 	}
 	var normalized strings.Builder
 	previous := 0
-	for _, match := range ruleLinks(r) {
+	for _, match := range links {
 		if !plainRuleProse.MatchString(r.body[previous:match[0]]) ||
 			!plainRuleProse.MatchString(r.body[match[2]:match[3]]) ||
 			(match[0] > 0 && !strings.ContainsRune(" \n", rune(r.body[match[0]-1]))) {

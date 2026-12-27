@@ -313,7 +313,7 @@ func TestOperatorRuleApproval(t *testing.T) {
 
 func TestOperatorRuleLinkForms(t *testing.T) {
 	const target = "../product:reviews/check.md"
-	const form = "this rule needs the operator's approval to change. Use [label](relative/path.md) and <name> placeholders. No web addresses, email-like text, backslashes, HTML entities, or Mermaid diagrams. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
+	const form = "this rule needs the operator's approval to change. Use [label](relative/path.md) only in the body and <name> for placeholders. No web addresses, email-like text, //, backslashes, HTML tags, comments or entities, or Mermaid diagrams. If the approved wording needs another form, stop and ask; do not reword it or move its meaning elsewhere."
 	for _, tc := range []struct {
 		name, text string
 		refuse     bool
@@ -399,6 +399,45 @@ func TestOperatorRuleLinkForms(t *testing.T) {
 				t.Fatalf("operator check = %v, want %q: %v", err, diagnostic, tc.refuse)
 			}
 		})
+	}
+}
+
+func TestOperatorRuleHeaderLinkForms(t *testing.T) {
+	for _, tc := range []struct {
+		name, title, mark string
+		refuse            bool
+	}{
+		{"plain address", `"Read https://github.com/example/docs/rules/a/b.md"`, "operator", true},
+		{"www address", `"Read www.example.org"`, "operator", true},
+		{"escaped address", `"Read https:\u002f\u002fgithub.com/example/docs/rules/a/b.md"`, "operator", true},
+		{"decoded newline still points to the source line", `"Read this\nand https:\u002f\u002fexample.org"`, "operator", true},
+		{"link-shaped text", `"Read [the rule](a.md)"`, "operator", true},
+		{"ordinary title and JSON quotation", `"Keep \"exact wording\" and [context] together"`, "operator", false},
+		{"agent title", `"Read https://github.com/example/docs/rules/a/b.md"`, "agent", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := repository(t)
+			f.seed()
+			f.put(operator, fmt.Sprintf("---\n{\n  \"id\": \"r-law001\",\n  \"title\": %s,\n  \"kind\": \"current\",\n  \"change-by\": %q\n}\n---\n\nKeep the review.\n", tc.title, tc.mark))
+			_, err := f.run("--write")
+			const diagnostic = "docs/rules/whole-product/operator.md:4: this rule needs the operator's approval to change"
+			if (tc.refuse && (err == nil || !strings.Contains(err.Error(), diagnostic))) || (!tc.refuse && err != nil) {
+				t.Fatalf("header check = %v, want line 4 refusal: %v", err, tc.refuse)
+			}
+		})
+	}
+}
+
+func TestOperatorRuleAlsoBindsLinkForm(t *testing.T) {
+	f := repository(t)
+	f.seed()
+	f.put(subjects, strings.ReplaceAll(registry, "product:reviews", "www.example.org"))
+	f.move(child, "docs/rules/www.example.org/check.md")
+	f.remove("docs/rules/product:reviews")
+	f.put(operator, "---\n{\n  \"id\": \"r-law001\",\n  \"title\": \"Keep operator approval\",\n  \"kind\": \"lasting\",\n  \"change-by\": \"operator\",\n  \"also-binds\": [\n    \"www.example.org\"\n  ]\n}\n---\n\nPreserve review.\n")
+	_, err := f.run("--write")
+	if err == nil || !strings.Contains(err.Error(), operator+":8: this rule needs the operator's approval to change") {
+		t.Fatalf("also-binds check = %v, want line 8 refusal", err)
 	}
 }
 

@@ -42,7 +42,7 @@ func workingRuleLayout(repo string) (*KnowledgeDomainRegistry, map[string][]byte
 	if err != nil {
 		return nil, nil, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	if _, err := root.Lstat(docsRuleRegistryPath); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, nil
@@ -126,7 +126,7 @@ func workingRuleBlob(root *os.Root, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	content, err := io.ReadAll(io.LimitReader(file, maxGitOutput+1))
 	if err == nil && len(content) > maxGitOutput {
 		err = fmt.Errorf("%s: shorten the file to at most %d bytes", name, maxGitOutput)

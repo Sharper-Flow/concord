@@ -84,7 +84,7 @@ func checkPages(output io.Writer, repo string, layout layout, write bool) error 
 	var findings []error
 	for _, page := range pages(layout) {
 		file := filepath.Join(repo, filepath.FromSlash(page.file))
-		actual, err := os.ReadFile(file)
+		actual, err := os.ReadFile(file) //nolint:gosec // The name joins the checked root with a validated Domain folder.
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			findings = append(findings, err)
 			continue
@@ -93,13 +93,13 @@ func checkPages(output io.Writer, repo string, layout layout, write bool) error 
 			continue
 		}
 		if write {
-			err := os.WriteFile(file, []byte(page.text), 0644)
+			err := os.WriteFile(file, []byte(page.text), 0o644) //nolint:gosec // A generated page is a public repository file.
 			if err != nil {
 				findings = append(findings, err)
 			}
 			continue
 		}
-		fmt.Fprintf(output, "\n--- %s ---\n%s", page.file, page.text)
+		_, _ = fmt.Fprintf(output, "\n--- %s ---\n%s", page.file, page.text)
 		findings = append(findings, fmt.Errorf("%s: missing or stale generated page; replace it with the displayed page or run go run ./scripts/check-rules --write", page.file))
 	}
 	return errors.Join(findings...)

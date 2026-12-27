@@ -38,7 +38,10 @@ func checkApprovals(ctx context.Context, repo, base, head, bodyFile string) erro
 	if err != nil {
 		return fmt.Errorf("head rules: %w", err)
 	}
-	body, err := os.ReadFile(bodyFile)
+	if before.registry == nil && after.registry == nil {
+		return nil // Neither side has rules, so the body owes this check nothing.
+	}
+	body, err := os.ReadFile(bodyFile) //nolint:gosec // The caller names the file that holds the pull request body.
 	if err != nil {
 		return err
 	}
@@ -92,43 +95,47 @@ func operatorChanges(before, after layout) map[string]string {
 	changes := map[string]string{}
 	oldTargets, newTargets := ruleTargets(before), ruleTargets(after)
 	for id, old := range before.rules {
-		new, found := after.rules[id]
+		updated, found := after.rules[id]
 		if !found && old.header.ChangeBy == "operator" {
-			changes[id] = "retired"
+			changes[id] = old.file + ": retired"
 		}
-		if !found || (old.header.ChangeBy != "operator" && new.header.ChangeBy != "operator") {
+		if !found || (old.header.ChangeBy != "operator" && updated.header.ChangeBy != "operator") {
 			continue
 		}
-		fields := changedHeader(old.header, new.header)
-		if ruleDomain(old, before) != ruleDomain(new, after) {
+		fields := changedHeader(old.header, updated.header)
+		if ruleDomain(old, before) != ruleDomain(updated, after) {
 			fields = append(fields, "moved to another Domain")
 		}
 		if len(fields) != 0 {
-			changes[id] = strings.Join(fields, ", ")
-		} else if !sameRuleBody(old, new, oldTargets, newTargets) {
-			changes[id] = "body changed"
+			changes[id] = updated.file + ": " + strings.Join(fields, ", ")
+		} else if !sameRuleBody(old, updated, oldTargets, newTargets) {
+			change := "body changed"
+			if old.body == updated.body {
+				change = "an unchanged link reaches a different rule or none"
+			}
+			changes[id] = updated.file + ": " + change
 		}
 	}
-	for id, new := range after.rules {
-		if _, found := before.rules[id]; !found && new.header.ChangeBy == "operator" {
-			changes[id] = "added"
+	for id, updated := range after.rules {
+		if _, found := before.rules[id]; !found && updated.header.ChangeBy == "operator" {
+			changes[id] = updated.file + ": added"
 		}
 	}
 	return changes
 }
 
-func changedHeader(old, new rulefile.Header) []string {
+func changedHeader(old, updated rulefile.Header) []string {
 	var fields []string
-	if old.Title != new.Title {
+	if old.Title != updated.Title {
 		fields = append(fields, "title changed")
 	}
-	if old.Kind != new.Kind {
+	if old.Kind != updated.Kind {
 		fields = append(fields, "kind changed")
 	}
-	if old.ChangeBy != new.ChangeBy {
-		fields = append(fields, fmt.Sprintf("change-by changed from %s to %s", old.ChangeBy, new.ChangeBy))
+	if old.ChangeBy != updated.ChangeBy {
+		fields = append(fields, fmt.Sprintf("change-by changed from %s to %s", old.ChangeBy, updated.ChangeBy))
 	}
-	if !reflect.DeepEqual(old.AlsoBinds, new.AlsoBinds) {
+	if !reflect.DeepEqual(old.AlsoBinds, updated.AlsoBinds) {
 		fields = append(fields, "also-binds changed")
 	}
 	return fields
@@ -149,18 +156,19 @@ func ruleTargets(layout layout) map[string]string {
 	return targets
 }
 
-func sameRuleBody(old, new rule, oldTargets, newTargets map[string]string) bool {
+func sameRuleBody(old, updated rule, oldTargets, newTargets map[string]string) bool {
 	// A literal NUL must never compare equal to a generated link marker.
-	if strings.ContainsRune(old.body, 0) || strings.ContainsRune(new.body, 0) {
-		return old.body == new.body
+	if strings.ContainsRune(old.body, 0) || strings.ContainsRune(updated.body, 0) {
+		return old.body == updated.body
 	}
-	return normalizeRuleBody(old, oldTargets) == normalizeRuleBody(new, newTargets)
+	return normalizeRuleBody(old, oldTargets) == normalizeRuleBody(updated, newTargets)
 }
 
-var inlineRuleLink = regexp.MustCompile(`\]\(([^[:space:]\p{Z}\x{85}()\\<>]+)\)`)
+var inlineRuleLink = regexp.MustCompile(`\]\(([^[:space:]\p{Z}\x{85}()\\<>&]+)\)`)
 
 // Recognize plain inline destinations even in code; leave reference, titled,
-// escaped, and other unusual forms verbatim so repairs require approval.
+// escaped, entity-encoded and other unusual forms verbatim so repairs require
+// approval.
 func normalizeRuleBody(r rule, targets map[string]string) string {
 	var normalized strings.Builder
 	copied := 0

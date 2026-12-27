@@ -80,10 +80,10 @@ func (f fixture) remove(name string) {
 	}
 }
 
-func (f fixture) move(old, new string) {
+func (f fixture) move(from, to string) {
 	f.t.Helper()
-	f.put(new, f.text(old))
-	f.remove(old)
+	f.put(to, f.text(from))
+	f.remove(from)
 }
 
 func (f fixture) seed() {
@@ -131,6 +131,9 @@ func TestRuleStructure(t *testing.T) {
 		{"duplicate id", "duplicate stable ID r-law002", func(f fixture) { f.put(operator, strings.ReplaceAll(f.text(operator), "r-law001", "r-law002")) }},
 		{"unknown folder", "docs/rules/unknown/rule.md", func(f fixture) { f.put("docs/rules/unknown/rule.md", f.text(child)) }},
 		{"stray file", "docs/rules/extra.txt", func(f fixture) { f.put("docs/rules/extra.txt", "text") }},
+		{"submodule", "docs/rules/product:reviews: submodules are not rule files", func(f fixture) {
+			f.git("update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",docs/rules/product:reviews")
+		}},
 		{"mix", "mixes law layouts", func(f fixture) { f.put(".concord/law/specs/old.md", "old layout") }},
 		{"registry", subjects, func(f fixture) { f.put(subjects, "{}") }},
 		{"dead citation", "package_test.go:2: undefined rule r-dead01", func(f fixture) {
@@ -274,7 +277,13 @@ func TestOperatorRuleApproval(t *testing.T) {
 			f.move(child, "docs/rules/product:reviews/new.md")
 			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "new.md"))
 		}},
-		{name: "same path retargeted to another rule", want: "body changed", before: func(f fixture) {
+		{name: "entity-encoded destination needs approval", want: "body changed", before: func(f fixture) {
+			f.put(operator, f.text(operator)+"\nRead [review](../product:reviews/check.md).\n")
+		}, edit: func(f fixture) {
+			f.move(child, "docs/rules/product:reviews/&copy;.md")
+			f.put(operator, strings.ReplaceAll(f.text(operator), "check.md", "&copy;.md"))
+		}},
+		{name: "same path retargeted to another rule", want: "an unchanged link reaches a different rule", before: func(f fixture) {
 			f.put(operator, f.text(operator)+"\nRead [review](../product:reviews/check.md).\n")
 		}, edit: func(f fixture) {
 			f.move(child, "docs/rules/product:reviews/new.md")
@@ -309,12 +318,35 @@ func TestOperatorRuleApproval(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), tc.want) {
 					t.Fatalf("wanted %q; got %v", tc.want, err)
 				}
-				if tc.body == "" && !strings.Contains(err.Error(), wanted) {
-					t.Fatalf("missing exact approval instruction: %v", err)
+				if tc.body == "" && (!strings.Contains(err.Error(), wanted) || !strings.Contains(err.Error(), "/operator.md: ")) {
+					t.Fatalf("missing the rule file or exact approval instruction: %v", err)
 				}
 			}
 		})
 	}
+}
+
+func TestOldLayoutIgnoresApprovalText(t *testing.T) {
+	f := repository(t)
+	f.put(".concord/law/old.md", "old layout")
+	base := f.commit()
+	f.put(".concord/law/old.md", "changed old layout")
+	f.commit()
+	f.put("pr-body", "Operator-approved: the plan, in review\n")
+	f.mustRun("--base", base, "--pr-body-file", filepath.Join(f.root, "pr-body"))
+}
+
+func TestApprovalIgnoresChangesOnlyOnTheBase(t *testing.T) {
+	f := repository(t)
+	f.seed()
+	fork := f.commit()
+	f.put(operator, strings.ReplaceAll(f.text(operator), "Preserve", "Require"))
+	base := f.commit()
+	f.git("checkout", "-q", "--detach", fork)
+	f.put(fallback, strings.ReplaceAll(f.text(fallback), "Name", "Record"))
+	head := f.commit()
+	f.put("pr-body", "")
+	f.mustRun("--base", base, "--head", head, "--pr-body-file", filepath.Join(f.root, "pr-body"))
 }
 
 func TestQueueApprovalBase(t *testing.T) {

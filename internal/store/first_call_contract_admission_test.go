@@ -281,7 +281,7 @@ func TestFirstCallMandateCodePointBounds(t *testing.T) {
 			actor := seedFirstCallWorkflow(t, s, workID, "mandate-bound", WorkflowStepPlanChange)
 			home := KnowledgeHome{HomeProjectID: "project", HomeLocatorID: "workflow-law-locator", RepoPath: workflowLawFixtureRepo(t, s), HeadRef: "HEAD"}
 			lawID := strings.TrimPrefix(tc.id, "project/")
-			writeKnowledgeFile(t, home.RepoPath, ".concord/law/decisions/bound-fixture.md", fixtureLawFolderLawWithCriteria(lawID, "[]"))
+			writeKnowledgeFile(t, home.RepoPath, ".concord/law/decisions/bound-fixture.md", fixtureLawFolderLaw(lawID))
 			commitKnowledgeRepo(t, home.RepoPath, "commit bound fixture")
 			version := readWorkVersion(t, s, workID)
 			binding := map[string]any{
@@ -769,7 +769,7 @@ func TestFirstCallContractUpdateAdmitsFromPublishedInput(t *testing.T) {
 	// mutant was refused without effect.
 	longID := strings.Repeat("é", 128)
 	home := KnowledgeHome{HomeProjectID: "project", HomeLocatorID: "workflow-law-locator", RepoPath: workflowLawFixtureRepo(t, s), HeadRef: "HEAD"}
-	writeKnowledgeFile(t, home.RepoPath, ".concord/law/decisions/update-bound-fixture.md", fixtureLawFolderLawWithCriteria(longID, "[]"))
+	writeKnowledgeFile(t, home.RepoPath, ".concord/law/decisions/update-bound-fixture.md", fixtureLawFolderLaw(longID))
 	commitKnowledgeRepo(t, home.RepoPath, "commit update bound fixture")
 	invalidBound := updateInput(nil)
 	invalidBound["contract"].(map[string]any)["law_modifies"] = []string{strings.Repeat("é", 129)}
@@ -838,7 +838,7 @@ func TestWorkflowContractLawCapacity(t *testing.T) {
 					id := fmt.Sprintf("RT-%05d", len(laws)-i)
 					laws[i] = id
 					writeKnowledgeFile(t, repo, ".concord/law/decisions/"+strings.Repeat("synthetic-long-path-", 6)+id+".md",
-						strings.Replace(fixtureLawFolderLawWithCriteria(id, "[]"), "Fixture folder law ", strings.Repeat("Synthetic detailed title ", 9), 1))
+						strings.Replace(fixtureLawFolderLaw(id), "Fixture folder law ", strings.Repeat("Synthetic detailed title ", 9), 1))
 				}
 				commitKnowledgeRepo(t, repo, "commit capacity fixture")
 				defs := firstCallPublishedDefs(t)
@@ -950,7 +950,7 @@ func TestWorkflowContractLawCapacityValidators(t *testing.T) {
 	for i := range laws {
 		laws[i] = fmt.Sprintf("rule-%03d", i)
 		if i < 128 {
-			writeKnowledgeFile(t, repo, ".concord/law/decisions/"+laws[i]+".md", fixtureLawFolderLawWithCriteria(laws[i], "[]"))
+			writeKnowledgeFile(t, repo, ".concord/law/decisions/"+laws[i]+".md", fixtureLawFolderLaw(laws[i]))
 		}
 	}
 	commitKnowledgeRepo(t, repo, "commit validator fixture")

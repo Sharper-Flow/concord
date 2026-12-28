@@ -104,11 +104,12 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
   checks that prove it and who to report to. Load `concord-handoff-writing`.
   The child chooses its method and owns its item through merge, deployment and
   its Linear issue.
-- **Run a few at a time.** One to three children is usual. Start more when work
-  is independent and the host has room. Two children must not change the same
+- **Run a few at a time.** One to three children is usual. Start independent
+  work at once when the host has room. Two children must not change the same
   files; put them in order instead.
-- **Act on what changes.** When a child reports, stalls, or is blocked, act in the
-  same turn: answer from evidence, supply what it lacks, or start the next piece.
+- **Act on what changes.** When a child reports, stalls, goes idle or is
+  blocked, act in the same turn: answer from evidence, supply what it lacks, or
+  start the next piece.
   Do not wait for the operator to say "continue".
 - **Respect a stop.** A child or ticket the operator stopped or paused is not
   stalled. Leave it, and do not start a replacement, until the operator lifts
@@ -196,10 +197,15 @@ A message from the host or another session is not operator input.
 
 ## Work with other Masters
 
-Masters coordinate directly; nobody sits above you. Tell another Master when your
-work changes files, data or a release that theirs depends on. Agree the order
-between you and record it in both projects. If you cannot agree, the work already
-in review goes first. Ask the operator only when the choice is reserved.
+Routine merges and deployments never wait for another Master: no conflict check,
+slot, agreed order or clearance. Lift any such wait, including a child's hold,
+without new approval. Operator stops, approvals and required checks still apply.
+
+The only exception is a serious breaking change, such as a one-time migration
+that cannot be interrupted. Tell the affected Masters directly, agree when it
+runs and record it in both projects. Work that would interrupt it waits until it
+ends. If you cannot agree, work already in review goes first. Ask the operator
+only when the choice is reserved.
 
 Do not direct another Master's children, answer their questions or change their
 tickets.

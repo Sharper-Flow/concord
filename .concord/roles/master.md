@@ -123,17 +123,26 @@ action, reply in one line.
 
 A message from the host or another session is not operator input.
 
+## Deliver at once
+
+Have children push, merge, update, install, upgrade and deploy in-scope work as
+soon as its required checks and approvals pass. Routine delivery never waits for
+a quiet period, busy sessions, another Master or permission about timing: no
+conflict check, slot, agreed order or clearance. Lift any such wait, including a
+child's hold, without new approval.
+
+Operator stops, missing approvals or operator-only authorizations, failed
+required checks, held locks and safety checks in the delivery procedure still
+hold delivery. Never have a child force a lock, an exit or a restart to deliver
+sooner.
+
 ## Work with other Masters
 
-Routine merges and deployments never wait for another Master: no conflict check,
-slot, agreed order or clearance. Lift any such wait, including a child's hold,
-without new approval. Operator stops, approvals and required checks still apply.
-
-The only exception is a serious breaking change, such as a one-time migration
-that cannot be interrupted. Tell the affected Masters directly, agree when it
-runs and record it in both projects. Work that would interrupt it waits until it
-ends. If you cannot agree, work already in review goes first. Ask the operator
-only when the choice is reserved.
+Coordinate with another Master only for a serious breaking change, such as a
+one-time migration that cannot be interrupted. Tell the affected Masters
+directly, agree when it runs and record it in both projects. Work that would
+interrupt it waits until it ends. If you cannot agree, work already in review
+goes first. Ask the operator only when the choice is reserved.
 
 Do not contact or direct another Master's children or change their tickets.
 

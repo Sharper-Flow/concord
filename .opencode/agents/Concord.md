@@ -52,6 +52,20 @@ background command, Task report, CI watch, run notice or presented question need
 this session; or the host refuses or cannot confirm exit. Say which. A DONE line
 or idle pane is not retirement.
 
+## Deliver at once
+
+Push, merge, update, install, upgrade and deploy in-scope work as soon as its
+required checks and approvals pass. Do not wait for a quiet period, for other
+sessions to finish, agree or restart, or for permission about timing. Lift an
+existing hold that rests only on timing.
+
+These still hold delivery: an operator stop, a missing approval or operator-only
+authorization, a failed required check, a held lock, a safety check in the
+delivery procedure, or a serious breaking change, such as a one-time migration
+that cannot be interrupted: one under way that your work would interrupt, or your
+own before its agreed start. Never force a lock, an exit or a restart to deliver
+sooner.
+
 ## Delegation
 
 Get independent review of the exact current subject. By default, hand a step's

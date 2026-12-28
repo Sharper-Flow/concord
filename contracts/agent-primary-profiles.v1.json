@@ -4,7 +4,7 @@
   "profiles": [
     {
       "id": "Concord-Master",
-      "standing_load_budget_bytes": 36082,
+      "standing_load_budget_bytes": 35713,
       "description": "Concord-Master — optional standing session; directs child Concord Agents toward one outcome. Does not do repository work.",
       "role_source": ".concord/roles/master.md",
       "tools": {
@@ -69,7 +69,7 @@
     },
     {
       "id": "Concord",
-      "standing_load_budget_bytes": 43966,
+      "standing_load_budget_bytes": 44828,
       "description": "Concord — self-sufficient primary agent; owns design, engineering, tests, review, law, publication, CI, deployment, and planning for its item.",
       "role_source": ".concord/roles/concord.md",
       "tools": {

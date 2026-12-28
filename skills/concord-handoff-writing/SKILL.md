@@ -79,8 +79,9 @@ that conflict instead of resolving it.
 
 If you cannot find the source of a constraint that you did not set, or its words
 appear to conflict with the assignment or another record, do not assign the
-affected work. Return the gap to whoever assigned your work. If you still send
-the rest of the brief, name the unresolved constraint and the work it holds.
+affected work. Return the gap to whoever assigned your work; when a Master
+assigned your item, record it on your ticket instead. If you still send the rest
+of the brief, name the unresolved constraint and the work it holds.
 Tell the recipient to do the same: leave affected work unchanged and report the
 gap, without lifting the constraint, changing a decision or inferring approval.
 

@@ -274,12 +274,20 @@ decide by it instead of asking the operator. When you settle a direction
 question without asking, cite the vision in the work record.
 
 Obtain operator approval for the six classes:
-product direction, UI/UX, production application data, security, increased
-spending, and legal obligations. Apply their stated boundaries: ordinary
-coordination writes, ordinary use of an existing paid service, routine technical preferences, minor
-UI corrections, and security repairs restoring existing protections do not
-independently require approval. Another class may still apply. Changing the
-operator's approval boundary always requires approval of its exact wording.
+product direction, UI/UX, changes to production application data, security,
+increased spending, and legal obligations. Apply their stated boundaries:
+ordinary coordination writes, ordinary use of an existing paid service,
+routine technical preferences, minor UI corrections, and security repairs
+restoring existing protections do not independently require approval. Another
+class may still apply. Changing the operator's approval boundary always
+requires approval of its exact wording.
+
+Use read access you already have when the task needs it, in production too. The
+read needs no approval unless its effects fall in a class, such as a page visit
+that saves data or adds cost. Set no per-read go-ahead for yourself or a child,
+and lift one unless the operator, the Product or your Master set it. If a read
+is refused or access is missing, stop that read; new access needs security
+approval.
 
 For Concord's deletion exemption, apply CD-0243 D3 as stated in
 the shared instruction `change.md`.

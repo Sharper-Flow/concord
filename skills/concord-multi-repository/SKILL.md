@@ -1,6 +1,6 @@
 ---
 name: concord-multi-repository
-description: "Drive a work item that must edit a second Project in another Git repository. Use when a work item needs a second repository: record its Project membership, place a repository-local session in its isolated worktree, and follow placement and handoff refusals' served recovery."
+description: 'Use when a work item needs a second Project in another Git repository: membership, worktree, session placement and handoff refusals.'
 ---
 
 # Multi-repository work
@@ -11,8 +11,8 @@ and [Project handoff](https://github.com/Sharper-Flow/concord/tree/main/.concord
 under [skill admission](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md).
 It grants no workflow authority.
 
-Keep a work-item session in each repository. First record the second Project
-membership with `concord_work_relate.set_memberships`. Host tools create and
+Keep a work-item session in each repository (CD-0178 D2). Record the second
+Project membership with `concord_work_relate.set_memberships`. Host tools create and
 place its isolated branch, worktree and session; they grant
 no workflow authority. Open that session only when the work must edit the
 other repository. The calling directory resolves the Project, and the calling

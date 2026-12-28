@@ -1,6 +1,6 @@
 ---
 name: concord-work-shaping
-description: Shape work before refinement, allocation, or implementation. Triage requests, including production configuration-only captures, clarify open questions, and plan independently verifiable outcomes; reuse recorded readiness when scope is unchanged.
+description: 'Shape work before refinement, allocation or implementation: triage, including production configuration-only captures, clarify and plan. Reuse recorded readiness when scope is unchanged.'
 ---
 
 # Work shaping
@@ -65,8 +65,9 @@ remaining questions, one at a time in the pane. When the operator directs
 you to ask in
 [Linear](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md#81-operator-decisions-stay-in-conversation),
 one comment may carry that step's independent questions, and a question that
-depends on an earlier answer waits for it. Follow primary conduct for
-quoting operator answers, recording settled decisions and approval evidence.
+depends on an earlier answer waits for it. Follow primary conduct for quoting
+operator answers in step records and the ticket-writing skill's "Write for people"
+section for settled decisions and approval evidence in Linear.
 Without a live Master, reserved approvals stay with the host question tool
 until agents post under their own Linear identity; `concord-ticket-writing`
 says whose answer in Linear counts. Record question resolutions or

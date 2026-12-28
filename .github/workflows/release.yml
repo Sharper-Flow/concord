@@ -219,7 +219,7 @@ jobs:
 
           required = {"bin/concord"}
           required |= {f"adapter/opencode/{name}" for name in install.ADAPTER_FILES}
-          required |= {f"instructions/{name}" for name in install.INSTRUCTION_FILES}
+          required |= {f"instructions/{name}" for name in (*install.INSTRUCTION_FILES, *install.EDITING_INSTRUCTION_FILES)}
           required |= {f"agents/{name}" for name in install.AGENT_FILES}
           required |= {path.as_posix() for path in Path("skills").rglob("*") if path.is_file()}
           missing = sorted(required - present)

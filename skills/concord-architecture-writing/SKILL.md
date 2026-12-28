@@ -1,6 +1,6 @@
 ---
 name: concord-architecture-writing
-description: Write or review a Product's durable architecture reference, Domain or cross-cutting explanations, or glossary, plan an architectural change within the six-part plan, or route a plan's lasting outputs to law, reference, or glossary at final review. Use when shaping material under .concord/docs/architecture/, starting a Product glossary, or deciding whether an architectural decision should become law.
+description: Write or review a Product's architecture reference, Domain or cross-cutting explanations, or glossary; plan an architectural change, decide whether a decision becomes law, or route lasting outputs to law, reference or glossary at final review.
 ---
 
 # Architecture writing

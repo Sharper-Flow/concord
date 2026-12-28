@@ -25,10 +25,10 @@ browser verification. Preserve unrelated work. For executable Fixes, use an
 existing test failing for the reported behavior, including the test being
 repaired, or add a regression. Establish that it fails before the fix and passes
 after; inspect and reuse
-applicable before-fix evidence under `completion.md` without relabeling it.
+applicable before-fix evidence under the Completion section below without relabeling it.
 If failure cannot be established, stop before fixing; report that gap or a
 failure after the fix. For removals and non-executable changes, including law-only
-changes, follow `completion.md` proof and review rules instead of inventing a
+changes, follow the proof and review rules in the Completion section below instead of inventing a
 regression. Run the named and affected-behavior checks through Product test
 admission. Use host-exposed Product browser tooling if available; never assume or
 install a provider.

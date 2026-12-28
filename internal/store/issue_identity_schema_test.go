@@ -37,8 +37,8 @@ func TestIssueIdentitySchemaUpgradeVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Applied) != 1 || report.Applied[0] != 204 {
-		t.Fatalf("applied migrations = %v, want [204]", report.Applied)
+	if len(report.Applied) != 2 || report.Applied[0] != 204 || report.Applied[1] != 205 {
+		t.Fatalf("applied migrations = %v, want [204 205]", report.Applied)
 	}
 	var uuid, key, url, created, updated string
 	var version int

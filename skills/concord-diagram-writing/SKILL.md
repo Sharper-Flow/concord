@@ -1,6 +1,6 @@
 ---
 name: concord-diagram-writing
-description: Decide when to draw a diagram and write or review Mermaid that renders and reads well. Use for visual explanations of flows, interactions, states, data relationships, or architecture.
+description: Decide when to draw a diagram and write or review Mermaid that renders and reads well.
 ---
 
 # Diagram writing

@@ -199,7 +199,8 @@ func actionProseListField(name string, required bool, lower, upper int64, itemRe
 	return WorkflowPayloadField{Name: name, ValueType: PayloadStringList, Required: required, MinItems: workflowInt(lower), MaxItems: workflowInt(upper), ItemRef: itemRef}
 }
 
-const workflowLawListMax = 32
+// The law context carries one entry per mandated law, so this also caps the read.
+const workflowLawListMax = 128
 
 func actionLawListField(name string, required bool) WorkflowPayloadField {
 	return WorkflowPayloadField{Name: name, ValueType: PayloadStringList, Required: required, MinItems: workflowInt(0), MaxItems: workflowInt(workflowLawListMax), ItemRef: "law_id"}

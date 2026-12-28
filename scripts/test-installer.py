@@ -23,6 +23,7 @@ import tempfile
 import time
 import unittest
 import warnings
+from glob import glob
 from types import SimpleNamespace
 from unittest import mock
 from pathlib import Path
@@ -348,8 +349,10 @@ class InstallerTests(unittest.TestCase):
         # test exercises the staging, sha256, and central placement logic.
         if not release_content:
             (source / "instructions").mkdir()
-            for name in installer.INSTRUCTION_FILES:
-                (source / "instructions" / name).write_text(f"rule:{name}:{marker or version}\n", encoding="utf-8")
+            for name in (*installer.INSTRUCTION_FILES, *installer.EDITING_INSTRUCTION_FILES):
+                path = source / "instructions" / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f"rule:{name}:{marker or version}\n", encoding="utf-8")
         (source / "agents").mkdir()
         for name in agent_names if agent_names is not None else installer.AGENT_FILES:
             content = f"agent:{name}:{marker or version}\n"
@@ -2187,7 +2190,7 @@ esac''',
     def test_shipped_instruction_manifest_matches_loadable_corpus(self) -> None:
         corpus = SCRIPT.parent.parent / ".concord" / "instructions"
         self.assertNotIn("README.md", installer.INSTRUCTION_FILES)
-        self.assertIn("records.md", installer.INSTRUCTION_FILES)
+        self.assertEqual(set(installer.INSTRUCTION_FILES), {"evidence.md", "voice.md"})
         self.assertEqual(set(installer.INSTRUCTION_FILES), {path.name for path in corpus.glob("*.md")})
 
     def test_install_places_instructions_and_agents_in_version_tree_and_manifest(self) -> None:
@@ -2202,7 +2205,8 @@ esac''',
             self.assertTrue((instructions_dir / name).is_file(), f"missing instruction file {name} in version tree")
         self.assertEqual({path.name for path in instructions_dir.glob("*.md")}, set(installer.INSTRUCTION_FILES))
         self.assertFalse((instructions_dir / "README.md").exists())
-        self.assertTrue((instructions_dir / "records.md").is_file())
+        for name in ("evidence.md", "voice.md"):
+            self.assertTrue((instructions_dir / name).is_file())
         self.assertTrue(agents_dir.is_dir(), "version tree is missing agents/")
         for name in installer.AGENT_FILES:
             self.assertTrue((agents_dir / name).is_file(), f"missing agent file {name} in version tree")
@@ -2218,6 +2222,28 @@ esac''',
         self.assertTrue(stable.is_symlink(), "stable root is not a symlink after install")
         self.assertEqual(os.readlink(stable), str(self.root / "data" / "concord" / "v1.0.0"))
         self.assertEqual(manifest["stable_root"], str(stable))
+
+    def test_editing_conduct_installs_without_matching_the_registered_pattern(self) -> None:
+        self.make_release("v1.0.0")
+        result = self.run_installer("install", "--version", "v1.0.0", "--artifact-dir", str(self.artifacts))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        project = self.root / "consumer"
+        project.mkdir()
+        result = self.run_installer("link", "--project", str(project))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = installer.jsonc_data((project / ".opencode" / "opencode.json").read_text(encoding="utf-8"))
+        (pattern,) = config["instructions"]
+        loaded = {Path(path).resolve() for path in glob(pattern, recursive=True)}
+        data_root = self.root / "data" / "concord"
+        version_root = data_root / "v1.0.0"
+        manifest = json.loads((data_root / installer.MANIFEST_NAME).read_text(encoding="utf-8"))
+        self.assertEqual(loaded, {version_root / "instructions" / name for name in ("evidence.md", "voice.md")})
+        for name in ("change.md", "completion.md", "repository-mode.md"):
+            with self.subTest(file=name):
+                relative = f"instructions/editing/{name}"
+                path = version_root / relative
+                self.assertTrue(path.is_file())
+                self.assertEqual(manifest["version_files"][relative], installer.sha256(path))
 
     def test_upgrade_switches_stable_root_without_rewriting_project(self) -> None:
         self.make_release("v1.0.0", "old")
@@ -2297,7 +2323,7 @@ esac''',
                for support in checker.SKILL_SUPPORT_FILES[name])},
             "CD-0245 and CD-0246 admit the declared skills and their support files, not arbitrary executable skills",
         )
-        self.assertIn(b"\nCommit only durable content. ", expected_files["instructions/change.md"])
+        self.assertIn(b"\nCommit only durable content: ", expected_files["instructions/editing/change.md"])
         expected_by_version = {
             "v1.0.0": expected_files | {
                 relative: expected_files[relative] + b"\nSynthetic prior release skill content.\n"
@@ -2400,6 +2426,7 @@ esac''',
                     if any(reference in line for reference in (
                         ".concord/law/specs/managed-development-authority.md",
                         ".concord/law/decisions/CD-0220-repository-authoring-follows-approved-scope.md",
+                        ".concord/instructions/editing/change.md",
                         ".concord/instructions/change.md",
                     ))
                 )

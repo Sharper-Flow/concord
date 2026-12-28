@@ -78,13 +78,3 @@ func removeCommittedFixtureLaw(t *testing.T, home KnowledgeHome) {
 	}
 	commitKnowledgeRepo(t, home.RepoPath, "retire fixture law "+lawID)
 }
-
-// fixtureLawFolderLawWithCriteria renders one fixture spec whose front matter
-// carries authored criterion bindings, the committed form the law context
-// resolves this work's chaining from. Like fixtureLawFolderLaw it homes at
-// the root child Domain and states no product-wide rationale.
-func fixtureLawFolderLawWithCriteria(id, bindings string) string {
-	return "---\n" +
-		`{"id":"` + id + `","title":"Fixture folder law ` + id + `","authority":{"tier":"derived"},"home_domain_id":"root","applies_to_domain_ids":[],"criterion_bindings":` + bindings + `}` + "\n" +
-		"---\n\nSynthetic fixture law body.\n"
-}

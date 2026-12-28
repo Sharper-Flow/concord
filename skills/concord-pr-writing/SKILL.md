@@ -1,6 +1,6 @@
 ---
 name: concord-pr-writing
-description: Use when writing or editing a pull request body or completion report for a delivered or partial change.
+description: Use when writing or editing a pull request body or completion report.
 ---
 
 # Pull request writing
@@ -13,8 +13,8 @@ Apply [the operator boundary and Concord deletion exemption](https://github.com/
 
 ## Linear records: writing and placement
 
-Follow `records.md` and the primary profile's conduct for the Linear writing standard and
-placement.
+Follow `concord-ticket-writing` ("Write for people") for the Linear writing
+standard and placement.
 
 ### Example: Linear completion report
 
@@ -50,8 +50,9 @@ Explain merge danger: whether the change is a one-way door that is hard to
 reverse or a two-way door that can be rolled back, and its blast radius. Name
 the affected consumers, data or other consequences that matter.
 
-Follow `records.md` for law changes in the pull request and completion report. For
-Concord deletion under CD-0243 D3, name each retired law and its change in meaning, and
+Follow Completion conduct for law changes in the pull request and completion
+report. If it is not in your profile, read the installed `editing` instructions.
+For Concord deletion under CD-0243 D3, name each retired law and its change in meaning, and
 cite the retiring clause for each deleted test.
 
 Report what was not done, unfinished work, skipped verification and known

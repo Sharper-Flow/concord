@@ -620,14 +620,14 @@ func checkMandatedLawsTxAtHome(ctx context.Context, tx *sql.Tx, homeProjectID, h
 // workflowSpecMandateTeaching states what spec_mandate admits. The mandate
 // refusals carry it as their correction, and the published schema carries it
 // as the field description.
-const workflowSpecMandateTeaching = "spec_mandate lists up to 32 unique governing or authorized law IDs as a bare law_id or project_id/law_id; an empty list is legal when no referenced law applies. Each reference must be 2..128 Unicode code points. Put repository paths in record_plan.touches and scope prose in the plan or intent."
+var workflowSpecMandateTeaching = fmt.Sprintf("spec_mandate lists up to %d unique governing or authorized law IDs as a bare law_id or project_id/law_id; an empty list is legal when no referenced law applies. Each reference must be 2..128 Unicode code points. Put repository paths in record_plan.touches and scope prose in the plan or intent.", workflowLawListMax)
 
 func checkMandatedLawsQuery(ctx context.Context, q queryer, homeProjectID, homeLocatorID string, mandated, modified []string, allowAmendment bool) error {
 	if homeProjectID == "" || homeLocatorID == "" {
 		return newFailure(KindUnknownScope, "check_mandated_laws", "canonical law home is incomplete", false, "resolve one canonical Git knowledge home")
 	}
-	if len(mandated) > 32 || len(modified) > 32 {
-		return newFailure(KindInvalidPayload, "check_mandated_laws", "law mandate exceeds the bounded list size", false, "supply at most 32 law IDs")
+	if len(mandated) > workflowLawListMax || len(modified) > workflowLawListMax {
+		return newFailure(KindInvalidPayload, "check_mandated_laws", "law mandate exceeds the bounded list size", false, fmt.Sprintf("supply at most %d law IDs", workflowLawListMax))
 	}
 	if err := validateLawModificationSubset(mandated, modified); err != nil {
 		return err
@@ -876,8 +876,8 @@ func validateDerivedLawModification(ctx context.Context, q queryer, workID strin
 	if len(modified) == 0 {
 		return nil
 	}
-	if len(modified) > 32 {
-		return newFailure(KindInvalidPayload, "check_derived_law_modification", "law_modifies exceeds the bounded list size", false, "supply at most 32 law IDs")
+	if len(modified) > workflowLawListMax {
+		return newFailure(KindInvalidPayload, "check_derived_law_modification", "law_modifies exceeds the bounded list size", false, fmt.Sprintf("supply at most %d law IDs", workflowLawListMax))
 	}
 	homeProjectID, homeLocatorID, err := workflowLawHome(ctx, q, workID)
 	if err != nil {

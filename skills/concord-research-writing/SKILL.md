@@ -1,6 +1,6 @@
 ---
 name: concord-research-writing
-description: Use when writing or editing research findings, a research note, or a returned research briefing.
+description: Use when writing or editing research findings, a research note or a returned briefing.
 ---
 
 # Research writing
@@ -13,8 +13,8 @@ Respect the [workflow contract](https://github.com/Sharper-Flow/concord/tree/mai
 
 ## Linear records: writing and placement
 
-Follow `records.md`; primary agents follow their profile's conduct for the Linear writing standard and
-placement.
+Primary agents follow `concord-ticket-writing` ("Write for people") for the
+Linear writing standard and placement.
 
 ### Example: research finding
 
@@ -54,8 +54,8 @@ at its accessible owning record. Copy findings into a Linear Document only when
 the operator requests it; such a copy is not a second long-term home.
 
 Keep law, architecture reference and product vision in Git, and settled
-decisions and consequences on the ticket as primary conduct directs. Keep private
-data out of Linear and public repository content.
+decisions and consequences on the ticket. Keep private data out of Linear and
+public repository content.
 
 The reader should be able to follow every claim to its source, understand what
 remains unknown and re-run the decisive checks from the recorded details.

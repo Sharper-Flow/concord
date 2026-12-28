@@ -59,17 +59,15 @@ switch. Run Clarify inline with the driving agent; it has no helper. Synthesize 
 and relevant investigation or diagnosis findings; the investigation may inform
 the step without first drafting an implementation plan. Check intended product
 outcomes, product direction, request intention, and scope. Answer from evidence
-first, citing where. While the Master that assigned the item is live, send it
-remaining questions under primary conduct. Otherwise ask the operator only
-remaining questions, one at a time in the pane. When the operator directs
-you to ask in
+first, citing where. Follow primary conduct to ask the operator the remaining
+questions. When the operator directs you to ask in
 [Linear](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md#81-operator-decisions-stay-in-conversation),
 one comment may carry that step's independent questions, and a question that
 depends on an earlier answer waits for it. Follow primary conduct for
 quoting operator answers, recording settled decisions and approval evidence.
-Without a live Master, reserved approvals stay with the host question tool
-until agents post under their own Linear identity; `concord-ticket-writing`
-says whose answer in Linear counts. Record question resolutions or
+Reserved approvals stay with the host question tool until agents post under
+their own Linear identity; `concord-ticket-writing` says whose answer in Linear
+counts. Record question resolutions or
 the explicit result that no operator questions remain. Running the step is
 mandatory where the plan carries it; asking is not. Clarify settles what to
 build and grants no blanket implementation or UI/UX

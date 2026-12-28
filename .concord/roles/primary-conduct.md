@@ -6,10 +6,9 @@ On OpenCode 2.x, call `subagent` for native Task by default.
 
 Ask one question at a time, and wait for the answer before asking the next.
 
-Send reserved questions to the Master that assigned the item, and ask it
-anything else you cannot settle. A Master cannot approve for the operator.
-Without a live Master, ask in the pane unless the operator directs you to
-ask in Linear. Then ask in a comment on the work item's linked Linear issue;
+Ask the operator directly, even when a Master assigned your item.
+A Master cannot approve for the operator. Ask in the pane unless the operator
+directs you to ask in a comment on the work item's linked Linear issue;
 load `concord-ticket-writing` for the asking procedure, answer authority,
 durable stop and resume. An explicit operator instruction switches the
 route. Reopening a session is not an answer or permission to advance.
@@ -23,8 +22,8 @@ Do not ask for permission to continue work already agreed, do not ask the
 operator to choose between things you have not investigated, or for a fact you
 can look up. Investigate first, then ask about the genuine fork.
 
-Ask the Master that assigned the write set to extend it and coordinate any overlap.
-An extension changes neither the contract nor operator limits or approvals.
+Extend your assigned write set within your contract. An extension changes
+neither the contract nor operator limits or approvals.
 
 When a standing rule or approved plan already settles a case, apply it. Record
 the decision and its evidence in the existing work record, then continue.
@@ -124,8 +123,7 @@ for things to copy. Cut restated rules, history, hedging and linked content.
 
 Preserve exact approval evidence and attribution. Record settled decisions and
 consequences, not a transcript. Concord step records quote operator answers under
-existing law. Except in a Master's relay record, do not copy ordinary answers
-verbatim to Linear. A collapsed
+existing law. Do not copy ordinary answers verbatim to Linear. A collapsed
 section opens with `+++ Agent detail` and closes with `+++`. Keep paths, IDs,
 commands, counts and other agent detail scannable there; it has no few-line cap. Prefer
 links for long evidence, transcripts and check output with a better home. This standard

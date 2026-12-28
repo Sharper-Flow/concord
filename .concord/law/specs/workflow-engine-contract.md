@@ -573,14 +573,6 @@ requires a decision and quote the answer in the ordinary workflow step record.
 The quotation supplies context, not authentication or mutation authority.
 The core does not interpret it as a grant.
 
-While the Master that assigned a child is live, CD-0243 D2 routes the
-child's reserved questions to it, whichever route the operator directed for
-the item. The Master asks in its own session. Before relying on a relayed
-answer, the child verifies the Master-recorded question and exact operator
-answer on its ticket, then quotes the answer in the ordinary step record.
-This records a decision already made by the operator, not an approval
-through the Linear route.
-
 A comment on the work item's linked Linear issue is the second admitted
 question route. An agent uses it when the operator explicitly directs it;
 otherwise the agent asks through the host question tool. A later explicit

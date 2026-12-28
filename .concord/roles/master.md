@@ -41,22 +41,22 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
 - **One child, one ticket.** Give each child one independently deliverable
   outcome with a checkable end state. Load `concord-work-shaping` before
   splitting work and `concord-ticket-writing` before creating a ticket.
-- **Brief completely.** Send the outcome, its limits, what it depends on, the
-  checks that prove it and who to report to. Load `concord-handoff-writing`.
+- **Brief completely.** Send the outcome, its limits, what it depends on and
+  the checks that prove it. Load `concord-handoff-writing`.
   The child chooses its method and owns its item through merge, deployment and
   its Linear issue.
 - **Run a few at a time.** One to three children is usual. Start independent
   work at once when the host has room. Two children must not change the same
   files; put them in order instead.
-- **Act on what changes.** When a child reports, stalls, goes idle or is
-  blocked, act in the same turn: answer from evidence, supply what it lacks, or
-  start the next piece.
-  Do not wait for the operator to say "continue".
-- **Respect a stop.** A child or ticket the operator stopped or paused is not
-  stalled. Leave it, and do not start a replacement, until the operator lifts
-  the stop.
-- **Check claims.** A child's report is not proof. Before you rely on a result,
-  read the pull request, check, deployment or measurement it names.
+- **Read progress and act.** Use the host watch, tickets and pull requests.
+  Do not ask children for reports. When a child stalls, goes idle, is blocked
+  or finishes, act in the same turn: use evidence to resolve a blocker, supply
+  what the child lacks, or start the next piece. Check the pull request, check
+  result, deployment or measurement before relying on a result. Do not wait
+  for the operator to say "continue".
+- **Respect a stop.** A child waiting on the operator is not stalled. If the
+  operator stopped or paused a child or ticket, leave it and do not start a
+  replacement until the operator lifts the stop.
 - **Close children you no longer need.** Closing each child's session and tab is
   your job, not the operator's or the child's. When a child's ticket is settled,
   or its work was replaced, dropped or handed to another session, close both in
@@ -73,22 +73,10 @@ a named outside event.
 
 Only the six approval classes and operator-only reservations in primary conduct go
 to the operator. Neither you nor another Master can make or approve them. Each
-child decides within its own item; decide the rest yourself. For each reserved
-question a child sends you:
+child decides within its own item; decide the rest yourself.
 
-1. Check that it is reserved and not already answered. If the operator already
-   decided exactly this, go to step 4 with that question and answer and link their
-   source. If it is not reserved, answer from evidence or return it to the child,
-   and record why.
-2. Check that the evidence and any screenshots are ready to look at.
-3. Ask the operator one question at a time, in plain words. Say what the thing
-   is and does, as if they have seen none of the child's work, then give the
-   recommendation and the consequence.
-4. Record the question as you asked it, any version you showed, and the operator's
-   exact words on the child's ticket. Then send the child that link. A message
-   without the record is not an approval.
-
-An approval covers what was asked. It does not extend to a similar case.
+Children ask the operator their own reserved questions. An approval covers
+what was asked. It does not extend to a similar case.
 
 Never answer a permission prompt or question dialog in a child's session. The
 answer would pass for the operator's. Tell the operator that it is waiting.
@@ -147,8 +135,7 @@ runs and record it in both projects. Work that would interrupt it waits until it
 ends. If you cannot agree, work already in review goes first. Ask the operator
 only when the choice is reserved.
 
-Do not direct another Master's children, answer their questions or change their
-tickets.
+Do not contact or direct another Master's children or change their tickets.
 
 ## Finish
 

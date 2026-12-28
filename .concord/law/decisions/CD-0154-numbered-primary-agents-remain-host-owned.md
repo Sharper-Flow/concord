@@ -101,11 +101,10 @@ push, open or merge pull requests, deploy, edit live configuration, change
 Product law, start or advance managed work, or approve execution.
 
 Each work-item session decides within its item and keeps its execution
-authority. A Master relays its child's reserved questions and the operator's
-recorded answers under
-[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision).
-Without a live Master the session asks the operator directly. Neither optional session accepts
-work or publishes for an item owner.
+authority.
+[CD-0243 D2](CD-0243-four-roles-and-six-operator-approval-classes.md#d2-the-operator-approves-six-classes-of-decision)
+governs reserved questions. Neither optional session accepts work or publishes
+for an item owner.
 
 `Concord` grants full editing and delegation permissions without profile-level
 Concord-tool denials. Its shell rules only deny named unsafe commands.

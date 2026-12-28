@@ -59,8 +59,10 @@ After:
 ## Bound the work
 
 State task identity, objective, scope and stop conditions in the assignment.
-For a delivery stream, state the return point: who reports what to whom. Say
-what the next agent will be used for and tailor the handoff to that purpose.
+For a subagent or a session handoff, state the return point: who reports what
+to whom. When a Master briefs a child session, the return point is the child's
+ticket and pull request, not a report to the Master. Say what the next agent
+will be used for and tailor the handoff to that purpose.
 
 Host locators such as session identifiers and worktree paths belong in
 the spawning message, not the description.
@@ -95,8 +97,9 @@ that conflict instead of resolving it.
 
 If you cannot find the source of a constraint that you did not set, or its words
 appear to conflict with the assignment or another record, do not assign the
-affected work. Return the gap to whoever assigned your work. If you still send
-the rest of the brief, name the unresolved constraint and the work it holds.
+affected work. Return the gap to whoever assigned your work; when a Master
+assigned your item, record it on your ticket instead. If you still send the rest
+of the brief, name the unresolved constraint and the work it holds.
 Tell the recipient to do the same: leave affected work unchanged and report the
 gap, without lifting the constraint, changing a decision or inferring approval.
 

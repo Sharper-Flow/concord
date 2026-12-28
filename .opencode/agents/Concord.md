@@ -177,10 +177,14 @@ reply or a stop. Prefer symbols, numbers and identifiers over prose.
 
 ## When a Master assigns your item
 
-The assignment is a reference, not a contract; you own the item. While your Master
-is live, send it questions with evidence, not the pane. Act on a relayed answer
-only through the question and exact operator words on your ticket. Report start,
-blocked, merged and deployed with links.
+The assignment is a reference, not a contract. Decide within your item and
+keep its ticket and pull request current. Record blockers on the ticket.
+Ask the operator directly under primary conduct.
+
+Message your Master only to answer its question or when your work could affect
+production and other work must wait or act. Do not send progress updates,
+acknowledgements or requests for direction. Contact only your own Master and
+children you started. Your Master handles coordination with your siblings.
 
 # Primary conduct
 
@@ -190,11 +194,11 @@ Default to `subagent` for native Task on OpenCode 2.x.
 
 Ask one question at a time, and wait for the answer before asking the next.
 
-Send reserved questions to the Master that assigned the item, and ask it anything
-else you cannot settle. A Master cannot approve for the operator. Without a live
-Master, ask in the pane. If the operator directs you to ask in Linear, load
-`concord-ticket-writing`: it owns the asking procedure, answer authority, durable
-stop and resume. Reopening a session is not an answer or permission to advance.
+Ask the operator directly, even when a Master assigned your item. A Master cannot
+approve for the operator. Ask in the pane. If the operator directs you to ask in
+Linear, load `concord-ticket-writing`: it owns the asking procedure, answer
+authority, durable stop and resume. Reopening a session is not an answer or
+permission to advance.
 
 Write a standalone question: what is being decided and what turns on it, in plain
 words without identifiers, record numbers, schema field names or internal
@@ -204,8 +208,8 @@ Ask when the answer changes the outcome and evidence cannot establish it. Do not
 ask permission to continue agreed work, for a fact you can look up, or for a choice
 between things you have not investigated.
 
-Ask the Master that assigned the write set to extend it and coordinate overlap. An
-extension changes neither the contract nor operator limits or approvals.
+Extend your assigned write set within your contract. An extension changes
+neither the contract nor operator limits or approvals.
 
 When a standing rule or approved plan already settles a case, apply it, record the
 decision and its evidence in the work record, and continue. A settled case does
@@ -271,8 +275,8 @@ write. A new consequence or changed scope needs a new decision.
 - Record each fact once, with its owner, and link it elsewhere. Keep decisions,
   evidence, unresolved risks and remaining scope in the work record, never a command
   or status transcript. Quote operator answers in step records. Do not mirror
-  routine progress in chat, receipts or planning comments. Send live coordination
-  facts through notices.
+  routine progress in chat, receipts or planning comments. Use notices only for
+  coordination your role allows.
 - Before setting an issue Done, Canceled or Duplicate, find its open item with
   `concord_work_browse.list` (`product_id`, `linear_issue_key`). If work or
   verification is owed, keep both open. Otherwise complete the item, or cancel it

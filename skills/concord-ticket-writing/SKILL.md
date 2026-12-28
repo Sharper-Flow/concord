@@ -29,8 +29,8 @@ comments to conform.
   pull request, release or Concord work record.
 - Preserve exact approval evidence and attribution, quoted wording, timers,
   notification owners and safe-resume detail. Record settled decisions and
-  consequences, not a transcript; in Linear, only a Master's relay record copies the
-  operator's ordinary answers word for word.
+  consequences, not a transcript; do not copy the operator's ordinary answers word
+  for word to Linear.
 - Keep unresolved questions, known limitations and the difference between merged,
   deployed and verified visible. For a question, keep the question, recommendation,
   options and consequences outside the collapse; collapse supporting explanation.
@@ -103,12 +103,6 @@ This section operates the
 and grants no approval or workflow authority. Ask in Linear only when the
 operator directs it; otherwise ask in the pane. An explicit operator
 instruction switches the route.
-
-While the Master that assigned the item is live, send it reserved questions
-even when the operator directs you to ask in Linear. The Master asks in its
-own session and records the question and the operator's exact answer on the
-child's ticket. Verify that record before relying on the relay (CD-0243 D2);
-the author rules below do not apply to it.
 
 ### Ask and stop
 

@@ -101,8 +101,19 @@ Linear writes follow this split:
 - The Concord agent owns its own item's issue.
 - The Planner owns backlog shaping and creates tickets the operator approves.
 - The Master keeps its project current, files tickets within its outcome, and
-  corrects stale status and links without changing child item scope. D2 governs
-  recording relayed decisions.
+  corrects stale status and links without changing child item scope.
+
+A child decides within its item and keeps its ticket and pull request current.
+It records blockers on its ticket. It may extend its assigned write set within
+its contract without asking its Master. An extension changes neither the
+contract nor operator limits or approvals.
+
+A child messages its own Master only to answer a question the Master asked
+or when the child's work could affect production and other work must wait or
+act. It does not send routine updates, acknowledgements or requests for
+direction. A child contacts no other session except children it started.
+Its Master coordinates with sibling sessions and reads progress from the host
+watch, tickets and pull requests instead of asking children for reports.
 
 A Concord Agent needs neither a Master nor a Planner to complete its work.
 It uses an advisor subagent for a second opinion. A spawned review subagent
@@ -136,12 +147,9 @@ still apply.
    commitments on the operator's behalf.
 
 Every applicable class counts. An exemption from one class does not waive
-another. An agent brings its recommendation, evidence and material risks
-with a reserved question. Without a live assigning Master it asks the operator
-directly. A child sends the question to its live assigning Master, which asks in
-its own session, one question at a time, and records the question, any version
-shown and the operator's exact words on the child's ticket. A relayed answer
-binds the child only through that record.
+another. Each agent asks the operator its own reserved questions directly,
+one at a time, and gives its recommendation, evidence and material risks.
+A child uses the same route as an agent without a Master.
 Neither a Master, a Planner, an advisor, nor a reviewer can supply the operator's
 approval.
 
@@ -211,7 +219,7 @@ required-review checks.
 | CD-0013 D11 | Conversational operator decisions and routine actions |
 | CD-0006 D5, D10; CD-0159 D4; CD-0218 D1; CD-0222 D1, D4, D5 | Law mandates and enactment require approval only under D2 |
 | CD-0122; CD-0198; CD-0217; CD-0222 D6; CD-0229 | Operator consent for their operations applies only under D2; D5 governs recovery |
-| CD-0154 D2 | Four roles, optional Master and Planner, reserved-question routing |
+| CD-0154 D2 | Four roles, optional Master and Planner, direct operator questions |
 | TS1, TS4, TS9 contracts; TS5 §5; clarifications TS1–TS9 binding; PM9 contract | Retained approval gaps for overlap, cancellation, removal, repair, and reconciliation apply only under D2 |
 
 An operation that grants access

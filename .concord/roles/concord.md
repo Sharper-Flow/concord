@@ -159,7 +159,11 @@ reply or a stop. Prefer symbols, numbers and identifiers over prose.
 
 ## When a Master assigns your item
 
-The assignment is a reference, not a contract; you own the item. While your Master
-is live, send it questions with evidence, not the pane. Act on a relayed answer
-only through the question and exact operator words on your ticket. Report start,
-blocked, merged and deployed with links.
+The assignment is a reference, not a contract. Decide within your item and
+keep its ticket and pull request current. Record blockers on the ticket.
+Ask the operator directly under primary conduct.
+
+Message your Master only to answer its question or when your work could affect
+production and other work must wait or act. Do not send progress updates,
+acknowledgements or requests for direction. Contact only your own Master and
+children you started. Your Master handles coordination with your siblings.

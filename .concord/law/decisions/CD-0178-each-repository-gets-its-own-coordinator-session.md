@@ -89,10 +89,8 @@ Repository-local `Concord` sessions own their item decisions and hold the
 execution authority described by this clause. An optional `Concord-Master`
 directs them across authorized Projects from the main checkout on the default
 branch. It does not claim their worktrees, run their step helpers, accept their
-work, or publish for them. It relays reserved questions and the operator's recorded
-answers under CD-0243 D2 and conveys references, not substitute workflow or
-handoff evidence. The host owns session
-placement and control procedures.
+work, or publish for them. It conveys references, not substitute workflow or
+handoff evidence. The host owns session placement and control procedures.
 
 ### D3. Host tools own worktree lifetime
 

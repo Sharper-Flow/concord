@@ -41,8 +41,10 @@ After:
 ## Bound the work
 
 State task identity, objective, scope and stop conditions in the assignment.
-For a delivery stream, state the return point: who reports what to whom. Say
-what the next agent will be used for and tailor the handoff to that purpose.
+For a subagent or a session handoff, state the return point: who reports what
+to whom. When a Master briefs a child session, the return point is the child's
+ticket and pull request, not a report to the Master. Say what the next agent
+will be used for and tailor the handoff to that purpose.
 
 Host locators such as session identifiers and worktree paths belong in
 the spawning message, not the description.

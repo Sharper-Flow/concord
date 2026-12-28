@@ -369,8 +369,8 @@ full diagnostics.
   unblocks the work.
 - Link the full research report from Linear; copy to a Linear Document only on
   operator request.
-- Send live coordination facts through notices; keep durable item facts in the
-  owning issue or Concord record.
+- Use notices only for coordination your role allows; keep durable item facts in
+  the owning issue or Concord record.
 
 ## Writing methods
 

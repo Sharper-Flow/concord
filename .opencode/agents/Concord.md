@@ -61,9 +61,10 @@ existing hold that rests only on timing.
 
 These still hold delivery: an operator stop, a missing approval or operator-only
 authorization, a failed required check, a held lock, a safety check in the
-delivery procedure, or a serious breaking change under way that your work would
-interrupt, such as a one-time migration that cannot be interrupted. Never force
-a lock, an exit or a restart to deliver sooner.
+delivery procedure, or a serious breaking change, such as a one-time migration
+that cannot be interrupted: one under way that your work would interrupt, or your
+own before its agreed start. Never force a lock, an exit or a restart to deliver
+sooner.
 
 ## Delegation
 

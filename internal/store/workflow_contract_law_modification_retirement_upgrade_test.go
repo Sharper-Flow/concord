@@ -41,6 +41,7 @@ DELETE FROM write_guard`)
 	const survivingSchema = `SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name != 'workflow_native_runs' AND tbl_name NOT IN ('workflow_contract_law_modifications','runtime_state_writers','workflow_diagnosis_records') ORDER BY type,name`
 	schema := retirementUpgradeRows(t, db, survivingSchema)
 	expectIssueLinkVersionSchema(t, schema)
+	expectWorkflowContractLawCapacitySchema(t, schema)
 	snapshot := filepath.Join(t.TempDir(), "predecessor.db")
 	manifest, err := BackupDatabase(ctx, path, snapshot)
 	if err != nil {
@@ -127,7 +128,7 @@ DELETE FROM write_guard`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.RestoredDatabase.SchemaVersion != 204 {
+	if report.RestoredDatabase.SchemaVersion != 205 {
 		t.Fatalf("restored schema = %d", report.RestoredDatabase.SchemaVersion)
 	}
 	restoredDB, err := sql.Open(driverName, readOnlyDataSource(restored))

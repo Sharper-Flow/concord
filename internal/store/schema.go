@@ -15,9 +15,10 @@ import (
 // migration is never edited: its checksum is compared on every open, so an
 // edited step is reported instead of silently diverging from the live schema.
 type migration struct {
-	Version int
-	Name    string
-	SQL     string
+	Version            int
+	Name               string
+	SQL                string
+	usesWritableSchema bool
 }
 
 // migrationRunner is the narrow surface one migration step needs: read the
@@ -30,6 +31,11 @@ type migrationRunner interface {
 // applyMigration runs one step's SQL.
 func applyMigration(ctx context.Context, q migrationRunner, m migration) error {
 	if _, err := q.ExecContext(ctx, m.SQL); err != nil {
+		if m.usesWritableSchema {
+			// The SQL batch stops at its first error; RESET may not have run.
+			_, resetErr := q.ExecContext(context.WithoutCancel(ctx), "PRAGMA writable_schema=RESET")
+			err = errors.Join(err, resetErr)
+		}
 		return wrapFailure(KindUnavailable, "migrate",
 			fmt.Sprintf("migration %d (%s) failed", m.Version, m.Name), false,
 			"correct the migration definition", err)
@@ -85,6 +91,30 @@ ALTER TABLE workflow_native_runs DROP COLUMN verification_state;
 		Version: 204, Name: "linear_issue_link_version",
 		SQL: `
 ALTER TABLE linear_issue_links ADD COLUMN version INTEGER NOT NULL DEFAULT 1 CHECK(typeof(version)='integer' AND version > 0);
+`,
+	},
+	{
+		Version: 205, Name: "workflow_contracts_law_list_capacity", usesWritableSchema: true,
+		// A constraint-only edit avoids rewriting a table with inbound RESTRICT
+		// references. Creating and dropping the assertion table updates the
+		// schema cookie so other connections reload the definition.
+		SQL: `
+PRAGMA writable_schema=ON;
+WITH bounds(mod_old, mod_new, mandate_old, mandate_new) AS (VALUES (
+    'json_array_length(law_modifies) BETWEEN 0 AND 32)', 'json_array_length(law_modifies) BETWEEN 0 AND 128)',
+    'json_array_length(spec_mandate) BETWEEN 0 AND 32)', 'json_array_length(spec_mandate) BETWEEN 0 AND 128)'
+))
+UPDATE sqlite_schema
+SET sql=replace(replace(sql, mod_old, mod_new), mandate_old, mandate_new)
+FROM bounds
+WHERE type='table' AND name='workflow_contracts'
+    AND instr(sql, mod_new)=0 AND instr(sql, mandate_new)=0
+    AND length(sql)-length(replace(sql, mod_old, ''))=length(mod_old)
+    AND length(sql)-length(replace(sql, mandate_old, ''))=length(mandate_old);
+PRAGMA writable_schema=RESET;
+CREATE TABLE assert_workflow_contracts_bounds (ok INTEGER CHECK(ok=1));
+INSERT INTO assert_workflow_contracts_bounds VALUES (changes());
+DROP TABLE assert_workflow_contracts_bounds;
 `,
 	},
 }
@@ -409,7 +439,14 @@ func upgradeRequired(m migration) *Failure {
 }
 
 func migrateOnce(ctx context.Context, db *sql.DB, scope migrationScope, clock ...func() time.Time) ([]int, error) {
-	write, err := beginWriteTx(ctx, db, nil, schemaWriteAdmission)
+	// Keep lock acquisition cancellable. After BEGIN, this owner must roll
+	// back explicitly so it can reset connection-local writable_schema
+	// before database/sql releases the connection.
+	txCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	stopBeginCancellation := context.AfterFunc(ctx, cancel)
+	write, err := beginWriteTx(txCtx, db, nil, schemaWriteAdmission)
+	stopBeginCancellation()
 	if err != nil {
 		return nil, wrapFailure(KindUnavailable, "migrate", "cannot begin schema migration", true,
 			"retry once the database is writable", err)
@@ -474,6 +511,9 @@ func migrateOnce(ctx context.Context, db *sql.DB, scope migrationScope, clock ..
 	versions, err := applyPendingMigrations(ctx, tx, applied, clock...)
 	if err != nil {
 		return rollback(err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, ordinaryCommitFailure(ctx, write, "migrate", "cannot commit schema migration", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, ordinaryCommitFailure(ctx, write, "migrate", "cannot commit schema migration", err)

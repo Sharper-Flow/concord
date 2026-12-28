@@ -15,11 +15,16 @@ import (
 
 func snapshotUpgradeFixture(t *testing.T) (string, string) {
 	t.Helper()
+	return snapshotUpgradeFixtureAt(t, 199)
+}
+
+func snapshotUpgradeFixtureAt(t *testing.T, predecessor int) (string, string) {
+	t.Helper()
 	previous := version.Value
 	version.Value = "v-test"
 	t.Cleanup(func() { version.Value = previous })
 	path, root := cliStoreRoot(t)
-	pendingMigrationStore(t, path, true)
+	seedCLIMigrationPrefix(t, path, predecessor)
 	pending, err := store.PendingMigrations(context.Background(), path)
 	if err != nil || !pending {
 		t.Fatalf("fixture must have pending migrations: %v %v", pending, err)
@@ -28,7 +33,8 @@ func snapshotUpgradeFixture(t *testing.T) (string, string) {
 }
 
 func TestUpgradeSnapshotPrecedesMigration(t *testing.T) {
-	path, root := snapshotUpgradeFixture(t)
+	const predecessor = 204
+	path, root := snapshotUpgradeFixtureAt(t, predecessor)
 	before := migrationVersions(t, path)
 	backup := snapshotDatabase
 	t.Cleanup(func() { snapshotDatabase = backup })
@@ -58,10 +64,10 @@ func TestUpgradeSnapshotPrecedesMigration(t *testing.T) {
 		t.Fatalf("the report must name a snapshot under the data root: %+v", report)
 	}
 	manifest, err := store.VerifyBackup(context.Background(), report.Backup)
-	if err != nil || manifest.SchemaVersion != 199 {
+	if err != nil || manifest.SchemaVersion != predecessor {
 		t.Fatalf("snapshot must preserve pre-upgrade schema: %+v %v", manifest, err)
 	}
-	assertSnapshotLacksMigration(t, report.Backup, 200)
+	assertSnapshotLacksMigration(t, report.Backup, 205)
 	pending, err := store.PendingMigrations(context.Background(), path)
 	if err != nil || pending {
 		t.Fatalf("upgrade did not apply the migration tail: %v %v", pending, err)

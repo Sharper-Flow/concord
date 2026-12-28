@@ -54,7 +54,7 @@ func TestNativeRunVerificationColumnUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(report.Applied, []int{203, 204}) {
+	if !reflect.DeepEqual(report.Applied, []int{203, 204, 205}) {
 		t.Fatalf("applied migrations = %v", report.Applied)
 	}
 	var count int

@@ -301,15 +301,12 @@ func lawContextLaws(roleSet, obligationSet map[string]map[string]bool, lawIDs []
 }
 
 // resolveLawContextSubjects resolves each bound law from the verified
-// law-folder snapshot of the workflow home. The 128-entry ceiling is the
-// write-side sum of the mandate (32), additions (32), and obligations (64)
-// bounds. Each record's committed path is qualified with the knowledge home
-// repository and verified to open there before it reaches the context. A bound
-// law may carry the qualified project_id/law_id reference form; in
-// this single-home path it resolves by its bare ID when the reference names
-// this home's own Project.
+// law-folder snapshot of the workflow home. Modifications, additions, and
+// obligation laws are subsets of the mandate. Each committed path is qualified
+// with the knowledge home repository and verified to open there. A reference
+// qualified by this home's Project resolves by its bare law ID.
 func resolveLawContextSubjects(ctx context.Context, homeProjectID, homeLocatorID, homeRepo string, laws []WorkflowLawContextLaw) ([]WorkflowLawContextLaw, error) {
-	if len(laws) > 128 {
+	if len(laws) > workflowLawListMax {
 		return nil, newFailure(KindLimitExceeded, "read_workflow_law_context", "workflow contract binds more laws than the law context carries", false, "reduce_limit")
 	}
 	snapshot, err := lawSnapshotForSource(ctx, KnowledgeHome{HomeProjectID: homeProjectID, HomeLocatorID: homeLocatorID}, "read_workflow_law_context")

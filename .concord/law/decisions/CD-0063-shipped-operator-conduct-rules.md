@@ -89,7 +89,12 @@ keeps an always-on corpus out of unrelated projects.
 
 The always-on corpus carries conduct every agent needs. Conduct only primary
 sessions perform ships in the generated primary profiles and loads for those
-agents unconditionally.
+agents unconditionally. Conduct on changing a Product ships in the generated
+profiles of the agents that act on it and loads for them unconditionally: change
+and completion conduct for agents that edit or judge edits, and repository-mode
+conduct for agents that commit. Its source ships in the corpus's `editing` folder,
+outside the registered pattern. The always-on corpus tells an agent whose profile
+lacks one of these parts to read it there before an action that part governs.
 
 Agents have no path key. They are discovered from fixed directories or
 redirected wholesale by environment, so no per-project pointer exists. The
@@ -205,6 +210,12 @@ and reintroduce the per-project maintenance this decision removes.
 private prior history and host tool coupling into a public release.
 
 ## Verification
+
+- `scripts/test-generate-agent-profiles.py` (`ProfileTests.test_editing_conduct_reaches_only_the_profiles_that_need_it`)
+  checks which profiles receive editing conduct and that each receives it once (D2).
+- `scripts/test-installer.py` (`InstallerTests.test_editing_conduct_installs_without_matching_the_registered_pattern`)
+  checks that editing sources install and appear in the version manifest without
+  falling under the registered project glob (D2).
 
 - `scripts/test-installer.py` (`InstallerTests.test_install_links_each_existing_worktree_to_the_conduct_corpus`)
   checks the project instruction pointer, and

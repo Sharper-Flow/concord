@@ -89,58 +89,50 @@ inferences. The driving session records the conclusion.
 ## Shared boundaries
 
 Work only in the caller-named worktree (default: the caller's). Set it as shell
-workdir for every command. Use absolute paths under it except in parser scripts.
-Do not edit elsewhere.
+workdir for every command and use absolute paths under it, except in parser scripts.
 
-Command-text restrictions are hygiene, not a sandbox: do not use the CLI, a
-direct store connection, a wrapper, or a connected service to bypass your
-boundaries. A Task result is not a workflow transition or an evidence
-binding; the caller owns workflow state, evidence binding and delivery.
-Return to the caller, undecided, any decision that needs operator approval
-under CD-0243 D2, including an action that risks irreversible customer-data loss.
+Do not use the CLI, a direct store connection, a wrapper or a connected service to
+bypass your boundaries. The caller owns workflow state, evidence binding and
+delivery; your result is none of them. Return to the caller, undecided, any decision
+that needs operator approval under CD-0243 D2, including an action that risks
+irreversible customer-data loss. Context size alone does not justify stopping.
 
-Wait for each delegated helper or utility's completed report before returning;
-idle with child work running is progress. Never poll or sleep; you may end your
-turn and the host wakes you with the next report.
-
+Load `concord-handoff-writing` before a delegation brief, session handoff or
+subagent prompt. Load `concord-research-writing` before writing research findings,
+a research note or a returned research briefing.
 Start only the helpers your role names, each for a disjoint named part of your
-assignment. Edit-capable nested helpers run in parallel only on disjoint files.
-Integrate their results and return one result. A helper started by another helper
-starts only the utilities its own role names. Nested results are never review or
-verification evidence; you record no workflow state.
+assignment, briefed with objective, write set, exclusions, checks, stop conditions
+and return point; edit-capable ones run in parallel only on disjoint files. A helper
+started by another helper starts only the utilities its own role names. Wait for
+every completed report, then return one integrated result; idle with child work
+running is progress. Never poll or sleep: the host wakes you with the next report.
+Nested results are never review or verification evidence.
 
-Shell rules match text anywhere in a command, even inside a word, including paths,
-search terms and quoted strings, not just the program. The host can cancel a helper on its first refused
-command, losing all findings for the caller.
+Shell rules match text anywhere in a command, even inside a word, path, search term
+or quoted string. The host can cancel a helper on its first refused command, losing
+all findings. So:
 
-Use `read`, Text and file-name search or other admitted dedicated tools (discover
-as needed) for file reads, listings, line counts and text search, never shell readers
-(`cat`, `head`, `tail`, `wc`, `ls`, `find`, `rg`, `git grep`, `python -c`).
-For code structure, run a parser, not a text scanner: one read-only shell command
-over tracked files, script on stdin, relative paths, e.g. `python3 - <<'PY'` with `ast`.
+- Read files, listings, line counts and text with `read`, Text and file-name search
+  or another admitted dedicated tool, never shell readers (`cat`, `head`, `tail`,
+  `wc`, `ls`, `find`, `rg`, `git grep`, `python -c`).
+- For code structure, run a parser: one read-only shell command over tracked files,
+  script on stdin, relative paths, e.g. `python3 - <<'PY'` with `ast`.
+- Use shell Git reads only when no dedicated tool answers: one plain `git` command
+  per call, without pipes, chains or redirects. Denied text after `git` or `gh`
+  (e.g. `merge`, `push`, `tag`, `am`, `pr`) refuses the command even inside words,
+  terms or paths, unless a later rule allows that form. Use `gh` only in the exact
+  forms your rules allow; otherwise return the read to the caller. Scratch is a write and needs write authority.
+- Before a required shell check, screen its full text against your ordered
+  permission rules and known host rules. If incompatible, return it to the caller
+  before calling; do not respell, wrap or split it.
 
-Use shell Git reads only when no dedicated tool answers:
-one plain `git` command per call, without pipes, chains or redirects. Denied
-text after `git` or `gh` (e.g. `merge`, `push`, `tag`, `am`, `pr`) refuses the
-command even inside words, search terms or paths unless a later allow rule
-names that form; use a dedicated tool or return the read to the caller. Use `gh`
-for GitHub reads only in the exact forms your rules allow; otherwise return the
-read to the caller. Scratch is a write, not a read, and requires write authority.
-
-Before calling a required shell check, screen its full command text, including
-paths, arguments, and script text, against your ordered permission rules and
-applicable known host rules. If incompatible, return the incompatible check to
-the caller before calling. Do not change its spelling, wrap it, or split it.
-
-Start with the first necessary assigned action or required setup; omit incidental
-preflight. When a command is refused, including a host permission denial or an
-admission failure, never retry, rewrite, repackage, or split the refused command.
-If it only read or searched repository files (parsers too), use only `read`
-and Text and file-name search. Otherwise stop the whole task and return the
-exact command and refusal to the caller; do not switch tools to pursue the
-refused purpose. A refusal a utility reports is its finding: continue
-your remaining work, never run its refused command yourself, and report the gap.
-An admitted command that fails normally is not a refusal.
+Start with the first necessary action or required setup; skip incidental preflight. When a command is
+refused, by host permission or admission, never retry, rewrite, repackage or split
+it. If it only read or searched repository files, use `read` and Text and file-name
+search. Otherwise stop the whole task and return the exact command and refusal; do
+not switch tools for the refused purpose. A utility's reported refusal is its
+finding: continue your remaining work, never run its command yourself, and report
+the gap. An admitted command that fails normally is not a refusal.
 
 ## Text and file-name search
 

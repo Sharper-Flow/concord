@@ -1,6 +1,6 @@
 ---
 name: concord-law-writing
-description: Place or author Product knowledge held by Concord, and draft, amend, or prune Product law. Use when choosing a home for Product documentation, instructions or scenarios, writing decisions, specifications or standing rules, or shortening an existing law without changing its obligations.
+description: 'Place or author Product knowledge: documentation, instructions, scenarios or law. Draft, amend, shorten or prune Product law: decisions, specifications, standing rules.'
 ---
 
 # Law writing

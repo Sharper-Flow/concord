@@ -1106,11 +1106,19 @@ class MethodSkillTests(unittest.TestCase):
         content = self.content("concord-diagnosis") + "\nSearch with github_search_code first.\n"
         self.assertTrue(any("host tool" in finding for finding in self.findings("concord-diagnosis", content)))
 
-    def test_writing_skills_point_to_records_and_carry_an_example(self):
-        for name in ("concord-ticket-writing", "concord-project-updates", "concord-handoff-writing", "concord-pr-writing", "concord-research-writing"):
+    def test_writing_skills_carry_or_point_to_owning_guidance_and_carry_an_example(self):
+        guidance = {
+            "concord-ticket-writing": ("## Write for people",),
+            "concord-handoff-writing": ("complete task-specific", "never Linear", "## Two or more slices"),
+            "concord-pr-writing": ('`concord-ticket-writing` ("Write for people")', "Follow Completion conduct"),
+            "concord-project-updates": ('`concord-ticket-writing` ("Write for people")',),
+            "concord-research-writing": ('`concord-ticket-writing` ("Write for people")',),
+        }
+        for name, markers in guidance.items():
             with self.subTest(skill=name):
                 content = self.content(name)
-                self.assertIn("records.md", content)
+                for marker in markers:
+                    self.assertIn(marker, content)
                 self.assertIn("### Example:", content)
                 example = content.split("### Example:", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
                 self.assertIn("Before:", example)

@@ -1,6 +1,6 @@
 ---
 name: concord-adoption
-description: Adopt Concord into an existing repository with documents, decisions, and design notes. Use to inventory and route existing knowledge, establish its home and Domains, and co-author the Product vision.
+description: 'Adopt Concord into an existing repository: inventory and route its documents, decisions and design notes, set its knowledge home and Domains, and co-author the Product vision.'
 ---
 
 # Adoption

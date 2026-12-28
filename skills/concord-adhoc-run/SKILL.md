@@ -1,6 +1,6 @@
 ---
 name: concord-adhoc-run
-description: Run a build or fix outside the workflow engine when a Product has no Linear team and the operator directs an ad-hoc run or repository instructions require one.
+description: Run a build or fix outside the workflow engine when a Product has no Linear team, so no planning route, and the operator or repository instructions direct an ad-hoc run.
 ---
 
 # Ad-hoc run

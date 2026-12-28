@@ -1,6 +1,6 @@
 ---
 name: concord-ticket-writing
-description: Use when writing or editing a Linear issue, a Linear comment or a captured work item, including a defect report or a synthesized finding. Use when the operator directs you to ask in Linear, to ask questions on the linked issue, stop durably, resume from the answer, and post the item's step and event comments.
+description: Use before writing or editing a Linear issue, comment or captured work item, and when the operator directs you to ask in Linear.
 ---
 
 # Ticket writing
@@ -11,10 +11,36 @@ owning records. This method adds no authority, approval or workflow gate under
 [skill admission](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md).
 Follow [planning authority](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0213-linear-mcp-is-the-only-planning-authority.md).
 
-## Linear records: writing and placement
+## Write for people
 
-Follow `records.md` and the primary profile's conduct for the Linear writing standard and
-placement.
+Linear is for people; Concord and git hold agent state. For each new record keep
+visible prose to about 600 characters for a reader without the issue's context,
+counting all text outside collapses, even after one. Do not rewrite existing
+comments to conform.
+
+- Lead with one sentence saying what happened or is needed, under one event
+  heading; use subheadings only for distinct parts. Then use a few short bullets, one fact and about two lines each. Cut
+  restated rules, history, hedging and linked content. Use a table only for a real
+  comparison of 2–3 columns, bold only for the one thing the reader must not miss,
+  and code formatting only for things to copy.
+- Put paths, IDs, commands and counts in a section opened with “+++ Agent detail”
+  and closed with “+++”. Keep detail scannable; the collapse has no line cap. Link long evidence, transcripts and
+  check output; evidence, tests, CI, rehearsals and digests live in the linked
+  pull request, release or Concord work record.
+- Preserve exact approval evidence and attribution, quoted wording, timers,
+  notification owners and safe-resume detail. Record settled decisions and
+  consequences, not a transcript; in Linear, only a Master's relay record copies the
+  operator's ordinary answers word for word.
+- Keep unresolved questions, known limitations and the difference between merged,
+  deployed and verified visible. For a question, keep the question, recommendation,
+  options and consequences outside the collapse; collapse supporting explanation.
+- For a blocker or wait, link the blocking record and name what unblocks the work.
+- Link a research report; copy it to a Linear Document only on operator request.
+- Ordinary progress comments are rare: start, blocker and done only. When the
+  operator directs questions to Linear, the step and event comments below are work
+  records; never omit them. Post no owner or assignment comments; the session title
+  names its ticket before capture, and the Concord work record identifies the owner
+  after it.
 
 For a question comment, name the event with a heading such as "Your decision needed".
 
@@ -36,8 +62,9 @@ After:
 
 ## State the problem and outcome
 
-Before any plan, state the problem with observed evidence, who or what it
-affects, and the end state a check or reviewer can decide. Name the error,
+For every Linear issue you create or rewrite and every work item you capture,
+state the problem with observed evidence, who or what it affects, and a
+checkable end state before any plan. Name the error,
 path, measurement or operator's words where applicable. Include an exact error or
 small reproduction when useful; link full diagnostics. A goal, feature request
 or law to implement is not a problem: say what fails, is missing or costs too
@@ -66,8 +93,8 @@ Read the description and recent comments before commenting. Amend the
 description or your own earlier comment instead of restating it. Fold helper
 and delegated results into one synthesized finding rather than pasting reports.
 The result lets a later reader establish the current issue and its evidence
-without reconstructing a conversation. Follow primary conduct for approval evidence,
-quotation and owner or assignment comments.
+without reconstructing a conversation. Follow "Write for people" for approval
+evidence, quotation and owner or assignment comments.
 
 ## Ask in Linear when the operator directs it
 
@@ -88,8 +115,8 @@ the author rules below do not apply to it.
 Ask in a comment on the work item's linked Linear issue, state your
 recommendation, and leave the affected step incomplete. One comment per step
 may carry that step's independent questions; a question that depends on an
-earlier answer waits for it. Follow the primary profile's conduct, including
-its screenshot and preview rule for UI/UX approvals.
+earlier answer waits for it. For a UI/UX approval, load `concord-ui-design` and
+follow its "Ask for approval" section.
 
 Each question comment @mentions every person whose answer it needs: the
 requester of the work, and the operator for a reserved-approval question. If
@@ -130,8 +157,8 @@ linked issue, not the agent's terminal. Each time a step of the item's plan
 completes, post one comment there: identify the step and give one simple
 visible result line with links; use headings or bullets as appropriate and
 collapse why and how.
-Keep blockers visible. Follow primary conduct for visible questions, limitations,
-delivery states and ordinary progress comments.
+Follow "Write for people" for blockers, visible questions, limitations, delivery
+states and ordinary progress comments.
 The item's workflow type (change, fix, research or removal) sets the
 required steps its plan copies from `contracts/workflow-step-templates.v1.json`:
 

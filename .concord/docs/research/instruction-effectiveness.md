@@ -35,12 +35,12 @@ of each repository row's cited line range; host rows have no size.
 |---|---:|
 | [Concord role](../../roles/concord.md) | 9,117 |
 | [asking](https://github.com/Sharper-Flow/concord/blob/3286386259ff489da83f0b1e486c63b106bfb0b3/.concord/instructions/asking.md) | 4,831 |
-| [change](../../instructions/change.md) | 3,268 |
-| [completion](../../instructions/completion.md) | 3,006 |
-| [continuation](../../instructions/continuation.md) | 3,258 |
+| [change](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/change.md) | 3,268 |
+| [completion](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/completion.md) | 3,006 |
+| [continuation](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/continuation.md) | 3,258 |
 | [evidence](../../instructions/evidence.md) | 1,844 |
-| [records](../../instructions/records.md) | 7,889 |
-| [repository mode](../../instructions/repository-mode.md) | 819 |
+| [records](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/records.md) | 7,889 |
+| [repository mode](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/repository-mode.md) | 819 |
 | [voice](../../instructions/voice.md) | 1,252 |
 | Eight shared instructions subtotal | 26,167 |
 | [Repository AGENTS.md](../../../AGENTS.md) | 6,481 |

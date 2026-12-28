@@ -1,6 +1,6 @@
 ---
 name: concord-instruction-writing
-description: Write, edit, or prune agent instructions. Use for agent and role profiles, shared instruction files, skills, AGENTS.md or CLAUDE.md, and agent-definition manifests, including source text that generators project into instructions.
+description: 'Write, edit or prune agent instructions: profiles, shared instructions, skills, AGENTS.md or CLAUDE.md, and the manifests that generate them.'
 ---
 
 # Instruction writing

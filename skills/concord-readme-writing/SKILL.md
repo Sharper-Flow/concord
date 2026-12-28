@@ -1,6 +1,6 @@
 ---
 name: concord-readme-writing
-description: Use when asked to create, rewrite, refresh, or improve a README. Guide audience, evidence, structure, and repository-mode-aware links.
+description: Use when creating, rewriting or improving a README.
 ---
 
 # README writing

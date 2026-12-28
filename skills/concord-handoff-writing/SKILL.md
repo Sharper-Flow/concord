@@ -1,6 +1,6 @@
 ---
 name: concord-handoff-writing
-description: Use when writing or editing an assignment brief, session handoff, or subagent delegation prompt.
+description: Use when writing an assignment brief, session handoff or subagent prompt, and before running two or more slices.
 ---
 
 # Handoff writing
@@ -11,9 +11,27 @@ method adds no authority, approval or workflow gate under
 [skill admission](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/decisions/CD-0245-concord-ships-release-versioned-portable-skills.md).
 Respect the [workflow contract](https://github.com/Sharper-Flow/concord/tree/main/.concord/law/specs/workflow-engine-contract.md).
 
+## Start or correct a helper
+
+This section applies to a primary Concord session.
+
+When `execute` offers `agent.start()`, start reviews and same-shaped parallel
+investigations with it, in the background, with a result schema; this is standing
+direction. Name the agent, ask once for the fields its role or skill defines, tell
+it to start no helpers, and link `worker.id` as the review's session. Use
+`subagent` for edits, work you may redirect and reviews that need helpers. Correct
+a wrong, incomplete or changed brief with a follow-up to the same agent and
+`sessionID`, even mid-run. Start fresh for a new assignment or independent review.
+
 ## Delegation brief and placement
 
-Follow `records.md` for the delegation brief and its placement.
+The assigning agent names the recipient's role and puts the complete task-specific
+brief in the spawning message, never Linear: objective, write set, exclusions,
+checks, stop conditions and return point, with links to standing rules and
+evidence. For managed work, the item owner keeps the assignment in the captured
+task and revises it when scope changes. Before capture,
+or for host work without a Concord item, no non-Linear carrier for a fresh session's
+brief is established: report the gap; do not invent a route.
 
 ### Example: pending timer handoff
 
@@ -100,3 +118,21 @@ Otherwise, do not duplicate content already captured in specs, plans, issues,
 commits or diffs. Redact secrets and private data. A good handoff lets the next
 agent find the current assignment, act within its bounds and return the result
 without reconstructing a transcript.
+
+## Two or more slices
+
+This section applies to a primary Concord session.
+
+Run independent slices in parallel when their files are disjoint or each has its
+own worktree; run dependent slices in sequence. Create a slice worktree and its
+branch with host tools from the item branch's committed tip, and name the worktree
+to the helper.
+
+For each slice, run its checks in its worktree through the repository's host
+admission, one at a time per worktree. Commit it on its branch, review it in its
+worktree, then integrate it into the item branch. Remove the slice worktree and
+branch with host tools only when the worktree is clean and its head is reachable
+from the item branch.
+
+Record every slice's review as an attempt on the implementation step. After the
+last slice, give the combined change to a fresh final reviewer.

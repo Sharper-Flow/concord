@@ -140,7 +140,7 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "workflow change step implement: helper concord-implement missing skill concord-codebase-design"):
                 generator.load_primary_profiles(self.manifest, path)
 
-    def test_missing_shared_corpus_skill_is_rejected(self):
+    def test_missing_shared_conduct_skill_is_rejected(self):
         for helper_id in generator.STEP_HELPER_IDS:
             with self.subTest(helper=helper_id):
                 profiles = copy.deepcopy(self.profiles)
@@ -149,7 +149,7 @@ class ProfileTests(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as directory:
                     path = Path(directory) / "profiles.json"
                     path.write_text(json.dumps(profiles))
-                    with self.assertRaisesRegex(ValueError, f"step helper {helper_id} missing shared instruction skill concord-handoff-writing"):
+                    with self.assertRaisesRegex(ValueError, f"step helper {helper_id} missing shared conduct skill concord-handoff-writing"):
                         generator.load_primary_profiles(self.manifest, path)
 
     def test_unknown_skill_is_rejected(self):
@@ -313,10 +313,13 @@ class ProfileTests(unittest.TestCase):
             text = generator.primary_projection(profile, "Role source\n")
             self.assertIn(f"mode: {profile.get('mode', 'primary')}\n", text)
             if profile["id"] in generator.STEP_HELPER_IDS:
-                self.assertTrue(text.endswith("Role source\n\n" + generator.STEP_HELPER_BOUNDARY + "\n\n" + generator.TEXT_SEARCH + "\n"))
+                prefix = "Role source\n\n" + generator.STEP_HELPER_BOUNDARY + "\n\n" + generator.TEXT_SEARCH
             else:
-                self.assertTrue(text.endswith("Role source\n\n" + conduct + "\n"))
+                prefix = "Role source\n\n" + conduct
                 self.assertNotIn("## Shared boundaries", text)
+            body = text.split("\n---\n", 1)[1].strip()
+            editing = generator.editing_conduct(profile["id"])
+            self.assertEqual(body, "\n\n".join([prefix, *editing]))
             for tool in profile["denied_concord_tools"]:
                 self.assertIn(generator.permission_rule(tool, "*", "deny"), text)
 
@@ -344,6 +347,26 @@ class ProfileTests(unittest.TestCase):
         for utility in self.manifest["utilities"]:
             with self.subTest(utility=utility["id"]):
                 self.assertNotIn(PRIMARY_CONDUCT_MARKER, generator.utility_projection(utility))
+
+    def test_editing_conduct_reaches_only_the_profiles_that_need_it(self):
+        directory = ROOT / ".concord" / "instructions" / "editing"
+        editing_roles = {"Concord", "concord-implement", "concord-design", "concord-review"}
+        expected_roles = {
+            "change.md": editing_roles,
+            "completion.md": editing_roles,
+            "repository-mode.md": {"Concord"},
+        }
+        projections = {
+            profile["id"]: generator.primary_projection(profile, (ROOT / profile["role_source"]).read_text())
+            for profile in self.profiles["profiles"]
+        }
+        projections.update({f"concord-{utility['id']}": generator.utility_projection(utility)
+                            for utility in self.manifest["utilities"]})
+        for name, roles in expected_roles.items():
+            conduct = (directory / name).read_text(encoding="utf-8").rstrip()
+            for role, projection in projections.items():
+                with self.subTest(file=name, role=role):
+                    self.assertEqual(projection.count(conduct), int(role in roles))
 
     def test_step_helpers_share_boundary_only_in_projection(self):
         for profile in self.profiles["profiles"]:

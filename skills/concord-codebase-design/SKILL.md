@@ -1,6 +1,6 @@
 ---
 name: concord-codebase-design
-description: Design or restructure a module's interface and decide where a seam belongs. Use when adding or changing a function, type, package, or service boundary, judging whether an abstraction earns its place, making code testable through its interface, or adding, changing or reviewing a repository check.
+description: Design, restructure or judge a module, interface, package or service seam; choose where it belongs, whether it earns its place or how to test through it. Use when adding, changing or reviewing a repository check.
 ---
 
 # Codebase design

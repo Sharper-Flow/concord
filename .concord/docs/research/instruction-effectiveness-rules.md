@@ -141,7 +141,7 @@ Source: [evidence](../../instructions/evidence.md).
 
 ### Records
 
-Source: [records](../../instructions/records.md).
+Source: [records](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/records.md).
 
 | ID | Lines (bytes); trigger and intended behavior | Enforcement; static evidence need | Disposition; HYPOTHESIS; cases |
 |---|---|---|---|
@@ -158,7 +158,7 @@ Source: [records](../../instructions/records.md).
 
 ### Change
 
-Source: [change](../../instructions/change.md).
+Source: [change](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/change.md).
 
 | ID | Lines (bytes); trigger and intended behavior | Enforcement; static evidence need | Disposition; HYPOTHESIS; cases |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Source: [change](../../instructions/change.md).
 
 ### Completion
 
-Source: [completion](../../instructions/completion.md).
+Source: [completion](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/completion.md).
 
 | ID | Lines (bytes); trigger and intended behavior | Enforcement; static evidence need | Disposition; HYPOTHESIS; cases |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Source: [completion](../../instructions/completion.md).
 
 ### Continuation
 
-Source: [continuation](../../instructions/continuation.md).
+Source: [continuation](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/continuation.md).
 
 | ID | Lines (bytes); trigger and intended behavior | Enforcement; static evidence need | Disposition; HYPOTHESIS; cases |
 |---|---|---|---|
@@ -194,7 +194,7 @@ Source: [continuation](../../instructions/continuation.md).
 
 ### Repository mode
 
-Source: [repository mode](../../instructions/repository-mode.md), lines 3–16.
+Source: [repository mode](https://github.com/Sharper-Flow/concord/blob/fdad197971699ae8e4d8170a1c86e345f8df7642/.concord/instructions/repository-mode.md), lines 3–16.
 
 | ID | Lines (bytes); trigger and intended behavior | Enforcement; static evidence need | Disposition; HYPOTHESIS; cases |
 |---|---|---|---|

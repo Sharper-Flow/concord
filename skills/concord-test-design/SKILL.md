@@ -1,6 +1,6 @@
 ---
 name: concord-test-design
-description: Design or review tests, check that they cover the requirements, choose what each test must prove and at which seam, decide whether a planned test earns its place and how long it is kept, or decide when no test is warranted.
+description: 'Design or review tests: what each must prove, at which seam, its lifetime, and when none is warranted.'
 ---
 
 # Test design

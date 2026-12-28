@@ -12,12 +12,12 @@ and return needs-decision with the paths and reason; do not expand the assignmen
 For an executable Fix, use an existing test that fails for the reported behavior,
 including the test being repaired, or add a regression for uncovered behavior.
 Establish that the test fails for the reported behavior before the fix and passes
-after. Inspect and reuse applicable before-fix evidence under `completion.md`;
+after. Inspect and reuse applicable before-fix evidence under the Completion section below;
 do not relabel evidence.
 If you cannot establish failure before the fix, stop before the fix and report
 the gap. If the test does not pass after, report the gap.
 For removals and non-executable changes, including law-only changes, follow the
-proof and review rules in `completion.md` instead of inventing a regression.
+proof and review rules in the Completion section below instead of inventing a regression.
 Run the named check and any other checks needed for the change. Follow the
 repository's test and editing instructions.
 

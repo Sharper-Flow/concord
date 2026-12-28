@@ -4,7 +4,7 @@
   "profiles": [
     {
       "id": "Concord-Master",
-      "standing_load_budget_bytes": 48090,
+      "standing_load_budget_bytes": 36082,
       "description": "Concord-Master — optional standing session; directs child Concord Agents toward one outcome. Does not do repository work.",
       "role_source": ".concord/roles/master.md",
       "tools": {
@@ -69,7 +69,7 @@
     },
     {
       "id": "Concord",
-      "standing_load_budget_bytes": 53393,
+      "standing_load_budget_bytes": 43966,
       "description": "Concord — self-sufficient primary agent; owns design, engineering, tests, review, law, publication, CI, deployment, and planning for its item.",
       "role_source": ".concord/roles/concord.md",
       "tools": {
@@ -94,7 +94,7 @@
     },
     {
       "id": "Concord-Planner",
-      "standing_load_budget_bytes": 44907,
+      "standing_load_budget_bytes": 31170,
       "description": "Concord-Planner — optional research and backlog refinement; reads code and law, writes only under .planning/, and updates Linear within approved scope. Never edits other files, publishes, or advances managed work.",
       "role_source": ".concord/roles/planner.md",
       "tools": {
@@ -159,7 +159,7 @@
     },
     {
       "id": "concord-review",
-      "standing_load_budget_bytes": 34301,
+      "standing_load_budget_bytes": 32276,
       "mode": "subagent",
       "description": "Review a change or completed implementation step against repository standards and the ticket end state. Use for intermediate or final independent review; repairs in-scope findings and returns uncommitted changes to the caller.",
       "role_source": ".concord/roles/review.md",
@@ -223,7 +223,7 @@
     },
     {
       "id": "concord-verify",
-      "standing_load_budget_bytes": 35495,
+      "standing_load_budget_bytes": 27939,
       "mode": "subagent",
       "description": "Run caller-named test-only steps or local suites, or diagnose already-completed CI runs. Use for test execution and failure-log triage; returns commands, exits and evidence without editing files or waiting on CI.",
       "role_source": ".concord/roles/verify.md",
@@ -289,7 +289,7 @@
     },
     {
       "id": "concord-implement",
-      "standing_load_budget_bytes": 35147,
+      "standing_load_budget_bytes": 33225,
       "mode": "subagent",
       "description": "Implement one bounded Change, Fix or Removal in the worktree the caller names. Return uncommitted changes and check results, or needs-decision when the assignment or scope is insufficient.",
       "role_source": ".concord/roles/implement.md",
@@ -355,7 +355,7 @@
     },
     {
       "id": "concord-design",
-      "standing_load_budget_bytes": 37088,
+      "standing_load_budget_bytes": 34267,
       "mode": "subagent",
       "description": "Make one bounded visual UI or UX change, planning wireframe, mock or design directions in the caller's worktree. Return uncommitted changes, checks, screenshots with exact locations and an inspectable versioned preview URL whenever reachable for operator-owned UI/UX approval; use Product browser tooling when exposed.",
       "role_source": ".concord/roles/design.md",
@@ -421,7 +421,7 @@
     },
     {
       "id": "concord-research",
-      "standing_load_budget_bytes": 34707,
+      "standing_load_budget_bytes": 26998,
       "mode": "subagent",
       "description": "Investigate a framed question across repository and external sources within the caller's scope and budget. Returns cited findings, uncertainty, gaps and caller decisions without editing files.",
       "role_source": ".concord/roles/research.md",

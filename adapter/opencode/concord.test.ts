@@ -1383,7 +1383,7 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(continuationSource).toContain("A summary does not replace durable records or carry authority")
   expect(primaryConductSource).toContain("When a standing rule or approved plan already settles a case, apply it.")
   expect(primaryConductSource).toContain("the decision and its evidence in the existing work record")
-  expect(primaryConductSource).toContain("Changing the\noperator's approval boundary always requires approval of its exact wording.")
+  expect(primaryConductSource.replace(/\s+/g, " ")).toContain("Changing the operator's approval boundary always requires approval of its exact wording.")
   expect(primaryConductSource).not.toContain("unsettled case")
   expect(primaryConductSource).toContain("does not waive an approval, safety rule, scope limit, or mandatory")
   expect(primaryConductSource).toContain("Obtain operator approval for the six classes")

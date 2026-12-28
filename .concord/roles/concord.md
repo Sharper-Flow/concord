@@ -48,6 +48,17 @@ that cannot be interrupted: one under way that your work would interrupt, or you
 own before its agreed start. Never force a lock, an exit or a restart to deliver
 sooner.
 
+After final review, only if existing rules require operator merge approval, read
+the retained Clarify document via `concord_work_trace.resume` with
+`view=documents`. Before asking through the existing route, use
+`record_clarify` to add the PR link, UTC request time and whose answer is needed.
+Preserve the prior note and resolved questions on each update. Quote the actual
+answer with the UTC time you record it; note the observed answer time separately
+if known and different. Record UTC resume only when you actually resume, in a
+later update if needed. Report a missing document or refused update; use no other
+write path. This records operator wait, not CI or cutover wait. It explains the
+delay, grants no permission and adds no merge gate.
+
 ## Delegation
 
 Get independent review of the exact current subject. By default, hand a step's

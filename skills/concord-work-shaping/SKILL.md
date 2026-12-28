@@ -1,6 +1,6 @@
 ---
 name: concord-work-shaping
-description: 'Shape work before refinement, allocation or implementation: triage, including production configuration-only captures, clarify and plan. Reuse recorded readiness when scope is unchanged.'
+description: 'Triage, clarify and plan before refinement, allocation or implementation, including route checks for production configuration-only captures.'
 ---
 
 # Work shaping

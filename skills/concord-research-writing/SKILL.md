@@ -1,6 +1,6 @@
 ---
 name: concord-research-writing
-description: Use when writing or editing research findings, a research note or a returned briefing.
+description: Write or edit research findings, research notes or returned briefings.
 ---
 
 # Research writing

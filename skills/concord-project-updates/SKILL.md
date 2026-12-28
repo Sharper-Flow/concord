@@ -1,6 +1,6 @@
 ---
 name: concord-project-updates
-description: Use when writing or editing a Linear project description or status update.
+description: Write or edit Linear project descriptions or status updates.
 ---
 
 # Project updates

@@ -1,6 +1,6 @@
 ---
 name: concord-ticket-writing
-description: Use before writing or editing a Linear issue, comment or captured work item, and when the operator directs you to ask in Linear.
+description: Write or edit Linear issues, comments or captured work items; ask in Linear when the operator directs it.
 ---
 
 # Ticket writing

@@ -1,6 +1,6 @@
 ---
 name: concord-self-repair
-description: 'Use when a Concord defect blocks safe workflow recording or execution of your own managed item: the CD-0122 D2 repair route.'
+description: 'When a Concord defect blocks your own managed item''s safe workflow recording or execution (CD-0122 D2).'
 ---
 
 # Concord self-repair

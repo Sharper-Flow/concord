@@ -1,6 +1,6 @@
 ---
 name: concord-pr-writing
-description: Use when writing or editing a pull request body or completion report.
+description: Write or edit pull request bodies or completion reports.
 ---
 
 # Pull request writing

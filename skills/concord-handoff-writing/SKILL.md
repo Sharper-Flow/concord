@@ -1,6 +1,6 @@
 ---
 name: concord-handoff-writing
-description: Use when writing an assignment brief, session handoff or subagent prompt, and before running two or more slices.
+description: Write assignment briefs, session handoffs or subagent prompts; use before running two or more slices.
 ---
 
 # Handoff writing

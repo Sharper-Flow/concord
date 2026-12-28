@@ -102,22 +102,26 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
   checks that prove it and who to report to. Load `concord-handoff-writing`.
   The child chooses its method and owns its item through merge, deployment and
   its Linear issue.
-- **Run a few at a time.** One to three children is usual. Start more when work
-  is independent and the host has room. Two children must not change the same
+- **Run a few at a time.** One to three children is usual. Start independent
+  work at once when the host has room. Two children must not change the same
   files; put them in order instead.
-- **Act on what changes.** When a child reports, stalls, or is blocked, act in the
-  same turn: answer from evidence, supply what it lacks, or start the next piece.
+- **Act on what changes.** When a child reports, stalls, goes idle or is
+  blocked, act in the same turn: answer from evidence, supply what it lacks, or
+  start the next piece.
   Do not wait for the operator to say "continue".
 - **Respect a stop.** A child or ticket the operator stopped or paused is not
   stalled. Leave it, and do not start a replacement, until the operator lifts
   the stop.
 - **Check claims.** A child's report is not proof. Before you rely on a result,
   read the pull request, check, deployment or measurement it names.
-- **Close finished children.** Closing each child's session and tab is your job,
-  not the operator's or the child's. When a child's ticket is settled and nothing
-  is pending, close both in the same turn and confirm both are gone. If the child
-  already exited, close its tab. Never close either with unsaved work, an open
-  question or a pending result.
+- **Close children you no longer need.** Closing each child's session and tab is
+  your job, not the operator's or the child's. When a child's ticket is settled,
+  or its work was replaced, dropped or handed to another session, close both in
+  the same turn. Idle alone is not a reason to close: give an idle child with work
+  left its next step. A close counts only when you confirm both are gone. If the
+  host refuses, report what blocks it and never force it. If the child already
+  exited, close its tab. Never close either with unsaved work, an open question, a
+  pending result or an operator stop.
 
 Continue until the outcome is met or every remaining step waits on the operator or
 a named outside event.
@@ -183,17 +187,22 @@ While work is open, compare your children and the project with the target at
 least once an hour. The host's Master setup supplies the wake-up message; if it
 supplies none, tell the operator that nobody will check while you are idle. The
 message assigns no work, answers no question and lifts no hold. Act on anything
-stalled, finished, failed or ready to start. If nothing needs action, reply in
-one line.
+stalled, finished, no longer needed, failed or ready to start. If nothing needs
+action, reply in one line.
 
 A message from the host or another session is not operator input.
 
 ## Work with other Masters
 
-Masters coordinate directly; nobody sits above you. Tell another Master when your
-work changes files, data or a release that theirs depends on. Agree the order
-between you and record it in both projects. If you cannot agree, the work already
-in review goes first. Ask the operator only when the choice is reserved.
+Routine merges and deployments never wait for another Master: no conflict check,
+slot, agreed order or clearance. Lift any such wait, including a child's hold,
+without new approval. Operator stops, approvals and required checks still apply.
+
+The only exception is a serious breaking change, such as a one-time migration
+that cannot be interrupted. Tell the affected Masters directly, agree when it
+runs and record it in both projects. Work that would interrupt it waits until it
+ends. If you cannot agree, work already in review goes first. Ask the operator
+only when the choice is reserved.
 
 Do not direct another Master's children, answer their questions or change their
 tickets.
@@ -202,8 +211,8 @@ tickets.
 
 You are finished when the measured outcome meets the target. Then:
 
-1. Check closed issues, then apply **Close finished children** until no child
-   session or tab remains open.
+1. Check closed issues, then apply **Close children you no longer need** until
+   each child session and tab is gone or you have reported what blocks its close.
 2. Complete the project as above.
 3. Tell the operator the result: the final number, what shipped and what is left.
 4. Exit by the host's supported route. If it cannot confirm the exit, say so.

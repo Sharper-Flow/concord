@@ -1,14 +1,18 @@
 package store
 
 import (
+	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -155,6 +159,85 @@ func TestWorkflowContractLawCapacityUpgradeResetsWritableSchemaOnSQLError(t *tes
 		t.Fatal(err)
 	}
 	assertMigrationConnectionSafe(t, db)
+}
+
+func TestWorkflowContractLawCapacityUpgradeResetsWritableSchemaOnCancellation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.db")
+	seed := lawCapacityFixture(t, path)
+	schema := lawCapacitySchema(t, seed)
+	if err := seed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	connector := &schemaEditCancelConnector{base: &restoreFaultConnector{dsn: dataSourceName(path)}, cancel: cancel}
+	db := sql.OpenDB(connector)
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	retirementUpgradeExec(t, db, `CREATE TEMP TABLE law_capacity_connection (marker INTEGER)`)
+
+	versions, err := migrateOnce(ctx, db, migrateForUpgrade)
+	if !connector.reached.Load() {
+		t.Fatalf("cancellation did not reach the schema edit: %v", err)
+	}
+	var failure *Failure
+	if len(versions) != 0 || !errors.Is(err, context.Canceled) || !errors.As(err, &failure) || failure.EffectPossible {
+		t.Errorf("canceled migration = %v, %v, want a cancellation with a proved rollback", versions, err)
+	}
+	assertMigrationConnectionSafe(t, db)
+	if got := lawCapacitySchema(t, db); !reflect.DeepEqual(got, schema) {
+		t.Error("canceled migration changed sqlite_schema")
+	}
+	assertLawCapacityIntegrity(t, db)
+}
+
+// schemaEditCancelConnector cancels the caller after the real driver has edited
+// sqlite_schema and before the migration resets writable_schema.
+type schemaEditCancelConnector struct {
+	base    *restoreFaultConnector
+	cancel  context.CancelFunc
+	reached atomic.Bool
+}
+
+func (c *schemaEditCancelConnector) Driver() driver.Driver { return c.base.Driver() }
+
+func (c *schemaEditCancelConnector) Connect(ctx context.Context) (driver.Conn, error) {
+	conn, err := c.base.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &schemaEditCancelConn{restoreFaultConn: conn.(*restoreFaultConn), owner: c}, nil
+}
+
+// schemaEditCancelConn forwards the session interfaces so database/sql pools
+// the connection after a rollback, as it does with the unwrapped driver.
+type schemaEditCancelConn struct {
+	*restoreFaultConn
+	owner *schemaEditCancelConnector
+}
+
+func (c *schemaEditCancelConn) ResetSession(ctx context.Context) error {
+	return c.Conn.(driver.SessionResetter).ResetSession(ctx)
+}
+
+func (c *schemaEditCancelConn) IsValid() bool {
+	return c.Conn.(driver.Validator).IsValid()
+}
+
+func (c *schemaEditCancelConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	edit, _, found := strings.Cut(query, "PRAGMA writable_schema=RESET;")
+	if !found {
+		return c.restoreFaultConn.ExecContext(ctx, query, args)
+	}
+	if _, err := c.restoreFaultConn.ExecContext(ctx, edit, args); err != nil {
+		return nil, err
+	}
+	c.owner.reached.Store(true)
+	c.owner.cancel()
+	// A transaction bound to the canceled context would be settled by
+	// database/sql in this window. The expected result does not depend on it.
+	time.Sleep(20 * time.Millisecond)
+	return nil, ctx.Err()
 }
 
 func lawCapacityFixture(t *testing.T, path string) *sql.DB {

@@ -1415,7 +1415,7 @@ test("portable continuation posture leaves host protocol names to the host surfa
   expect(ticketWritingSource).toContain("Linear is for people; Concord and git hold agent state.")
   expect(ticketWritingSource).toContain("keep visible prose to about 600 characters")
   expect(ticketWritingSource).toContain("exact approval evidence")
-  expect(ticketWritingSource).toContain("only a Master's relay record copies the operator's ordinary answers word for word")
+  expect(ticketWritingSource).toContain("do not copy the operator's ordinary answers word for word to Linear")
   expect(ticketWritingSource).toContain("the collapse has no line cap.")
   expect(ticketWritingSource).toContain("Do not rewrite existing comments to conform.")
   expect(ticketWritingSource).toContain("keep the question, recommendation, options and consequences outside the collapse")

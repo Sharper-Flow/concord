@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -320,6 +321,18 @@ func TestContractLawListSchemaPreflightParity(t *testing.T) {
 	for _, fieldName := range []string{"spec_mandate", "law_modifies"} {
 		for _, shape := range []map[string]any{approve, update} {
 			field := shape[fieldName].(map[string]any)
+			for _, count := range []int{128, 129} {
+				values := make([]any, count)
+				for i := range values {
+					values[i] = fmt.Sprintf("rule-%03d", i)
+				}
+				err := payloadschema.ValidateValue(values, field, root, "$")
+				want := count == 128
+				storeOK := validateWorkflowPayloadStringList(actionContractLawListField(fieldName, true), values)
+				if (err == nil) != want || storeOK != want || (!want && !strings.Contains(fmt.Sprint(err), "limit of 128")) {
+					t.Errorf("%s count %d: schema=%v preflight=%v want admission=%v", fieldName, count, err, storeOK, want)
+				}
+			}
 			for _, tc := range []struct {
 				value string
 				valid bool
@@ -808,5 +821,168 @@ func TestFirstCallContractUpdateAdmitsFromPublishedInput(t *testing.T) {
 	}
 	if err := s.DatabaseForTesting().QueryRow(`SELECT contract_version FROM workflow_contracts WHERE work_id=? AND superseded_by IS NULL`, workID).Scan(&successorVersion); err != nil || successorVersion != 3 {
 		t.Fatalf("active canonical successor contract version=%d err=%v, want 3", successorVersion, err)
+	}
+}
+
+func TestWorkflowContractLawCapacity(t *testing.T) {
+	for _, route := range []string{"approve_contract", "revise_intent"} {
+		for _, count := range []int{42, 128} {
+			t.Run(fmt.Sprintf("%s/%d", route, count), func(t *testing.T) {
+				s := openTemp(t)
+				defer s.Close()
+				const workID = "work-law-capacity"
+				owner := seedFirstCallWorkflow(t, s, workID, "law-capacity", WorkflowStepPlanChange)
+				repo := workflowLawFixtureRepo(t, s)
+				laws := make([]string, 129)
+				for i := range laws {
+					id := fmt.Sprintf("RT-%05d", len(laws)-i)
+					laws[i] = id
+					writeKnowledgeFile(t, repo, ".concord/law/decisions/"+strings.Repeat("synthetic-long-path-", 6)+id+".md",
+						strings.Replace(fixtureLawFolderLawWithCriteria(id, "[]"), "Fixture folder law ", strings.Repeat("Synthetic detailed title ", 9), 1))
+				}
+				commitKnowledgeRepo(t, repo, "commit capacity fixture")
+				defs := firstCallPublishedDefs(t)
+				version := 1
+				fields := func(mandate, modifies []string) map[string]any {
+					return map[string]any{
+						"contract_version": version, "legislative_subjects": []string{}, "spec_mandate": mandate, "law_modifies": modifies,
+						"architecture_binding": map[string]any{
+							"home_domain_id": "root", "affected_domain_ids": []string{"root"},
+							"domain_additions": []string{}, "domain_modifies": []string{}, "domain_relation_modifies": []any{},
+							"law_additions": []any{}, "verification_obligations": []any{},
+						},
+					}
+				}
+				apply := func(key string, mandate, modifies []string) error {
+					fields := fields(mandate, modifies)
+					expected := readWorkVersion(t, s, workID)
+					if version == 1 {
+						input := firstCallActionInput(t, defs, workID, expected, fields)
+						return firstCallApproveContract(t, s, workID, expected, key, owner, input)
+					}
+					return reviseContractRecord(t, s, workID, owner, fields, expected)
+				}
+				if route == "revise_intent" {
+					if err := apply("seed-approval", laws[:1], laws[:1]); err != nil {
+						t.Fatalf("seed contract: %v", err)
+					}
+					version = 2
+				}
+				modifiedCount := count
+				if count == 42 {
+					modifiedCount = 33
+				}
+				mandate, modifies := laws[:count], laws[:modifiedCount]
+				effects := func() string {
+					contracts := retirementUpgradeRows(t, s.db, `SELECT * FROM workflow_contracts WHERE work_id=? ORDER BY contract_version`, workID)
+					operations := retirementUpgradeRows(t, s.db, `SELECT * FROM durable_operations WHERE work_id=? ORDER BY op_id`, workID)
+					return contractRecordEffectSnapshot(t, s, workID) + string(mustJSONRaw(t, [][][]any{contracts, operations}))
+				}
+				for _, tc := range []struct {
+					name, refusal     string
+					mandate, modifies []string
+				}{
+					{"too-many-mandated", "spec_mandate", laws, modifies},
+					{"too-many-modified", "law_modifies", mandate, laws},
+					{"missing", "rule-missing", append(slices.Clone(mandate[:len(mandate)-1]), "rule-missing"), modifies[:min(len(modifies), len(mandate)-1)]},
+					{"outside-mandate", "must be a subset", mandate, append(slices.Clone(modifies[:len(modifies)-1]), laws[128])},
+				} {
+					before := effects()
+					if strings.HasPrefix(tc.name, "too-many") {
+						fields := fields(tc.mandate, tc.modifies)
+						expected := readWorkVersion(t, s, workID)
+						input := firstCallActionInput(t, defs, workID, expected, fields)
+						schema := "work_transition_action_input"
+						if route == "revise_intent" {
+							schema = "work_define_revise_input"
+							input = schemaSampleObject(defs, defs[schema].(map[string]any))
+							input["contract"], input["work_id"], input["expected_version"] = fields, workID, expected
+						}
+						err := payloadschema.Validate(schema, mustJSONRaw(t, input))
+						if err == nil || !strings.Contains(err.Error(), tc.refusal) || !strings.Contains(err.Error(), "limit of 128") {
+							t.Errorf("%s published refusal = %v, want %s limit of 128", tc.name, err, tc.refusal)
+						}
+					}
+					err := apply(tc.name, tc.mandate, tc.modifies)
+					if err == nil || (!strings.HasPrefix(tc.name, "too-many") && !strings.Contains(err.Error(), tc.refusal)) {
+						t.Errorf("%s: got %v, want refusal for %q", tc.name, err, tc.refusal)
+					}
+					if after := effects(); after != before {
+						t.Fatalf("%s: refusal changed work state, retained contracts, or durable operations", tc.name)
+					}
+				}
+				if err := apply("valid-capacity", mandate, modifies); err != nil {
+					t.Fatalf("refused %d mandated and %d modified laws: %v", count, modifiedCount, err)
+				}
+				contract, err := readWorkflowContractVersion(t.Context(), s.DatabaseForTesting(), workID, int64(version))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.Equal(contract.SpecMandate, mandate) || !slices.Equal(contract.LawModifies, modifies) {
+					t.Fatalf("contract did not preserve ordered lists: %+v", contract)
+				}
+				if count == 128 {
+					work, err := readLawContextItem(t.Context(), s, workID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if work.LawContext == nil || len(work.LawContext.Laws) != 128 {
+						t.Fatalf("incomplete law context: %+v", work.LawContext)
+					}
+					for i, entry := range work.LawContext.Laws {
+						if entry.LawID != mandate[len(mandate)-1-i] || !slices.Equal(entry.Roles, []string{"mandated", "modified"}) || entry.Title == "" || entry.Path == "" {
+							t.Fatalf("law context entry %d: %+v", i, entry)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestWorkflowContractLawCapacityValidators(t *testing.T) {
+	s := openTemp(t)
+	defer s.Close()
+	const workID = "work-law-capacity-validators"
+	seedFirstCallWorkflow(t, s, workID, "law-capacity-validators", WorkflowStepPlanChange)
+	repo := workflowLawFixtureRepo(t, s)
+	laws := make([]string, 129)
+	for i := range laws {
+		laws[i] = fmt.Sprintf("rule-%03d", i)
+		if i < 128 {
+			writeKnowledgeFile(t, repo, ".concord/law/decisions/"+laws[i]+".md", fixtureLawFolderLawWithCriteria(laws[i], "[]"))
+		}
+	}
+	commitKnowledgeRepo(t, repo, "commit validator fixture")
+	ctx, err := s.EstablishKnowledgeSourceSetProof(t.Context(), workID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		check func([]string) error
+	}{
+		{"payload mandate", func(ids []string) error {
+			return normalizeWorkflowContractApproval(&workflowContractApprovedPayload{ContractVersion: 1, SpecMandate: ids})
+		}},
+		{"payload modifies", func(ids []string) error {
+			return normalizeWorkflowContractApproval(&workflowContractApprovedPayload{ContractVersion: 1, LawModifies: ids})
+		}},
+		{"law mandate", func(ids []string) error {
+			return checkMandatedLawsQuery(ctx, s.db, "project", "workflow-law-locator", ids, nil, false)
+		}},
+		{"derived modification", func(ids []string) error {
+			return validateDerivedLawModification(ctx, s.db, workID, ids)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.check(laws[:128]); err != nil {
+				t.Errorf("128 laws refused: %v", err)
+			}
+			var failure *Failure
+			if err := tc.check(laws); !failureAs(err, &failure) || failure.Kind != KindInvalidPayload || !strings.Contains(failure.Detail+" "+failure.RecoveryAction, "at most 128") {
+				t.Errorf("129 laws did not produce a bound refusal: %v", err)
+			}
+		})
 	}
 }

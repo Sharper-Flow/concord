@@ -617,7 +617,7 @@ func TestAuthorityCorpusResolvesThroughSyntheticContracts(t *testing.T) {
 	authorizeKnowledgeProductHome(t, s, "authority-product", home, "authority-project")
 	// One synthetic Product-changing contract per declared (work, version)
 	// pair, admitting every record it names through the exact legislative subject —
-	// a field every kind admits. law_modifies stays empty: its 32-entry bound
+	// a field every kind admits. law_modifies stays empty: its contract law-list bound
 	// cannot carry a whole work's corpus in one row.
 	planType := authorityPlanType(t, true)
 	for key, ids := range declared {

@@ -4582,8 +4582,8 @@
                 ]
               },
               "minItems": 0,
-              "maxItems": 32,
-              "description": "spec_mandate lists up to 32 unique governing or authorized law IDs as a bare law_id or project_id/law_id; an empty list is legal when no referenced law applies. Each reference must be 2..128 Unicode code points. Put repository paths in record_plan.touches and scope prose in the plan or intent. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..32 items inclusive; example: []",
+              "maxItems": 128,
+              "description": "spec_mandate lists up to 128 unique governing or authorized law IDs as a bare law_id or project_id/law_id; an empty list is legal when no referenced law applies. Each reference must be 2..128 Unicode code points. Put repository paths in record_plan.touches and scope prose in the plan or intent. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..128 items inclusive; example: []",
               "examples": [
                 []
               ]
@@ -4602,8 +4602,8 @@
                 ]
               },
               "minItems": 0,
-              "maxItems": 32,
-              "description": "Each entry must appear in spec_mandate with exactly the same spelling and name committed current law; when architecture_binding is present, each law's home Domain must be affected. Research may modify only derived law. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..32 items inclusive; example: []",
+              "maxItems": 128,
+              "description": "Each entry must appear in spec_mandate with exactly the same spelling and name committed current law; when architecture_binding is present, each law's home Domain must be affected. Research may modify only derived law. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..128 items inclusive; example: []",
               "examples": [
                 []
               ]
@@ -5668,8 +5668,8 @@
             ]
           },
           "minItems": 0,
-          "maxItems": 32,
-          "description": "spec_mandate lists up to 32 unique governing or authorized law IDs as a bare law_id or project_id/law_id; an empty list is legal when no referenced law applies. Each reference must be 2..128 Unicode code points. Put repository paths in record_plan.touches and scope prose in the plan or intent. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..32 items inclusive; example: []",
+          "maxItems": 128,
+          "description": "spec_mandate lists up to 128 unique governing or authorized law IDs as a bare law_id or project_id/law_id; an empty list is legal when no referenced law applies. Each reference must be 2..128 Unicode code points. Put repository paths in record_plan.touches and scope prose in the plan or intent. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..128 items inclusive; example: []",
           "examples": [
             []
           ]
@@ -5688,8 +5688,8 @@
             ]
           },
           "minItems": 0,
-          "maxItems": 32,
-          "description": "Each entry must appear in spec_mandate with exactly the same spelling and name committed current law; when architecture_binding is present, each law's home Domain must be affected. Research may modify only derived law. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..32 items inclusive; example: []",
+          "maxItems": 128,
+          "description": "Each entry must appear in spec_mandate with exactly the same spelling and name committed current law; when architecture_binding is present, each law's home Domain must be affected. Research may modify only derived law. Accepted shape: array of string matching ^\\S(?:[\\s\\S]*\\S)?$; Bounds: 0..128 items inclusive; example: []",
           "examples": [
             []
           ]
@@ -6354,8 +6354,8 @@
                 "description": "Bounds: 2..256 code points inclusive"
               },
               "minItems": 0,
-              "maxItems": 32,
-              "description": "Bounds: 0..32 items inclusive"
+              "maxItems": 128,
+              "description": "Bounds: 0..128 items inclusive"
             },
             "note": {
               "type": "string",

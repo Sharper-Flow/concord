@@ -454,10 +454,10 @@ func normalizeWorkflowContractApproval(p *workflowContractApprovedPayload) error
 		return newFailure(KindInvalidPayload, "fold_event", "contract_version must be positive", false, "supply a positive contract_version")
 	}
 	if !validContractLawList("spec_mandate", p.SpecMandate) {
-		return newFailure(KindInvalidPayload, "fold_event", "spec_mandate requires at most 32 unique references of 2..128 code points each", false, workflowSpecMandateTeaching)
+		return newFailure(KindInvalidPayload, "fold_event", fmt.Sprintf("spec_mandate requires at most %d unique references of 2..128 code points each", workflowLawListMax), false, workflowSpecMandateTeaching)
 	}
 	if !validContractLawList("law_modifies", p.LawModifies) {
-		return newFailure(KindInvalidPayload, "fold_event", "law_modifies requires at most 32 unique references of 2..128 code points each", false, "supply unique bounded law_modifies references")
+		return newFailure(KindInvalidPayload, "fold_event", fmt.Sprintf("law_modifies requires at most %d unique references of 2..128 code points each", workflowLawListMax), false, "supply unique bounded law_modifies references")
 	}
 	if !validLegislativeSubjects(p.LegislativeSubjects) {
 		return newFailure(KindInvalidPayload, "fold_event", "legislative_subjects requires at most 800 unique valid references of 2..128 bytes each", false, "supply unique bounded legislative_subjects references")

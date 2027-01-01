@@ -26,7 +26,7 @@ a wrong, incomplete or changed brief with a follow-up to the same agent and
 ## Delegation brief and placement
 
 The assigning agent names the recipient's role and puts the complete task-specific
-brief in the spawning message, never Linear: objective, file scope, exclusions,
+brief in the spawning message, never Linear: objective, files, exclusions,
 checks, stop conditions and return point, with links to standing rules and
 evidence. A Master briefing an item owner labels any file list as a starting
 estimate and states binding exclusions separately, with the reason and the

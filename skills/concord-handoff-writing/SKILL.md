@@ -26,12 +26,15 @@ a wrong, incomplete or changed brief with a follow-up to the same agent and
 ## Delegation brief and placement
 
 The assigning agent names the recipient's role and puts the complete task-specific
-brief in the spawning message, never Linear: objective, write set, exclusions,
+brief in the spawning message, never Linear: objective, file scope, exclusions,
 checks, stop conditions and return point, with links to standing rules and
-evidence. For managed work, the item owner keeps the assignment in the captured
-task and revises it when scope changes. Before capture,
-or for host work without a Concord item, no non-Linear carrier for a fresh session's
-brief is established: report the gap; do not invent a route.
+evidence. A Master briefing an item owner labels any file list as a starting
+estimate and states binding exclusions separately, with the reason and the
+source if someone else set them. Assign a bounded write set to a Task helper.
+For managed work, the item owner keeps the assignment in the captured task and
+revises it when scope changes. Before capture, or for host work without a
+Concord item, no non-Linear carrier for a fresh session's brief is established:
+report the gap; do not invent a route.
 
 ### Example: pending timer handoff
 
@@ -86,8 +89,8 @@ the relevant exact recorded words, including context that limits their scope; do
 not paraphrase, soften or merge constraints. Label the assignment's application
 or interpretation separately from the quote. State who may decide or lift each
 constraint and what to do instead if blocked. For a constraint you set within
-your own authority, such as a write set, name yourself as its source; it needs
-no earlier record.
+your own authority, such as a Task helper's write set, name yourself as its
+source; it needs no earlier record.
 
 For example, a synthetic decision reads “Show the banner only on the preview
 page.” A brief that says “show the banner” drops the limit. Quote the whole

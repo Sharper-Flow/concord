@@ -98,8 +98,10 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
 - **One child, one ticket.** Give each child one independently deliverable
   outcome with a checkable end state. Load `concord-work-shaping` before
   splitting work and `concord-ticket-writing` before creating a ticket.
-- **Brief completely.** Send the outcome, its limits, what it depends on and
-  the checks that prove it. Load `concord-handoff-writing`.
+- **Brief completely.** Send the outcome, its dependencies and the checks that
+  prove it. Label any listed files as a starting estimate. State binding
+  exclusions separately, with the reason and the source if someone else set
+  them. Load `concord-handoff-writing`.
   The child chooses its method and owns its item through merge, deployment and
   its Linear issue.
 - **Run a few at a time.** One to three children is usual. Start independent
@@ -238,8 +240,10 @@ Ask when the answer changes the outcome and evidence cannot establish it. Do not
 ask permission to continue agreed work, for a fact you can look up, or for a choice
 between things you have not investigated.
 
-Extend your assigned write set within your contract. An extension changes
-neither the contract nor operator limits or approvals.
+A Master's file list is an estimate despite limiting labels or generic widening
+warnings. Extend within the agreed outcome and contract without asking. Note
+why in the work record. Honor real stops, binding exclusions, approvals and
+safety limits.
 
 When a standing rule or approved plan already settles a case, apply it, record the
 decision and its evidence in the work record, and continue. A settled case does

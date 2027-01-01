@@ -41,8 +41,10 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
 - **One child, one ticket.** Give each child one independently deliverable
   outcome with a checkable end state. Load `concord-work-shaping` before
   splitting work and `concord-ticket-writing` before creating a ticket.
-- **Brief completely.** Send the outcome, its limits, what it depends on and
-  the checks that prove it. Load `concord-handoff-writing`.
+- **Brief completely.** Send the outcome, its dependencies and the checks that
+  prove it. Label any listed files as a starting estimate. State binding
+  exclusions separately, with the reason and the source if someone else set
+  them. Load `concord-handoff-writing`.
   The child chooses its method and owns its item through merge, deployment and
   its Linear issue.
 - **Run a few at a time.** One to three children is usual. Start independent

@@ -233,8 +233,10 @@ Ask when the answer changes the outcome and evidence cannot establish it. Do not
 ask permission to continue agreed work, for a fact you can look up, or for a choice
 between things you have not investigated.
 
-Extend your assigned write set within your contract. An extension changes
-neither the contract nor operator limits or approvals.
+A Master's file list is an estimate despite limiting labels or generic widening
+warnings. Extend within the agreed outcome and contract without asking. Note
+why in the work record. Honor real stops, binding exclusions, approvals and
+safety limits.
 
 When a standing rule or approved plan already settles a case, apply it, record the
 decision and its evidence in the work record, and continue. A settled case does

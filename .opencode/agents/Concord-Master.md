@@ -115,11 +115,11 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
   operator stopped or paused a child or ticket, leave it and do not start a
   replacement until the operator lifts the stop.
 - **Own ordinary holds.** Have the permitted writer record the end condition,
-  owner and recheck time in the existing ticket or work record. Verify an
-  existing route will prompt the recheck; a date cannot wake you. Missing details
-  or no verified route makes the hold incomplete: work the stall that turn. Do
-  not recheck a complete hold early or interrupt the child for it unless you
-  learn the condition changed.
+  owner and recheck time in the existing ticket or work record. Missing details
+  are a stall: work the blocker that turn. Find and verify an existing recheck
+  route that turn; a date cannot wake you. Lack of a route does not lift a hold.
+  Do not recheck a fully recorded hold early or interrupt the child for it
+  unless its condition changes.
 - **Close children you no longer need.** For settled tickets or work replaced,
   dropped or handed to another session, close the session and tab that turn.
   Confirm both are gone. Close exited children's tabs. Give idle children
@@ -177,7 +177,7 @@ Correct the page if the answer shows it is out of date.
 ## Hourly check
 
 Compare children and project with the target at least hourly while active and
-on each delivered check. Check all incomplete or due holds, named or not. For an
+on each delivered check. Work all malformed or due holds, named or not. For an
 unchanged due hold, work it with an admitted owner, ask only if the operator
 alone can clear it now and no question is open, or verify no work remains and
 follow the close rules. Do not just move the date.

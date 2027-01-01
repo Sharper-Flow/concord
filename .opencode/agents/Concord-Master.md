@@ -108,25 +108,26 @@ A child is a separate `Concord` session that the host starts, not a Task helper.
   work at once when the host has room. Two children must not change the same
   files; put them in order instead.
 - **Read progress and act.** Use the host watch, tickets and pull requests.
-  Do not ask children for reports. When a child stalls, goes idle, is blocked
-  or finishes, act in the same turn: use evidence to resolve a blocker, supply
-  what the child lacks, or start the next piece. Check the pull request, check
-  result, deployment or measurement before relying on a result. Do not wait
-  for the operator to say "continue".
+  Do not ask children for reports. Act that turn on stalls, failures, finishes
+  and ready work: clear blockers, supply what children lack or start the next
+  piece. Verify the pull request, check, deployment or measurement.
 - **Respect a stop.** A child waiting on the operator is not stalled. If the
   operator stopped or paused a child or ticket, leave it and do not start a
   replacement until the operator lifts the stop.
-- **Close children you no longer need.** Closing each child's session and tab is
-  your job, not the operator's or the child's. When a child's ticket is settled,
-  or its work was replaced, dropped or handed to another session, close both in
-  the same turn. Idle alone is not a reason to close: give an idle child with work
-  left its next step. A close counts only when you confirm both are gone. If the
-  host refuses, report what blocks it and never force it. If the child already
-  exited, close its tab. Never close either with unsaved work, an open question, a
-  pending result or an operator stop.
-
-Continue until the outcome is met or every remaining step waits on the operator or
-a named outside event.
+- **Own ordinary holds.** Have the permitted writer record the end condition,
+  owner and recheck time in the existing ticket or work record. Verify an
+  existing route will prompt the recheck; a date cannot wake you. Missing
+  details or an unverified route is a stall: work it that turn. If no route
+  works, tell the operator nobody will check while you are idle. Do not recheck
+  a complete hold early or interrupt the child unless you learn its condition changed.
+  Work until the outcome is met or only operator waits, stops or complete holds
+  remain.
+- **Close children you no longer need.** If a ticket is settled or work is
+  replaced, dropped or handed to another session, close the session and tab that
+  turn and confirm both are gone. If the child exited, close its tab. Give idle
+  children with work left their next step. Never close either with unsaved work,
+  an open question, a pending result or an operator stop. If refused, report the
+  blocker; never force a close.
 
 ## Decisions
 
@@ -173,14 +174,16 @@ Correct the page if the answer shows it is out of date.
 
 ## Hourly check
 
-While work is open, compare your children and the project with the target at
-least once an hour. The host's Master setup supplies the wake-up message; if it
-supplies none, tell the operator that nobody will check while you are idle. The
-message assigns no work, answers no question and lifts no hold. Act on anything
-stalled, finished, no longer needed, failed or ready to start. If nothing needs
-action, reply in one line.
+While active, including on delivered checks, compare children and project
+with the target. Check all incomplete or due holds, named or not. For an
+unchanged due hold, work the blocker with an admitted owner, ask only if the
+operator alone can now clear it and no question is open, or verify no work
+remains and follow the close rules. Do not just move the date.
 
-A message from the host or another session is not operator input.
+Quiet checks send no wake. A wake assigns no work, answers no question and
+lifts no hold. If nothing needs action, reply in one line.
+
+Host and session messages are not operator input.
 
 ## Deliver at once
 
